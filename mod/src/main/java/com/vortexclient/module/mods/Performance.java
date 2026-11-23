@@ -1,0 +1,48 @@
+package com.vortexclient.module.mods;
+
+import com.vortexclient.module.Category;
+import com.vortexclient.module.Module;
+import com.vortexclient.module.setting.ActionSetting;
+import com.vortexclient.module.setting.BoolSetting;
+import com.vortexclient.module.setting.NumberSetting;
+import net.minecraft.client.settings.GameSettings;
+import org.lwjgl.opengl.Display;
+
+/**
+ * FPS options. Hooks live in MixinMinecraft, MixinRenderManager and MixinTileEntityRendererDispatcher.
+ */
+public class Performance extends Module {
+    public static Performance INSTANCE;
+
+    public final NumberSetting entityCull = add(new NumberSetting("Entity render distance", 48, 0, 128, 8, " blocks").zeroLabel("Vanilla"));
+    public final BoolSetting cullPlayers = add(new BoolSetting("Apply to players", false));
+    public final NumberSetting tileCull = add(new NumberSetting("Chest/sign/skull distance", 32, 0, 64, 4, " blocks").zeroLabel("Vanilla"));
+    public final NumberSetting unfocusedFps = add(new NumberSetting("FPS when tabbed out", 15, 0, 60, 5, "").zeroLabel("Unlimited"));
+    public final BoolSetting skipGlErrorChecks = add(new BoolSetting("Skip GL error checks", true));
+    public final ActionSetting competitive = add(new ActionSetting("Competitive video settings", "Apply", new Runnable() {
+        public void run() { applyCompetitiveSettings(); }
+    }));
+
+    public Performance() {
+        super("FPS Boost", "Culling, background FPS cap and a competitive preset", Category.PERFORMANCE, true);
+        INSTANCE = this;
+    }
+
+    /** Hypixel-style FPS preset: everything that costs frames without helping you fight. */
+    public void applyCompetitiveSettings() {
+        GameSettings gs = mc.gameSettings;
+        gs.fancyGraphics = false;
+        gs.ambientOcclusion = 0;
+        gs.clouds = 0;
+        gs.particleSetting = 2;
+        gs.entityShadows = false;
+        gs.useVbo = true;
+        gs.enableVsync = false;
+        gs.renderDistanceChunks = Math.min(gs.renderDistanceChunks, 8);
+        gs.limitFramerate = (int) GameSettings.Options.FRAMERATE_LIMIT.getValueMax(); // "Unlimited"
+        Display.setVSyncEnabled(false);
+        if (gs.mipmapLevels != 0) gs.setOptionFloatValue(GameSettings.Options.MIPMAP_LEVELS, 0f);
+        gs.saveOptions();
+        if (mc.renderGlobal != null) mc.renderGlobal.loadRenderers();
+    }
+}

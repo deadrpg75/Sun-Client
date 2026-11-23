@@ -1,0 +1,10 @@
+[
+  {
+    "modid": "vortex",
+    "name": "Vortex Client",
+    "description": "PvP HUD and performance client for 1.8.9",
+    "version": "0.3.0",
+    "mcversion": "1.8.9",
+    "authorList": ["Adit"]
+  }
+]

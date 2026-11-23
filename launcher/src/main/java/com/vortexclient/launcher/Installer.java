@@ -1,0 +1,274 @@
+package com.vortexclient.launcher;
+
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/** Downloads Minecraft 1.8.9, Forge 1.8.9 and their libraries/assets, and prepares the natives folder. */
+final class Installer {
+    static final String MC_VERSION = "1.8.9";
+    static final String FORGE_VERSION = "1.8.9-11.15.1.2318-1.8.9";
+    private static final String MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+    private static final String RESOURCES = "https://resources.download.minecraft.net/";
+    private static final String[] REPOS = {
+            "https://libraries.minecraft.net/",
+            "https://maven.minecraftforge.net/",
+            "https://repo1.maven.org/maven2/",
+    };
+
+    /** Forge 1.8.9's extra libraries (from its installer profile). Vanilla libraries come from Mojang's JSON. */
+    private static final String[] FORGE_LIBRARIES = {
+            "net.minecraft:launchwrapper:1.12",
+            "org.ow2.asm:asm-all:5.0.3",
+            "jline:jline:2.13",
+            "com.typesafe.akka:akka-actor_2.11:2.3.3",
+            "com.typesafe:config:1.2.1",
+            "org.scala-lang:scala-actors-migration_2.11:1.1.0",
+            "org.scala-lang:scala-compiler:2.11.1",
+            "org.scala-lang.plugins:scala-continuations-library_2.11:1.0.2",
+            "org.scala-lang.plugins:scala-continuations-plugin_2.11.1:1.0.2",
+            "org.scala-lang:scala-library:2.11.1",
+            "org.scala-lang:scala-parser-combinators_2.11:1.0.1",
+            "org.scala-lang:scala-reflect:2.11.1",
+            "org.scala-lang:scala-swing_2.11:1.0.1",
+            "org.scala-lang:scala-xml_2.11:1.0.2",
+            "lzma:lzma:0.0.1",
+            "net.sf.jopt-simple:jopt-simple:4.6",
+            "java3d:vecmath:1.5.2",
+            "net.sf.trove4j:trove4j:3.0.3",
+    };
+
+    static final class Result {
+        final List<File> classpath = new ArrayList<File>();
+        String assetIndex;
+        String loggingArgument; // log4j config that patches the Log4Shell exploit on old versions
+    }
+
+    interface Log { void line(String s); }
+
+    private final Paths paths;
+    private final Log log;
+
+    Installer(Paths paths, Log log) {
+        this.paths = paths;
+        this.log = log;
+    }
+
+    Result install(Platform.JavaInfo java) throws Exception {
+        paths.create();
+        Result result = new Result();
+
+        log.line("Fetching version info for " + MC_VERSION + "…");
+        Map<String, Object> version = versionJson();
+
+        // Forge first, then its libraries, then vanilla libraries, then the game jar.
+        Set<String> seen = new HashSet<String>();
+        File forge = mavenFile("net.minecraftforge:forge:" + FORGE_VERSION + ":universal");
+        log.line("Downloading Forge " + FORGE_VERSION + "…");
+        Http.download("https://maven.minecraftforge.net/" + mavenPath("net.minecraftforge:forge:" + FORGE_VERSION + ":universal"), forge, null);
+        result.classpath.add(forge);
+
+        log.line("Downloading Forge libraries…");
+        for (String coord : FORGE_LIBRARIES) {
+            seen.add(groupArtifact(coord));
+            File f = mavenFile(coord);
+            List<String> urls = new ArrayList<String>();
+            for (String repo : REPOS) urls.add(repo + mavenPath(coord));
+            Http.downloadFirst(urls, f);
+            result.classpath.add(f);
+        }
+
+        log.line("Downloading Minecraft libraries…");
+        List<File> nativeJars = new ArrayList<File>();
+        for (Object o : Json.arr(version.get("libraries"))) {
+            Map<String, Object> lib = Json.obj(o);
+            if (!rulesAllow(lib)) continue;
+            String name = Json.str(lib.get("name"));
+            Map<String, Object> downloads = Json.obj(lib.get("downloads"));
+            if (downloads == null) continue;
+
+            Map<String, Object> artifact = Json.obj(downloads.get("artifact"));
+            if (artifact != null && seen.add(groupArtifact(name))) {
+                File f = new File(paths.libraries, Json.str(artifact.get("path")));
+                Http.download(Json.str(artifact.get("url")), f, Json.str(artifact.get("sha1")));
+                result.classpath.add(f);
+            }
+
+            Map<String, Object> natives = Json.obj(lib.get("natives"));
+            if (natives != null && natives.get("osx") != null) {
+                String classifier = Json.str(natives.get("osx")).replace("${arch}", "64");
+                Map<String, Object> nat = Json.obj(Json.obj(downloads.get("classifiers")).get(classifier));
+                if (nat != null) {
+                    File f = new File(paths.libraries, Json.str(nat.get("path")));
+                    Http.download(Json.str(nat.get("url")), f, Json.str(nat.get("sha1")));
+                    nativeJars.add(f);
+                }
+            }
+        }
+
+        Map<String, Object> client = Json.obj(Json.obj(version.get("downloads")).get("client"));
+        File clientJar = new File(paths.versions, MC_VERSION + "/" + MC_VERSION + ".jar");
+        log.line("Downloading Minecraft " + MC_VERSION + "…");
+        Http.download(Json.str(client.get("url")), clientJar, Json.str(client.get("sha1")));
+        result.classpath.add(clientJar);
+
+        prepareNatives(nativeJars, java);
+        result.assetIndex = downloadAssets(version);
+        result.loggingArgument = downloadLoggingConfig(version);
+        log.line("Install complete.");
+        return result;
+    }
+
+    private Map<String, Object> versionJson() throws IOException {
+        Map<String, Object> manifest = Json.obj(Json.parse(Http.getString(MANIFEST)));
+        for (Object o : Json.arr(manifest.get("versions"))) {
+            Map<String, Object> v = Json.obj(o);
+            if (MC_VERSION.equals(v.get("id"))) {
+                File f = new File(paths.versions, MC_VERSION + "/" + MC_VERSION + ".json");
+                Http.download(Json.str(v.get("url")), f, Json.str(v.get("sha1")));
+                return Json.obj(Json.parse(readFile(f)));
+            }
+        }
+        throw new IOException("Version " + MC_VERSION + " not found in Mojang's manifest");
+    }
+
+    /** Mojang library rules: allowed if the last matching rule says "allow". Evaluated for macOS. */
+    private static boolean rulesAllow(Map<String, Object> lib) {
+        List<Object> rules = Json.arr(lib.get("rules"));
+        if (rules.isEmpty()) return true;
+        boolean allowed = false;
+        for (Object o : rules) {
+            Map<String, Object> rule = Json.obj(o);
+            Map<String, Object> os = Json.obj(rule.get("os"));
+            boolean matches = os == null || "osx".equals(os.get("name"));
+            if (matches) allowed = "allow".equals(rule.get("action"));
+        }
+        return allowed;
+    }
+
+    /**
+     * Extracts native libraries. LWJGL 2's official macOS natives are Intel-only, so for an arm64 Java
+     * we overlay anything found in natives-arm64/ (loose .dylib/.jnilib files or a natives .jar).
+     */
+    private void prepareNatives(List<File> nativeJars, Platform.JavaInfo java) throws IOException {
+        log.line("Preparing native libraries…");
+        deleteContents(paths.natives);
+        for (File jar : nativeJars) unzipNatives(jar, paths.natives);
+
+        if (java.isArm64()) {
+            File[] overrides = paths.nativesArm64.listFiles();
+            if (overrides != null) {
+                for (File f : overrides) {
+                    if (f.getName().endsWith(".jar") || f.getName().endsWith(".zip")) unzipNatives(f, paths.natives);
+                    else if (f.isFile()) copyFile(f, new File(paths.natives, f.getName()));
+                }
+            }
+        }
+
+        File lwjgl = new File(paths.natives, "liblwjgl.dylib");
+        if (Platform.isMac() && lwjgl.isFile()) {
+            String arch = Platform.machOArch(lwjgl);
+            String needed = java.isArm64() ? "arm64" : "x86_64";
+            log.line("liblwjgl.dylib architecture: " + arch);
+            if (!arch.contains(needed)) {
+                throw new IOException(
+                        "Your Java is " + java.arch + " but liblwjgl.dylib is " + arch + ".\n" +
+                        (java.isArm64()
+                                ? "Put arm64 LWJGL 2.9.x natives (liblwjgl.dylib, openal.dylib) in:\n  "
+                                  + paths.nativesArm64 + "\nor pick an x86_64 Java 8 (runs under Rosetta) in the launcher."
+                                : "Remove the files in " + paths.nativesArm64 + " or use an arm64 Java 8."));
+            }
+        }
+    }
+
+    private String downloadAssets(Map<String, Object> version) throws Exception {
+        Map<String, Object> idx = Json.obj(version.get("assetIndex"));
+        String id = Json.str(idx.get("id"));
+        File indexFile = new File(paths.assets, "indexes/" + id + ".json");
+        Http.download(Json.str(idx.get("url")), indexFile, Json.str(idx.get("sha1")));
+        Map<String, Object> objects = Json.obj(Json.obj(Json.parse(readFile(indexFile))).get("objects"));
+
+        final List<String> hashes = new ArrayList<String>();
+        for (Object o : objects.values()) hashes.add(Json.str(Json.obj(o).get("hash")));
+        log.line("Checking " + hashes.size() + " assets…");
+
+        ExecutorService pool = Executors.newFixedThreadPool(16);
+        final AtomicInteger done = new AtomicInteger();
+        List<Future<?>> futures = new ArrayList<Future<?>>();
+        for (final String hash : hashes) {
+            futures.add(pool.submit(new Callable<Void>() {
+                public Void call() throws Exception {
+                    String sub = hash.substring(0, 2) + "/" + hash;
+                    File f = new File(paths.assets, "objects/" + sub);
+                    if (!f.isFile()) Http.download(RESOURCES + sub, f, hash);
+                    int n = done.incrementAndGet();
+                    if (n % 500 == 0) log.line("  assets " + n + "/" + hashes.size());
+                    return null;
+                }
+            }));
+        }
+        pool.shutdown();
+        for (Future<?> f : futures) f.get();
+        return id;
+    }
+
+    private String downloadLoggingConfig(Map<String, Object> version) throws IOException {
+        Map<String, Object> logging = Json.obj(version.get("logging"));
+        if (logging == null) return null;
+        Map<String, Object> client = Json.obj(logging.get("client"));
+        Map<String, Object> file = Json.obj(client.get("file"));
+        File dest = new File(paths.assets, "log_configs/" + Json.str(file.get("id")));
+        Http.download(Json.str(file.get("url")), dest, Json.str(file.get("sha1")));
+        return Json.str(client.get("argument")).replace("${path}", dest.getAbsolutePath());
+    }
+
+    // ---- helpers ----
+
+    private File mavenFile(String coord) { return new File(paths.libraries, mavenPath(coord)); }
+
+    /** group:artifact:version[:classifier] → group/path/artifact/version/artifact-version[-classifier].jar */
+    static String mavenPath(String coord) {
+        String[] p = coord.split(":");
+        String file = p[1] + "-" + p[2] + (p.length > 3 ? "-" + p[3] : "") + ".jar";
+        return p[0].replace('.', '/') + "/" + p[1] + "/" + p[2] + "/" + file;
+    }
+
+    private static String groupArtifact(String coord) {
+        String[] p = coord.split(":");
+        return p[0] + ":" + p[1];
+    }
+
+    private static void unzipNatives(File zip, File dir) throws IOException {
+        ZipInputStream in = new ZipInputStream(new FileInputStream(zip));
+        try {
+            ZipEntry e;
+            while ((e = in.getNextEntry()) != null) {
+                if (e.isDirectory() || e.getName().startsWith("META-INF/")) continue;
+                File out = new File(dir, new File(e.getName()).getName()); // flatten, never escape dir
+                OutputStream os = new FileOutputStream(out);
+                try { Http.copy(in, os); } finally { os.close(); }
+            }
+        } finally { in.close(); }
+    }
+
+    private static void copyFile(File from, File to) throws IOException {
+        InputStream in = new FileInputStream(from);
+        OutputStream out = new FileOutputStream(to);
+        try { Http.copy(in, out); } finally { in.close(); out.close(); }
+    }
+
+    private static void deleteContents(File dir) {
+        File[] files = dir.listFiles();
+        if (files != null) for (File f : files) if (f.isFile()) f.delete();
+    }
+
+    static String readFile(File f) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        InputStream in = new FileInputStream(f);
+        try { Http.copy(in, out); } finally { in.close(); }
+        return new String(out.toByteArray(), "UTF-8");
+    }
+}

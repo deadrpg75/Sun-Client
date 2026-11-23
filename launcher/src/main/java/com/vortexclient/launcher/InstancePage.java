@@ -1,0 +1,223 @@
+package com.vortexclient.launcher;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.io.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+
+/** One instance: its mods, resource packs and settings. */
+final class InstancePage extends JPanel {
+    private static final int[] MEMORY = {0, 2048, 3072, 4096, 6144, 8192};
+    private static final String[] MEMORY_LABELS = {"Launcher default", "2 GB", "3 GB", "4 GB", "6 GB", "8 GB"};
+
+    private final LauncherWindow app;
+    private final Ui.ScrollCol content = new Ui.ScrollCol(0, 40, 64, 56, 64);
+    private final List<Ui.Button> playButtons = new ArrayList<Ui.Button>();
+    private int tab;
+
+    InstancePage(LauncherWindow app) {
+        super(new BorderLayout());
+        this.app = app;
+        setOpaque(false);
+        add(Ui.scroll(content), BorderLayout.CENTER);
+    }
+
+    void refreshPlay() {
+        for (Ui.Button b : playButtons) {
+            b.setText(app.playLabel());
+            b.setEnabled(!app.launching && !app.running);
+        }
+    }
+
+    void rebuild() {
+        final Instance in = app.selected();
+        content.removeAll();
+        playButtons.clear();
+        if (in == null) return;
+
+        JComponent back = Ui.natural(Ui.eyebrow("All instances", Icons.ARROW_LEFT.size(13).tint(Ui.TEXT_2)));
+        back.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        back.addMouseListener(new MouseAdapter() { @Override public void mouseClicked(MouseEvent e) { app.show("home"); } });
+        content.add(back);
+        content.add(Ui.gap(12));
+        content.add(Ui.label(in.name, Ui.BOLD, 44f, Ui.TEXT));
+        content.add(Ui.gap(6));
+        int packs = in.resourcePackFiles().size();
+        String line = "Forge " + Installer.MC_VERSION + "   ·   " + in.modCount() + " mods   ·   " + packs + " resource pack" + (packs == 1 ? "" : "s");
+        if (!in.packProjectId.isEmpty()) line += "   ·   Modpack " + in.packVersion;
+        content.add(Ui.label(line, Ui.REGULAR, 15f, Ui.MUTED));
+        content.add(Ui.gap(22));
+
+        Ui.Row actions = new Ui.Row(10);
+        Ui.Button play = new Ui.Button(app.playLabel(), Icons.PLAY.size(13), Ui.Button.PRIMARY, 38, new Runnable() { public void run() { app.play(); } });
+        play.setPreferredSize(new Dimension(130, 38));
+        playButtons.add(play);
+        actions.add(play);
+        actions.add(new Ui.Button("Add from Modrinth", Icons.COMPASS.size(15), Ui.Button.SECONDARY, 38, new Runnable() {
+            public void run() {
+                app.browse.browseFor(in, tab == 1 ? Modrinth.Kind.RESOURCEPACK : Modrinth.Kind.MOD);
+                app.show("browse");
+            }
+        }));
+        actions.add(new Ui.Button("Add file", Icons.PLUS.size(15), Ui.Button.SECONDARY, 38, new Runnable() { public void run() { addFile(in); } }));
+        actions.add(new Ui.Button("Open folder", Icons.FOLDER.size(15), Ui.Button.GHOST, 38, new Runnable() { public void run() { app.openFolder(in.dir); } }));
+        content.add(Ui.natural(actions));
+        refreshPlay();
+        content.add(Ui.gap(30));
+
+        content.add(new Ui.Tabs(new String[]{"Mods", "Resource Packs", "Settings"}, tab, new IntConsumer() {
+            public void accept(int i) { tab = i; rebuild(); }
+        }));
+        content.add(Ui.gap(8));
+        if (tab == 0) mods(in);
+        else if (tab == 1) packs(in);
+        else settings(in);
+        content.revalidate();
+        content.repaint();
+    }
+
+    // ------------------------------------------------------------------ mods
+
+    private void mods(final Instance in) {
+        content.add(new Widgets.FileRow("Vortex Client", "Bundled with the launcher  ·  HUD, mod menu, zoom, FPS boost", null, true,
+                in.includeVortex, new Consumer<Boolean>() {
+            public void accept(Boolean on) {
+                in.includeVortex = on;
+                in.save();
+                app.refresh();
+            }
+        }, null));
+        if (Addons.optifine(in.mods()) == null) {
+            Ui.Row hint = new Ui.Row(14);
+            hint.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
+            hint.add(Ui.flex(Ui.label("OptiFine isn't on Modrinth. Download 1.8.9 HD U M5 yourself, then use Add file.", Ui.REGULAR, 13f, Ui.MUTED)));
+            hint.add(new Ui.Link("Get OptiFine", Icons.EXTERNAL.size(14), 13f, new Runnable() { public void run() { app.browseUrl(Addons.OPTIFINE_URL); } }));
+            content.add(hint);
+            content.add(Ui.rule());
+        }
+        List<File> files = in.modFiles();
+        for (File f : files) content.add(fileRow(in, f, "mod"));
+        if (files.isEmpty()) content.add(Widgets.empty("No other mods yet. Add some from Modrinth or drop jars in with Add file."));
+    }
+
+    private void packs(Instance in) {
+        List<File> files = in.resourcePackFiles();
+        for (File f : files) content.add(fileRow(in, f, "pack"));
+        if (files.isEmpty()) content.add(Widgets.empty("No resource packs yet. Find one on Modrinth or add a .zip."));
+        else content.add(Widgets.empty("Turn packs on in game under Options → Resource Packs. Switching one off here hides it from that list."));
+    }
+
+    private JComponent fileRow(final Instance in, final File f, String what) {
+        Instance.Content c = in.byFile(in.relative(f));
+        String name = f.getName();
+        if (name.endsWith(".disabled")) name = name.substring(0, name.length() - 9);
+        String title = c != null && c.title != null ? c.title : name.replaceAll("\\.(jar|zip)$", "");
+        String sub = c != null
+                ? (c.versionName != null ? c.versionName + "  ·  " : "") + "Modrinth  ·  " + name
+                : (f.isDirectory() ? "Folder" : "Local file") + "  ·  " + name;
+        final boolean directory = f.isDirectory();
+        return new Widgets.FileRow(title, sub, c == null ? null : c.iconUrl, false, !Instance.isDisabled(f),
+                directory ? null : new Consumer<Boolean>() {
+                    public void accept(Boolean on) {
+                        try { in.setEnabled(f, on); } catch (IOException e) { app.log.line("ERROR: " + e.getMessage()); }
+                        app.refresh();
+                    }
+                },
+                new Runnable() {
+                    public void run() {
+                        if (!Dialogs.confirm(app.frame, "Remove " + f.getName() + "?", "It will be moved to the Trash.", "Move to Trash")) return;
+                        try {
+                            Platform.moveToTrash(f);
+                            Instance.Content rec = in.byFile(in.relative(f));
+                            if (rec != null) { in.content.remove(rec.projectId); in.save(); }
+                            app.log.line("Moved " + f.getName() + " to the Trash.");
+                        } catch (IOException e) {
+                            app.log.line("ERROR: " + e.getMessage());
+                        }
+                        app.refresh();
+                    }
+                });
+    }
+
+    private void addFile(Instance in) {
+        FileDialog fd = new FileDialog(app.frame, tab == 1 ? "Add resource pack (.zip)" : "Add mod (.jar)", FileDialog.LOAD);
+        fd.setMultipleMode(true);
+        fd.setVisible(true);
+        File[] chosen = fd.getFiles();
+        if (chosen == null) return;
+        for (File f : chosen) {
+            String n = f.getName().toLowerCase();
+            File dir = n.endsWith(".zip") ? in.resourcePacks() : n.endsWith(".jar") ? in.mods() : null;
+            if (dir == null) { app.log.line("Skipped " + f.getName() + ": only .jar mods and .zip resource packs."); continue; }
+            try {
+                dir.mkdirs();
+                InputStream is = new FileInputStream(f);
+                OutputStream os = new FileOutputStream(new File(dir, f.getName()));
+                try { Http.copy(is, os); } finally { is.close(); os.close(); }
+                app.log.line("Added " + f.getName() + " to " + in.name + ".");
+            } catch (IOException e) {
+                app.log.line("ERROR: " + e.getMessage());
+            }
+        }
+        app.refresh();
+    }
+
+    // ------------------------------------------------------------------ settings
+
+    private void settings(final Instance in) {
+        content.add(Ui.gap(10));
+        final Ui.Field name = new Ui.Field(in.name, "Instance name", null);
+        name.setPreferredSize(new Dimension(260, 36));
+        Runnable rename = new Runnable() {
+            public void run() {
+                String n = name.getText().trim();
+                if (n.isEmpty() || n.equals(in.name)) return;
+                in.name = n;
+                in.save();
+                app.refresh();
+            }
+        };
+        final Runnable fr = rename;
+        name.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { fr.run(); } });
+        name.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { fr.run(); } });
+        content.add(SettingsPage.row("Name", "Shown in the sidebar and on Home.", name));
+
+        int sel = 0;
+        for (int i = 0; i < MEMORY.length; i++) if (MEMORY[i] == in.memoryMb) sel = i;
+        Ui.Select mem = new Ui.Select(null, MEMORY_LABELS, sel, new IntConsumer() {
+            public void accept(int i) { in.memoryMb = MEMORY[i]; in.save(); }
+        });
+        mem.setPreferredSize(new Dimension(200, 36));
+        content.add(SettingsPage.row("Memory", "RAM for this instance. Big modpacks may want more.", mem));
+
+        content.add(SettingsPage.row("Folder", in.dir.getAbsolutePath(), new Ui.Button("Open", Icons.FOLDER.size(15), Ui.Button.SECONDARY, 34,
+                new Runnable() { public void run() { app.openFolder(in.dir); } })));
+
+        Ui.Button delete = new Ui.Button("Delete instance", Icons.TRASH.size(15), Ui.Button.DANGER, 34, new Runnable() {
+            public void run() {
+                if (app.instances.all().size() <= 1) {
+                    app.setStatus("Keep at least one instance.", Ui.RED);
+                    return;
+                }
+                if (!Dialogs.confirm(app.frame, "Delete " + in.name + "?",
+                        "The whole instance folder (mods, worlds, settings) moves to the Trash, so you can still restore it.", "Delete")) return;
+                try {
+                    app.instances.delete(in);
+                    app.log.line("Moved instance " + in.name + " to the Trash.");
+                    app.settings.selectedInstance = app.instances.all().get(0).id;
+                    app.settings.save();
+                    tab = 0;
+                    app.refresh();
+                    app.show("home");
+                } catch (IOException e) {
+                    app.setStatus(e.getMessage(), Ui.RED);
+                }
+            }
+        });
+        content.add(SettingsPage.row("Delete", "Moves the instance folder to the Trash.", delete));
+    }
+}

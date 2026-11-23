@@ -1,0 +1,113 @@
+# Vortex Client (prototype) — Minecraft 1.8.9 for macOS on Apple Silicon
+
+There are two parts:
+
+| Part | What it is |
+|---|---|
+| `mod/` | A Forge 1.8.9 + Mixin mod: HUD elements, PvP quality-of-life mods, FPS tweaks, and a Right Shift HUD editor. |
+| `launcher/` | A zero-dependency Java launcher. It downloads 1.8.9, Forge and the assets, uses **offline accounts**, and runs the game on native arm64 Java. |
+
+Offline accounts work in singleplayer, on LAN, and on servers running in `online-mode=false`. Premium servers like Hypixel reject them. Microsoft login is on the roadmap.
+
+---
+
+## 1. One-time setup (macOS 27, Apple Silicon)
+
+```bash
+# Java 17 runs Gradle, Java 8 runs the game (Forge 1.8.9 only works on Java 8)
+brew install --cask zulu@17 zulu@8
+```
+
+`zulu@8` is the arm64 build. Check it with:
+```bash
+/usr/libexec/java_home -v 1.8 -a arm64
+```
+
+### arm64 LWJGL natives (required for native ARM)
+Minecraft 1.8.9 uses LWJGL 2. Mojang only publishes Intel (`x86_64`) macOS natives for it. To run natively you need arm64 builds of:
+
+- `liblwjgl.dylib` (required)
+- `openal.dylib` (sound)
+
+Put them (loose files, or a natives `.jar`) in:
+```
+~/Library/Application Support/VortexClient/natives-arm64/
+```
+You can build them from the LWJGL 2 source (github.com/LWJGL/lwjgl) or copy them from a launcher that already runs 1.8.9 natively on Apple Silicon. The launcher reads the Mach-O header and tells you if the architecture is wrong.
+
+**Fallback:** pick an Intel (x86_64) Java 8 in the launcher and it uses Mojang's stock natives under Rosetta. macOS 27 is the last release with full Rosetta, so treat this as temporary.
+
+## 2. Build
+
+```bash
+cd vortex-client
+export JAVA_HOME=$(/usr/libexec/java_home -v 17)
+./gradlew :launcher:jar
+```
+This builds the mod **and packs it inside the launcher**, so `:mod:installMod` is no longer needed. The launcher copies the right mod version into `mods/` every time you press Play.
+
+## 3. Run
+
+```bash
+$(/usr/libexec/java_home -v 1.8 -a arm64)/bin/java -jar launcher/build/libs/vortex-launcher-0.2.0.jar
+```
+Add `--nogui --username Steve` to skip the window.
+
+---
+
+## Launcher
+- **Home:** offline username, big Play button. The launcher hides while you play, and if the game crashes it comes back on the Console page.
+- **Mods:**
+  - OptiFine status, with a button to its download page
+  - One-click install/remove of **Entity Culling**, **Phosphor** and **PolyPatcher** (from Modrinth)
+  - "Open mods folder"
+- **Settings:** memory slider, Java 8 path with auto-detect and an architecture check, hide-while-playing, and buttons to open the game and arm64-natives folders.
+- **Console:** full launcher and game log, with a Copy button.
+
+## In game
+- **Title screen:** replaced with a Vortex one (Singleplayer, Multiplayer, Vortex Mods, Options, Forge Mods, Quit).
+- **Right Shift** (right only) opens the **mod menu**:
+  - Tabs: All / HUD / Mods / Performance, plus search
+  - Click a card to toggle it. Click **...** (or right-click the card) for its options: switches, sliders, colours and modes.
+  - **Edit HUD Layout** opens the editor: drag elements, and they snap to screen edges, the centre and each other (hold Ctrl for free move). Scroll to resize, right-click resets size, **R** resets everything.
+- **HUD elements:** FPS, CPS, Keystrokes, Armor, Potion Effects, Ping, Coordinates, Clock, Toggle Sprint status.
+- **Mods:** Toggle Sprint (+ optional toggle sneak), Zoom (hold C, scroll to adjust), Fullbright.
+- **FPS Boost:**
+  - Entity and tile-entity (chest, sign, skull) render distance limits
+  - Background FPS cap
+  - Skips per-frame `glGetError` calls
+  - **Competitive video settings** button: VBOs on, VSync off, unlimited FPS, fast graphics, no clouds/AO/shadows/mipmaps, minimal particles, render distance ≤ 8
+
+## Getting more FPS
+1. In game: **Right Shift → Performance → FPS Boost → "Competitive video settings: Apply"**.
+2. Launcher **Mods** page → **Install all performance mods**.
+3. **OptiFine 1.8.9 HD U M5:** OptiFine can't be redistributed, so download it yourself from optifine.net and drop the jar into the mods folder (the Mods page has a button). It binds Zoom to C as well, so rebind one of them in Controls.
+4. Keep memory at **2–4 GB**.
+5. Play in fullscreen (F11).
+
+## Project layout
+```
+mod/src/main/java/com/vortexclient/
+  VortexClient.java          @Mod entry, keybinds
+  ClientEvents.java          HUD render, CPS, Right Shift, title-screen swap, zoom
+  module/                    Module, HudModule, TextHud, Category, ModuleManager
+  module/setting/            Bool / Number / Color / Mode / Action settings (auto-saved)
+  module/hud/                FPS, CPS, Keystrokes, Armor, Potions, Ping, Coords, Clock
+  module/mods/               ToggleSprint, Zoom, Fullbright, Performance (FPS Boost)
+  mixin/                     Minecraft (FPS cap, glGetError), RenderManager + TileEntity culling
+  gui/                       ModMenuScreen, HudEditorScreen, VortexMainMenu, FlatButton, RenderUtil
+  config/Config              config/vortex.json
+launcher/src/main/java/com/vortexclient/launcher/
+  LauncherWindow, Ui         custom-painted launcher UI
+  Addons                     bundled mod, OptiFine detection, Modrinth installs
+  Installer, GameLauncher    downloads, natives, offline launch
+  Platform, Http, Json       Java detection, Mach-O check, downloads, JSON
+```
+
+## Roadmap
+- Microsoft (premium) login
+- More mods: hit colour, block overlay, item physics, scoreboard and chat tweaks, nick hider
+- Deeper FPS work: font-render caching, batched entity rendering
+- Package as a `.app` with a bundled Java 8 arm64 runtime and natives
+
+Freelook, reach displays and similar features are banned on many servers. They're left out on purpose.

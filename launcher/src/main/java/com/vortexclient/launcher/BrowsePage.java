@@ -1,0 +1,216 @@
+package com.vortexclient.launcher;
+
+import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.IntConsumer;
+import java.util.function.Supplier;
+
+/** Modrinth browser: mods, modpacks and resource packs for 1.8.9, installed into any instance. */
+final class BrowsePage extends JPanel {
+    private static final int PAGE = 20;
+    private final LauncherWindow app;
+    private final Ui.ScrollCol content = new Ui.ScrollCol(0, 40, 64, 56, 64);
+    private final Ui.Col results = new Ui.Col(0);
+    private final JLabel count = Ui.label(" ", Ui.REGULAR, 12.5f, Ui.MUTED);
+    private final Ui.Field query;
+    private final Ui.Select sort, target;
+    private final Ui.Button more;
+    private final Ui.Tabs tabs;
+    private final JScrollPane scroll;
+    private final ExecutorService searches = Executors.newSingleThreadExecutor();
+    private final Timer debounce;
+
+    private Modrinth.Kind kind = Modrinth.Kind.MOD;
+    private int offset, total, generation;
+    private boolean loaded, loading;
+    private String targetId;
+    private final List<Widgets.ProjectRow> rows = new ArrayList<Widgets.ProjectRow>();
+
+    BrowsePage(final LauncherWindow app) {
+        super(new BorderLayout());
+        this.app = app;
+        setOpaque(false);
+
+        content.add(Ui.natural(Ui.eyebrow("Modrinth  ·  Minecraft " + Modrinth.GAME_VERSION, Icons.COMPASS.size(14).tint(Ui.TEXT_2))));
+        content.add(Ui.gap(12));
+        content.add(Ui.label("Browse", Ui.BOLD, 44f, Ui.TEXT));
+        content.add(Ui.gap(6));
+        content.add(Ui.label("Mods, modpacks and resource packs that run on 1.8.9 Forge, installed straight into the instance you pick.",
+                Ui.REGULAR, 15f, Ui.MUTED));
+        content.add(Ui.gap(26));
+
+        String[] labels = new String[Modrinth.Kind.values().length];
+        for (int i = 0; i < labels.length; i++) labels[i] = Modrinth.Kind.values()[i].label;
+        tabs = new Ui.Tabs(labels, 0, new IntConsumer() {
+            public void accept(int i) {
+                kind = Modrinth.Kind.values()[i];
+                target.setVisible(kind != Modrinth.Kind.MODPACK);
+                query.placeholder = "Search " + kind.label.toLowerCase() + "…";
+                query.repaint();
+                search(true);
+            }
+        });
+        content.add(tabs);
+        content.add(Ui.gap(18));
+
+        Ui.Row bar = new Ui.Row(10);
+        query = new Ui.Field("", "Search mods…", Icons.SEARCH);
+        query.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { debounce.restart(); }
+            public void removeUpdate(DocumentEvent e) { debounce.restart(); }
+            public void changedUpdate(DocumentEvent e) { debounce.restart(); }
+        });
+        bar.add(Ui.flex(query));
+        sort = new Ui.Select("Sort", Modrinth.SORT_LABELS, 0, new IntConsumer() { public void accept(int i) { search(true); } });
+        bar.add(sort);
+        target = new Ui.Select("Install to", new String[]{""}, 0, new IntConsumer() {
+            public void accept(int i) {
+                List<Instance> all = app.instances.all();
+                if (i < all.size()) targetId = all.get(i).id;
+                for (Widgets.ProjectRow r : rows) r.update();
+            }
+        });
+        target.setPreferredSize(new Dimension(240, 36));
+        bar.add(target);
+        content.add(bar);
+        content.add(Ui.gap(14));
+        content.add(count);
+        content.add(Ui.gap(6));
+        content.add(results);
+        content.add(Ui.gap(18));
+        more = new Ui.Button("Load more", null, Ui.Button.SECONDARY, 36, new Runnable() { public void run() { search(false); } });
+        Ui.Row moreRow = new Ui.Row(0);
+        moreRow.add(Ui.flex(Ui.space(1, 1)));
+        moreRow.add(more);
+        moreRow.add(Ui.flex(Ui.space(1, 1)));
+        content.add(moreRow);
+        more.setVisible(false);
+
+        debounce = new Timer(350, new ActionListener() { public void actionPerformed(ActionEvent e) { search(true); } });
+        debounce.setRepeats(false);
+        scroll = Ui.scroll(content);
+        add(scroll, BorderLayout.CENTER);
+    }
+
+    Instance targetInstance() {
+        Instance in = targetId == null ? null : app.instances.get(targetId);
+        return in != null && in.id.equals(targetId) ? in : app.selected();
+    }
+
+    void refreshTargets() {
+        List<Instance> all = app.instances.all();
+        if (targetId == null || app.instances.get(targetId) == null || !app.instances.get(targetId).id.equals(targetId)) {
+            targetId = app.settings.selectedInstance;
+        }
+        String[] names = new String[all.size()];
+        int sel = 0;
+        for (int i = 0; i < all.size(); i++) {
+            names[i] = all.get(i).name;
+            if (all.get(i).id.equals(targetId)) sel = i;
+        }
+        target.setItems(names, sel);
+        for (Widgets.ProjectRow r : rows) r.update();
+    }
+
+    /** Used by "Add from Modrinth" on an instance page. */
+    void browseFor(Instance in, Modrinth.Kind k) {
+        targetId = in.id;
+        refreshTargets();
+        if (k != kind) {
+            kind = k;
+            tabs.selected = k.ordinal();
+            tabs.repaint();
+            target.setVisible(k != Modrinth.Kind.MODPACK);
+            search(true);
+        }
+    }
+
+    void searchFor(String text) {
+        query.setText(text);
+        debounce.stop();
+        search(true);
+    }
+
+    void ensureLoaded() { if (!loaded) search(true); }
+
+    private void search(final boolean reset) {
+        if (reset) {
+            offset = 0;
+            generation++;
+        } else if (loading) {
+            return;
+        }
+        loaded = true;
+        loading = true;
+        final int gen = generation;
+        final String q = query.getText();
+        final Modrinth.Kind k = kind;
+        final String s = Modrinth.SORTS[sort.selected];
+        final int off = offset;
+        if (reset) {
+            results.removeAll();
+            rows.clear();
+            results.add(Widgets.empty("Searching Modrinth…"));
+            more.setVisible(false);
+            results.revalidate();
+            results.repaint();
+        } else {
+            more.setText("Loading…");
+            more.setEnabled(false);
+        }
+        searches.submit(new Runnable() {
+            public void run() {
+                Modrinth.Page page = null;
+                Exception err = null;
+                try { page = Modrinth.search(q, k, s, off, PAGE); } catch (Exception e) { err = e; }
+                final Modrinth.Page fp = page;
+                final Exception fe = err;
+                SwingUtilities.invokeLater(new Runnable() {
+                    public void run() {
+                        if (gen != generation) return; // a newer search replaced this one
+                        loading = false;
+                        show(fp, fe, reset);
+                    }
+                });
+            }
+        });
+    }
+
+    private void show(Modrinth.Page page, Exception err, boolean reset) {
+        if (reset) {
+            results.removeAll();
+            rows.clear();
+        }
+        more.setText("Load more");
+        more.setEnabled(true);
+        if (err != null) {
+            results.add(Widgets.empty("Couldn't reach Modrinth: " + err.getMessage()));
+            count.setText(" ");
+            more.setVisible(false);
+        } else {
+            total = page.total;
+            offset += page.hits.size();
+            Supplier<Instance> t = new Supplier<Instance>() { public Instance get() { return targetInstance(); } };
+            for (Modrinth.Project p : page.hits) {
+                Widgets.ProjectRow row = new Widgets.ProjectRow(app, p, t);
+                rows.add(row);
+                results.add(row);
+            }
+            if (total == 0) results.add(Widgets.empty("No " + kind.label.toLowerCase() + " match that search."));
+            count.setText(String.format("%,d %s for %s", total, kind.label.toLowerCase(),
+                    kind == Modrinth.Kind.RESOURCEPACK ? "Minecraft 1.8.9" : "Forge 1.8.9"));
+            more.setVisible(offset < total);
+        }
+        content.revalidate();
+        content.repaint();
+        if (reset) scroll.getVerticalScrollBar().setValue(0);
+    }
+}

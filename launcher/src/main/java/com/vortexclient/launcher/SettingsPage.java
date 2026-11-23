@@ -1,0 +1,174 @@
+package com.vortexclient.launcher;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.awt.event.*;
+import java.io.File;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+
+/** Launcher-wide settings: account, Java, memory, behaviour, background. */
+final class SettingsPage extends JPanel {
+    private static final int[] MEMORY = {2048, 3072, 4096, 6144, 8192};
+    private static final String[] MEMORY_LABELS = {"2 GB", "3 GB", "4 GB", "6 GB", "8 GB"};
+
+    private final LauncherWindow app;
+    private final Ui.Field java;
+    private final JLabel javaInfo = Ui.label(" ", Ui.REGULAR, 12.5f, Ui.MUTED);
+
+    SettingsPage(final LauncherWindow app) {
+        super(new BorderLayout());
+        this.app = app;
+        setOpaque(false);
+        Ui.ScrollCol c = new Ui.ScrollCol(0, 40, 64, 56, 64);
+        c.add(Ui.natural(Ui.eyebrow("Launcher", Icons.SLIDERS.size(14).tint(Ui.TEXT_2))));
+        c.add(Ui.gap(12));
+        c.add(Ui.label("Settings", Ui.BOLD, 44f, Ui.TEXT));
+        c.add(Ui.gap(6));
+        c.add(Ui.label("Apply to every instance unless an instance overrides them.", Ui.REGULAR, 15f, Ui.MUTED));
+        c.add(Ui.gap(20));
+
+        final Ui.Field user = new Ui.Field(app.settings.username, "Username", Icons.USER);
+        user.setPreferredSize(new Dimension(260, 36));
+        final Runnable saveUser = new Runnable() {
+            public void run() {
+                String n = user.getText().trim();
+                if (!GameLauncher.VALID_NAME.matcher(n).matches()) { app.setStatus("Username must be 3–16 letters, numbers or _", Ui.RED); return; }
+                if (n.equals(app.settings.username)) return;
+                app.settings.username = n;
+                app.settings.save();
+                app.refresh();
+            }
+        };
+        user.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { saveUser.run(); } });
+        user.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { saveUser.run(); } });
+        c.add(row("Username", "Offline account name used in game.", user));
+
+        java = new Ui.Field(app.settings.javaPath, "/Library/Java/…/bin/java", null);
+        java.setPreferredSize(new Dimension(360, 36));
+        java.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { setJava(java.getText().trim()); } });
+        java.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { setJava(java.getText().trim()); } });
+        Ui.Col javaCol = new Ui.Col(8);
+        javaCol.add(java);
+        Ui.Row javaButtons = new Ui.Row(8);
+        javaButtons.add(new Ui.Button("Auto-detect", null, Ui.Button.SECONDARY, 32, new Runnable() {
+            public void run() {
+                String found = Platform.findJava8();
+                if (found == null) javaInfo.setText("No Java 8 found. Install Azul Zulu 8 for macOS.");
+                else setJava(found);
+            }
+        }));
+        javaButtons.add(new Ui.Button("Choose…", null, Ui.Button.GHOST, 32, new Runnable() { public void run() { chooseJava(); } }));
+        javaCol.add(Ui.natural(javaButtons));
+        javaCol.add(javaInfo);
+        javaCol.setPreferredSize(new Dimension(360, javaCol.getPreferredSize().height));
+        c.add(row("Java 8", "Forge 1.8.9 only runs on Java 8. Native arm64 needs the arm64 LWJGL natives.", javaCol));
+        describeJava();
+
+        int sel = 1;
+        for (int i = 0; i < MEMORY.length; i++) if (MEMORY[i] == app.settings.memoryMb) sel = i;
+        Ui.Select mem = new Ui.Select(null, MEMORY_LABELS, sel, new IntConsumer() {
+            public void accept(int i) { app.settings.memoryMb = MEMORY[i]; app.settings.save(); }
+        });
+        mem.setPreferredSize(new Dimension(200, 36));
+        c.add(row("Memory", "Default RAM for instances. 3–4 GB is plenty for PvP.", mem));
+
+        c.add(row("Hide while playing", "Hide the launcher while the game is running.", new Ui.Toggle(app.settings.hideWhilePlaying, new Consumer<Boolean>() {
+            public void accept(Boolean on) { app.settings.hideWhilePlaying = on; app.settings.save(); }
+        })));
+
+        Ui.Row bg = new Ui.Row(8);
+        bg.add(new Ui.Button("Choose image…", Icons.IMAGE.size(15), Ui.Button.SECONDARY, 34, new Runnable() {
+            public void run() {
+                FileDialog fd = new FileDialog(app.frame, "Background image", FileDialog.LOAD);
+                fd.setVisible(true);
+                if (fd.getFile() == null) return;
+                app.settings.backgroundImage = new File(fd.getDirectory(), fd.getFile()).getAbsolutePath();
+                app.settings.save();
+                app.reloadArtwork();
+            }
+        }));
+        bg.add(new Ui.Button("Reset", null, Ui.Button.GHOST, 34, new Runnable() {
+            public void run() {
+                app.settings.backgroundImage = "";
+                app.settings.save();
+                app.reloadArtwork();
+            }
+        }));
+        c.add(row("Background", "Any screenshot works. A high-resolution one looks best.", bg));
+
+        c.add(row("Data folder", app.paths.base.getAbsolutePath(), new Ui.Button("Open", Icons.FOLDER.size(15), Ui.Button.SECONDARY, 34,
+                new Runnable() { public void run() { app.openFolder(app.paths.base); } })));
+
+        c.add(Ui.gap(26));
+        c.add(Ui.label("Vortex Launcher " + LauncherWindow.VERSION + "  ·  Minecraft " + Installer.MC_VERSION + " Forge "
+                + Installer.FORGE_VERSION.split("-")[1] + "  ·  Inter typeface (SIL OFL)", Ui.REGULAR, 12.5f, Ui.FAINT));
+        add(Ui.scroll(c), BorderLayout.CENTER);
+    }
+
+    /** Label + description on the left, a control on the right, hairline below. */
+    static JComponent row(String title, String description, JComponent control) {
+        JPanel row = new JPanel(new BorderLayout(32, 0)) {
+            @Override protected void paintComponent(Graphics g) {
+                g.setColor(Ui.BORDER);
+                g.fillRect(0, getHeight() - 1, getWidth(), 1);
+            }
+        };
+        row.setOpaque(false);
+        row.setBorder(new EmptyBorder(20, 0, 20, 0));
+        Ui.Col left = new Ui.Col(4);
+        left.add(Ui.label(title, Ui.SEMIBOLD, 14.5f, Ui.TEXT));
+        left.add(new Ui.Para(description, Ui.font(Ui.REGULAR, 13f), Ui.MUTED, 2, 320));
+        row.add(left, BorderLayout.CENTER);
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        right.setOpaque(false);
+        right.add(control);
+        row.add(right, BorderLayout.EAST);
+        return row;
+    }
+
+    private void setJava(String path) {
+        if (path.equals(app.settings.javaPath) && !javaInfo.getText().trim().isEmpty()) return;
+        java.setText(path);
+        app.settings.javaPath = path;
+        app.settings.save();
+        describeJava();
+    }
+
+    private void chooseJava() {
+        FileDialog fd = new FileDialog(app.frame, "Choose …/Contents/Home/bin/java", FileDialog.LOAD);
+        fd.setDirectory("/Library/Java/JavaVirtualMachines");
+        fd.setVisible(true);
+        if (fd.getFile() != null) setJava(new File(fd.getDirectory(), fd.getFile()).getAbsolutePath());
+    }
+
+    private void describeJava() {
+        final String path = app.settings.javaPath;
+        if (path == null || path.isEmpty() || !new File(path).canExecute()) {
+            javaInfo.setText("No Java selected. Install Azul Zulu 8, then Auto-detect.");
+            javaInfo.setForeground(Ui.RED);
+            return;
+        }
+        javaInfo.setText("Checking…");
+        javaInfo.setForeground(Ui.MUTED);
+        new Thread(new Runnable() {
+            public void run() {
+                String text;
+                Color color;
+                try {
+                    Platform.JavaInfo info = Platform.inspect(path);
+                    text = "Java " + info.version + "  ·  " + (info.isArm64() ? "Apple Silicon (native)" : info.arch + " (Rosetta)");
+                    if (!info.isJava8()) { text += "  ·  needs Java 8"; color = Ui.RED; }
+                    else color = Ui.ACCENT;
+                } catch (Exception e) {
+                    text = "Could not run this Java: " + e.getMessage();
+                    color = Ui.RED;
+                }
+                final String t = text;
+                final Color col = color;
+                SwingUtilities.invokeLater(new Runnable() { public void run() { javaInfo.setText(t); javaInfo.setForeground(col); } });
+            }
+        }, "java-check").start();
+    }
+}

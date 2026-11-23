@@ -1,0 +1,297 @@
+package com.vortexclient.launcher;
+
+import java.io.*;
+import java.net.URLEncoder;
+import java.util.*;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * Modrinth's public API (https://docs.modrinth.com/api/), limited to what runs on this launcher:
+ * Forge mods and modpacks for Minecraft 1.8.9, and 1.8.9 resource packs.
+ */
+final class Modrinth {
+    private static final String API = "https://api.modrinth.com/v2";
+    static final String GAME_VERSION = Installer.MC_VERSION;
+
+    enum Kind {
+        MOD("mod", "Mods", "mods", "forge"),
+        MODPACK("modpack", "Modpacks", null, "forge"),
+        RESOURCEPACK("resourcepack", "Resource Packs", "resourcepacks", "minecraft");
+
+        final String id, label, folder, loader;
+        Kind(String id, String label, String folder, String loader) {
+            this.id = id; this.label = label; this.folder = folder; this.loader = loader;
+        }
+
+        static Kind of(String id) {
+            for (Kind k : values()) if (k.id.equals(id)) return k;
+            return MOD;
+        }
+
+        /** Modrinth URL path segment. */
+        String page() { return id; }
+    }
+
+    static final String[] SORTS = {"relevance", "downloads", "follows", "newest", "updated"};
+    static final String[] SORT_LABELS = {"Relevance", "Downloads", "Follows", "Newest", "Updated"};
+
+    static final class Project {
+        String id, slug, title, description, author, iconUrl;
+        long downloads, follows;
+        Kind kind;
+        List<String> categories = new ArrayList<String>();
+
+        String url() { return "https://modrinth.com/" + kind.page() + "/" + (slug != null ? slug : id); }
+    }
+
+    static final class Page {
+        final List<Project> hits = new ArrayList<Project>();
+        int total;
+    }
+
+    private Modrinth() {}
+
+    // ------------------------------------------------------------------ search
+
+    static Page search(String query, Kind kind, String sort, int offset, int limit) throws IOException {
+        String facets = "[[\"project_type:" + kind.id + "\"],[\"versions:" + GAME_VERSION + "\"]"
+                + (kind == Kind.RESOURCEPACK ? "" : ",[\"categories:forge\"]") + "]";
+        String url = API + "/search?limit=" + limit + "&offset=" + offset
+                + "&index=" + enc(sort) + "&facets=" + enc(facets)
+                + (query == null || query.trim().isEmpty() ? "" : "&query=" + enc(query.trim()));
+        Map<String, Object> res = Json.obj(Json.parse(Http.getString(url)));
+        Page page = new Page();
+        page.total = (int) Json.num(res.get("total_hits"));
+        for (Object o : Json.arr(res.get("hits"))) {
+            Map<String, Object> h = Json.obj(o);
+            Project p = new Project();
+            p.id = Json.str(h.get("project_id"));
+            p.slug = Json.str(h.get("slug"));
+            p.title = Json.str(h.get("title"));
+            p.description = Json.str(h.get("description"));
+            p.author = Json.str(h.get("author"));
+            p.iconUrl = Json.str(h.get("icon_url"));
+            p.downloads = Json.num(h.get("downloads"));
+            p.follows = Json.num(h.get("follows"));
+            p.kind = Kind.of(Json.str(h.get("project_type")));
+            for (Object c : Json.arr(h.get("display_categories"))) p.categories.add(Json.str(c));
+            page.hits.add(p);
+        }
+        return page;
+    }
+
+    /** Looks up one project by id or slug. */
+    static Project project(String idOrSlug) throws IOException {
+        Map<String, Object> h = Json.obj(Json.parse(Http.getString(API + "/project/" + enc(idOrSlug))));
+        Project p = new Project();
+        p.id = Json.str(h.get("id"));
+        p.slug = Json.str(h.get("slug"));
+        p.title = Json.str(h.get("title"));
+        p.description = Json.str(h.get("description"));
+        p.iconUrl = Json.str(h.get("icon_url"));
+        p.downloads = Json.num(h.get("downloads"));
+        p.follows = Json.num(h.get("followers"));
+        p.kind = Kind.of(Json.str(h.get("project_type")));
+        for (Object c : Json.arr(h.get("categories"))) p.categories.add(Json.str(c));
+        return p;
+    }
+
+    /** Newest version of a project that supports 1.8.9 (and Forge, for mods and modpacks). */
+    static Map<String, Object> latestVersion(String projectId, Kind kind) throws IOException {
+        String url = API + "/project/" + enc(projectId) + "/version?game_versions=" + enc("[\"" + GAME_VERSION + "\"]");
+        if (kind != Kind.RESOURCEPACK) url += "&loaders=" + enc("[\"" + kind.loader + "\"]");
+        List<Object> versions = Json.arr(Json.parse(Http.getString(url)));
+        if (versions.isEmpty()) {
+            throw new IOException("No " + (kind == Kind.RESOURCEPACK ? "" : "Forge ") + GAME_VERSION + " version on Modrinth");
+        }
+        // Prefer a release over betas/alphas when one exists.
+        for (Object o : versions) {
+            Map<String, Object> v = Json.obj(o);
+            if ("release".equals(v.get("version_type"))) return v;
+        }
+        return Json.obj(versions.get(0));
+    }
+
+    private static Map<String, Object> primaryFile(Map<String, Object> version) throws IOException {
+        Map<String, Object> file = null;
+        for (Object o : Json.arr(version.get("files"))) {
+            Map<String, Object> f = Json.obj(o);
+            if (file == null || Boolean.TRUE.equals(f.get("primary"))) file = f;
+        }
+        if (file == null) throw new IOException("This version has no downloadable file");
+        return file;
+    }
+
+    // ------------------------------------------------------------------ install into an instance
+
+    /** Installs a mod or resource pack (and, for mods, its required dependencies) into the instance. */
+    static void install(Project p, Instance instance, Installer.Log log) throws IOException {
+        if (p.kind == Kind.MODPACK) throw new IOException("Modpacks are installed as a new instance");
+        install(p, instance, log, new HashSet<String>());
+    }
+
+    private static void install(Project p, Instance instance, Installer.Log log, Set<String> seen) throws IOException {
+        if (!seen.add(p.id)) return;
+        log.line("Looking up " + p.title + " on Modrinth…");
+        Map<String, Object> version = latestVersion(p.id, p.kind);
+        Map<String, Object> file = primaryFile(version);
+        String filename = new File(Json.str(file.get("filename"))).getName();
+        File dir = new File(instance.dir, p.kind.folder);
+        File dest = new File(dir, filename);
+        Map<String, Object> hashes = Json.obj(file.get("hashes"));
+        log.line("Downloading " + filename + " into " + instance.name + "…");
+        Http.download(Json.str(file.get("url")), dest, hashes == null ? null : Json.str(hashes.get("sha1")));
+
+        synchronized (instance) {
+            Instance.Content old = instance.content.get(p.id);
+            String rel = p.kind.folder + "/" + filename;
+            if (old != null && !old.file.equals(rel)) {
+                new File(instance.dir, old.file).delete();
+                new File(instance.dir, old.file + ".disabled").delete();
+            }
+            Instance.Content c = new Instance.Content();
+            c.projectId = p.id;
+            c.slug = p.slug;
+            c.title = p.title;
+            c.type = p.kind.id;
+            c.file = rel;
+            c.versionId = Json.str(version.get("id"));
+            c.versionName = Json.str(version.get("version_number"));
+            c.iconUrl = p.iconUrl;
+            instance.content.put(p.id, c);
+            instance.save();
+        }
+        log.line(p.title + " " + Json.str(version.get("version_number")) + " installed into " + instance.name + ".");
+
+        if (p.kind != Kind.MOD) return;
+        for (Object o : Json.arr(version.get("dependencies"))) {
+            Map<String, Object> d = Json.obj(o);
+            if (!"required".equals(d.get("dependency_type")) || d.get("project_id") == null) continue;
+            String depId = Json.str(d.get("project_id"));
+            if (instance.has(depId) || seen.contains(depId)) continue;
+            try {
+                Project dep = project(depId);
+                if (dep.kind != Kind.MOD) continue;
+                log.line(p.title + " needs " + dep.title + ".");
+                install(dep, instance, log, seen);
+            } catch (IOException e) {
+                log.line("Could not install dependency " + depId + ": " + e.getMessage());
+            }
+        }
+    }
+
+    /** Removes a Modrinth-installed file and its record. */
+    static void uninstall(Instance instance, String projectId) {
+        synchronized (instance) {
+            Instance.Content c = instance.content.remove(projectId);
+            if (c != null) {
+                new File(instance.dir, c.file).delete();
+                new File(instance.dir, c.file + ".disabled").delete();
+            }
+            instance.save();
+        }
+    }
+
+    // ------------------------------------------------------------------ modpacks (.mrpack)
+
+    /** Downloads a modpack and unpacks it into a brand-new instance. */
+    static Instance installModpack(Project p, Instances instances, Paths paths, Installer.Log log) throws IOException {
+        log.line("Looking up modpack " + p.title + "…");
+        Map<String, Object> version = latestVersion(p.id, Kind.MODPACK);
+        Map<String, Object> file = primaryFile(version);
+        String filename = new File(Json.str(file.get("filename"))).getName();
+        File pack = new File(paths.cache, "modpacks/" + filename);
+        Map<String, Object> hashes = Json.obj(file.get("hashes"));
+        log.line("Downloading " + filename + "…");
+        Http.download(Json.str(file.get("url")), pack, hashes == null ? null : Json.str(hashes.get("sha1")));
+
+        ZipFile zip = new ZipFile(pack);
+        try {
+            ZipEntry indexEntry = zip.getEntry("modrinth.index.json");
+            if (indexEntry == null) throw new IOException(filename + " is not a Modrinth modpack");
+            Map<String, Object> index = Json.obj(Json.parse(readAll(zip.getInputStream(indexEntry))));
+            Map<String, Object> deps = Json.obj(index.get("dependencies"));
+            if (deps != null) {
+                if (deps.containsKey("fabric-loader") || deps.containsKey("quilt-loader") || deps.containsKey("neoforge")) {
+                    throw new IOException(p.title + " needs a different mod loader; Vortex runs Forge 1.8.9.");
+                }
+                Object mc = deps.get("minecraft");
+                if (mc != null && !GAME_VERSION.equals(mc)) log.line("Note: this pack targets Minecraft " + mc + ".");
+            }
+
+            String name = index.get("name") != null ? Json.str(index.get("name")) : p.title;
+            Instance instance = instances.create(name);
+            instance.iconUrl = p.iconUrl == null ? "" : p.iconUrl;
+            instance.packProjectId = p.id;
+            instance.packVersion = Json.str(version.get("version_number"));
+            instance.save();
+
+            List<Object> files = Json.arr(index.get("files"));
+            int n = 0;
+            for (Object o : files) {
+                Map<String, Object> f = Json.obj(o);
+                n++;
+                Map<String, Object> env = Json.obj(f.get("env"));
+                if (env != null && "unsupported".equals(env.get("client"))) continue;
+                String path = Json.str(f.get("path"));
+                File dest = safeChild(instance.dir, path);
+                List<Object> urls = Json.arr(f.get("downloads"));
+                if (urls.isEmpty()) continue;
+                Map<String, Object> h = Json.obj(f.get("hashes"));
+                log.line("  [" + n + "/" + files.size() + "] " + dest.getName());
+                Http.download(Json.str(urls.get(0)), dest, h == null ? null : Json.str(h.get("sha1")));
+            }
+
+            int extracted = 0;
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry e = entries.nextElement();
+                String rel = null;
+                if (e.getName().startsWith("overrides/")) rel = e.getName().substring(10);
+                else if (e.getName().startsWith("client-overrides/")) rel = e.getName().substring(17);
+                if (rel == null || rel.isEmpty() || e.isDirectory()) continue;
+                File dest = safeChild(instance.dir, rel);
+                dest.getParentFile().mkdirs();
+                InputStream in = zip.getInputStream(e);
+                OutputStream out = new FileOutputStream(dest);
+                try { Http.copy(in, out); } finally { in.close(); out.close(); }
+                extracted++;
+            }
+            log.line("Modpack " + name + " installed: " + files.size() + " files, " + extracted + " overrides.");
+            return instance;
+        } finally {
+            zip.close();
+        }
+    }
+
+    /** Resolves a pack-relative path, refusing anything that would land outside the instance folder. */
+    private static File safeChild(File dir, String rel) throws IOException {
+        File f = new File(dir, rel).getCanonicalFile();
+        String root = dir.getCanonicalPath() + File.separator;
+        if (!f.getPath().startsWith(root)) throw new IOException("Modpack contains an unsafe path: " + rel);
+        return f;
+    }
+
+    private static String readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try { Http.copy(in, out); } finally { in.close(); }
+        return new String(out.toByteArray(), "UTF-8");
+    }
+
+    static String enc(String s) {
+        try { return URLEncoder.encode(s, "UTF-8").replace("+", "%20"); } catch (UnsupportedEncodingException e) { throw new RuntimeException(e); }
+    }
+
+    /** 1234567 → "1.2M" */
+    static String compact(long n) {
+        if (n < 1000) return String.valueOf(n);
+        if (n < 1000000) return trim(n / 1000.0) + "k";
+        return trim(n / 1000000.0) + "M";
+    }
+
+    private static String trim(double d) {
+        String s = d < 10 ? String.format(Locale.ROOT, "%.1f", d) : String.valueOf(Math.round(d));
+        return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+    }
+}

@@ -1,0 +1,48 @@
+package com.vortexclient.launcher;
+
+import java.io.*;
+import java.util.Properties;
+
+final class Settings {
+    String username = "Player";
+    int memoryMb = 3072;
+    String javaPath = "";
+    boolean hideWhilePlaying = true;
+    String selectedInstance = "";
+    String backgroundImage = "";
+
+    private final File file;
+
+    Settings(Paths paths) { file = new File(paths.base, "launcher.properties"); }
+
+    Settings load() {
+        if (!file.isFile()) return this;
+        Properties p = new Properties();
+        try {
+            InputStream in = new FileInputStream(file);
+            try { p.load(in); } finally { in.close(); }
+            username = p.getProperty("username", username);
+            memoryMb = Integer.parseInt(p.getProperty("memoryMb", String.valueOf(memoryMb)));
+            javaPath = p.getProperty("javaPath", javaPath);
+            hideWhilePlaying = Boolean.parseBoolean(p.getProperty("hideWhilePlaying", String.valueOf(hideWhilePlaying)));
+            selectedInstance = p.getProperty("selectedInstance", selectedInstance);
+            backgroundImage = p.getProperty("backgroundImage", backgroundImage);
+        } catch (Exception ignored) {}
+        return this;
+    }
+
+    void save() {
+        Properties p = new Properties();
+        p.setProperty("username", username);
+        p.setProperty("memoryMb", String.valueOf(memoryMb));
+        p.setProperty("javaPath", javaPath);
+        p.setProperty("hideWhilePlaying", String.valueOf(hideWhilePlaying));
+        p.setProperty("selectedInstance", selectedInstance);
+        p.setProperty("backgroundImage", backgroundImage);
+        try {
+            file.getParentFile().mkdirs();
+            OutputStream out = new FileOutputStream(file);
+            try { p.store(out, "Vortex Launcher"); } finally { out.close(); }
+        } catch (IOException ignored) {}
+    }
+}

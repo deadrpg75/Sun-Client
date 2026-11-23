@@ -1,0 +1,71 @@
+package com.vortexclient.module;
+
+import com.google.gson.JsonObject;
+import com.vortexclient.module.setting.Setting;
+import net.minecraft.client.Minecraft;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public abstract class Module {
+    protected final Minecraft mc = Minecraft.getMinecraft();
+    private final String name;
+    private final String description;
+    private final Category category;
+    private final List<Setting<?>> settings = new ArrayList<Setting<?>>();
+    private boolean enabled;
+
+    protected Module(String name, String description, Category category, boolean enabledByDefault) {
+        this.name = name;
+        this.description = description;
+        this.category = category;
+        this.enabled = enabledByDefault;
+    }
+
+    protected <S extends Setting<?>> S add(S setting) {
+        settings.add(setting);
+        return setting;
+    }
+
+    public List<Setting<?>> getSettings() { return Collections.unmodifiableList(settings); }
+
+    public String getName() { return name; }
+
+    public String getDescription() { return description; }
+
+    public Category getCategory() { return category; }
+
+    /** Key used in config/vortex.json. */
+    public String getId() { return name.toLowerCase().replaceAll("[^a-z0-9]+", "_"); }
+
+    public boolean isEnabled() { return enabled; }
+
+    public void setEnabled(boolean value) {
+        if (value == enabled) return;
+        enabled = value;
+        if (value) onEnable(); else onDisable();
+    }
+
+    public void toggle() { setEnabled(!enabled); }
+
+    /** Called once after the config is loaded, for modules that start enabled. */
+    public void initialize() { if (enabled) onEnable(); }
+
+    protected void onEnable() {}
+
+    protected void onDisable() {}
+
+    /** Client tick (20/s), only while enabled. */
+    public void onTick() {}
+
+    public void save(JsonObject o) {
+        o.addProperty("enabled", enabled);
+        for (Setting<?> s : settings) s.save(o);
+    }
+
+    public void load(JsonObject o) {
+        if (o.has("enabled")) enabled = o.get("enabled").getAsBoolean();
+        for (Setting<?> s : settings) s.load(o);
+    }
+}

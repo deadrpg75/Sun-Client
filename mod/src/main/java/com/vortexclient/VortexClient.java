@@ -1,0 +1,50 @@
+package com.vortexclient;
+
+import com.vortexclient.config.Config;
+import com.vortexclient.module.ModuleManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.Display;
+
+import java.io.File;
+
+@Mod(modid = VortexClient.MODID, name = VortexClient.NAME, version = VortexClient.VERSION,
+        acceptedMinecraftVersions = "[1.8.9]")
+public class VortexClient {
+    public static final String MODID = "vortex";
+    public static final String NAME = "Vortex Client";
+    public static final String VERSION = "0.3.0";
+    public static final Logger LOG = LogManager.getLogger(NAME);
+
+    public static final KeyBinding OPEN_MENU = new KeyBinding("Open mod menu", Keyboard.KEY_RSHIFT, NAME);
+    public static final KeyBinding ZOOM = new KeyBinding("Zoom", Keyboard.KEY_C, NAME);
+
+    public static ModuleManager modules;
+    public static Config config;
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        ClientRegistry.registerKeyBinding(OPEN_MENU);
+        ClientRegistry.registerKeyBinding(ZOOM);
+
+        modules = new ModuleManager();
+        config = new Config(new File(Minecraft.getMinecraft().mcDataDir, "config/vortex.json"));
+        config.load(modules);
+
+        ClientEvents events = new ClientEvents();
+        MinecraftForge.EVENT_BUS.register(events);
+        // On 1.8.9 tick/input events may live on the FML bus; registering twice is ignored if they are the same bus.
+        FMLCommonHandler.instance().bus().register(events);
+
+        Display.setTitle(NAME + " " + VERSION + " | 1.8.9");
+        LOG.info("{} {} loaded with {} modules", NAME, VERSION, modules.all().size());
+    }
+}

@@ -1,0 +1,80 @@
+package com.vortexclient.launcher;
+
+import java.io.File;
+
+/**
+ * Vortex launcher (offline accounts only).
+ *   java -jar vortex-launcher.jar                       → window
+ *   java -jar vortex-launcher.jar --nogui --username Steve [--instance id] [--java /path/to/java] [--memory 3072]
+ *   java -jar vortex-launcher.jar --preview dir        → renders every page to PNG (2x) and exits
+ */
+public final class Main {
+    public static void main(String[] args) throws Exception {
+        // Must be set before AWT starts: dark native chrome, crisp text, app name in the menu bar.
+        System.setProperty("apple.awt.application.name", "Vortex");
+        System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua");
+        System.setProperty("awt.useSystemAAFontSettings", "on");
+        System.setProperty("swing.aatext", "true");
+        for (String a : args) if (a.equals("--preview")) System.setProperty("java.awt.headless", "true");
+        Paths paths = new Paths();
+        paths.create();
+        Settings settings = new Settings(paths).load();
+
+        boolean gui = true;
+        File previewDir = null;
+        for (int i = 0; i < args.length; i++) {
+            String a = args[i];
+            if (a.equals("--nogui")) gui = false;
+            else if (a.equals("--username") && i + 1 < args.length) settings.username = args[++i];
+            else if (a.equals("--java") && i + 1 < args.length) settings.javaPath = args[++i];
+            else if (a.equals("--memory") && i + 1 < args.length) settings.memoryMb = Integer.parseInt(args[++i]);
+            else if (a.equals("--instance") && i + 1 < args.length) settings.selectedInstance = args[++i];
+            else if (a.equals("--preview") && i + 1 < args.length) previewDir = new File(args[++i]);
+        }
+        if (settings.javaPath == null || settings.javaPath.isEmpty() || !new File(settings.javaPath).canExecute()) {
+            String found = Platform.findJava8();
+            settings.javaPath = found != null ? found : "";
+        }
+
+        Instances instances = new Instances(paths);
+        if (previewDir != null) {
+            LauncherWindow.renderPreview(paths, settings, instances, previewDir);
+            System.exit(0);
+        }
+        if (gui) {
+            LauncherWindow.open(paths, settings, instances);
+            return;
+        }
+        System.exit(runCli(paths, settings, instances));
+    }
+
+    private static int runCli(Paths paths, Settings settings, Instances instances) {
+        Instance instance = instances.get(settings.selectedInstance);
+        Installer.Log log = new Installer.Log() {
+            public void line(String s) { System.out.println(s); }
+        };
+        try {
+            String problem = validate(settings);
+            if (problem != null) { log.line(problem); return 1; }
+            Platform.JavaInfo java = Platform.inspect(settings.javaPath);
+            log.line("Using " + java);
+            if (!java.isJava8()) { log.line("Forge 1.8.9 needs Java 8, found " + java.version); return 1; }
+            settings.save();
+            Addons.installBundledMod(instance, log);
+            Installer.Result install = new Installer(paths, log).install(java);
+            return GameLauncher.run(paths, install, settings, instance, log, null);
+        } catch (Exception e) {
+            log.line("Error: " + e.getMessage());
+            e.printStackTrace();
+            return 1;
+        }
+    }
+
+    static String validate(Settings s) {
+        if (!GameLauncher.VALID_NAME.matcher(s.username).matches())
+            return "Username must be 3-16 characters: letters, numbers and _";
+        if (s.javaPath == null || s.javaPath.isEmpty() || !new File(s.javaPath).canExecute())
+            return "No Java 8 found. Install an arm64 Java 8 (e.g. Azul Zulu 8 for macOS ARM) or pass --java.";
+        return null;
+    }
+}

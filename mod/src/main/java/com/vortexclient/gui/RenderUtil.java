@@ -1,0 +1,182 @@
+package com.vortexclient.gui;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import org.lwjgl.opengl.GL11;
+
+/** Flat UI drawing helpers: rounded rectangles, gradients, circles, scissor. */
+public final class RenderUtil {
+    public static final int ACCENT = 0xFF8A7CFF;
+    public static final int ACCENT_2 = 0xFF5AC8FA;
+    public static final int PANEL = 0xF0121119;
+    public static final int CARD = 0xFF1C1A27;
+    public static final int CARD_HOVER = 0xFF262337;
+    public static final int TEXT = 0xFFF1F0F7;
+    public static final int MUTED = 0xFF8D8A9E;
+    public static final int GREEN = 0xFF34C759;
+    public static final int RED = 0xFFFF453A;
+
+    private RenderUtil() {}
+
+    private static void begin(int color) {
+        GlStateManager.enableBlend();
+        GlStateManager.disableTexture2D();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.color(((color >> 16) & 0xFF) / 255f, ((color >> 8) & 0xFF) / 255f,
+                (color & 0xFF) / 255f, ((color >>> 24) & 0xFF) / 255f);
+    }
+
+    private static void end() {
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    public static void rect(float x, float y, float w, float h, int color) {
+        roundedRect(x, y, w, h, 0, color);
+    }
+
+    /** Rounded rectangle. Vertices go in the same order as Gui.drawRect so culling never hides it. */
+    public static void roundedRect(float x, float y, float w, float h, float r, int color) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
+        begin(color);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION);
+        wr.pos(x + w / 2f, y + h / 2f, 0).endVertex();
+        // corners: bottom-right, top-right, top-left, bottom-left (angles decreasing, y points down)
+        float[][] centers = {{x + w - r, y + h - r}, {x + w - r, y + r}, {x + r, y + r}, {x + r, y + h - r}};
+        int seg = r < 1 ? 1 : 6;
+        for (int c = 0; c < 4; c++) {
+            double start = Math.toRadians(90 - c * 90);
+            for (int i = 0; i <= seg; i++) {
+                double a = start - (Math.PI / 2) * i / seg;
+                wr.pos(centers[c][0] + Math.cos(a) * r, centers[c][1] + Math.sin(a) * r, 0).endVertex();
+            }
+        }
+        wr.pos(centers[0][0] + Math.cos(Math.PI / 2) * r, centers[0][1] + Math.sin(Math.PI / 2) * r, 0).endVertex();
+        tess.draw();
+        end();
+    }
+
+    public static void outline(float x, float y, float w, float h, float t, int color) {
+        rect(x, y, w, t, color);
+        rect(x, y + h - t, w, t, color);
+        rect(x, y, t, h, color);
+        rect(x + w - t, y, t, h, color);
+    }
+
+    /** Arc stroke centred on (cx, cy). Angles in degrees, 0 = east, counter-clockwise on screen. */
+    public static void arc(float cx, float cy, float r, float thickness, float startDeg, float sweepDeg, int color) {
+        begin(color);
+        GlStateManager.disableCull();
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_STRIP, DefaultVertexFormats.POSITION);
+        int seg = 32;
+        float ri = r - thickness / 2f, ro = r + thickness / 2f;
+        for (int i = 0; i <= seg; i++) {
+            double a = Math.toRadians(startDeg + sweepDeg * i / seg);
+            double c = Math.cos(a), s = -Math.sin(a);
+            wr.pos(cx + c * ro, cy + s * ro, 0).endVertex();
+            wr.pos(cx + c * ri, cy + s * ri, 0).endVertex();
+        }
+        tess.draw();
+        GlStateManager.enableCull();
+        end();
+    }
+
+    public static void circle(float cx, float cy, float r, int color) {
+        begin(color);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION);
+        wr.pos(cx, cy, 0).endVertex();
+        for (int i = 0; i <= 24; i++) {
+            double a = Math.PI * 2 * (24 - i) / 24.0;
+            wr.pos(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0).endVertex();
+        }
+        tess.draw();
+        end();
+    }
+
+    /** Vertical gradient. */
+    public static void gradient(float x, float y, float w, float h, int top, int bottom) {
+        GlStateManager.enableBlend();
+        GlStateManager.disableTexture2D();
+        GlStateManager.disableAlpha();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        color(wr.pos(x, y + h, 0), bottom).endVertex();
+        color(wr.pos(x + w, y + h, 0), bottom).endVertex();
+        color(wr.pos(x + w, y, 0), top).endVertex();
+        color(wr.pos(x, y, 0), top).endVertex();
+        tess.draw();
+        GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.enableAlpha();
+        end();
+    }
+
+    private static WorldRenderer color(WorldRenderer wr, int c) {
+        return wr.color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF);
+    }
+
+    public static int lerpColor(int a, int b, float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        int aa = (a >>> 24) & 0xFF, ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
+        int ba = (b >>> 24) & 0xFF, br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
+        return ((int) (aa + (ba - aa) * t) << 24) | ((int) (ar + (br - ar) * t) << 16)
+                | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
+    }
+
+    public static int withAlpha(int color, float alpha) {
+        return (Math.round(((color >>> 24) & 0xFF) * Math.max(0f, Math.min(1f, alpha))) << 24) | (color & 0xFFFFFF);
+    }
+
+    public static void text(String s, float x, float y, int color) {
+        Minecraft.getMinecraft().fontRendererObj.drawString(s, x, y, color, false);
+    }
+
+    public static void textCentered(String s, float cx, float y, int color) {
+        FontRenderer f = Minecraft.getMinecraft().fontRendererObj;
+        f.drawString(s, cx - f.getStringWidth(s) / 2f, y, color, false);
+    }
+
+    public static void textScaled(String s, float x, float y, float scale, int color, boolean shadow) {
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y, 0);
+        GlStateManager.scale(scale, scale, 1f);
+        Minecraft.getMinecraft().fontRendererObj.drawString(s, 0, 0, color, shadow);
+        GlStateManager.popMatrix();
+    }
+
+    public static int width(String s) { return Minecraft.getMinecraft().fontRendererObj.getStringWidth(s); }
+
+    /** Clip drawing to a rectangle given in GUI (scaled) coordinates. */
+    public static void scissor(float x, float y, float w, float h) {
+        Minecraft mc = Minecraft.getMinecraft();
+        int sf = new ScaledResolution(mc).getScaleFactor();
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor((int) (x * sf), (int) (mc.displayHeight - (y + h) * sf), (int) (w * sf), (int) (h * sf));
+    }
+
+    public static void endScissor() { GL11.glDisable(GL11.GL_SCISSOR_TEST); }
+
+    public static boolean inside(int mx, int my, float x, float y, float w, float h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    /** Smooth 0..1 easing used for open/hover animations. */
+    public static float approach(float current, float target, float speed) {
+        return current + (target - current) * speed;
+    }
+}
