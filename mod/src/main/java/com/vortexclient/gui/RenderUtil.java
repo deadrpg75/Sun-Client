@@ -11,14 +11,14 @@ import org.lwjgl.opengl.GL11;
 
 /** Flat UI drawing helpers: rounded rectangles, gradients, circles, scissor. */
 public final class RenderUtil {
-    public static final int ACCENT = 0xFF8A7CFF;
-    public static final int ACCENT_2 = 0xFF5AC8FA;
-    public static final int PANEL = 0xF0121119;
-    public static final int CARD = 0xFF1C1A27;
-    public static final int CARD_HOVER = 0xFF262337;
-    public static final int TEXT = 0xFFF1F0F7;
-    public static final int MUTED = 0xFF8D8A9E;
-    public static final int GREEN = 0xFF34C759;
+    public static final int ACCENT = 0xFFC8714B;
+    public static final int ACCENT_2 = 0xFF7FA6B8;
+    public static final int PANEL = 0xF21E2C38;
+    public static final int CARD = 0xFF2A3B4A;
+    public static final int CARD_HOVER = 0xFF34485A;
+    public static final int TEXT = 0xFFF2EFE8;
+    public static final int MUTED = 0xFF93A1AD;
+    public static final int GREEN = 0xFF7FB069;
     public static final int RED = 0xFFFF453A;
 
     private RenderUtil() {}
@@ -88,6 +88,31 @@ public final class RenderUtil {
             wr.pos(cx + c * ri, cy + s * ri, 0).endVertex();
         }
         tess.draw();
+        GlStateManager.enableCull();
+        end();
+    }
+
+    /**
+     * Fills the four outside corners of a rounded rectangle with {@code color}, so a square image drawn
+     * inside (x, y, w, h) looks rounded when the colour matches whatever surrounds it.
+     */
+    public static void cornerMasks(float x, float y, float w, float h, float r, int color) {
+        begin(color);
+        GlStateManager.disableCull();
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        // corner point, arc centre, start angle
+        float[][] c = {{x, y, x + r, y + r, 180}, {x + w, y, x + w - r, y + r, 270},
+                {x + w, y + h, x + w - r, y + h - r, 0}, {x, y + h, x + r, y + h - r, 90}};
+        for (float[] k : c) {
+            wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION);
+            wr.pos(k[0], k[1], 0).endVertex();
+            for (int i = 0; i <= 8; i++) {
+                double a = Math.toRadians(k[4] + 90.0 * i / 8);
+                wr.pos(k[2] + Math.cos(a) * r, k[3] + Math.sin(a) * r, 0).endVertex();
+            }
+            tess.draw();
+        }
         GlStateManager.enableCull();
         end();
     }

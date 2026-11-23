@@ -27,7 +27,7 @@ public class HudEditorScreen extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        if (mc.theWorld == null) RenderUtil.gradient(0, 0, width, height, 0xFF0E0D16, 0xFF1A1530);
+        if (mc.theWorld == null) RenderUtil.gradient(0, 0, width, height, 0xFF34495A, 0xFF1C2833);
         else RenderUtil.rect(0, 0, width, height, 0x40000000);
 
         // faint centre lines
@@ -41,13 +41,13 @@ public class HudEditorScreen extends GuiScreen {
             int x = m.screenX(sr, true), y = m.screenY(sr, true);
             int w = m.scaledWidth(true), h = m.scaledHeight(true);
             boolean hot = m == hovered;
-            RenderUtil.rect(x - 2, y - 2, w + 4, h + 4, hot ? 0x308A7CFF : 0x14FFFFFF);
+            RenderUtil.rect(x - 2, y - 2, w + 4, h + 4, hot ? 0x30C8714B : 0x14FFFFFF);
             RenderUtil.outline(x - 2, y - 2, w + 4, h + 4, 1, hot ? RenderUtil.ACCENT : 0x50FFFFFF);
             m.draw(sr, true);
             if (hot) {
                 String label = m.getName() + "  " + Math.round(m.getScale() * 100) + "%";
                 float ly = y - 13 < 0 ? y + h + 4 : y - 13;
-                RenderUtil.roundedRect(x - 2, ly, RenderUtil.width(label) + 8, 11, 3, 0xE0121119);
+                RenderUtil.roundedRect(x - 2, ly, RenderUtil.width(label) + 8, 11, 3, 0xE01E2C38);
                 RenderUtil.text(label, x + 2, ly + 2, RenderUtil.TEXT);
             }
         }

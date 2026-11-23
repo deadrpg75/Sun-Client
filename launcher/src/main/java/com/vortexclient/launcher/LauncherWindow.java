@@ -129,9 +129,11 @@ final class LauncherWindow {
         try { return !v.startsWith("1.") && Integer.parseInt(v.split("\\.")[0]) >= 12; } catch (Exception e) { return false; }
     }
 
-    private void setDockIcon() {
-        BufferedImage icon = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);
+    /** The app icon (also written to the .app bundle by {@code --write-icon}). */
+    static BufferedImage renderIcon(int size) {
+        BufferedImage icon = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = Ui.smooth(icon.getGraphics());
+        g.scale(size / 512.0, size / 512.0);
         g.setColor(new Color(0x111113));
         g.fill(Ui.rr(50, 50, 412, 412, 92));
         g.setColor(new Color(0x2A2A2E));
@@ -139,6 +141,11 @@ final class LauncherWindow {
         g.draw(Ui.rr(52, 52, 408, 408, 90));
         Ui.paintLogo(g, 136, 136, 240, Color.WHITE);
         g.dispose();
+        return icon;
+    }
+
+    private void setDockIcon() {
+        BufferedImage icon = renderIcon(512);
         frame.setIconImage(icon);
         try { // java.awt.Taskbar is Java 9+; call it reflectively to stay Java 8 compatible
             Class<?> tb = Class.forName("java.awt.Taskbar");

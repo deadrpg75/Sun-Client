@@ -7,10 +7,16 @@ import com.vortexclient.module.HudModule;
 import com.vortexclient.module.Module;
 import com.vortexclient.util.CpsCounter;
 import net.minecraft.client.Minecraft;
+import com.vortexclient.gui.RenderUtil;
+import com.vortexclient.gui.Theme;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiDownloadTerrain;
+import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.GuiOpenEvent;
+import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -51,6 +57,41 @@ public class ClientEvents {
     @SubscribeEvent
     public void onGuiOpen(GuiOpenEvent event) {
         if (event.gui instanceof GuiMainMenu) event.gui = new VortexMainMenu();
+    }
+
+    /**
+     * Themed backdrop behind vanilla screens. Drawn after vanilla's own background: opaque over the dirt
+     * texture when there is no world, a slate tint over the darkened world otherwise.
+     */
+    @SubscribeEvent
+    public void onBackground(GuiScreenEvent.BackgroundDrawnEvent event) {
+        if (mc.theWorld == null) Theme.screenBackground(event.gui.width, event.gui.height);
+        else Theme.worldBackground(event.gui.width, event.gui.height);
+    }
+
+    /** "Downloading terrain" draws the dirt texture directly, so it is painted over here. */
+    @SubscribeEvent
+    public void onDrawScreen(GuiScreenEvent.DrawScreenEvent.Post event) {
+        if (!(event.gui instanceof GuiDownloadTerrain)) return;
+        Theme.screenBackground(event.gui.width, event.gui.height);
+        RenderUtil.textCentered("Loading world...", event.gui.width / 2f, event.gui.height / 2f - 4, 0xFFF2EFE8);
+    }
+
+    private static final int PAUSE_MODS_ID = 0x7654;
+
+    /** Pause menu: a "Vortex Mods" button in the empty row between Achievements and Options. */
+    @SubscribeEvent
+    public void onInitGui(GuiScreenEvent.InitGuiEvent.Post event) {
+        if (!(event.gui instanceof GuiIngameMenu)) return;
+        event.buttonList.add(new GuiButton(PAUSE_MODS_ID, event.gui.width / 2 - 100, event.gui.height / 4 + 56, 200, 20, "Vortex Mods"));
+    }
+
+    @SubscribeEvent
+    public void onPauseAction(GuiScreenEvent.ActionPerformedEvent.Pre event) {
+        if (event.gui instanceof GuiIngameMenu && event.button.id == PAUSE_MODS_ID) {
+            mc.displayGuiScreen(new ModMenuScreen(event.gui));
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent

@@ -7,6 +7,7 @@ import java.io.File;
  *   java -jar vortex-launcher.jar                       → window
  *   java -jar vortex-launcher.jar --nogui --username Steve [--instance id] [--java /path/to/java] [--memory 3072]
  *   java -jar vortex-launcher.jar --preview dir        → renders every page to PNG (2x) and exits
+ *   java -jar vortex-launcher.jar --write-icon out.png → writes the 1024px app icon (used by :launcher:app)
  */
 public final class Main {
     public static void main(String[] args) throws Exception {
@@ -15,7 +16,11 @@ public final class Main {
         System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua");
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
-        for (String a : args) if (a.equals("--preview")) System.setProperty("java.awt.headless", "true");
+        for (String a : args) if (a.equals("--preview") || a.equals("--write-icon")) System.setProperty("java.awt.headless", "true");
+        if (args.length == 2 && args[0].equals("--write-icon")) { // used when packaging the .app
+            javax.imageio.ImageIO.write(LauncherWindow.renderIcon(1024), "png", new File(args[1]));
+            return;
+        }
         Paths paths = new Paths();
         paths.create();
         Settings settings = new Settings(paths).load();

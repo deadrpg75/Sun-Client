@@ -48,10 +48,17 @@ This builds the mod **and packs it inside the launcher**, so `:mod:installMod` i
 
 ## 3. Run
 
+**As a Mac app (recommended):**
 ```bash
-$(/usr/libexec/java_home -v 1.8 -a arm64)/bin/java -jar launcher/build/libs/vortex-launcher-0.2.0.jar
+./gradlew :launcher:app
 ```
-Add `--nogui --username Steve` to skip the window.
+This makes `launcher/build/app/Vortex Client.app`, which has its own Java 17 runtime built in. Drag it into Applications and open it like any other app. The game itself still runs on the Java 8 chosen in the launcher's Settings.
+
+**From the jar:**
+```bash
+$(/usr/libexec/java_home -v 17)/bin/java -jar launcher/build/libs/vortex-launcher-0.3.0.jar
+```
+Add `--nogui` to skip the window.
 
 ---
 
@@ -65,7 +72,9 @@ Add `--nogui --username Steve` to skip the window.
 - **Console:** full launcher and game log, with a Copy button.
 
 ## In game
-- **Title screen:** replaced with a Vortex one (Singleplayer, Multiplayer, Vortex Mods, Options, Forge Mods, Quit).
+- **Title screen:** a light Vortex screen: the wordmark, the game's panorama slowly panning in a framed window, and a tab bar with **Play** (joins your first saved server, or opens the server list), **Worlds**, **Servers** and **Settings**. The profile card has your head, Vortex Mods, Forge Mods and Quit.
+- **Every other screen** uses the same palette: cream buttons and sliders, slate backgrounds instead of dirt, and the pause menu gets a **Vortex Mods** button. If another mod loads Minecraft's GUI classes too early, the button restyle is skipped (logged) rather than crashing.
+- **Design check:** launching with `JAVA_TOOL_OPTIONS=-Dvortex.autoshot=true` opens each themed screen, saves `screenshots/vortex-*.png` in the instance and quits.
 - **Right Shift** (right only) opens the **mod menu**:
   - Tabs: All / HUD / Mods / Performance, plus search
   - Click a card to toggle it. Click **...** (or right-click the card) for its options: switches, sliders, colours and modes.

@@ -1,7 +1,5 @@
 package com.vortexclient.gui;
 
-import com.vortexclient.VortexClient;
-import com.vortexclient.module.Module;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.gui.GuiOptions;
@@ -19,63 +17,45 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Title screen in the launcher's style: a dark sidebar with navigation and the player,
- * dimmed panorama art behind the content, a white Play button, server cards, and a
- * session panel with quick module toggles.
+ * Title screen built from the owner's reference: a tracked slate wordmark over a misty backdrop,
+ * a framed landscape (the game's own panorama, slowly panning), a cream tab bar with a terracotta
+ * active tab, and a profile card with the player's head and a ready status.
  */
 public class VortexMainMenu extends GuiScreen {
-    private static final ResourceLocation[] PANORAMA = {
-            new ResourceLocation("textures/gui/title/background/panorama_1.png"),
-            new ResourceLocation("textures/gui/title/background/panorama_3.png"),
-    };
+    private static final ResourceLocation[] PANORAMA = new ResourceLocation[4];
+    static {
+        for (int i = 0; i < 4; i++) PANORAMA[i] = new ResourceLocation("textures/gui/title/background/panorama_" + i + ".png");
+    }
 
-    // palette (matches the launcher)
-    private static final int BG = 0xFF09090A, SIDEBAR = 0xF20D0D0E, SURFACE = 0xE6131315, SURFACE_2 = 0xFF1C1C1F;
-    private static final int BORDER = 0xFF252529, BORDER_STRONG = 0xFF3A3A40;
-    private static final int TEXT = 0xFFF4F4F5, TEXT_2 = 0xFFC4C4C9, MUTED = 0xFF83838B, FAINT = 0xFF5A5A62;
-    private static final int ACCENT = 0xFF4ADE80, GOLD = 0xFFE8C547;
-
-    private static final String[] NAV = {"Singleplayer", "Multiplayer", "Vortex Mods", "Options", "Forge Mods"};
+    private static final String[] TABS = {"PLAY", "WORLDS", "SERVERS", "SETTINGS"};
+    private static final int A_PLAY = 0, A_WORLDS = 1, A_SERVERS = 2, A_SETTINGS = 3,
+            A_MODS = 10, A_FORGE = 11, A_QUIT = 12;
 
     private final long opened = System.currentTimeMillis();
-    private final List<ServerData> servers = new ArrayList<ServerData>();
     private final List<float[]> hits = new ArrayList<float[]>(); // x, y, w, h, action
-    private int sidebarW, panelW;
+    private final float[] tabHover = new float[TABS.length];
+    private ServerData firstServer;
 
     @Override
     public void initGui() {
         buttonList.clear();
-        servers.clear();
         ServerList list = new ServerList(mc);
         list.loadServerList();
-        for (int i = 0; i < list.countServers() && servers.size() < 3; i++) servers.add(list.getServerData(i));
+        firstServer = list.countServers() > 0 ? list.getServerData(0) : null;
     }
 
     // ------------------------------------------------------------------ actions
 
-    private static final int A_SINGLE = 0, A_MULTI = 1, A_MODS = 2, A_OPTIONS = 3, A_FORGE = 4, A_QUIT = 5,
-            A_PLAY = 6, A_ADD_SERVER = 7, A_SERVER = 100, A_MODULE = 200;
-
     private void run(int action) {
-        if (action >= A_MODULE) {
-            List<Module> mods = quickModules();
-            int i = action - A_MODULE;
-            if (i < mods.size()) {
-                mods.get(i).toggle();
-                VortexClient.config.save(VortexClient.modules);
-            }
-            return;
-        }
-        if (action >= A_SERVER) {
-            int i = action - A_SERVER;
-            if (i < servers.size()) mc.displayGuiScreen(new GuiConnecting(this, mc, servers.get(i)));
-            return;
-        }
         switch (action) {
-            case A_SINGLE: mc.displayGuiScreen(new GuiSelectWorld(this)); break;
-            case A_MULTI: case A_PLAY: case A_ADD_SERVER: mc.displayGuiScreen(new GuiMultiplayer(this)); break;
+            case A_PLAY:
+                if (firstServer != null) mc.displayGuiScreen(new GuiConnecting(this, mc, firstServer));
+                else mc.displayGuiScreen(new GuiMultiplayer(this));
+                break;
+            case A_WORLDS: mc.displayGuiScreen(new GuiSelectWorld(this)); break;
+            case A_SERVERS: mc.displayGuiScreen(new GuiMultiplayer(this)); break;
+            case A_SETTINGS: mc.displayGuiScreen(new GuiOptions(this, mc.gameSettings)); break;
             case A_MODS: mc.displayGuiScreen(new ModMenuScreen(this)); break;
-            case A_OPTIONS: mc.displayGuiScreen(new GuiOptions(this, mc.gameSettings)); break;
             case A_FORGE: mc.displayGuiScreen(new GuiModList(this)); break;
             case A_QUIT: mc.shutdown(); break;
             default: break;
@@ -104,230 +84,152 @@ public class VortexMainMenu extends GuiScreen {
         return RenderUtil.inside(mx, my, x, y, w, h);
     }
 
-    private List<Module> quickModules() {
-        List<Module> out = new ArrayList<Module>();
-        for (Module m : VortexClient.modules.all()) {
-            out.add(m);
-            if (out.size() == 6) break;
-        }
-        return out;
-    }
-
-    // ------------------------------------------------------------------ drawing
+    // ------------------------------------------------------------------ layout + drawing
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         hits.clear();
         float t = (System.currentTimeMillis() - opened) / 1000f;
-        float intro = Math.min(1f, t / 0.5f);
-        sidebarW = width >= 420 ? 120 : 96;
-        panelW = width >= 600 ? 156 : 0;
+        float intro = Math.min(1f, t / 0.6f);
+        float ease = 1f - (1f - intro) * (1f - intro) * (1f - intro);
 
-        RenderUtil.rect(0, 0, width, height, BG);
-        drawBackdrop(t);
-        drawContent(mouseX, mouseY, intro);
-        if (panelW > 0) drawPanel(mouseX, mouseY);
-        drawTopbar(mouseX, mouseY);
-        drawSidebar(mouseX, mouseY);
+        float m = Math.max(12, Math.min(32, width * 0.045f));
+        float contentW = Math.min(width - m * 2, 560);
+        float x = (width - contentW) / 2f;
+
+        // backdrop
+        RenderUtil.gradient(0, 0, width, height, Theme.MIST_TOP, Theme.MIST_BOTTOM);
+        drawContours(t);
+
+        // vertical rhythm, bottom-up so the hero gets whatever is left
+        float titleScale = width >= 360 ? 3f : 2f;
+        float titleY = m * 0.8f;
+        float heroY = titleY + 9 * titleScale + 10;
+        float profileH = 26, tabsH = 24, gap = 7;
+        float profileY = height - m * 0.8f - profileH;
+        float tabsY = profileY - gap - tabsH;
+        float heroH = Math.max(40, tabsY - gap - heroY);
+
+        float lift = (1 - ease) * 10;
+        drawTitle(x, titleY - lift * 0.5f, titleScale, ease);
+        drawCrosshair(x + contentW - 14, titleY + 9 * titleScale / 2f, t);
+        drawHero(x, heroY + lift * 0.3f, contentW, heroH, t);
+        drawTabs(mouseX, mouseY, x, tabsY + lift * 0.6f, contentW, tabsH);
+        drawProfile(mouseX, mouseY, x, profileY + lift, contentW, profileH);
     }
 
-    /** Slowly drifting, heavily dimmed panorama behind the content area. */
-    private void drawBackdrop(float t) {
-        int x0 = sidebarW, w = width - sidebarW;
-        float size = Math.max(w, height) * 1.25f;
-        float drift = (float) Math.sin(t * 0.05) * size * 0.06f;
-        GlStateManager.enableBlend();
-        GlStateManager.color(1f, 1f, 1f, 0.5f);
-        mc.getTextureManager().bindTexture(PANORAMA[0]);
-        Gui.drawModalRectWithCustomSizedTexture((int) (x0 + (w - size) / 2 + drift), (int) ((height - size) / 2), 0, 0,
-                (int) size, (int) size, size, size);
-        GlStateManager.color(1f, 1f, 1f, 1f);
-        RenderUtil.gradient(x0, 0, w, height, 0xB809090A, 0xFA09090A);
-    }
-
-    private void drawSidebar(int mx, int my) {
-        int w = sidebarW;
-        RenderUtil.rect(0, 0, w, height, SIDEBAR);
-        RenderUtil.rect(w - 1, 0, 1, height, BORDER);
-
-        // logo
-        float lx = 10, ly = 10;
-        drawLogo(lx + 6, ly + 6, 6, TEXT);
-        RenderUtil.text("§lVortex", lx + 17, ly + 2, TEXT);
-        String v = VortexClient.VERSION;
-        RenderUtil.text(v, w - 8 - RenderUtil.width(v), ly + 2, FAINT);
-
-        float y = 36;
-        RenderUtil.text("Navigate", 9, y, MUTED);
-        y += 12;
-        for (int i = 0; i < NAV.length; i++) {
-            boolean over = hit(mx, my, 6, y, w - 12, 15, i);
-            if (over) RenderUtil.roundedRect(6, y, w - 12, 15, 3, SURFACE_2);
-            drawNavIcon(i, 12, y + 4, over ? TEXT : MUTED);
-            RenderUtil.text(NAV[i], 25, y + 4, over ? TEXT : TEXT_2);
-            y += 17;
+    /** Thin pale arcs across the mist, like the contour lines in the reference. */
+    private void drawContours(float t) {
+        float cx = width * 0.78f, cy = height * 0.12f;
+        for (int i = 0; i < 3; i++) {
+            float r = 40 + i * 26;
+            RenderUtil.arc(cx, cy, r, 0.8f, 150 + i * 12 + t * 2, 70, 0x33FFFFFF);
         }
-
-        // bottom: quit link + player
-        float by = height - 52;
-        boolean quit = hit(mx, my, 8, by, w - 16, 12, A_QUIT);
-        RenderUtil.text("Quit game", 10, by + 2, quit ? TEXT : MUTED);
-        RenderUtil.rect(0, height - 34, w, 1, BORDER);
-        drawHead(10, height - 26, 18);
-        String name = mc.getSession().getUsername();
-        RenderUtil.text(trim(name, w - 40), 34, height - 26, TEXT);
-        RenderUtil.textScaled("Offline account", 34, height - 15, 0.75f, GOLD, false);
+        RenderUtil.arc(width * 0.1f, height * 0.95f, 70, 0.8f, 10, 60, 0x26FFFFFF);
     }
 
-    private void drawTopbar(int mx, int my) {
-        int x = sidebarW, w = width - sidebarW, h = 20;
-        RenderUtil.rect(x, 0, w, h, 0xC009090A);
-        RenderUtil.rect(x, h - 1, w, 1, BORDER);
-        RenderUtil.text("Main menu", x + 12, 6, TEXT);
-        RenderUtil.text("·  Minecraft 1.8.9 Forge", x + 14 + RenderUtil.width("Main menu"), 6, MUTED);
-
-        String label = "§lPLAY";
-        float bw = RenderUtil.width(label) + 18, bx = width - 10 - bw;
-        boolean over = hit(mx, my, bx, 4, bw, 12, A_PLAY);
-        RenderUtil.roundedRect(bx, 4, bw, 12, 2, over ? 0xFFE7E7EA : 0xFFFFFFFF);
-        RenderUtil.textCentered(label, bx + bw / 2f, 6, 0xFF0A0A0B);
+    private void drawTitle(float x, float y, float scale, float alpha) {
+        int a = Math.max(4, (int) (alpha * 255)) << 24;
+        Theme.tracked("§lVORTEX", x, y, scale, 2f, (Theme.SLATE & 0xFFFFFF) | a);
+        float w = Theme.trackedWidth("§lVORTEX", scale, 2f);
+        RenderUtil.textScaled("CLIENT  ·  1.8.9", x + w + 8, y + 9 * scale - 8, 0.75f,
+                (Theme.SLATE_SOFT & 0xFFFFFF) | a, false);
     }
 
-    private void drawContent(int mx, int my, float intro) {
-        int left = sidebarW, right = width - panelW;
-        float pad = Math.max(16, Math.min(40, (right - left) * 0.08f));
-        float x = left + pad, cw = right - left - pad * 2;
-        float y = 38 + (1 - intro) * 8;
-        int a = (int) (intro * 255) << 24;
-
-        RenderUtil.text("§l←  WELCOME BACK", x, y, (TEXT_2 & 0xFFFFFF) | a);
-        y += 14;
-        float scale = cw > 220 ? 3f : 2f;
-        RenderUtil.textScaled("§lVortex Client", x, y, scale, (TEXT & 0xFFFFFF) | a, false);
-        y += 9 * scale + 6;
-        RenderUtil.text("For", x, y, MUTED);
-        RenderUtil.text("§lMinecraft 1.8.9 Forge", x + RenderUtil.width("For "), y, TEXT);
-        y += 16;
-        RenderUtil.rect(x, y, cw, 1, BORDER);
-        y += 14;
-
-        // primary actions
-        float bh = 20;
-        float bw1 = Math.min(110, cw * 0.4f);
-        boolean o1 = hit(mx, my, x, y, bw1, bh, A_MULTI);
-        RenderUtil.roundedRect(x, y, bw1, bh, 3, o1 ? 0xFFE7E7EA : 0xFFFFFFFF);
-        RenderUtil.textCentered("§lMultiplayer", x + bw1 / 2f, y + 6, 0xFF0A0A0B);
-        float bw2 = Math.min(100, cw * 0.36f), x2 = x + bw1 + 6;
-        boolean o2 = hit(mx, my, x2, y, bw2, bh, A_SINGLE);
-        RenderUtil.roundedRect(x2, y, bw2, bh, 3, o2 ? SURFACE_2 : SURFACE);
-        border(x2, y, bw2, bh, o2 ? BORDER_STRONG : BORDER);
-        RenderUtil.textCentered("Singleplayer", x2 + bw2 / 2f, y + 6, TEXT);
-        y += bh + 20;
-
-        // server cards (like the reference's thumbnails) + dashed "add" tile
-        RenderUtil.text("§lServers", x, y, TEXT);
-        y += 13;
-        int cols = cw > 300 ? 4 : cw > 200 ? 3 : 2;
-        float gap = 6, cardW = (cw - gap * (cols - 1)) / cols, cardH = Math.min(70, Math.max(46, height - y - 16));
-        int shown = Math.min(servers.size(), cols - 1);
-        for (int i = 0; i < shown; i++) {
-            float cx = x + i * (cardW + gap);
-            boolean over = hit(mx, my, cx, y, cardW, cardH, A_SERVER + i);
-            drawServerCard(servers.get(i), cx, y, cardW, cardH, over, i);
-        }
-        float ax = x + shown * (cardW + gap);
-        boolean overAdd = hit(mx, my, ax, y, cardW, cardH, A_ADD_SERVER);
-        if (overAdd) RenderUtil.roundedRect(ax, y, cardW, cardH, 4, 0x0DFFFFFF);
-        dashed(ax, y, cardW, cardH, overAdd ? MUTED : BORDER_STRONG);
-        RenderUtil.textCentered("+", ax + cardW / 2f, y + cardH / 2f - 9, overAdd ? TEXT : MUTED);
-        RenderUtil.textCentered(servers.isEmpty() ? "Add a server" : "All servers", ax + cardW / 2f, y + cardH / 2f + 2, overAdd ? TEXT : MUTED);
+    /** Compass crosshair with a terracotta dot, top right. */
+    private void drawCrosshair(float cx, float cy, float t) {
+        float r = 10;
+        RenderUtil.arc(cx, cy, r, 0.8f, 0, 360, 0x66FFFFFF);
+        RenderUtil.rect(cx - r - 5, cy - 0.4f, r * 2 + 10, 0.8f, 0x66FFFFFF);
+        RenderUtil.rect(cx - 0.4f, cy - r - 5, 0.8f, r * 2 + 10, 0x66FFFFFF);
+        float pulse = 2.6f + (float) Math.sin(t * 2.2) * 0.3f;
+        RenderUtil.circle(cx, cy, pulse, Theme.TERRACOTTA);
     }
 
-    private void drawServerCard(ServerData s, float x, float y, float w, float h, boolean over, int i) {
-        RenderUtil.roundedRect(x, y, w, h, 4, SURFACE);
-        // panorama crop as a thumbnail
-        RenderUtil.scissor(x + 1, y + 1, w - 2, h - 18);
+    /** Cream-framed window onto the game's panorama, panning slowly around the four side faces. */
+    private void drawHero(float x, float y, float w, float h, float t) {
+        float frame = 2.5f, r = 7;
+        RenderUtil.roundedRect(x - 1, y + 1, w + 2, h + 2, r + 1, 0x22000000);   // shadow
+        RenderUtil.roundedRect(x, y, w, h, r, Theme.CREAM_HI);
+
+        float ix = x + frame, iy = y + frame, iw = w - frame * 2, ih = h - frame * 2;
+        float face = Math.max(iw * 0.62f, ih * 1.35f);          // square faces, a bit taller than the window
+        float strip = face * 4;
+        float offset = (t * face * 0.012f) % strip;
+        float fy = iy + (ih - face) * 0.55f;
+
+        RenderUtil.scissor(ix, iy, iw, ih);
         GlStateManager.enableBlend();
-        GlStateManager.color(1f, 1f, 1f, over ? 0.9f : 0.65f);
-        mc.getTextureManager().bindTexture(PANORAMA[i % PANORAMA.length]);
-        float size = Math.max(w, h) * 1.6f;
-        Gui.drawModalRectWithCustomSizedTexture((int) (x + (w - size) / 2), (int) (y - size * 0.48f), 0, 0, (int) size, (int) size, size, size);
         GlStateManager.color(1f, 1f, 1f, 1f);
+        for (int i = -1; i * face - offset < iw + face; i++) {
+            float fx = ix + i * face - offset;
+            if (fx + face < ix) continue;
+            mc.getTextureManager().bindTexture(PANORAMA[((i % 4) + 4) % 4]);
+            Gui.drawModalRectWithCustomSizedTexture((int) Math.floor(fx), (int) fy, 0, 0,
+                    (int) Math.ceil(face) + 1, (int) Math.ceil(face), face, face);
+        }
+        // morning haze: lighter sky, soft bottom
+        RenderUtil.gradient(ix, iy, iw, ih * 0.45f, 0x40F7F5F0, 0x00F7F5F0);
+        RenderUtil.gradient(ix, iy + ih * 0.7f, iw, ih * 0.3f + 1, 0x00000000, 0x30101A22);
         RenderUtil.endScissor();
-        RenderUtil.gradient(x, y + (h - 18) * 0.4f, w, (h - 18) * 0.6f + 1, 0x00131315, 0xFF131315);
-        RenderUtil.text(trim(s.serverName, (int) w - 10), x + 5, y + h - 17, TEXT);
-        RenderUtil.textScaled(trim(s.serverIP, (int) ((w - 10) / 0.75f)), x + 5, y + h - 8, 0.75f, MUTED, false);
-        if (over) {
-            border(x, y, w, h, ACCENT);
-            border(x + 0.5f, y + 0.5f, w - 1, h - 1, ACCENT);
-            RenderUtil.roundedRect(x + w - 26, y + 4, 22, 9, 2, 0xFFFFFFFF);
-            RenderUtil.textScaled("§lJOIN", x + w - 23, y + 6, 0.75f, 0xFF0A0A0B, false);
-        } else {
-            border(x, y, w, h, BORDER);
+        RenderUtil.cornerMasks(ix, iy, iw, ih, r - 2, Theme.CREAM_HI);
+
+        String caption = "Minecraft 1.8.9  ·  Forge";
+        RenderUtil.textScaled(caption, ix + 8, iy + ih - 12, 0.75f, 0xE6FFFFFF, true);
+    }
+
+    private void drawTabs(int mx, int my, float x, float y, float w, float h) {
+        RenderUtil.roundedRect(x, y + 1, w, h, 6, 0x1A000000);
+        RenderUtil.roundedRect(x, y, w, h, 6, Theme.CREAM_LO);
+        float tw = w / TABS.length;
+        int hovered = -1;
+        for (int i = 0; i < TABS.length; i++) {
+            if (hit(mx, my, x + i * tw, y, tw, h, i)) hovered = i;
+        }
+        int active = hovered >= 0 ? hovered : A_PLAY;
+        for (int i = 0; i < TABS.length; i++) {
+            tabHover[i] = RenderUtil.approach(tabHover[i], i == active ? 1f : 0f, 0.3f);
+            float cx = x + i * tw + tw / 2f;
+            String label = "§l" + TABS[i];
+            float lw = Theme.trackedWidth(label, 1f, 1f);
+            int color = RenderUtil.lerpColor(Theme.SLATE, Theme.TERRACOTTA, tabHover[i]);
+            Theme.tracked(label, cx - lw / 2f, y + (h - 8) / 2f, 1f, 1f, color);
+            float uw = (lw + 8) * tabHover[i];
+            if (uw > 1) RenderUtil.rect(cx - uw / 2f, y + h - 5, uw, 1, Theme.TERRACOTTA);
+            if (i > 0) RenderUtil.rect(x + i * tw, y + 6, 1, h - 12, Theme.LINE);
         }
     }
 
-    private void drawPanel(int mx, int my) {
-        int x = width - panelW, w = panelW;
-        RenderUtil.rect(x, 0, w, height, 0xE60D0D0E);
-        RenderUtil.rect(x, 0, 1, height, BORDER);
-        float px = x + 12, y = 30;
-        RenderUtil.textScaled("§lSession", px, y, 1.5f, TEXT, false);
-        y += 20;
-        RenderUtil.rect(px, y, w - 24, 1, BORDER);
-        y += 10;
+    private void drawProfile(int mx, int my, float x, float y, float w, float h) {
+        RenderUtil.roundedRect(x, y + 1, w, h, 6, 0x1A000000);
+        RenderUtil.roundedRect(x, y, w, h, 6, Theme.CREAM);
 
-        RenderUtil.text("§lAccount", px, y, TEXT);
-        y += 11;
-        RenderUtil.textScaled(trim("Offline mode. Change it in the launcher.", (int) ((w - 24) / 0.75f)), px, y, 0.75f, MUTED, false);
-        y += 11;
-        RenderUtil.roundedRect(px, y, w - 24, 26, 3, SURFACE);
-        border(px, y, w - 24, 26, BORDER);
-        drawHead(px + 5, y + 5, 16);
-        RenderUtil.text(trim(mc.getSession().getUsername(), w - 56), px + 27, y + 5, TEXT);
-        RenderUtil.textScaled("#offline  ·  1.8.9", px + 27, y + 16, 0.75f, MUTED, false);
-        y += 36;
-        RenderUtil.rect(px, y, w - 24, 1, BORDER);
-        y += 10;
+        drawHead(x + 8, y + 5, 16);
+        String name = mc.getSession().getUsername();
+        RenderUtil.text(name, x + 30, y + 5, Theme.SLATE_DEEP);
+        RenderUtil.textScaled("Offline account", x + 30, y + 15, 0.75f, Theme.SLATE_SOFT, false);
 
-        RenderUtil.text("§lQuick mods", px, y, TEXT);
-        y += 13;
-        List<Module> mods = quickModules();
-        for (int i = 0; i < mods.size() && y < height - 40; i++) {
-            Module m = mods.get(i);
-            boolean over = hit(mx, my, px - 3, y - 3, w - 18, 14, A_MODULE + i);
-            if (over) RenderUtil.roundedRect(px - 3, y - 3, w - 18, 14, 2, 0x0DFFFFFF);
-            RenderUtil.circle(px + 2, y + 3.5f, 2, m.isEnabled() ? ACCENT : FAINT);
-            RenderUtil.text(trim(m.getName(), w - 60), px + 9, y, m.isEnabled() ? TEXT_2 : MUTED);
-            // switch
-            float sx = x + w - 30;
-            RenderUtil.roundedRect(sx, y, 16, 8, 4, m.isEnabled() ? ACCENT : BORDER_STRONG);
-            RenderUtil.circle(m.isEnabled() ? sx + 12 : sx + 4, y + 4, 3, 0xFFFFFFFF);
-            y += 15;
-        }
+        // status on the right
+        String status = firstServer != null ? "Ready to join " + trim(firstServer.serverName, 90) : "Ready to play";
+        float sw = RenderUtil.width(status);
+        float sx = x + w - 10 - sw;
+        RenderUtil.text(status, sx, y + (h - 8) / 2f, Theme.SLATE_SOFT);
+        RenderUtil.circle(sx - 7, y + h / 2f, 2.2f, Theme.SAGE);
+        float divider = sx - 16;
+        RenderUtil.rect(divider, y + 6, 1, h - 12, Theme.LINE);
 
-        String hint = "Right Shift  ·  all mods";
-        boolean over = hit(mx, my, px, height - 22, w - 24, 12, A_MODS);
-        RenderUtil.text(hint, x + w - 12 - RenderUtil.width(hint), height - 20, over ? TEXT : MUTED);
-    }
-
-    // ------------------------------------------------------------------ small pieces
-
-    /** The Vortex mark: two offset arcs and a dot. */
-    private void drawLogo(float cx, float cy, float r, int color) {
-        RenderUtil.arc(cx, cy, r, 1.1f, 30, 270, color);
-        RenderUtil.arc(cx, cy, r * 0.58f, 1.1f, 150, 270, color);
-        RenderUtil.circle(cx, cy, r * 0.2f, color);
-    }
-
-    private void drawNavIcon(int i, float x, float y, int c) {
-        switch (i) {
-            case 0: RenderUtil.outline(x, y, 8, 8, 1, c); RenderUtil.rect(x + 3, y + 3, 2, 2, c); break;           // world
-            case 1: RenderUtil.outline(x, y, 8, 3.5f, 1, c); RenderUtil.outline(x, y + 4.5f, 8, 3.5f, 1, c); break; // servers
-            case 2: drawLogo(x + 4, y + 4, 4, c); break;                                                             // vortex
-            case 3: RenderUtil.rect(x, y + 1, 8, 1, c); RenderUtil.rect(x, y + 4, 8, 1, c); RenderUtil.rect(x, y + 7, 8, 1, c);
-                    RenderUtil.rect(x + 5, y, 1.5f, 3, c); RenderUtil.rect(x + 1.5f, y + 3, 1.5f, 3, c); break;       // sliders
-            default: RenderUtil.outline(x, y, 8, 8, 1, c); RenderUtil.rect(x + 2, y + 2, 4, 1, c); RenderUtil.rect(x + 2, y + 5, 4, 1, c);
+        // small links between name and status
+        String[] links = {"Vortex Mods", "Forge Mods", "Quit"};
+        int[] actions = {A_MODS, A_FORGE, A_QUIT};
+        float lx = divider - 10;
+        float minX = x + 34 + RenderUtil.width(name);
+        for (int i = links.length - 1; i >= 0; i--) {
+            float lw = RenderUtil.width(links[i]);
+            lx -= lw;
+            if (lx < minX) break;
+            boolean over = hit(mx, my, lx - 3, y + 4, lw + 6, h - 8, actions[i]);
+            RenderUtil.text(links[i], lx, y + (h - 8) / 2f, over ? Theme.TERRACOTTA : Theme.SLATE);
+            lx -= 12;
         }
     }
 
@@ -339,19 +241,6 @@ public class VortexMainMenu extends GuiScreen {
         GlStateManager.color(1f, 1f, 1f, 1f);
         Gui.drawScaledCustomSizeModalRect((int) x, (int) y, 8, 8, 8, 8, (int) size, (int) size, 64, 64);
         Gui.drawScaledCustomSizeModalRect((int) x, (int) y, 40, 8, 8, 8, (int) size, (int) size, 64, 64);
-    }
-
-    private static void border(float x, float y, float w, float h, int c) { RenderUtil.outline(x, y, w, h, 1, c); }
-
-    private static void dashed(float x, float y, float w, float h, int c) {
-        for (float i = 0; i < w; i += 6) {
-            RenderUtil.rect(x + i, y, Math.min(3, w - i), 1, c);
-            RenderUtil.rect(x + i, y + h - 1, Math.min(3, w - i), 1, c);
-        }
-        for (float i = 0; i < h; i += 6) {
-            RenderUtil.rect(x, y + i, 1, Math.min(3, h - i), c);
-            RenderUtil.rect(x + w - 1, y + i, 1, Math.min(3, h - i), c);
-        }
     }
 
     private static String trim(String s, int maxWidth) {

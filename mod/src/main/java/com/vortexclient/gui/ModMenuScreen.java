@@ -66,7 +66,7 @@ public class ModMenuScreen extends GuiScreen {
         float open = Math.min(1f, (System.currentTimeMillis() - opened) / 160f);
         float ease = 1f - (1f - open) * (1f - open);
 
-        if (mc.theWorld == null) RenderUtil.gradient(0, 0, width, height, 0xFF0E0D16, 0xFF1A1530);
+        if (mc.theWorld == null) RenderUtil.gradient(0, 0, width, height, 0xFF34495A, 0xFF1C2833);
         else RenderUtil.rect(0, 0, width, height, RenderUtil.withAlpha(0xA0000000, ease));
 
         GlStateManager.pushMatrix();
@@ -103,7 +103,7 @@ public class ModMenuScreen extends GuiScreen {
             // search box
             search.xPosition = px + pw - 124;
             search.yPosition = py + 13;
-            RenderUtil.roundedRect(px + pw - 132, py + 8, 120, 18, 9, 0xFF1F1D2B);
+            RenderUtil.roundedRect(px + pw - 132, py + 8, 120, 18, 9, 0xFF243444);
             if (search.getText().isEmpty() && !search.isFocused()) RenderUtil.text("Search mods...", px + pw - 124, py + 13, RenderUtil.MUTED);
             search.drawTextBox();
         }
@@ -174,7 +174,7 @@ public class ModMenuScreen extends GuiScreen {
         }
         // status bar
         boolean on = m.isEnabled();
-        RenderUtil.roundedRect(x + 6, y + CARD_H - 19, CARD_W - 12, 13, 4, on ? 0x3034C759 : 0x30FF453A);
+        RenderUtil.roundedRect(x + 6, y + CARD_H - 19, CARD_W - 12, 13, 4, on ? 0x307FB069 : 0x30FF453A);
         RenderUtil.textCentered(on ? "ENABLED" : "DISABLED", x + CARD_W / 2f, y + CARD_H - 16, on ? RenderUtil.GREEN : RenderUtil.RED);
     }
 
@@ -213,7 +213,7 @@ public class ModMenuScreen extends GuiScreen {
         } else if (s instanceof NumberSetting) {
             NumberSetting n = (NumberSetting) s;
             float w = 110, x = right - w - 50;
-            RenderUtil.roundedRect(x, y + 8, w, 4, 2, 0xFF2D2A3D);
+            RenderUtil.roundedRect(x, y + 8, w, 4, 2, 0xFF3A4E60);
             RenderUtil.roundedRect(x, y + 8, (float) (w * n.fraction()), 4, 2, RenderUtil.ACCENT);
             RenderUtil.circle(x + (float) (w * n.fraction()), y + 10, 4, 0xFFFFFFFF);
             String v = n.display();
@@ -225,7 +225,7 @@ public class ModMenuScreen extends GuiScreen {
         } else if (s instanceof ModeSetting) {
             String v = ((ModeSetting) s).get();
             int w = RenderUtil.width(v) + 16;
-            RenderUtil.roundedRect(right - w, y + 3, w, 14, 7, 0x308A7CFF);
+            RenderUtil.roundedRect(right - w, y + 3, w, 14, 7, 0x30C8714B);
             RenderUtil.textCentered(v, right - w / 2f, y + 6, RenderUtil.TEXT);
         } else if (s instanceof ActionSetting) {
             String v = ((ActionSetting) s).getButtonLabel();
