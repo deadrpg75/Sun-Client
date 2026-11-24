@@ -80,6 +80,7 @@ Add `--nogui` to skip the window.
 - **Vortex Settings:** theme (Mist, Dune, Midnight, Ember), title photo, show/turn your skin, skin source (Online lookup of your name, a custom `config/vortex/skin.png`, or the default), click sound (Classic, Soft, Pop, Chime, Off) and volume, title music, sharp text.
 - **Vortex Mods** (also **Right Shift**): category tabs and search; click a card to switch a mod on or off, click **≡** (or right-click) for its settings. **Edit HUD** opens the editor.
 - **HUD editor:** drag elements to move them (they snap to edges, the centre and each other; hold Ctrl or turn Snapping off for free placement), drag the corner handle to resize, click **≡** for that element's settings. The toolbar has Elements (turn HUD items on/off), Snapping, Reset all, Vortex Mods and Done. Delete hides the selected element, R resets it.
+- **HUD editor:** every corner of a selected element has a resize handle, so elements at screen edges can be resized too.
 - **Every other menu** (world list, create world, servers, options, other mods' config screens) uses the same theme. The pause menu gets a **Vortex Mods** button.
 - **Fullscreen on macOS** (F11 or Video Settings) uses the system's fullscreen, like the green window button. LWJGL's own fullscreen froze on current macOS.
 - **Retina resolution** (Vortex Settings, on by default): the game draws at your screen's full pixel count instead of being stretched 2x by macOS. Costs some FPS; restart to apply.
@@ -88,6 +89,7 @@ Add `--nogui` to skip the window.
 - **Mods:** Toggle Sprint (+ optional toggle sneak), Zoom (hold C, scroll to adjust), Fullbright.
 - **Crosshair:** styles (cross, cross + dot, dot, circle, T, X, square) with length, gap, thickness, colour, outline and vanilla-style invert, or your own pixel-art crosshair from the **builder** (8×8, 16×16, 32×32 or 64×64 grid, mirror drawing, presets, live in-game preview).
 - **Music:** now playing from Spotify or Apple Music: album art, song, artist, album, progress with time left. Open chat or the pause menu to click previous / play-pause / next or drag the bar to seek. Optional keys under Controls. The first time, macOS asks to let the game control the app (System Settings → Privacy & Security → Automation).
+- **More mods:** Block Outline, No Hurt Cam, Low Fire, Time Changer, Clear Weather, Chat Timestamps, and HUDs for Combo, Reach, Direction, Speed, Memory, Server, Day and Pack.
 - **HD menu text:** Minecraft's own menus use the sharp font too (Vortex Settings → Text).
 - **FPS Boost:**
   - Entity and tile-entity (chest, sign, skull) render distance limits

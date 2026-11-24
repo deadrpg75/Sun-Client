@@ -96,7 +96,10 @@ final class Widgets {
             final Instance[] created = new Instance[1];
             app.job(new LauncherWindow.Job() {
                 public void run() throws Exception {
-                    if (p.kind == Modrinth.Kind.MODPACK) created[0] = Modrinth.installModpack(p, app.instances, app.paths, app.log);
+                    if (p.kind == Modrinth.Kind.MODPACK) created[0] = p.curseforge()
+                            ? CurseForge.installModpack(p, app.instances, app.paths, app.log)
+                            : Modrinth.installModpack(p, app.instances, app.paths, app.log);
+                    else if (p.curseforge()) CurseForge.install(p, in, app.log);
                     else Modrinth.install(p, in, app.log);
                 }
             }, new Consumer<Exception>() {

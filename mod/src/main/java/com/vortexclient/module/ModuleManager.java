@@ -28,10 +28,24 @@ public class ModuleManager {
         add(new CoordinatesHud());
         add(new ClockHud());
         add(new MusicHud());
+        add(new ComboHud());
+        add(new ReachHud());
+        add(new DirectionHud());
+        add(new SpeedHud());
+        add(new MemoryHud());
+        add(new ServerHud());
+        add(new DayHud());
+        add(new PackHud());
         add(new ToggleSprint());
         add(zoom = new Zoom());
         add(new Fullbright());
         add(crosshair = new com.vortexclient.module.mods.Crosshair());
+        add(new com.vortexclient.module.mods.BlockOutline());
+        add(new com.vortexclient.module.mods.NoHurtCam());
+        add(new com.vortexclient.module.mods.LowFire());
+        add(new com.vortexclient.module.mods.TimeChanger());
+        add(new com.vortexclient.module.mods.ClearWeather());
+        add(new com.vortexclient.module.mods.ChatTimestamps());
         add(performance = new Performance());
     }
 

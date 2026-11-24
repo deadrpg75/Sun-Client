@@ -28,6 +28,16 @@ public abstract class MixinMinecraft {
         if (!MacFullscreen.inTransition()) net.minecraft.client.renderer.GlStateManager.clear(mask);
     }
 
+    /**
+     * With the off-screen framebuffer turned off (much faster on Retina) everything draws straight to the
+     * window, so during a fullscreen switch the whole frame is skipped, not just the clear and final copy.
+     */
+    @Redirect(method = "runGameLoop", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/EntityRenderer;updateCameraAndRender(FJ)V"))
+    private void vortex$render(net.minecraft.client.renderer.EntityRenderer r, float pt, long nanos) {
+        if (MacFullscreen.inTransition() && !net.minecraft.client.renderer.OpenGlHelper.isFramebufferEnabled()) return;
+        r.updateCameraAndRender(pt, nanos);
+    }
+
     /** Skip showing the frame while macOS animates a fullscreen switch (see MacFullscreen). */
     @Redirect(method = "runGameLoop", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/shader/Framebuffer;framebufferRender(II)V"))
     private void vortex$showFrame(net.minecraft.client.shader.Framebuffer fb, int w, int h) {
@@ -43,7 +53,8 @@ public abstract class MixinMinecraft {
     private void vortex$macFullscreen(CallbackInfo ci) {
         if (!MacFullscreen.available()) return;
         ci.cancel();
-        boolean target = !MacFullscreen.isFullscreen();
+        // at startup (window not shown yet) follow the saved setting rather than flipping the current state
+        boolean target = MacFullscreen.hasWindow() ? !MacFullscreen.isFullscreen() : true;
         MacFullscreen.set(target);
         gameSettings.fullScreen = target;
     }

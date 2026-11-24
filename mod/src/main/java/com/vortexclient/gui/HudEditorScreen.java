@@ -11,7 +11,7 @@ import java.io.IOException;
 
 /**
  * Lunar-style HUD editor. Drag an element to move it (snaps to edges, the centre and other elements;
- * hold Ctrl or turn Snapping off for free placement), drag its corner handle to resize, and click its
+ * hold Ctrl or turn Snapping off for free placement), drag any corner handle to resize, and click its
  * ≡ button for its settings. The toolbar turns elements on and off.
  */
 public class HudEditorScreen extends VortexScreen {
@@ -22,6 +22,7 @@ public class HudEditorScreen extends VortexScreen {
     private boolean elementsOpen;
     private int dragOffX, dragOffY;
     private float resizeStartScale, resizeStartW, resizeStartH;
+    private int resizeCorner, anchorX, anchorY;
     private Integer guideX, guideY;
     private final ModuleSettings settings = new ModuleSettings();
 
@@ -96,22 +97,33 @@ public class HudEditorScreen extends VortexScreen {
         // ≡ settings
         float bx = x + w - 10, by = ly;
         if (bx < x - 2 + lw + 3) bx = x - 2 + lw + 3;
+        bx = Math.min(bx, width - 15);
         boolean mo = hit(bx, by, 13, 11, new Runnable() { public void run() { popup = popup == m ? null : m; elementsOpen = false; } });
         Theme.card(bx, by, 13, 11, 5.5f, mo || popup == m ? Theme.ACCENT : Theme.SURFACE_HI);
         Icons.menu(bx + 6.5f, by + 5.5f, mo || popup == m ? 0xFFFFFFFF : Theme.INK);
 
-        // resize handle
-        float hx = x + w + 2 - 4, hy = y + h + 2 - 4;
-        boolean ro = hit(hx - 2, hy - 2, 12, 12, new Runnable() {
-            public void run() {
-                resizing = m;
-                resizeStartScale = m.getScale();
-                resizeStartW = Math.max(1, m.scaledWidth(true));
-                resizeStartH = Math.max(1, m.scaledHeight(true));
-            } });
-        RenderUtil.roundedRect(hx, hy, 8, 8, 2.5f, ro || resizing == m ? Theme.ACCENT : Theme.SURFACE_HI);
-        RenderUtil.outline(hx, hy, 8, 8, 0.5f, Theme.ACCENT);
-        Icons.resize(hx + 4, hy + 4, ro || resizing == m ? 0xFFFFFFFF : Theme.ACCENT);
+        // a resize handle on every corner; dragging one keeps the opposite corner in place
+        for (int corner = 0; corner < 4; corner++) {
+            final int c = corner;
+            boolean right = (c & 1) == 1, bottom = (c & 2) == 2;
+            float hx = (right ? x + w + 2 : x - 2) - 4, hy = (bottom ? y + h + 2 : y - 2) - 4;
+            hx = Math.max(0, Math.min(width - 8, hx));        // keep handles on screen at the edges
+            hy = Math.max(0, Math.min(height - 8, hy));
+            boolean active = resizing == m && resizeCorner == c;
+            boolean ro = hit(hx - 2, hy - 2, 12, 12, new Runnable() {
+                public void run() {
+                    resizing = m;
+                    resizeCorner = c;
+                    resizeStartScale = m.getScale();
+                    resizeStartW = Math.max(1, m.scaledWidth(true));
+                    resizeStartH = Math.max(1, m.scaledHeight(true));
+                    anchorX = (c & 1) == 1 ? x : x + w;            // the opposite corner stays put
+                    anchorY = (c & 2) == 2 ? y : y + h;
+                } });
+            RenderUtil.roundedRect(hx, hy, 8, 8, 2.5f, ro || active ? Theme.ACCENT : Theme.SURFACE_HI);
+            RenderUtil.outline(hx, hy, 8, 8, 0.5f, Theme.ACCENT);
+            if (ro || active) Icons.resize(hx + 4, hy + 4, 0xFFFFFFFF);
+        }
     }
 
     private void toolbar() {
@@ -185,10 +197,14 @@ public class HudEditorScreen extends VortexScreen {
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
         if (resizing != null) {
-            ScaledResolution sr = new ScaledResolution(mc);
-            int x = resizing.screenX(sr, true), y = resizing.screenY(sr, true);
-            float ratio = Math.max((mouseX - x) / resizeStartW, (mouseY - y) / resizeStartH);
+            float ratio = Math.max(Math.abs(mouseX - anchorX) / resizeStartW, Math.abs(mouseY - anchorY) / resizeStartH);
             resizing.scale.set((double) Math.round(resizeStartScale * ratio * 20) / 20.0);
+            // place the element so the opposite (anchor) corner doesn't move
+            int nw = resizing.scaledWidth(true), nh = resizing.scaledHeight(true);
+            int nx = (resizeCorner & 1) == 1 ? anchorX : anchorX - nw;
+            int ny = (resizeCorner & 2) == 2 ? anchorY : anchorY - nh;
+            resizing.x = clamp(nx, 0, Math.max(0, width - nw)) / (float) width;
+            resizing.y = clamp(ny, 0, Math.max(0, height - nh)) / (float) height;
             return;
         }
         if (dragging == null) return;

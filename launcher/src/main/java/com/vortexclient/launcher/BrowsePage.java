@@ -29,6 +29,7 @@ final class BrowsePage extends JPanel {
     private final Timer debounce;
 
     private Modrinth.Kind kind = Modrinth.Kind.MOD;
+    private boolean curse;
     private int offset, total, generation;
     private boolean loaded, loading;
     private String targetId;
@@ -39,11 +40,11 @@ final class BrowsePage extends JPanel {
         this.app = app;
         setOpaque(false);
 
-        content.add(Ui.natural(Ui.eyebrow("Modrinth  ·  Minecraft " + Modrinth.GAME_VERSION, Icons.COMPASS.size(14).tint(Ui.TEXT_2))));
+        content.add(Ui.natural(Ui.eyebrow("Modrinth + CurseForge  ·  Minecraft " + Modrinth.GAME_VERSION, Icons.COMPASS.size(14).tint(Ui.TEXT_2))));
         content.add(Ui.gap(12));
         content.add(Ui.label("Browse", Ui.BOLD, 44f, Ui.TEXT));
         content.add(Ui.gap(6));
-        content.add(Ui.label("Mods, modpacks and resource packs that run on 1.8.9 Forge, installed straight into the instance you pick.",
+        content.add(Ui.label("Mods, modpacks and resource packs from Modrinth and CurseForge that run on 1.8.9 Forge, installed into the instance you pick.",
                 Ui.REGULAR, 15f, Ui.MUTED));
         content.add(Ui.gap(26));
 
@@ -69,6 +70,15 @@ final class BrowsePage extends JPanel {
             public void changedUpdate(DocumentEvent e) { debounce.restart(); }
         });
         bar.add(Ui.flex(query));
+        final Ui.Select source = new Ui.Select("Source", new String[]{"Modrinth", "CurseForge"}, 0, null);
+        source.onSelect = new IntConsumer() {
+            public void accept(int i) {
+                curse = i == 1;
+                search(true);
+            }
+        };
+        source.setPreferredSize(new Dimension(170, 36));
+        bar.add(source);
         sort = new Ui.Select("Sort", Modrinth.SORT_LABELS, 0, new IntConsumer() { public void accept(int i) { search(true); } });
         bar.add(sort);
         target = new Ui.Select("Install to", new String[]{""}, 0, new IntConsumer() {
@@ -170,7 +180,9 @@ final class BrowsePage extends JPanel {
             public void run() {
                 Modrinth.Page page = null;
                 Exception err = null;
-                try { page = Modrinth.search(q, k, s, off, PAGE); } catch (Exception e) { err = e; }
+                try {
+                    page = curse ? CurseForge.search(q, k, CurseForge.SORTS[sort.selected], off, PAGE) : Modrinth.search(q, k, s, off, PAGE);
+                } catch (Exception e) { err = e; }
                 final Modrinth.Page fp = page;
                 final Exception fe = err;
                 SwingUtilities.invokeLater(new Runnable() {

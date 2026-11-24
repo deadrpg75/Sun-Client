@@ -45,18 +45,23 @@ public final class AutoShot {
                      return new com.vortexclient.gui.VortexSettingsScreen(menu); // it saves on close, so restore first
             case 17: com.vortexclient.config.ClientSettings.get().theme = "Mist"; com.vortexclient.config.ClientSettings.get().cherryView = 2; return new VortexMainMenu();
             case 18: return new com.vortexclient.gui.CrosshairBuilderScreen(menu, com.vortexclient.VortexClient.modules.crosshair);
+            case 19: return new net.minecraft.client.gui.GuiScreenResourcePacks(menu);
             default: return null;
         }
     }
 
     private int worldPhase = -1, worldFrames;
     private boolean inWorldTest, savedPause = true;
+    private final java.util.Map<com.vortexclient.module.Module, Boolean> savedStates = new java.util.LinkedHashMap<com.vortexclient.module.Module, Boolean>();
 
     /** Flat creative world: crosshair and music widget in game, then the pause menu. Test only. */
     private void worldTest() {
         com.vortexclient.module.ModuleManager mm = com.vortexclient.VortexClient.modules;
         if (worldPhase < 0) {
             worldPhase = 0;
+            if (Boolean.getBoolean("vortex.autoshot.allMods")) {
+                for (com.vortexclient.module.Module m : mm.all()) { savedStates.put(m, m.isEnabled()); m.setEnabled(true); }
+            }
             mm.crosshair.setEnabled(true);
             mm.crosshair.style.set("Pixel art");
             mm.crosshair.art.set(com.vortexclient.module.mods.CrosshairArt.preset("Ring + dot", 32).encode());
@@ -79,6 +84,7 @@ public final class AutoShot {
             ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-pause.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
             mc.gameSettings.pauseOnLostFocus = savedPause;
             mm.crosshair.setEnabled(false);
+            for (java.util.Map.Entry<com.vortexclient.module.Module, Boolean> e : savedStates.entrySet()) e.getKey().setEnabled(e.getValue());
             for (com.vortexclient.module.HudModule h : mm.hud()) if (h.getName().equals("Music")) { h.setEnabled(false); ((com.vortexclient.module.hud.MusicHud) h).showIdle.set(false); }
             com.vortexclient.VortexClient.config.save(mm);
             com.vortexclient.config.ClientSettings.get().theme = "Mist";
@@ -92,10 +98,10 @@ public final class AutoShot {
         if (e.phase != TickEvent.Phase.END) return;
         if (step < 0) {
             if (!(mc.currentScreen instanceof VortexMainMenu)) return; // wait for the title screen
-            step = 0;
+            step = Integer.getInteger("vortex.autoshot.from", 0);
             if (Boolean.getBoolean("vortex.autoshot.worldOnly")) { inWorldTest = true; return; }
             frames = 0;
-            mc.displayGuiScreen(screen(0));
+            mc.displayGuiScreen(screen(step));
             return;
         }
         if (inWorldTest) { worldTest(); return; }

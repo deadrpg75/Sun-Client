@@ -75,7 +75,7 @@ final class HomePage extends JPanel {
         content.add(grid);
 
         content.add(Ui.gap(44));
-        content.add(Widgets.header("Recommended for PvP", new Ui.Link("Browse Modrinth", Icons.ARROW_RIGHT.size(14), 13f, new Runnable() {
+        content.add(Widgets.header("Recommended for PvP", new Ui.Link("Browse", Icons.ARROW_RIGHT.size(14), 13f, new Runnable() {
             public void run() { app.show("browse"); }
         })));
         content.add(Ui.gap(4));
@@ -165,7 +165,6 @@ final class HomePage extends JPanel {
                     if (!name.equals(app.settings.username)) {
                         app.settings.username = name;
                         app.settings.save();
-                        app.refresh();
                     }
                     hint.setForeground(Ui.FAINT);
                 } else {
@@ -176,7 +175,24 @@ final class HomePage extends JPanel {
             }
         };
         final Runnable fc = commit;
-        username.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { fc.run(); } });
+        // Save while typing: clicking Play doesn't take focus, so waiting for focus-lost lost the new name.
+        username.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            void typed() {
+                String name = username.getText().trim();
+                boolean ok = GameLauncher.VALID_NAME.matcher(name).matches();
+                hint.setForeground(ok ? Ui.FAINT : Ui.RED);
+                avatar.name = name;
+                avatar.repaint();
+                if (ok && !name.equals(app.settings.username)) {
+                    app.settings.username = name;
+                    app.settings.save();
+                }
+            }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+        });
+        username.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { fc.run(); app.refresh(); } });
         username.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { fc.run(); } });
         Ui.Row r = new Ui.Row(12);
         r.add(avatar);

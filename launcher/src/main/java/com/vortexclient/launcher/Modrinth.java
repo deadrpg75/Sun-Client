@@ -41,8 +41,16 @@ final class Modrinth {
         long downloads, follows;
         Kind kind;
         List<String> categories = new ArrayList<String>();
+        /** "modrinth" or "curseforge". CurseForge ids are stored as "cf:<id>". */
+        String source = "modrinth";
+        String websiteUrl;
 
-        String url() { return "https://modrinth.com/" + kind.page() + "/" + (slug != null ? slug : id); }
+        boolean curseforge() { return "curseforge".equals(source); }
+
+        String url() {
+            if (curseforge()) return websiteUrl != null ? websiteUrl : "https://www.curseforge.com/minecraft";
+            return "https://modrinth.com/" + kind.page() + "/" + (slug != null ? slug : id);
+        }
     }
 
     static final class Page {
@@ -266,14 +274,14 @@ final class Modrinth {
     }
 
     /** Resolves a pack-relative path, refusing anything that would land outside the instance folder. */
-    private static File safeChild(File dir, String rel) throws IOException {
+    static File safeChild(File dir, String rel) throws IOException {
         File f = new File(dir, rel).getCanonicalFile();
         String root = dir.getCanonicalPath() + File.separator;
         if (!f.getPath().startsWith(root)) throw new IOException("Modpack contains an unsafe path: " + rel);
         return f;
     }
 
-    private static String readAll(InputStream in) throws IOException {
+    static String readAll(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try { Http.copy(in, out); } finally { in.close(); }
         return new String(out.toByteArray(), "UTF-8");

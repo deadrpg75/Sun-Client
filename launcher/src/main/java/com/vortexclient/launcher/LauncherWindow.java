@@ -455,7 +455,7 @@ final class LauncherWindow {
             top.add(logo);
             top.add(Ui.gap(18));
 
-            search = new Ui.Field("", "Search Modrinth…", Icons.SEARCH);
+            search = new Ui.Field("", "Search mods…", Icons.SEARCH);
             search.addActionListener(new ActionListener() {
                 public void actionPerformed(ActionEvent e) {
                     browse.searchFor(search.getText());
@@ -468,7 +468,7 @@ final class LauncherWindow {
             top.add(Ui.caption("Navigate"));
             top.add(Ui.gap(6));
             navItem("home", "Home", Icons.HOME);
-            navItem("browse", "Browse Modrinth", Icons.COMPASS);
+            navItem("browse", "Browse", Icons.COMPASS);
             navItem("settings", "Settings", Icons.SLIDERS);
             navItem("console", "Console", Icons.TERMINAL);
             top.add(Ui.gap(22));

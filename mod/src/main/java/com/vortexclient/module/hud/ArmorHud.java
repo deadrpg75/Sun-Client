@@ -17,7 +17,7 @@ public class ArmorHud extends HudModule {
     private final BoolSetting showHeld = add(new BoolSetting("Show held item", true));
     private final ModeSetting durability = add(new ModeSetting("Durability", "Value", "Percent", "Off"));
 
-    public ArmorHud() { super("Armor HUD", "Armor and held item durability", true, 0.93f, 0.45f); }
+    public ArmorHud() { super("Armor HUD", "Armor and held item durability", true, 0.995f, 0.42f); }
 
     private List<ItemStack> items(boolean editing) {
         List<ItemStack> list = new ArrayList<ItemStack>();

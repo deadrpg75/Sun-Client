@@ -10,6 +10,8 @@
     "MixinGuiTextField",
     "MixinFontRenderer",
     "MixinGui",
-    "MixinMusicTicker"
+    "MixinMusicTicker",
+    "MixinGuiScreenBackground",
+    "MixinGuiScreenResourcePacks"
   ]
 }

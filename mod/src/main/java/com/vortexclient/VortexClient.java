@@ -56,6 +56,8 @@ public class VortexClient {
         MinecraftForge.EVENT_BUS.register(events);
         // On 1.8.9 tick/input events may live on the FML bus; registering twice is ignored if they are the same bus.
         FMLCommonHandler.instance().bus().register(events);
+        com.vortexclient.util.MacActivity.begin();
+        if (com.vortexclient.util.Bench.enabled()) FMLCommonHandler.instance().bus().register(new com.vortexclient.util.Bench());
         if (com.vortexclient.util.AutoShot.enabled()) {
             com.vortexclient.util.AutoShot shot = new com.vortexclient.util.AutoShot();
             FMLCommonHandler.instance().bus().register(shot);

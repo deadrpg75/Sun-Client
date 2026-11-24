@@ -17,7 +17,7 @@ public class PotionHud extends HudModule {
     private static final int ROW = 22;
     private final BoolSetting icons = add(new BoolSetting("Show icons", true));
 
-    public PotionHud() { super("Potion Effects", "Active effects and time left", true, 0.005f, 0.40f); }
+    public PotionHud() { super("Potion Effects", "Active effects and time left", true, 0.005f, 0.65f); }
 
     private List<PotionEffect> effects(boolean editing) {
         List<PotionEffect> list = new ArrayList<PotionEffect>();

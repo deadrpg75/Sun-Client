@@ -167,7 +167,36 @@ public class ClientEvents {
 
     @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event) {
-        if (event.phase == TickEvent.Phase.START) VortexClient.modules.zoom.update();
+        com.vortexclient.module.mods.TimeChanger time = com.vortexclient.module.mods.TimeChanger.INSTANCE;
+        if (event.phase == TickEvent.Phase.START) {
+            VortexClient.modules.zoom.update();
+            if (time != null) time.beforeFrame();
+        } else if (time != null) {
+            time.afterFrame();
+        }
+    }
+
+    /** Combo counter and reach display count your hits on living things. */
+    @SubscribeEvent
+    public void onAttack(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
+        if (event.entityPlayer != mc.thePlayer || !(event.target instanceof net.minecraft.entity.EntityLivingBase)) return;
+        if (com.vortexclient.module.hud.ComboHud.INSTANCE != null && com.vortexclient.module.hud.ComboHud.INSTANCE.isEnabled())
+            com.vortexclient.module.hud.ComboHud.INSTANCE.onHit();
+        if (com.vortexclient.module.hud.ReachHud.INSTANCE != null && com.vortexclient.module.hud.ReachHud.INSTANCE.isEnabled())
+            com.vortexclient.module.hud.ReachHud.INSTANCE.onHit();
+    }
+
+    @SubscribeEvent
+    public void onBlockHighlight(net.minecraftforge.client.event.DrawBlockHighlightEvent event) {
+        com.vortexclient.module.mods.BlockOutline o = com.vortexclient.module.mods.BlockOutline.INSTANCE;
+        if (o == null || !o.isEnabled() || event.subID != 0) return;
+        if (o.draw(event.player, event.target, event.partialTicks)) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void onChat(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
+        com.vortexclient.module.mods.ChatTimestamps t = com.vortexclient.module.mods.ChatTimestamps.INSTANCE;
+        if (t != null && t.isEnabled() && event.type != 2 && event.message != null) event.message = t.stamp(event.message);
     }
 
     @SubscribeEvent

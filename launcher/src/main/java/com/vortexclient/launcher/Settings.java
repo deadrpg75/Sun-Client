@@ -10,6 +10,7 @@ final class Settings {
     boolean hideWhilePlaying = true;
     String selectedInstance = "";
     String backgroundImage = "";
+    String curseforgeKey = "";
 
     private final File file;
 
@@ -27,6 +28,8 @@ final class Settings {
             hideWhilePlaying = Boolean.parseBoolean(p.getProperty("hideWhilePlaying", String.valueOf(hideWhilePlaying)));
             selectedInstance = p.getProperty("selectedInstance", selectedInstance);
             backgroundImage = p.getProperty("backgroundImage", backgroundImage);
+            curseforgeKey = p.getProperty("curseforgeKey", curseforgeKey);
+            CurseForge.apiKey = curseforgeKey;
         } catch (Exception ignored) {}
         return this;
     }
@@ -39,6 +42,8 @@ final class Settings {
         p.setProperty("hideWhilePlaying", String.valueOf(hideWhilePlaying));
         p.setProperty("selectedInstance", selectedInstance);
         p.setProperty("backgroundImage", backgroundImage);
+        p.setProperty("curseforgeKey", curseforgeKey);
+        CurseForge.apiKey = curseforgeKey;
         try {
             file.getParentFile().mkdirs();
             OutputStream out = new FileOutputStream(file);

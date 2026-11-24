@@ -32,7 +32,7 @@ public final class MacFullscreen {
                 if (!isMac()) throw new IllegalStateException("not macOS");
                 objc = NativeLibrary.getInstance("objc");
                 msgSend = objc.getFunction("objc_msgSend");
-                available = window() != null;
+                available = true;     // the window may not exist yet at startup; set() waits for it
             } catch (Throwable t) {
                 VortexClient.LOG.warn("Native macOS fullscreen unavailable: {}", t.toString());
                 available = false;
@@ -70,15 +70,23 @@ public final class MacFullscreen {
         return w;
     }
 
+    public static boolean hasWindow() { return window() != null; }
+
     public static boolean isFullscreen() {
         Pointer w = window();
         return w != null && (Pointer.nativeValue(send(w, "styleMask")) & FULLSCREEN_MASK) != 0;
     }
 
     /** Enters or leaves macOS fullscreen (same as the green window button). */
+    private static Boolean pending;
+    private static int frames;
+
     public static void set(boolean fullscreen) {
         Pointer w = window();
-        if (w == null || isFullscreen() == fullscreen) return;
+        // macOS ignores the request until the window is on screen, so at startup wait for the first frames
+        if (w == null || frames < 30) { pending = fullscreen; return; }
+        pending = null;
+        if (isFullscreen() == fullscreen) return;
         quietUntil = System.currentTimeMillis() + 1200;
         send(w, "performSelectorOnMainThread:withObject:waitUntilDone:", sel("toggleFullScreen:"), Pointer.NULL, 0);
     }
@@ -97,6 +105,8 @@ public final class MacFullscreen {
      */
     public static void frameStart() {
         if (!available()) { quiet = false; return; }
+        if (frames < 1000) frames++;
+        if (pending != null && frames >= 30 && window() != null) set(pending);
         long now = System.currentTimeMillis();
         boolean fs = isFullscreen();
         if (lastFullscreen != null && fs != lastFullscreen) quietUntil = Math.max(quietUntil, now + 1200);

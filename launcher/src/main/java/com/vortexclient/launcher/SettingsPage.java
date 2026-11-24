@@ -41,9 +41,34 @@ final class SettingsPage extends JPanel {
                 app.refresh();
             }
         };
-        user.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { saveUser.run(); } });
+        user.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            void typed() {
+                String n = user.getText().trim();
+                if (GameLauncher.VALID_NAME.matcher(n).matches() && !n.equals(app.settings.username)) {
+                    app.settings.username = n;
+                    app.settings.save();
+                }
+            }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+        });
+        user.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { saveUser.run(); app.refresh(); } });
         user.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { saveUser.run(); } });
         c.add(row("Username", "Offline account name used in game.", user));
+
+        final Ui.Field cfKey = new Ui.Field(app.settings.curseforgeKey, "Paste your CurseForge API key", null);
+        cfKey.setPreferredSize(new Dimension(360, 36));
+        cfKey.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            void typed() {
+                app.settings.curseforgeKey = cfKey.getText().trim();
+                app.settings.save();
+            }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+        });
+        c.add(row("CurseForge API key", "Needed to browse CurseForge (free at console.curseforge.com). Modrinth works without one.", cfKey));
 
         java = new Ui.Field(app.settings.javaPath, "/Library/Java/…/bin/java", null);
         java.setPreferredSize(new Dimension(360, 36));

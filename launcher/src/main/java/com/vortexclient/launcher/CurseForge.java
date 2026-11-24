@@ -1,0 +1,217 @@
+package com.vortexclient.launcher;
+
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.*;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * CurseForge: search mods, modpacks and resource packs for 1.8.9 (Forge), install with required
+ * dependencies, and install CurseForge modpacks as new instances. CurseForge's API needs a key
+ * (free at console.curseforge.com), set in Settings. Some authors turn off downloads from other apps;
+ * those open in the browser instead.
+ */
+final class CurseForge {
+    private static final String API = "https://api.curseforge.com/v1";
+    private static final int GAME = 432, LOADER_FORGE = 1;
+    static final String[] SORTS = {"1", "6", "2", "11", "3"};   // featured, downloads, popularity, released, updated
+    static String apiKey = "";
+
+    private CurseForge() {}
+
+    static boolean ready() { return apiKey != null && apiKey.trim().length() > 10; }
+
+    private static int classId(Modrinth.Kind k) {
+        return k == Modrinth.Kind.MOD ? 6 : k == Modrinth.Kind.MODPACK ? 4471 : 12;
+    }
+
+    private static Object get(String path) throws IOException {
+        if (!ready()) throw new IOException("Add your CurseForge API key in Settings to browse CurseForge");
+        HttpURLConnection c = (HttpURLConnection) new URL(API + path).openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(20000);
+        c.setRequestProperty("x-api-key", apiKey.trim());
+        c.setRequestProperty("Accept", "application/json");
+        c.setRequestProperty("User-Agent", "VortexLauncher/0.3.0");
+        int code = c.getResponseCode();
+        if (code == 403 || code == 401) throw new IOException("CurseForge rejected the API key (check it in Settings)");
+        if (code != 200) throw new IOException("CurseForge answered " + code + " for " + path);
+        return Json.parse(Modrinth.readAll(c.getInputStream()));
+    }
+
+    private static String cfId(String id) { return id.startsWith("cf:") ? id.substring(3) : id; }
+
+    static Modrinth.Page search(String query, Modrinth.Kind kind, String sortField, int offset, int limit) throws IOException {
+        String path = "/mods/search?gameId=" + GAME + "&classId=" + classId(kind) + "&gameVersion=" + Modrinth.GAME_VERSION
+                + (kind == Modrinth.Kind.RESOURCEPACK ? "" : "&modLoaderType=" + LOADER_FORGE)
+                + "&sortField=" + sortField + "&sortOrder=desc&index=" + offset + "&pageSize=" + Math.min(50, limit)
+                + (query == null || query.trim().isEmpty() ? "" : "&searchFilter=" + Modrinth.enc(query.trim()));
+        Map<String, Object> res = Json.obj(get(path));
+        Modrinth.Page page = new Modrinth.Page();
+        Map<String, Object> pagination = Json.obj(res.get("pagination"));
+        page.total = pagination == null ? 0 : (int) Math.min(10000, Json.num(pagination.get("totalCount")));
+        for (Object o : Json.arr(res.get("data"))) page.hits.add(project(Json.obj(o), kind));
+        return page;
+    }
+
+    private static Modrinth.Project project(Map<String, Object> m, Modrinth.Kind kind) {
+        Modrinth.Project p = new Modrinth.Project();
+        p.source = "curseforge";
+        p.id = "cf:" + (long) Json.num(m.get("id"));
+        p.slug = Json.str(m.get("slug"));
+        p.title = Json.str(m.get("name"));
+        p.description = Json.str(m.get("summary"));
+        List<Object> authors = Json.arr(m.get("authors"));
+        p.author = authors.isEmpty() ? "" : Json.str(Json.obj(authors.get(0)).get("name"));
+        Map<String, Object> logo = Json.obj(m.get("logo"));
+        p.iconUrl = logo == null ? null : Json.str(logo.get("thumbnailUrl"));
+        p.downloads = Json.num(m.get("downloadCount"));
+        p.kind = kind;
+        Map<String, Object> links = Json.obj(m.get("links"));
+        p.websiteUrl = links == null ? null : Json.str(links.get("websiteUrl"));
+        for (Object c : Json.arr(m.get("categories"))) p.categories.add(Json.str(Json.obj(c).get("name")));
+        return p;
+    }
+
+    /** Newest 1.8.9 (Forge) file, preferring releases. */
+    private static Map<String, Object> latestFile(String id, Modrinth.Kind kind) throws IOException {
+        String path = "/mods/" + cfId(id) + "/files?gameVersion=" + Modrinth.GAME_VERSION + "&pageSize=50"
+                + (kind == Modrinth.Kind.RESOURCEPACK ? "" : "&modLoaderType=" + LOADER_FORGE);
+        List<Object> files = Json.arr(Json.obj(get(path)).get("data"));
+        if (files.isEmpty()) throw new IOException("No " + Modrinth.GAME_VERSION + " file on CurseForge");
+        Map<String, Object> best = null;
+        for (Object o : files) {
+            Map<String, Object> f = Json.obj(o);
+            if (best == null || (Json.num(f.get("releaseType")) == 1 && Json.num(best.get("releaseType")) != 1)
+                    || (Json.num(f.get("releaseType")) == Json.num(best.get("releaseType")) && Json.num(f.get("id")) > Json.num(best.get("id")))) best = f;
+        }
+        return best;
+    }
+
+    private static String sha1(Map<String, Object> file) {
+        for (Object o : Json.arr(file.get("hashes"))) {
+            Map<String, Object> h = Json.obj(o);
+            if (Json.num(h.get("algo")) == 1) return Json.str(h.get("value"));
+        }
+        return null;
+    }
+
+    private static String downloadUrl(Map<String, Object> file, String projectTitle) throws IOException {
+        String url = Json.str(file.get("downloadUrl"));
+        if (url == null || url.isEmpty())
+            throw new IOException(projectTitle + "'s author only allows downloads on the CurseForge website");
+        return url.replace(" ", "%20");
+    }
+
+    static void install(Modrinth.Project p, Instance instance, Installer.Log log) throws IOException {
+        if (p.kind == Modrinth.Kind.MODPACK) throw new IOException("Modpacks are installed as a new instance");
+        install(p, instance, log, new HashSet<String>());
+    }
+
+    private static void install(Modrinth.Project p, Instance instance, Installer.Log log, Set<String> seen) throws IOException {
+        if (!seen.add(p.id)) return;
+        log.line("Looking up " + p.title + " on CurseForge…");
+        Map<String, Object> file = latestFile(p.id, p.kind);
+        String filename = new File(Json.str(file.get("fileName"))).getName();
+        File dest = new File(new File(instance.dir, p.kind.folder), filename);
+        log.line("Downloading " + filename + " into " + instance.name + "…");
+        Http.download(downloadUrl(file, p.title), dest, sha1(file));
+        synchronized (instance) {
+            Instance.Content old = instance.content.get(p.id);
+            String rel = p.kind.folder + "/" + filename;
+            if (old != null && !old.file.equals(rel)) new File(instance.dir, old.file).delete();
+            Instance.Content c = new Instance.Content();
+            c.projectId = p.id;
+            c.slug = p.slug;
+            c.title = p.title;
+            c.type = p.kind.id;
+            c.file = rel;
+            c.versionId = "cf:" + (long) Json.num(file.get("id"));
+            c.versionName = Json.str(file.get("displayName"));
+            c.iconUrl = p.iconUrl;
+            instance.content.put(p.id, c);
+            instance.save();
+        }
+        log.line(p.title + " installed into " + instance.name + " (from CurseForge).");
+        if (p.kind != Modrinth.Kind.MOD) return;
+        for (Object o : Json.arr(file.get("dependencies"))) {
+            Map<String, Object> d = Json.obj(o);
+            if (Json.num(d.get("relationType")) != 3) continue;          // 3 = required
+            String depId = "cf:" + (long) Json.num(d.get("modId"));
+            if (instance.has(depId) || seen.contains(depId)) continue;
+            try {
+                Modrinth.Project dep = project(Json.obj(Json.obj(get("/mods/" + cfId(depId))).get("data")), Modrinth.Kind.MOD);
+                log.line(p.title + " needs " + dep.title + ".");
+                install(dep, instance, log, seen);
+            } catch (IOException e) {
+                log.line("Could not install dependency " + depId + ": " + e.getMessage());
+            }
+        }
+    }
+
+    /** Downloads a CurseForge modpack (.zip with manifest.json) into a new instance. */
+    static Instance installModpack(Modrinth.Project p, Instances instances, Paths paths, Installer.Log log) throws IOException {
+        log.line("Looking up modpack " + p.title + " on CurseForge…");
+        Map<String, Object> file = latestFile(p.id, Modrinth.Kind.MODPACK);
+        String filename = new File(Json.str(file.get("fileName"))).getName();
+        File pack = new File(paths.cache, "modpacks/" + filename);
+        Http.download(downloadUrl(file, p.title), pack, sha1(file));
+        return installPackFile(pack, p, instances, log);
+    }
+
+    /** Installs a CurseForge modpack .zip from disk (also used for "Import modpack"). */
+    static Instance installPackFile(File pack, Modrinth.Project p, Instances instances, Installer.Log log) throws IOException {
+        ZipFile zip = new ZipFile(pack);
+        try {
+            ZipEntry me = zip.getEntry("manifest.json");
+            if (me == null) throw new IOException(pack.getName() + " is not a CurseForge modpack");
+            Map<String, Object> manifest = Json.obj(Json.parse(Modrinth.readAll(zip.getInputStream(me))));
+            Map<String, Object> mc = Json.obj(manifest.get("minecraft"));
+            if (mc != null && !Modrinth.GAME_VERSION.equals(mc.get("version"))) log.line("Note: this pack targets Minecraft " + mc.get("version") + ".");
+            String name = manifest.get("name") != null ? Json.str(manifest.get("name")) : (p != null ? p.title : pack.getName());
+            Instance instance = instances.create(name);
+            if (p != null) { instance.iconUrl = p.iconUrl == null ? "" : p.iconUrl; instance.packProjectId = p.id; }
+            instance.packVersion = manifest.get("version") == null ? "" : Json.str(manifest.get("version"));
+            instance.save();
+
+            List<Object> files = Json.arr(manifest.get("files"));
+            int n = 0, skipped = 0;
+            for (Object o : files) {
+                Map<String, Object> f = Json.obj(o);
+                n++;
+                long pid = (long) Json.num(f.get("projectID")), fid = (long) Json.num(f.get("fileID"));
+                try {
+                    Map<String, Object> info = Json.obj(Json.obj(get("/mods/" + pid + "/files/" + fid)).get("data"));
+                    String fn = new File(Json.str(info.get("fileName"))).getName();
+                    log.line("  [" + n + "/" + files.size() + "] " + fn);
+                    Http.download(downloadUrl(info, fn), new File(instance.mods(), fn), sha1(info));
+                } catch (IOException e) {
+                    skipped++;
+                    log.line("  Skipped project " + pid + ": " + e.getMessage());
+                }
+            }
+            String overrides = manifest.get("overrides") == null ? "overrides" : Json.str(manifest.get("overrides"));
+            int extracted = 0;
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry e = entries.nextElement();
+                if (!e.getName().startsWith(overrides + "/") || e.isDirectory()) continue;
+                String rel = e.getName().substring(overrides.length() + 1);
+                if (rel.isEmpty()) continue;
+                File dest = Modrinth.safeChild(instance.dir, rel);
+                dest.getParentFile().mkdirs();
+                InputStream in = zip.getInputStream(e);
+                OutputStream out = new FileOutputStream(dest);
+                try { Http.copy(in, out); } finally { in.close(); out.close(); }
+                extracted++;
+            }
+            log.line("Modpack " + name + " installed: " + (files.size() - skipped) + " mods, " + extracted + " overrides"
+                    + (skipped > 0 ? ", " + skipped + " need a manual download from CurseForge" : "") + ".");
+            return instance;
+        } finally {
+            zip.close();
+        }
+    }
+}

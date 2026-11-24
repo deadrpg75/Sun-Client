@@ -40,7 +40,7 @@ public class MusicHud extends HudModule {
     private boolean wasDown;
 
     public MusicHud() {
-        super("Music", "Spotify / Apple Music: song, artist, album art, time left and controls", Category.HUD, false, 0.005f, 0.70f);
+        super("Music", "Spotify / Apple Music: song, artist, album art, time left and controls", Category.HUD, false, 0.005f, 0.80f);
     }
 
     @Override
