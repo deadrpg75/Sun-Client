@@ -1,63 +1,74 @@
 package com.vortexclient.gui;
 
+import com.vortexclient.VortexClient;
+import com.vortexclient.config.ClientSettings;
+import com.vortexclient.gui.font.TTF;
+import com.vortexclient.util.SkinManager;
+import com.vortexclient.util.UiSound;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiMultiplayer;
-import net.minecraft.client.gui.GuiOptions;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiSelectWorld;
-import net.minecraft.client.multiplayer.GuiConnecting;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.ServerList;
+import net.minecraft.client.model.ModelBase;
+import net.minecraft.client.model.ModelPlayer;
+import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.fml.client.GuiModList;
+import org.lwjgl.opengl.GL11;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Title screen built from the owner's reference: a tracked slate wordmark over a misty backdrop,
- * a framed landscape (the game's own panorama, slowly panning), a cream tab bar with a terracotta
- * active tab, and a profile card with the player's head and a ready status.
+ * Title screen from the owner's reference: tracked VORTEX wordmark on a misty backdrop, the framed
+ * landscape with the player's skin beside it, a tab bar (LONER, ARENA, SETTINGS, MODS) and a profile card.
+ * Nothing animates except hover feedback (and the optional turning model).
  */
 public class VortexMainMenu extends GuiScreen {
-    private static final ResourceLocation[] PANORAMA = new ResourceLocation[4];
-    static {
-        for (int i = 0; i < 4; i++) PANORAMA[i] = new ResourceLocation("textures/gui/title/background/panorama_" + i + ".png");
-    }
+    private static final ResourceLocation LAKESIDE = new ResourceLocation("vortex", "textures/gui/menu_hero.png");
+    private static final ResourceLocation PANORAMA = new ResourceLocation("textures/gui/title/background/panorama_0.png");
+    private static ResourceLocation customPhoto;
+    private static float customW, customH;
+    private static boolean photoChecked;
 
-    private static final String[] TABS = {"PLAY", "WORLDS", "SERVERS", "SETTINGS"};
-    private static final int A_PLAY = 0, A_WORLDS = 1, A_SERVERS = 2, A_SETTINGS = 3,
-            A_MODS = 10, A_FORGE = 11, A_QUIT = 12;
+    private static final String[] TABS = {"LONER", "ARENA", "SETTINGS", "MODS"};
+    private static final String[] TAB_HINTS = {"Singleplayer worlds", "Servers and multiplayer", "Minecraft and Vortex", "Forge and Vortex mods"};
 
+    private final List<Object[]> hits = new ArrayList<Object[]>();
+    private final float[] tabFade = new float[TABS.length];
+    private float quitFade;
+    private ModelPlayer wide, slim;
     private final long opened = System.currentTimeMillis();
-    private final List<float[]> hits = new ArrayList<float[]>(); // x, y, w, h, action
-    private final float[] tabHover = new float[TABS.length];
-    private ServerData firstServer;
+
+    /** Called when the photo setting changes. */
+    public static void reloadPhoto() {
+        photoChecked = false;
+        customPhoto = null;
+    }
 
     @Override
     public void initGui() {
         buttonList.clear();
-        ServerList list = new ServerList(mc);
-        list.loadServerList();
-        firstServer = list.countServers() > 0 ? list.getServerData(0) : null;
+        Theme.applySaved();
     }
 
     // ------------------------------------------------------------------ actions
 
-    private void run(int action) {
-        switch (action) {
-            case A_PLAY:
-                if (firstServer != null) mc.displayGuiScreen(new GuiConnecting(this, mc, firstServer));
-                else mc.displayGuiScreen(new GuiMultiplayer(this));
-                break;
-            case A_WORLDS: mc.displayGuiScreen(new GuiSelectWorld(this)); break;
-            case A_SERVERS: mc.displayGuiScreen(new GuiMultiplayer(this)); break;
-            case A_SETTINGS: mc.displayGuiScreen(new GuiOptions(this, mc.gameSettings)); break;
-            case A_MODS: mc.displayGuiScreen(new ModMenuScreen(this)); break;
-            case A_FORGE: mc.displayGuiScreen(new GuiModList(this)); break;
-            case A_QUIT: mc.shutdown(); break;
+    private void open(int tab) {
+        switch (tab) {
+            case 0: mc.displayGuiScreen(new GuiSelectWorld(this)); break;
+            case 1: mc.displayGuiScreen(new GuiMultiplayer(this)); break;
+            case 2: mc.displayGuiScreen(HubScreen.settings(this)); break;
+            case 3: mc.displayGuiScreen(HubScreen.mods(this)); break;
             default: break;
         }
     }
@@ -65,10 +76,12 @@ public class VortexMainMenu extends GuiScreen {
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
         if (button != 0) return;
-        for (float[] h : hits) {
-            if (RenderUtil.inside(mouseX, mouseY, h[0], h[1], h[2], h[3])) {
-                mc.getSoundHandler().playSound(net.minecraft.client.audio.PositionedSoundRecord.create(new ResourceLocation("gui.button.press"), 1.0F));
-                run((int) h[4]);
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Object[] h = hits.get(i);
+            float[] r = (float[]) h[0];
+            if (RenderUtil.inside(mouseX, mouseY, r[0], r[1], r[2], r[3])) {
+                UiSound.click();
+                ((Runnable) h[1]).run();
                 return;
             }
         }
@@ -79,175 +92,271 @@ public class VortexMainMenu extends GuiScreen {
         // The title screen ignores Esc.
     }
 
-    private boolean hit(int mx, int my, float x, float y, float w, float h, int action) {
-        hits.add(new float[]{x, y, w, h, action});
+    private boolean hit(int mx, int my, float x, float y, float w, float h, Runnable action) {
+        hits.add(new Object[]{new float[]{x, y, w, h}, action});
         return RenderUtil.inside(mx, my, x, y, w, h);
     }
 
-    // ------------------------------------------------------------------ layout + drawing
+    // ------------------------------------------------------------------ layout
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         hits.clear();
-        float t = (System.currentTimeMillis() - opened) / 1000f;
-        float intro = Math.min(1f, t / 0.6f);
-        float ease = 1f - (1f - intro) * (1f - intro) * (1f - intro);
+        Theme.backdrop(width, height);
 
         float m = Math.max(12, Math.min(32, width * 0.045f));
-        float contentW = Math.min(width - m * 2, 560);
-        float x = (width - contentW) / 2f;
-
-        // backdrop
-        RenderUtil.gradient(0, 0, width, height, Theme.MIST_TOP, Theme.MIST_BOTTOM);
-        drawContours(t);
-
-        // vertical rhythm, bottom-up so the hero gets whatever is left
-        float titleScale = width >= 360 ? 3f : 2f;
         float titleY = m * 0.8f;
-        float heroY = titleY + 9 * titleScale + 10;
-        float profileH = 26, tabsH = 24, gap = 7;
+        float titleSize = width >= 360 ? 26 : 18;
+        float heroY = titleY + Text.height(titleSize) + 6;
+        float profileH = 28, tabsH = 26, gap = 7;
         float profileY = height - m * 0.8f - profileH;
         float tabsY = profileY - gap - tabsH;
         float heroH = Math.max(40, tabsY - gap - heroY);
+        boolean skin = ClientSettings.get().showSkin && heroH > 70;
+        float skinW = skin ? Math.round(heroH * 0.52f) : 0;
+        float contentW = Math.min(Math.min(width - m * 2, 600), Math.max(330, heroH * 2.5f + (skin ? skinW + gap : 0)));
+        float x = (width - contentW) / 2f;
 
-        float lift = (1 - ease) * 10;
-        drawTitle(x, titleY - lift * 0.5f, titleScale, ease);
-        drawCrosshair(x + contentW - 14, titleY + 9 * titleScale / 2f, t);
-        drawHero(x, heroY + lift * 0.3f, contentW, heroH, t);
-        drawTabs(mouseX, mouseY, x, tabsY + lift * 0.6f, contentW, tabsH);
-        drawProfile(mouseX, mouseY, x, profileY + lift, contentW, profileH);
+        drawTitle(x, titleY, titleSize, contentW);
+        float heroW = contentW - (skin ? skinW + gap : 0);
+        drawHero(x, heroY, heroW, heroH);
+        if (skin) drawSkinCard(x + heroW + gap, heroY, skinW, heroH);
+        drawTabs(mouseX, mouseY, x, tabsY, contentW, tabsH);
+        drawProfile(mouseX, mouseY, x, profileY, contentW, profileH);
     }
 
-    /** Thin pale arcs across the mist, like the contour lines in the reference. */
-    private void drawContours(float t) {
-        float cx = width * 0.78f, cy = height * 0.12f;
-        for (int i = 0; i < 3; i++) {
-            float r = 40 + i * 26;
-            RenderUtil.arc(cx, cy, r, 0.8f, 150 + i * 12 + t * 2, 70, 0x33FFFFFF);
+    private void drawTitle(float x, float y, float size, float contentW) {
+        // wide-tracked wordmark, like the reference
+        float cx = x;
+        String word = "VORTEX";
+        if (ClientSettings.get().sharpText) {
+            TTF bold = TTF.bold(size);
+            for (int i = 0; i < word.length(); i++) {
+                String ch = String.valueOf(word.charAt(i));
+                bold.draw(ch, cx, y, Theme.INK);
+                cx += bold.width(ch) + size * 0.16f;
+            }
+        } else {
+            Theme.tracked("§lVORTEX", x, y, size / 9f, 2f, Theme.INK);
+            cx = x + Text.width("VORTEX", size, Text.BOLD) + 12;
         }
-        RenderUtil.arc(width * 0.1f, height * 0.95f, 70, 0.8f, 10, 60, 0x26FFFFFF);
+        Text.draw("CLIENT  ·  1.8.9", cx + 6, y + Text.height(size) - Text.height(7) - size * 0.2f, 7, Text.SEMIBOLD, Theme.INK_SOFT);
+
+        // compass crosshair with a terracotta dot
+        float ccx = x + contentW - 14, ccy = y + Text.height(size) / 2f;
+        int line = Theme.LIGHT ? 0x80FFFFFF : 0x40FFFFFF;
+        RenderUtil.arc(ccx, ccy, 10, 0.8f, 0, 360, line);
+        RenderUtil.rect(ccx - 15, ccy - 0.4f, 30, 0.8f, line);
+        RenderUtil.rect(ccx - 0.4f, ccy - 15, 0.8f, 30, line);
+        RenderUtil.circle(ccx, ccy, 2.6f, Theme.ACCENT);
     }
 
-    private void drawTitle(float x, float y, float scale, float alpha) {
-        int a = Math.max(4, (int) (alpha * 255)) << 24;
-        Theme.tracked("§lVORTEX", x, y, scale, 2f, (Theme.SLATE & 0xFFFFFF) | a);
-        float w = Theme.trackedWidth("§lVORTEX", scale, 2f);
-        RenderUtil.textScaled("CLIENT  ·  1.8.9", x + w + 8, y + 9 * scale - 8, 0.75f,
-                (Theme.SLATE_SOFT & 0xFFFFFF) | a, false);
-    }
-
-    /** Compass crosshair with a terracotta dot, top right. */
-    private void drawCrosshair(float cx, float cy, float t) {
-        float r = 10;
-        RenderUtil.arc(cx, cy, r, 0.8f, 0, 360, 0x66FFFFFF);
-        RenderUtil.rect(cx - r - 5, cy - 0.4f, r * 2 + 10, 0.8f, 0x66FFFFFF);
-        RenderUtil.rect(cx - 0.4f, cy - r - 5, 0.8f, r * 2 + 10, 0x66FFFFFF);
-        float pulse = 2.6f + (float) Math.sin(t * 2.2) * 0.3f;
-        RenderUtil.circle(cx, cy, pulse, Theme.TERRACOTTA);
-    }
-
-    /** Cream-framed window onto the game's panorama, panning slowly around the four side faces. */
-    private void drawHero(float x, float y, float w, float h, float t) {
-        float frame = 2.5f, r = 7;
-        RenderUtil.roundedRect(x - 1, y + 1, w + 2, h + 2, r + 1, 0x22000000);   // shadow
-        RenderUtil.roundedRect(x, y, w, h, r, Theme.CREAM_HI);
-
+    /** The chosen photo in a frame, cropped to fill. */
+    private void drawHero(float x, float y, float w, float h) {
+        float frame = 2.5f, r = 8;
+        Theme.card(x, y, w, h, r, Theme.SURFACE_HI);
         float ix = x + frame, iy = y + frame, iw = w - frame * 2, ih = h - frame * 2;
-        float face = Math.max(iw * 0.62f, ih * 1.35f);          // square faces, a bit taller than the window
-        float strip = face * 4;
-        float offset = (t * face * 0.012f) % strip;
-        float fy = iy + (ih - face) * 0.55f;
 
-        RenderUtil.scissor(ix, iy, iw, ih);
+        ResourceLocation tex = LAKESIDE;
+        float pw = 778, ph = 464;
+        String photo = ClientSettings.get().titlePhoto;
+        if ("Custom file".equals(photo)) {
+            loadCustomPhoto();
+            if (customPhoto != null) { tex = customPhoto; pw = customW; ph = customH; }
+        } else if ("Game panorama".equals(photo)) {
+            tex = PANORAMA; pw = 256; ph = 256;
+        }
+        float u = 0, v = 0, uw = pw, vh = ph;
+        if (iw / ih > pw / ph) { vh = pw * ih / iw; v = (ph - vh) * 0.55f; }
+        else { uw = ph * iw / ih; u = (pw - uw) / 2f; }
+
+        mc.getTextureManager().bindTexture(tex);
+        boolean smooth = tex != PANORAMA;
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, smooth ? GL11.GL_LINEAR : GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, smooth ? GL11.GL_LINEAR : GL11.GL_NEAREST);
         GlStateManager.enableBlend();
         GlStateManager.color(1f, 1f, 1f, 1f);
-        for (int i = -1; i * face - offset < iw + face; i++) {
-            float fx = ix + i * face - offset;
-            if (fx + face < ix) continue;
-            mc.getTextureManager().bindTexture(PANORAMA[((i % 4) + 4) % 4]);
-            Gui.drawModalRectWithCustomSizedTexture((int) Math.floor(fx), (int) fy, 0, 0,
-                    (int) Math.ceil(face) + 1, (int) Math.ceil(face), face, face);
-        }
-        // morning haze: lighter sky, soft bottom
-        RenderUtil.gradient(ix, iy, iw, ih * 0.45f, 0x40F7F5F0, 0x00F7F5F0);
-        RenderUtil.gradient(ix, iy + ih * 0.7f, iw, ih * 0.3f + 1, 0x00000000, 0x30101A22);
-        RenderUtil.endScissor();
-        RenderUtil.cornerMasks(ix, iy, iw, ih, r - 2, Theme.CREAM_HI);
+        texturedRect(ix, iy, iw, ih, u / pw, v / ph, (u + uw) / pw, (v + vh) / ph);
+        RenderUtil.cornerMasks(ix, iy, iw, ih, r - 2, Theme.SURFACE_HI);
+    }
 
-        String caption = "Minecraft 1.8.9  ·  Forge";
-        RenderUtil.textScaled(caption, ix + 8, iy + ih - 12, 0.75f, 0xE6FFFFFF, true);
+    private static void loadCustomPhoto() {
+        if (photoChecked) return;
+        photoChecked = true;
+        File f = new File(ClientSettings.dir(), "title.png");
+        if (!f.isFile()) f = new File(ClientSettings.dir(), "title.jpg");
+        if (!f.isFile()) return;
+        try {
+            BufferedImage img = ImageIO.read(f);
+            if (img == null) return;
+            customW = img.getWidth();
+            customH = img.getHeight();
+            customPhoto = net.minecraft.client.Minecraft.getMinecraft().getTextureManager()
+                    .getDynamicTextureLocation("vortex_title", new DynamicTexture(img));
+        } catch (Exception e) {
+            VortexClient.LOG.warn("Could not read {}", f, e);
+        }
+    }
+
+    /** A card with the player's skin as a lit 3D model. */
+    private void drawSkinCard(float x, float y, float w, float h) {
+        Theme.card(x, y, w, h, 8, Theme.SURFACE);
+        RenderUtil.gradient(x + 3, y + h * 0.55f, w - 6, h * 0.45f - 3, Theme.alpha(Theme.SURFACE, 0), Theme.SURFACE_LO);
+        float feet = y + h - 22;
+        // soft floor shadow
+        for (int i = 0; i < 4; i++) RenderUtil.roundedRect(x + w / 2f - 16 + i * 2, feet - 1 + i * 0.5f, 32 - i * 4, 4 - i, 2, Theme.LIGHT ? 0x14000000 : 0x26000000);
+
+        float yaw = ClientSettings.get().spinSkin ? ((System.currentTimeMillis() - opened) / 40f) % 360 : -22;
+        float modelH = Math.min(h - 40, w * 1.75f);
+        drawPlayer(x + w / 2f, feet, modelH, yaw);
+
+        String name = mc.getSession().getUsername();
+        Text.centered(Text.trim(name, w - 10, 7.5f, Text.SEMIBOLD), x + w / 2f, y + h - 15, 7.5f, Text.SEMIBOLD, Theme.INK);
+    }
+
+    /** Renders the skin with Minecraft's player model, feet at (cx, feetY), {@code height} GUI units tall. */
+    private void drawPlayer(float cx, float feetY, float height, float yaw) {
+        if (wide == null) { wide = model(false); slim = model(true); }
+        ModelPlayer model = SkinManager.slim() ? slim : wide;
+        mc.getTextureManager().bindTexture(SkinManager.skin());
+
+        float scale = height / 2.0f;    // the model is about 2 blocks tall with the hat layer
+        GlStateManager.enableDepth();
+        GlStateManager.enableColorMaterial();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(cx, feetY, 120);
+        GlStateManager.scale(-scale, scale, scale);
+        GlStateManager.rotate(180, 0, 0, 1);
+        GlStateManager.rotate(135, 0, 1, 0);
+        RenderHelper.enableStandardItemLighting();
+        GlStateManager.rotate(-135, 0, 1, 0);
+        GlStateManager.rotate(-8, 1, 0, 0);
+        GlStateManager.rotate(180 + yaw, 0, 1, 0);
+        GlStateManager.scale(-1, -1, 1);
+        GlStateManager.translate(0, -1.501f, 0);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        GlStateManager.enableAlpha();
+        GlStateManager.disableCull();
+        float s = 0.0625f;
+        for (ModelRenderer part : new ModelRenderer[]{model.bipedHead, model.bipedBody, model.bipedRightArm, model.bipedLeftArm,
+                model.bipedRightLeg, model.bipedLeftLeg, model.bipedHeadwear, model.bipedBodyWear, model.bipedRightArmwear,
+                model.bipedLeftArmwear, model.bipedRightLegwear, model.bipedLeftLegwear}) {
+            part.render(s);
+        }
+        GlStateManager.enableCull();
+        GlStateManager.popMatrix();
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.disableRescaleNormal();
+        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GlStateManager.disableTexture2D();
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlStateManager.disableDepth();
+        GlStateManager.enableTexture2D();
+    }
+
+    private static ModelPlayer model(boolean thin) {
+        ModelPlayer p = new ModelPlayer(0f, thin);
+        // relaxed pose: arms slightly out; the outer layers follow their parts
+        p.bipedRightArm.rotateAngleZ = 0.09f;
+        p.bipedLeftArm.rotateAngleZ = -0.09f;
+        p.bipedRightLeg.rotateAngleZ = 0.02f;
+        p.bipedLeftLeg.rotateAngleZ = -0.02f;
+        ModelBase.copyModelAngles(p.bipedRightArm, p.bipedRightArmwear);
+        ModelBase.copyModelAngles(p.bipedLeftArm, p.bipedLeftArmwear);
+        ModelBase.copyModelAngles(p.bipedRightLeg, p.bipedRightLegwear);
+        ModelBase.copyModelAngles(p.bipedLeftLeg, p.bipedLeftLegwear);
+        ModelBase.copyModelAngles(p.bipedBody, p.bipedBodyWear);
+        ModelBase.copyModelAngles(p.bipedHead, p.bipedHeadwear);
+        return p;
     }
 
     private void drawTabs(int mx, int my, float x, float y, float w, float h) {
-        RenderUtil.roundedRect(x, y + 1, w, h, 6, 0x1A000000);
-        RenderUtil.roundedRect(x, y, w, h, 6, Theme.CREAM_LO);
+        Theme.card(x, y, w, h, 7, Theme.SURFACE_LO);
         float tw = w / TABS.length;
         int hovered = -1;
         for (int i = 0; i < TABS.length; i++) {
-            if (hit(mx, my, x + i * tw, y, tw, h, i)) hovered = i;
+            final int idx = i;
+            if (hit(mx, my, x + i * tw, y, tw, h, new Runnable() { public void run() { open(idx); } })) hovered = i;
         }
-        int active = hovered >= 0 ? hovered : A_PLAY;
         for (int i = 0; i < TABS.length; i++) {
-            tabHover[i] = RenderUtil.approach(tabHover[i], i == active ? 1f : 0f, 0.3f);
+            tabFade[i] += ((i == hovered ? 1f : 0f) - tabFade[i]) * 0.3f;
+            float f = tabFade[i];
             float cx = x + i * tw + tw / 2f;
-            String label = "§l" + TABS[i];
-            float lw = Theme.trackedWidth(label, 1f, 1f);
-            int color = RenderUtil.lerpColor(Theme.SLATE, Theme.TERRACOTTA, tabHover[i]);
-            Theme.tracked(label, cx - lw / 2f, y + (h - 8) / 2f, 1f, 1f, color);
-            float uw = (lw + 8) * tabHover[i];
-            if (uw > 1) RenderUtil.rect(cx - uw / 2f, y + h - 5, uw, 1, Theme.TERRACOTTA);
-            if (i > 0) RenderUtil.rect(x + i * tw, y + 6, 1, h - 12, Theme.LINE);
+            int color = RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f);
+            float size = 9.5f;
+            float lw = trackedWidth(TABS[i], size);
+            drawTracked(TABS[i], cx - lw / 2f, y + (h - Text.height(size)) / 2f - 1, size, color);
+            float uw = (lw + 6) * f;
+            if (uw > 1) RenderUtil.roundedRect(cx - uw / 2f, y + h - 5, uw, 1.2f, 0.6f, Theme.ACCENT);
+            if (i > 0) RenderUtil.rect(x + i * tw, y + 7, 0.75f, h - 14, Theme.LINE);
+        }
+        if (hovered >= 0) {
+            String hint = TAB_HINTS[hovered];
+            float hw = Text.width(hint, 6.5f, Text.MEDIUM) + 12;
+            float hx = x + hovered * tw + tw / 2f - hw / 2f;
+            RenderUtil.roundedRect(hx, y - 14, hw, 11, 5.5f, Theme.INK_STRONG);
+            Text.centered(hint, hx + hw / 2f, y - 14 + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.SURFACE_HI);
+        }
+    }
+
+    private static float trackedWidth(String s, float size) {
+        float w = 0;
+        for (int i = 0; i < s.length(); i++) w += Text.width(String.valueOf(s.charAt(i)), size, Text.BOLD) + size * 0.14f;
+        return w - size * 0.14f;
+    }
+
+    private static void drawTracked(String s, float x, float y, float size, int color) {
+        for (int i = 0; i < s.length(); i++) {
+            String ch = String.valueOf(s.charAt(i));
+            Text.draw(ch, x, y, size, Text.BOLD, color);
+            x += Text.width(ch, size, Text.BOLD) + size * 0.14f;
         }
     }
 
     private void drawProfile(int mx, int my, float x, float y, float w, float h) {
-        RenderUtil.roundedRect(x, y + 1, w, h, 6, 0x1A000000);
-        RenderUtil.roundedRect(x, y, w, h, 6, Theme.CREAM);
-
-        drawHead(x + 8, y + 5, 16);
+        Theme.card(x, y, w, h, 7, Theme.SURFACE);
+        drawHead(x + 8, y + 6, 16);
         String name = mc.getSession().getUsername();
-        RenderUtil.text(name, x + 30, y + 5, Theme.SLATE_DEEP);
-        RenderUtil.textScaled("Offline account", x + 30, y + 15, 0.75f, Theme.SLATE_SOFT, false);
+        Text.draw(name, x + 30, y + 5, 8.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+        Text.draw("Offline account", x + 30, y + 5 + Text.height(8.5f), 6.5f, Text.MEDIUM, Theme.INK_SOFT);
 
-        // status on the right
-        String status = firstServer != null ? "Ready to join " + trim(firstServer.serverName, 90) : "Ready to play";
-        float sw = RenderUtil.width(status);
-        float sx = x + w - 10 - sw;
-        RenderUtil.text(status, sx, y + (h - 8) / 2f, Theme.SLATE_SOFT);
-        RenderUtil.circle(sx - 7, y + h / 2f, 2.2f, Theme.SAGE);
+        String status = "Ready to play";
+        float sw = Text.width(status, 7.5f, Text.MEDIUM);
+        float sx = x + w - 12 - sw;
+        Text.draw(status, sx, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.MEDIUM, Theme.INK_SOFT);
+        RenderUtil.circle(sx - 7, y + h / 2f, 2.3f, Theme.OK);
         float divider = sx - 16;
-        RenderUtil.rect(divider, y + 6, 1, h - 12, Theme.LINE);
+        RenderUtil.rect(divider, y + 7, 0.75f, h - 14, Theme.LINE);
 
-        // small links between name and status
-        String[] links = {"Vortex Mods", "Forge Mods", "Quit"};
-        int[] actions = {A_MODS, A_FORGE, A_QUIT};
-        float lx = divider - 10;
-        float minX = x + 34 + RenderUtil.width(name);
-        for (int i = links.length - 1; i >= 0; i--) {
-            float lw = RenderUtil.width(links[i]);
-            lx -= lw;
-            if (lx < minX) break;
-            boolean over = hit(mx, my, lx - 3, y + 4, lw + 6, h - 8, actions[i]);
-            RenderUtil.text(links[i], lx, y + (h - 8) / 2f, over ? Theme.TERRACOTTA : Theme.SLATE);
-            lx -= 12;
-        }
+        String quit = "Quit";
+        float qw = Text.width(quit, 7.5f, Text.SEMIBOLD);
+        float qx = divider - 12 - qw;
+        boolean over = hit(mx, my, qx - 6, y + 5, qw + 12, h - 10, new Runnable() { public void run() { mc.shutdown(); } });
+        quitFade += ((over ? 1f : 0f) - quitFade) * 0.3f;
+        if (quitFade > 0.01f) RenderUtil.roundedRect(qx - 6, y + 6, qw + 12, h - 12, (h - 12) / 2f, Theme.alpha(Theme.ACCENT, (int) (0x22 * quitFade)));
+        Text.draw(quit, qx, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, quitFade));
     }
 
-    /** The player's face from the default skin for their offline UUID (Steve or Alex), with the hat layer. */
+    /** The player's face (with hat layer) from their skin. */
     private void drawHead(float x, float y, float size) {
-        ResourceLocation skin = DefaultPlayerSkin.getDefaultSkin(net.minecraft.entity.player.EntityPlayer.getOfflineUUID(mc.getSession().getUsername()));
-        mc.getTextureManager().bindTexture(skin);
+        mc.getTextureManager().bindTexture(SkinManager.skin());
         GlStateManager.enableBlend();
         GlStateManager.color(1f, 1f, 1f, 1f);
         Gui.drawScaledCustomSizeModalRect((int) x, (int) y, 8, 8, 8, 8, (int) size, (int) size, 64, 64);
         Gui.drawScaledCustomSizeModalRect((int) x, (int) y, 40, 8, 8, 8, (int) size, (int) size, 64, 64);
     }
 
-    private static String trim(String s, int maxWidth) {
-        if (s == null) return "";
-        if (RenderUtil.width(s) <= maxWidth) return s;
-        while (s.length() > 1 && RenderUtil.width(s + "...") > maxWidth) s = s.substring(0, s.length() - 1);
-        return s + "...";
+    private static void texturedRect(float x, float y, float w, float h, float u0, float v0, float u1, float v1) {
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        wr.pos(x, y + h, 0).tex(u0, v1).endVertex();
+        wr.pos(x + w, y + h, 0).tex(u1, v1).endVertex();
+        wr.pos(x + w, y, 0).tex(u1, v0).endVertex();
+        wr.pos(x, y, 0).tex(u0, v0).endVertex();
+        tess.draw();
     }
 
     @Override

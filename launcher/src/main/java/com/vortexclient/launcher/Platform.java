@@ -1,6 +1,9 @@
 package com.vortexclient.launcher;
 
 import java.io.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.nio.charset.Charset;
 
 final class Platform {
@@ -34,20 +37,46 @@ final class Platform {
     }
 
     /** Looks for an installed Java 8 on macOS, preferring native arm64. Returns null if none found. */
+    /**
+     * Finds a Java 8 for the game. Minecraft 1.8.9's official LWJGL natives are Intel-only, so an x86_64 Java
+     * (runs under Rosetta) is preferred; an arm64 one is only returned when nothing else exists.
+     */
     static String findJava8() {
         if (!isMac()) return null;
-        for (String arch : new String[]{"arm64", "x86_64"}) {
+        List<String> found = new ArrayList<String>();
+        for (String arch : new String[]{"x86_64", "arm64"}) {
             try {
                 Process p = new ProcessBuilder("/usr/libexec/java_home", "-v", "1.8", "-a", arch).redirectErrorStream(true).start();
                 BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
                 String home = r.readLine();
                 if (p.waitFor() == 0 && home != null) {
                     File java = new File(home.trim(), "bin/java");
-                    if (java.canExecute()) return java.getAbsolutePath();
+                    if (java.canExecute()) found.add(java.getAbsolutePath());
                 }
             } catch (Exception ignored) {}
         }
-        return null;
+        // JDKs that were unzipped rather than installed (java_home doesn't list those), e.g. Zulu 8 in Downloads
+        String userHome = System.getProperty("user.home");
+        String[] roots = {userHome + "/Downloads", userHome + "/Library/Java/JavaVirtualMachines", "/Library/Java/JavaVirtualMachines", userHome + "/Applications"};
+        for (String root : roots) {
+            File[] dirs = new File(root).listFiles();
+            if (dirs == null) continue;
+            Arrays.sort(dirs);
+            for (File d : dirs) {
+                String n = d.getName().toLowerCase();
+                if (!(n.contains("jdk8") || n.contains("jre8") || n.contains("1.8") || n.contains("zulu8") || n.contains("zulu-8"))) continue;
+                for (String sub : new String[]{"Contents/Home/bin/java", "bin/java", "Contents/Home/jre/bin/java"}) {
+                    File java = new File(d, sub);
+                    if (java.canExecute() && !found.contains(java.getAbsolutePath())) found.add(java.getAbsolutePath());
+                }
+            }
+        }
+        for (String java : found) {
+            try {
+                if ("x86_64".equals(machOArch(new File(java)))) return java;
+            } catch (IOException ignored) {}
+        }
+        return found.isEmpty() ? null : found.get(0);
     }
 
     /** Reads the CPU types of a Mach-O (thin or universal) file. Returns e.g. "arm64", "x86_64", "arm64+x86_64". */

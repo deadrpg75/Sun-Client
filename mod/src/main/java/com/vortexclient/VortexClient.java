@@ -19,6 +19,12 @@ import java.io.File;
 @Mod(modid = VortexClient.MODID, name = VortexClient.NAME, version = VortexClient.VERSION,
         acceptedMinecraftVersions = "[1.8.9]")
 public class VortexClient {
+    static {
+        // The Vortex font renderer uses AWT only to rasterise glyphs. Headless keeps AWT from starting
+        // its macOS toolkit, which would fight LWJGL for the main thread.
+        if (System.getProperty("java.awt.headless") == null) System.setProperty("java.awt.headless", "true");
+    }
+
     public static final String MODID = "vortex";
     public static final String NAME = "Vortex Client";
     public static final String VERSION = "0.3.0";
@@ -35,6 +41,7 @@ public class VortexClient {
         ClientRegistry.registerKeyBinding(OPEN_MENU);
         ClientRegistry.registerKeyBinding(ZOOM);
 
+        com.vortexclient.gui.Theme.applySaved();
         modules = new ModuleManager();
         config = new Config(new File(Minecraft.getMinecraft().mcDataDir, "config/vortex.json"));
         config.load(modules);

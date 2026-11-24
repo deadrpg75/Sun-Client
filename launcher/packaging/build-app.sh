@@ -4,7 +4,7 @@
 set -euo pipefail
 JAR="$1"; OUT="$2"; VERSION="$3"
 JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}"
-WORK="$(dirname "$OUT")/app-work"
+WORK="$(dirname "$OUT")/app-work.noindex"
 rm -rf "$WORK" "$OUT"; mkdir -p "$WORK/input" "$WORK/Vortex.iconset" "$OUT"
 cp "$JAR" "$WORK/input/vortex-launcher.jar"
 # macOS bundle versions must start at 1, so 0.3.0 is stored as 1.3.0 (Finder only; the launcher shows the real one)

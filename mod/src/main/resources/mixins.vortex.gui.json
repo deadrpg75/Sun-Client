@@ -7,6 +7,9 @@
   "client": [
     "MixinGuiButton",
     "MixinGuiSlot",
-    "GuiOptionSliderAccessor"
+    "MixinGuiTextField",
+    "MixinFontRenderer",
+    "MixinGui",
+    "MixinMusicTicker"
   ]
 }

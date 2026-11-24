@@ -1,0 +1,84 @@
+package com.vortexclient.util;
+
+import com.sun.jna.Function;
+import com.sun.jna.NativeLibrary;
+import com.sun.jna.Pointer;
+import com.vortexclient.VortexClient;
+
+/**
+ * macOS fullscreen that doesn't freeze or crash.
+ *
+ * LWJGL 2.9.2 (what 1.8.9 uses on Mac) changes the window from the game thread. Current macOS only allows
+ * that on the main thread, so {@code Display.setFullscreen} goes black and {@code Display.setResizable}
+ * aborts the game. Instead we ask AppKit, on its main thread, to do what the green window button does:
+ * {@code [window performSelectorOnMainThread:@selector(toggleFullScreen:) withObject:nil waitUntilDone:NO]}.
+ * LWJGL then just sees a window resize. Uses JNA, which Minecraft 1.8.9 already ships.
+ */
+public final class MacFullscreen {
+    private static final long FULLSCREEN_MASK = 1L << 14; // NSWindowStyleMaskFullScreen
+    private static Boolean available;
+    private static Function msgSend;
+    private static NativeLibrary objc;
+
+    private MacFullscreen() {}
+
+    public static boolean isMac() {
+        return System.getProperty("os.name", "").toLowerCase().contains("mac");
+    }
+
+    public static synchronized boolean available() {
+        if (available == null) {
+            try {
+                if (!isMac()) throw new IllegalStateException("not macOS");
+                objc = NativeLibrary.getInstance("objc");
+                msgSend = objc.getFunction("objc_msgSend");
+                available = window() != null;
+            } catch (Throwable t) {
+                VortexClient.LOG.warn("Native macOS fullscreen unavailable: {}", t.toString());
+                available = false;
+            }
+        }
+        return available;
+    }
+
+    private static Pointer cls(String name) {
+        return (Pointer) objc.getFunction("objc_getClass").invoke(Pointer.class, new Object[]{name});
+    }
+
+    private static Pointer sel(String name) {
+        return (Pointer) objc.getFunction("sel_registerName").invoke(Pointer.class, new Object[]{name});
+    }
+
+    private static Pointer send(Pointer target, String selector, Object... args) {
+        Object[] all = new Object[args.length + 2];
+        all[0] = target;
+        all[1] = sel(selector);
+        System.arraycopy(args, 0, all, 2, args.length);
+        return (Pointer) msgSend.invoke(Pointer.class, all);
+    }
+
+    /** The game window: the app's main window, else its first window. */
+    private static Pointer window() {
+        Pointer app = send(cls("NSApplication"), "sharedApplication");
+        if (app == null) return null;
+        Pointer w = send(app, "mainWindow");
+        if (w == null) w = send(app, "keyWindow");
+        if (w == null) {
+            Pointer windows = send(app, "windows");
+            if (windows != null && Pointer.nativeValue(send(windows, "count")) > 0) w = send(windows, "objectAtIndex:", 0L);
+        }
+        return w;
+    }
+
+    public static boolean isFullscreen() {
+        Pointer w = window();
+        return w != null && (Pointer.nativeValue(send(w, "styleMask")) & FULLSCREEN_MASK) != 0;
+    }
+
+    /** Enters or leaves macOS fullscreen (same as the green window button). */
+    public static void set(boolean fullscreen) {
+        Pointer w = window();
+        if (w == null || isFullscreen() == fullscreen) return;
+        send(w, "performSelectorOnMainThread:withObject:waitUntilDone:", sel("toggleFullScreen:"), Pointer.NULL, 0);
+    }
+}

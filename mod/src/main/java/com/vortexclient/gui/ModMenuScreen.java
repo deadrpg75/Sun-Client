@@ -3,116 +3,34 @@ package com.vortexclient.gui;
 import com.vortexclient.VortexClient;
 import com.vortexclient.module.Category;
 import com.vortexclient.module.Module;
-import com.vortexclient.module.setting.*;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.GuiTextField;
-import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Right Shift menu: tabs, search, a grid of mod cards (click to toggle, "Options" to configure),
- * and a button to open the HUD layout editor.
+ * Vortex Mods (also Right Shift): category tabs, search, a card per module with an on/off switch and a
+ * ≡ button for its settings, and the HUD editor.
  */
-public class ModMenuScreen extends GuiScreen {
+public class ModMenuScreen extends VortexScreen {
     private static final String[] TABS = {"All", "HUD", "Mods", "Performance"};
-    private static final int CARD_W = 104, CARD_H = 64, GAP = 8, ROW_H = 22;
+    private int tab;
+    private String query = "";
+    private Module open;
+    private final ModuleSettings settings = new ModuleSettings();
 
-    private final GuiScreen parent;
-    private final long opened = System.currentTimeMillis();
-    private GuiTextField search;
-    private int tab = 0;
-    private float scroll, scrollTarget;
-    private Module editing;                 // settings view when non-null
-    private NumberSetting draggingSlider;
-    private float sliderX, sliderW;
+    public ModMenuScreen(GuiScreen parent) { super(parent); }
 
-    // panel geometry (recomputed every frame)
-    private int px, py, pw, ph;
-
-    public ModMenuScreen(GuiScreen parent) { this.parent = parent; }
-
-    public static void open() {
-        net.minecraft.client.Minecraft.getMinecraft().displayGuiScreen(new ModMenuScreen(null));
+    public ModMenuScreen(GuiScreen parent, Module open) {
+        super(parent);
+        this.open = open;
     }
 
-    @Override
-    public void initGui() {
-        Keyboard.enableRepeatEvents(true);
-        layout();
-        String old = search == null ? "" : search.getText();
-        search = new GuiTextField(0, fontRendererObj, px + pw - 128, py + 12, 116, 12);
-        search.setEnableBackgroundDrawing(false);
-        search.setMaxStringLength(32);
-        search.setText(old);
-    }
-
-    private void layout() {
-        pw = Math.min(480, width - 30);
-        ph = Math.min(300, height - 30);
-        px = (width - pw) / 2;
-        py = (height - ph) / 2;
-    }
-
-    // ------------------------------------------------------------------ drawing
-
-    @Override
-    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        layout();
-        float open = Math.min(1f, (System.currentTimeMillis() - opened) / 160f);
-        float ease = 1f - (1f - open) * (1f - open);
-
-        if (mc.theWorld == null) RenderUtil.gradient(0, 0, width, height, 0xFF34495A, 0xFF1C2833);
-        else RenderUtil.rect(0, 0, width, height, RenderUtil.withAlpha(0xA0000000, ease));
-
-        GlStateManager.pushMatrix();
-        float s = 0.94f + 0.06f * ease;
-        GlStateManager.translate(width / 2f, height / 2f, 0);
-        GlStateManager.scale(s, s, 1f);
-        GlStateManager.translate(-width / 2f, -height / 2f, 0);
-
-        RenderUtil.roundedRect(px - 1, py - 1, pw + 2, ph + 2, 9, 0x40FFFFFF);
-        RenderUtil.roundedRect(px, py, pw, ph, 8, RenderUtil.PANEL);
-        drawHeader(mouseX, mouseY);
-        if (editing == null) drawGrid(mouseX, mouseY);
-        else drawSettings(mouseX, mouseY);
-        drawFooter(mouseX, mouseY);
-
-        GlStateManager.popMatrix();
-    }
-
-    private void drawHeader(int mx, int my) {
-        RenderUtil.textScaled("VORTEX", px + 14, py + 11, 1.5f, 0xFFFFFFFF, false);
-        RenderUtil.roundedRect(px + 14 + RenderUtil.width("VORTEX") * 1.5f + 6, py + 13, 3, 9, 1.5f, RenderUtil.ACCENT);
-
-        if (editing == null) {
-            int tx = px + 110;
-            for (int i = 0; i < TABS.length; i++) {
-                int w = RenderUtil.width(TABS[i]) + 14;
-                boolean active = i == tab;
-                boolean hover = RenderUtil.inside(mx, my, tx, py + 9, w, 16);
-                int bg = active ? RenderUtil.ACCENT : (hover ? 0x30FFFFFF : 0x00000000);
-                RenderUtil.roundedRect(tx, py + 9, w, 16, 8, bg);
-                RenderUtil.textCentered(TABS[i], tx + w / 2f, py + 13, active ? 0xFFFFFFFF : RenderUtil.MUTED);
-                tx += w + 4;
-            }
-            // search box
-            search.xPosition = px + pw - 124;
-            search.yPosition = py + 13;
-            RenderUtil.roundedRect(px + pw - 132, py + 8, 120, 18, 9, 0xFF243444);
-            if (search.getText().isEmpty() && !search.isFocused()) RenderUtil.text("Search mods...", px + pw - 124, py + 13, RenderUtil.MUTED);
-            search.drawTextBox();
-        }
-        RenderUtil.rect(px + 12, py + 32, pw - 24, 1, 0x20FFFFFF);
-    }
-
-    private List<Module> visibleModules() {
+    private List<Module> visible() {
         List<Module> out = new ArrayList<Module>();
-        String q = search == null ? "" : search.getText().trim().toLowerCase();
+        String q = query.toLowerCase();
         for (Module m : VortexClient.modules.all()) {
             if (tab == 1 && m.getCategory() != Category.HUD) continue;
             if (tab == 2 && m.getCategory() != Category.MODS) continue;
@@ -123,242 +41,133 @@ public class ModMenuScreen extends GuiScreen {
         return out;
     }
 
-    private int contentTop() { return py + 40; }
-
-    private int contentHeight() { return ph - 40 - 34; }
-
-    private int columns() { return Math.max(1, (pw - 24 + GAP) / (CARD_W + GAP)); }
-
-    private int gridLeft() {
-        int cols = columns();
-        return px + (pw - (cols * CARD_W + (cols - 1) * GAP)) / 2;
-    }
-
-    private void drawGrid(int mx, int my) {
-        List<Module> mods = visibleModules();
-        int cols = columns(), left = gridLeft(), top = contentTop();
-        int rows = (mods.size() + cols - 1) / cols;
-        float maxScroll = Math.max(0, rows * (CARD_H + GAP) - GAP - contentHeight());
-        scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
-        scroll = RenderUtil.approach(scroll, scrollTarget, 0.35f);
-
-        RenderUtil.scissor(px, top, pw, contentHeight());
-        for (int i = 0; i < mods.size(); i++) {
-            Module m = mods.get(i);
-            int cx = left + (i % cols) * (CARD_W + GAP);
-            float cy = top + (i / cols) * (CARD_H + GAP) - scroll;
-            boolean hover = RenderUtil.inside(mx, my, cx, cy, CARD_W, CARD_H) && my >= top && my < top + contentHeight();
-            drawCard(m, cx, cy, hover, mx, my);
-        }
-        RenderUtil.endScissor();
-
-        if (mods.isEmpty()) RenderUtil.textCentered("No mods match \"" + search.getText() + "\"", px + pw / 2f, top + 40, RenderUtil.MUTED);
-    }
-
-    private void drawCard(Module m, float x, float y, boolean hover, int mx, int my) {
-        RenderUtil.roundedRect(x, y, CARD_W, CARD_H, 6, hover ? RenderUtil.CARD_HOVER : RenderUtil.CARD);
-        // category dot + name
-        int dot = m.getCategory() == Category.HUD ? RenderUtil.ACCENT : (m.getCategory() == Category.MODS ? RenderUtil.ACCENT_2 : 0xFFFFD60A);
-        RenderUtil.circle(x + 9, y + 11, 2.5f, dot);
-        RenderUtil.text(fontRendererObj.trimStringToWidth(m.getName(), CARD_W - 20), x + 15, y + 7, RenderUtil.TEXT);
-        // description (two small lines)
-        List<String> desc = fontRendererObj.listFormattedStringToWidth(m.getDescription(), (int) ((CARD_W - 14) / 0.75f));
-        for (int i = 0; i < Math.min(2, desc.size()); i++) {
-            RenderUtil.textScaled(desc.get(i), x + 7, y + 20 + i * 8, 0.75f, RenderUtil.MUTED, false);
-        }
-        // options link
-        if (!m.getSettings().isEmpty()) {
-            boolean oh = RenderUtil.inside(mx, my, x + CARD_W - 20, y + 3, 17, 14);
-            RenderUtil.roundedRect(x + CARD_W - 19, y + 4, 15, 12, 3, oh ? 0x40FFFFFF : 0x18FFFFFF);
-            RenderUtil.textCentered("...", x + CARD_W - 11.5f, y + 4, RenderUtil.TEXT);
-        }
-        // status bar
-        boolean on = m.isEnabled();
-        RenderUtil.roundedRect(x + 6, y + CARD_H - 19, CARD_W - 12, 13, 4, on ? 0x307FB069 : 0x30FF453A);
-        RenderUtil.textCentered(on ? "ENABLED" : "DISABLED", x + CARD_W / 2f, y + CARD_H - 16, on ? RenderUtil.GREEN : RenderUtil.RED);
-    }
-
-    private void drawSettings(int mx, int my) {
-        Module m = editing;
-        int top = contentTop();
-        // back + title + enable toggle
-        boolean backHover = RenderUtil.inside(mx, my, px + 110, py + 8, 44, 18);
-        RenderUtil.roundedRect(px + 110, py + 8, 44, 18, 9, backHover ? 0x40FFFFFF : 0x20FFFFFF);
-        RenderUtil.textCentered("< Back", px + 132, py + 13, RenderUtil.TEXT);
-        RenderUtil.text(m.getName(), px + 164, py + 10, RenderUtil.TEXT);
-        RenderUtil.textScaled(m.getDescription(), px + 164, py + 20, 0.75f, RenderUtil.MUTED, false);
-        drawSwitch(px + pw - 40, py + 12, m.isEnabled());
-
-        List<Setting<?>> settings = m.getSettings();
-        float maxScroll = Math.max(0, settings.size() * ROW_H - contentHeight());
-        scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
-        scroll = RenderUtil.approach(scroll, scrollTarget, 0.35f);
-
-        RenderUtil.scissor(px, top, pw, contentHeight());
-        for (int i = 0; i < settings.size(); i++) {
-            Setting<?> s = settings.get(i);
-            float y = top + i * ROW_H - scroll;
-            boolean hover = RenderUtil.inside(mx, my, px + 12, y, pw - 24, ROW_H - 2);
-            RenderUtil.roundedRect(px + 12, y, pw - 24, ROW_H - 2, 5, hover ? RenderUtil.CARD_HOVER : RenderUtil.CARD);
-            RenderUtil.text(s.getName(), px + 22, y + 6, RenderUtil.TEXT);
-            drawControl(s, px + pw - 22, y, mx, my);
-        }
-        RenderUtil.endScissor();
-    }
-
-    /** Draws the control right-aligned at {@code right}. */
-    private void drawControl(Setting<?> s, float right, float y, int mx, int my) {
-        if (s instanceof BoolSetting) {
-            drawSwitch(right - 22, y + 5, ((BoolSetting) s).on());
-        } else if (s instanceof NumberSetting) {
-            NumberSetting n = (NumberSetting) s;
-            float w = 110, x = right - w - 50;
-            RenderUtil.roundedRect(x, y + 8, w, 4, 2, 0xFF3A4E60);
-            RenderUtil.roundedRect(x, y + 8, (float) (w * n.fraction()), 4, 2, RenderUtil.ACCENT);
-            RenderUtil.circle(x + (float) (w * n.fraction()), y + 10, 4, 0xFFFFFFFF);
-            String v = n.display();
-            RenderUtil.text(v, right - RenderUtil.width(v), y + 6, RenderUtil.MUTED);
-        } else if (s instanceof ColorSetting) {
-            int c = ((ColorSetting) s).argb();
-            RenderUtil.roundedRect(right - 30, y + 4, 30, 12, 3, 0x40FFFFFF);
-            RenderUtil.roundedRect(right - 29, y + 5, 28, 10, 3, c | 0xFF000000);
-        } else if (s instanceof ModeSetting) {
-            String v = ((ModeSetting) s).get();
-            int w = RenderUtil.width(v) + 16;
-            RenderUtil.roundedRect(right - w, y + 3, w, 14, 7, 0x30C8714B);
-            RenderUtil.textCentered(v, right - w / 2f, y + 6, RenderUtil.TEXT);
-        } else if (s instanceof ActionSetting) {
-            String v = ((ActionSetting) s).getButtonLabel();
-            int w = RenderUtil.width(v) + 20;
-            boolean h = RenderUtil.inside(mx, my, right - w, y + 3, w, 14);
-            RenderUtil.roundedRect(right - w, y + 3, w, 14, 7, h ? 0xFF9A8DFF : RenderUtil.ACCENT);
-            RenderUtil.textCentered(v, right - w / 2f, y + 6, 0xFFFFFFFF);
-        }
-    }
-
-    private void drawSwitch(float x, float y, boolean on) {
-        RenderUtil.roundedRect(x, y, 22, 10, 5, on ? RenderUtil.ACCENT : 0xFF3A374A);
-        RenderUtil.circle(on ? x + 17 : x + 5, y + 5, 3.5f, 0xFFFFFFFF);
-    }
-
-    private void drawFooter(int mx, int my) {
-        int fy = py + ph - 28;
-        RenderUtil.rect(px + 12, fy - 4, pw - 24, 1, 0x20FFFFFF);
-        boolean h = RenderUtil.inside(mx, my, px + 12, fy + 2, 110, 18);
-        RenderUtil.roundedRect(px + 12, fy + 2, 110, 18, 9, h ? 0xFF9A8DFF : RenderUtil.ACCENT);
-        RenderUtil.textCentered("Edit HUD Layout", px + 67, fy + 7, 0xFFFFFFFF);
-        String hint = "Right Shift to close";
-        RenderUtil.text(hint, px + pw - 12 - RenderUtil.width(hint), fy + 7, RenderUtil.MUTED);
-    }
-
-    // ------------------------------------------------------------------ input
-
     @Override
-    protected void mouseClicked(int mx, int my, int button) throws IOException {
-        layout();
-        int fy = py + ph - 28;
-        if (RenderUtil.inside(mx, my, px + 12, fy + 2, 110, 18)) {
-            mc.displayGuiScreen(new HudEditorScreen(this));
-            return;
-        }
-        if (editing == null) clickGrid(mx, my, button);
-        else clickSettings(mx, my, button);
-    }
+    protected void render(float pt) {
+        int on = 0;
+        for (Module m : VortexClient.modules.all()) if (m.isEnabled()) on++;
+        float top = header("Vortex Mods", on + " of " + VortexClient.modules.all().size() + " on");
+        float pad = pad();
 
-    private void clickGrid(int mx, int my, int button) {
-        search.mouseClicked(mx, my, button);
-        int tx = px + 110;
+        // HUD editor, top right
+        float ew = Text.width("Edit HUD", 7.5f, Text.SEMIBOLD) + 30;
+        button("hud", "Edit HUD", width - pad - ew, pad, ew, 16, true, new Runnable() {
+            public void run() { mc.displayGuiScreen(new HudEditorScreen(ModMenuScreen.this)); } });
+
+        if (open != null) { renderSettings(top, pad); return; }
+
+        // tabs + search
+        float x = pad, y = top;
         for (int i = 0; i < TABS.length; i++) {
-            int w = RenderUtil.width(TABS[i]) + 14;
-            if (RenderUtil.inside(mx, my, tx, py + 9, w, 16)) { tab = i; scrollTarget = 0; return; }
-            tx += w + 4;
+            final int idx = i;
+            float w = Text.width(TABS[i], 7.5f, Text.SEMIBOLD) + 18;
+            boolean sel = tab == i;
+            boolean over = hit(x, y, w, 16, new Runnable() { public void run() { tab = idx; scrollTarget = 0; } });
+            float f = fade("tab" + i, over);
+            RenderUtil.roundedRect(x, y, w, 16, 8, sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.alpha(Theme.SURFACE, 0xA0), Theme.SURFACE_HI, f));
+            Text.centered(TABS[i], x + w / 2f, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
+            x += w + 4;
         }
-        int top = contentTop();
-        if (my < top || my >= top + contentHeight()) return;
-        List<Module> mods = visibleModules();
-        int cols = columns(), left = gridLeft();
+        float sw = Math.min(150, width - x - pad - 8), sx = width - pad - sw;
+        if (sw > 60) {
+            Theme.card(sx, y, sw, 16, 8, Theme.SURFACE);
+            Icons.search(sx + 10, y + 8, Theme.INK_SOFT);
+            if (query.isEmpty()) Text.draw("Search", sx + 22, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.REGULAR, Theme.INK_FAINT);
+            float qw = Text.draw(query, sx + 19, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.MEDIUM, Theme.INK);
+            if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(sx + 20 + qw, y + 3.5f, 0.8f, 9, Theme.ACCENT);
+        }
+
+        // grid
+        float gy = y + 24, gh = height - gy - 6;
+        float gap = 8, gw = width - pad * 2;
+        int cols = Math.max(1, Math.min(4, (int) ((gw + gap) / (150 + gap))));
+        float cw = (gw - gap * (cols - 1)) / cols, ch = 66;
+        List<Module> mods = visible();
+        clip(0, gy - 2, width, gh + 2);
         for (int i = 0; i < mods.size(); i++) {
-            Module m = mods.get(i);
-            int cx = left + (i % cols) * (CARD_W + GAP);
-            float cy = top + (i / cols) * (CARD_H + GAP) - scroll;
-            if (!RenderUtil.inside(mx, my, cx, cy, CARD_W, CARD_H)) continue;
-            boolean options = RenderUtil.inside(mx, my, cx + CARD_W - 20, cy + 3, 17, 14);
-            if ((options || button == 1) && !m.getSettings().isEmpty()) {
-                editing = m;
-                scroll = scrollTarget = 0;
-            } else if (button == 0) {
-                m.toggle();
-            }
-            return;
+            float cx = pad + (i % cols) * (cw + gap);
+            float cy = gy + (i / cols) * (ch + gap) - scroll;
+            card(mods.get(i), cx, cy, cw, ch);
         }
+        unclip();
+        int rows = (mods.size() + cols - 1) / cols;
+        scrollMax = Math.max(0, rows * (ch + gap) - gh);
+        if (mods.isEmpty()) Text.centered("No mods match \"" + query + "\"", width / 2f, gy + 30, 8, Text.MEDIUM, Theme.INK_SOFT);
     }
 
-    private void clickSettings(int mx, int my, int button) {
-        if (RenderUtil.inside(mx, my, px + 110, py + 8, 44, 18)) { editing = null; scroll = scrollTarget = 0; return; }
-        if (RenderUtil.inside(mx, my, px + pw - 40, py + 10, 22, 14)) { editing.toggle(); return; }
-        int top = contentTop();
-        if (my < top || my >= top + contentHeight()) return;
-        List<Setting<?>> settings = editing.getSettings();
-        int idx = (int) ((my - top + scroll) / ROW_H);
-        if (idx < 0 || idx >= settings.size()) return;
-        Setting<?> s = settings.get(idx);
-        float right = px + pw - 22;
-        int dir = button == 1 ? -1 : 1;
-        if (s instanceof BoolSetting) ((BoolSetting) s).toggle();
-        else if (s instanceof ColorSetting) ((ColorSetting) s).cycle(dir);
-        else if (s instanceof ModeSetting) ((ModeSetting) s).cycle(dir);
-        else if (s instanceof ActionSetting) ((ActionSetting) s).run();
-        else if (s instanceof NumberSetting) {
-            sliderW = 110;
-            sliderX = right - sliderW - 50;
-            if (mx >= sliderX - 6 && mx <= sliderX + sliderW + 6) {
-                draggingSlider = (NumberSetting) s;
-                draggingSlider.setFraction((mx - sliderX) / sliderW);
-            }
+    private void card(final Module m, float x, float y, float w, float h) {
+        boolean over = hit(x, y, w, h, new Runnable() { public void run() { m.toggle(); save(); } },
+                new Runnable() { public void run() { openSettings(m); } });
+        float f = fade("card" + m.getId(), over);
+        Theme.card(x, y, w, h, 8, RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
+
+        int dot = m.getCategory() == Category.HUD ? Theme.ACCENT : m.getCategory() == Category.MODS ? 0xFF5E8FB3 : Theme.OK;
+        RenderUtil.circle(x + 13, y + 13, 2.4f, dot);
+        Text.draw(Text.trim(m.getName(), w - 50, 9, Text.BOLD), x + 20, y + 7, 9, Text.BOLD, Theme.INK_STRONG);
+
+        float ty = y + 22;
+        int lines = 0;
+        for (String line : Text.wrap(m.getDescription(), w - 22, 7, Text.REGULAR)) {
+            if (++lines > 2) break;
+            Text.draw(line, x + 11, ty, 7, Text.REGULAR, Theme.INK_SOFT);
+            ty += Text.height(7) + 1;
         }
+
+        // settings (≡) and the switch
+        if (!m.getSettings().isEmpty()) {
+            boolean so = hit(x + w - 26, y + 5, 18, 16, new Runnable() { public void run() { openSettings(m); } });
+            if (so) RenderUtil.roundedRect(x + w - 26, y + 5, 18, 16, 5, Theme.SURFACE_LO);
+            Icons.menu(x + w - 17, y + 13, so ? Theme.ACCENT : Theme.INK_SOFT);
+        }
+        boolean on = m.isEnabled();
+        Text.draw(on ? "On" : "Off", x + 11, y + h - 15, 7.5f, Text.SEMIBOLD, on ? Theme.ACCENT : Theme.INK_FAINT);
+        Theme.toggle(x + w - 29, y + h - 16, on, fade("on" + m.getId(), on));
     }
 
-    @Override
-    protected void mouseClickMove(int mx, int my, int button, long time) {
-        if (draggingSlider != null) draggingSlider.setFraction(Math.max(0, Math.min(1, (mx - sliderX) / sliderW)));
+    private void openSettings(Module m) {
+        open = m;
+        scrollTarget = scroll = 0;
     }
 
-    @Override
-    protected void mouseReleased(int mx, int my, int state) {
-        draggingSlider = null;
+    private void renderSettings(float top, float pad) {
+        final Module m = open;
+        float w = Math.min(380, width - pad * 2), x = (width - w) / 2f, y = top;
+        boolean bo = hit(x, y, 70, 16, new Runnable() { public void run() { open = null; scrollTarget = scroll = 0; save(); } });
+        Icons.arrowLeft(x + 5, y + 8, bo ? Theme.ACCENT : Theme.INK_SOFT);
+        Text.draw("All mods", x + 12, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, bo ? Theme.ACCENT : Theme.INK_SOFT);
+        y += 22;
+
+        float viewTop = y, viewH = height - y - 6;
+        float contentH = 56 + ModuleSettings.height(m) + 40;
+        clip(0, viewTop, width, viewH);
+        float cy = y - scroll;
+        Theme.card(x, cy, w, contentH, 10, Theme.SURFACE);
+        Text.draw(m.getName(), x + 16, cy + 12, 13, Text.BOLD, Theme.INK_STRONG);
+        Text.draw(Text.trim(m.getDescription(), w - 80, 7.5f, Text.REGULAR), x + 16, cy + 12 + Text.height(13) + 2, 7.5f, Text.REGULAR, Theme.INK_SOFT);
+        hit(x + w - 40, cy + 12, 30, 18, new Runnable() { public void run() { m.toggle(); } });
+        Theme.toggle(x + w - 34, cy + 16, m.isEnabled(), fade("open" + m.getId(), m.isEnabled()));
+        float after = settings.draw(this, m, x + 16, cy + 48, w - 32);
+        unclip();
+        scrollMax = Math.max(0, after + scroll - (viewTop + viewH) + 16);
     }
 
-    @Override
-    public void handleMouseInput() throws IOException {
-        super.handleMouseInput();
-        int wheel = Mouse.getEventDWheel();
-        if (wheel != 0) scrollTarget -= wheel > 0 ? 30 : -30;
-    }
+    private void save() { VortexClient.config.save(VortexClient.modules); }
 
     @Override
     protected void keyTyped(char c, int key) throws IOException {
-        if (editing == null && search.isFocused()) {
-            if (key == Keyboard.KEY_ESCAPE) { search.setFocused(false); return; }
-            search.textboxKeyTyped(c, key);
-            scrollTarget = 0;
+        if (key == Keyboard.KEY_ESCAPE) {
+            if (open != null) { open = null; scrollTarget = scroll = 0; save(); }
+            else back();
             return;
         }
-        if (key == Keyboard.KEY_ESCAPE && editing != null) { editing = null; return; }
-        if (key == Keyboard.KEY_ESCAPE || key == VortexClient.OPEN_MENU.getKeyCode()) {
-            mc.displayGuiScreen(parent);
-        }
+        if (key == VortexClient.OPEN_MENU.getKeyCode() && parent == null) { mc.displayGuiScreen(null); return; }
+        if (open != null) return;
+        if (key == Keyboard.KEY_BACK) { if (!query.isEmpty()) query = query.substring(0, query.length() - 1); }
+        else if (c >= 32 && c < 127 && query.length() < 24) query += c;
+        scrollTarget = 0;
     }
 
     @Override
-    public void updateScreen() {
-        if (search != null) search.updateCursorCounter();
-    }
-
-    @Override
-    public void onGuiClosed() {
-        Keyboard.enableRepeatEvents(false);
-        VortexClient.config.save(VortexClient.modules);
-    }
+    public void onGuiClosed() { save(); }
 
     @Override
     public boolean doesGuiPauseGame() { return false; }

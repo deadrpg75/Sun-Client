@@ -7,7 +7,7 @@ import com.vortexclient.module.HudModule;
 import com.vortexclient.module.Module;
 import com.vortexclient.util.CpsCounter;
 import net.minecraft.client.Minecraft;
-import com.vortexclient.gui.RenderUtil;
+import com.vortexclient.gui.Text;
 import com.vortexclient.gui.Theme;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiDownloadTerrain;
@@ -59,22 +59,38 @@ public class ClientEvents {
         if (event.gui instanceof GuiMainMenu) event.gui = new VortexMainMenu();
     }
 
-    /**
-     * Themed backdrop behind vanilla screens. Drawn after vanilla's own background: opaque over the dirt
-     * texture when there is no world, a slate tint over the darkened world otherwise.
-     */
+    /** Themed backdrop behind vanilla screens (drawn over vanilla's dirt / dark tint). */
     @SubscribeEvent
     public void onBackground(GuiScreenEvent.BackgroundDrawnEvent event) {
-        if (mc.theWorld == null) Theme.screenBackground(event.gui.width, event.gui.height);
+        if (mc.theWorld == null) Theme.backdrop(event.gui.width, event.gui.height);
         else Theme.worldBackground(event.gui.width, event.gui.height);
     }
 
-    /** "Downloading terrain" draws the dirt texture directly, so it is painted over here. */
+    /**
+     * Light themes: vanilla menus (world list, create world, servers, options, other mods' config screens)
+     * get their white text recoloured while they draw. Inventories, chat, signs and books are left alone.
+     */
     @SubscribeEvent
-    public void onDrawScreen(GuiScreenEvent.DrawScreenEvent.Post event) {
-        if (!(event.gui instanceof GuiDownloadTerrain)) return;
-        Theme.screenBackground(event.gui.width, event.gui.height);
-        RenderUtil.textCentered("Loading world...", event.gui.width / 2f, event.gui.height / 2f - 4, 0xFFF2EFE8);
+    public void onDrawScreenPre(GuiScreenEvent.DrawScreenEvent.Pre event) {
+        Theme.remapActive = Theme.LIGHT && isVanillaMenu(event.gui);
+    }
+
+    @SubscribeEvent
+    public void onDrawScreenPost(GuiScreenEvent.DrawScreenEvent.Post event) {
+        Theme.remapActive = false;
+        if (event.gui instanceof GuiDownloadTerrain) { // draws the dirt texture directly, so it is painted over
+            Theme.backdrop(event.gui.width, event.gui.height);
+            Text.centered("Loading world…", event.gui.width / 2f, event.gui.height / 2f - 5, 9, Text.SEMIBOLD, Theme.INK);
+        }
+    }
+
+    private static boolean isVanillaMenu(net.minecraft.client.gui.GuiScreen gui) {
+        if (gui == null || gui.getClass().getName().startsWith("com.vortexclient.")) return false;
+        return !(gui instanceof net.minecraft.client.gui.inventory.GuiContainer)
+                && !(gui instanceof net.minecraft.client.gui.GuiChat)
+                && !(gui instanceof net.minecraft.client.gui.inventory.GuiEditSign)
+                && !(gui instanceof net.minecraft.client.gui.GuiScreenBook)
+                && !(gui instanceof net.minecraft.client.gui.GuiGameOver);
     }
 
     private static final int PAUSE_MODS_ID = 0x7654;

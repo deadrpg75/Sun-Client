@@ -8,6 +8,9 @@ final class Addons {
     static final String[] RECOMMENDED = {"entityculling", "phosphorlegacyforge", "patcher"};
 
     static final String OPTIFINE_URL = "https://optifine.net/downloads";
+    /** The OptiFine build for Forge 1.8.9 PvP. OptiFine can't be redistributed, so the user downloads it from optifine.net. */
+    static final String OPTIFINE_FILE = "OptiFine_1.8.9_HD_U_M5.jar";
+    static final String OPTIFINE_PAGE = "https://optifine.net/adloadx?f=" + OPTIFINE_FILE;
 
     private Addons() {}
 
@@ -19,6 +22,44 @@ final class Addons {
             if (n.contains("optifine") && (n.endsWith(".jar") || n.endsWith(".jar.disabled"))) return f;
         }
         return null;
+    }
+
+    /** The newest finished OptiFine 1.8.9 jar in ~/Downloads, or null. */
+    static File downloadedOptifine() {
+        File[] files = new File(System.getProperty("user.home"), "Downloads").listFiles();
+        File best = null;
+        if (files != null) for (File f : files) {
+            String n = f.getName().toLowerCase();
+            if (n.startsWith("optifine_1.8.9") && n.endsWith(".jar") && f.length() > 100_000
+                    && (best == null || f.lastModified() > best.lastModified())) best = f;
+        }
+        return best;
+    }
+
+    /** Copies an OptiFine jar into the instance's mods/, replacing any other OptiFine there. */
+    static File installOptifine(Instance instance, File jar) throws IOException {
+        File mods = instance.mods();
+        mods.mkdirs();
+        File old = optifine(mods);
+        File target = new File(mods, jar.getName());
+        copy(jar, target);
+        if (old != null && !old.equals(target)) old.delete();
+        return target;
+    }
+
+    private static void copy(File from, File to) throws IOException {
+        File tmp = new File(to.getPath() + ".part");
+        InputStream in = new FileInputStream(from);
+        try {
+            OutputStream out = new FileOutputStream(tmp);
+            try {
+                byte[] buf = new byte[65536];
+                int r;
+                while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+            } finally { out.close(); }
+        } finally { in.close(); }
+        if (to.exists() && !to.delete()) throw new IOException("Could not replace " + to);
+        if (!tmp.renameTo(to)) throw new IOException("Could not write " + to);
     }
 
     /**

@@ -13,7 +13,7 @@ final class Instances {
         this.paths = paths;
         migrateLegacy();
         reload();
-        if (list.isEmpty()) create("Vortex PvP");
+        if (list.isEmpty()) create("Normal");
     }
 
     synchronized void reload() {

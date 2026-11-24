@@ -1,9 +1,12 @@
 package com.vortexclient.mixin;
 
 import com.vortexclient.module.mods.Performance;
+import com.vortexclient.util.MacFullscreen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.GameSettings;
 import org.lwjgl.opengl.Display;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -11,6 +14,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft {
+    @Shadow public GameSettings gameSettings;
+
+    /**
+     * On macOS, fullscreen (F11, Video Settings, or saved in options.txt) uses the system's own fullscreen
+     * instead of LWJGL's, which leaves a frozen black screen on current macOS. LWJGL keeps thinking it is
+     * windowed, so Minecraft's normal resize handling picks up the new size.
+     */
+    @Inject(method = "toggleFullscreen", at = @At("HEAD"), cancellable = true)
+    private void vortex$macFullscreen(CallbackInfo ci) {
+        if (!MacFullscreen.available()) return;
+        ci.cancel();
+        boolean target = !MacFullscreen.isFullscreen();
+        MacFullscreen.set(target);
+        gameSettings.fullScreen = target;
+    }
 
     /** Cap the frame rate while the window is not focused. */
     @Inject(method = "getLimitFramerate", at = @At("HEAD"), cancellable = true)

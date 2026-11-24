@@ -94,8 +94,8 @@ final class InstancePage extends JPanel {
         if (Addons.optifine(in.mods()) == null) {
             Ui.Row hint = new Ui.Row(14);
             hint.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
-            hint.add(Ui.flex(Ui.label("OptiFine isn't on Modrinth. Download 1.8.9 HD U M5 yourself, then use Add file.", Ui.REGULAR, 13f, Ui.MUTED)));
-            hint.add(new Ui.Link("Get OptiFine", Icons.EXTERNAL.size(14), 13f, new Runnable() { public void run() { app.browseUrl(Addons.OPTIFINE_URL); } }));
+            hint.add(Ui.flex(Ui.label("OptiFine is the biggest FPS boost for 1.8.9. Install opens its official download page and adds it here as soon as the download finishes.", Ui.REGULAR, 13f, Ui.MUTED)));
+            hint.add(new Ui.Button("Install OptiFine", Icons.PLUS.size(14), Ui.Button.SECONDARY, 34, new Runnable() { public void run() { app.installOptifine(in); } }));
             content.add(hint);
             content.add(Ui.rule());
         }

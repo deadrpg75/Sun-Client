@@ -20,17 +20,28 @@ public final class AutoShot {
     public static boolean enabled() { return Boolean.getBoolean("vortex.autoshot"); }
 
     private final Minecraft mc = Minecraft.getMinecraft();
-    private int step = -1, frames;
+    private int step = -1, frames, fsPhase;
 
     private GuiScreen screen(int i) {
         GuiScreen menu = new VortexMainMenu();
         switch (i) {
             case 0: return menu;
-            case 1: return new GuiOptions(menu, mc.gameSettings);
-            case 2: return new GuiVideoSettings(new GuiOptions(menu, mc.gameSettings), mc.gameSettings);
-            case 3: return new GuiMultiplayer(menu);
-            case 4: return new GuiSelectWorld(menu);
-            case 5: return new ModMenuScreen(menu);
+            case 1: return com.vortexclient.gui.HubScreen.settings(menu);
+            case 2: return new com.vortexclient.gui.VortexSettingsScreen(menu);
+            case 3: return com.vortexclient.gui.HubScreen.mods(menu);
+            case 4: return new ModMenuScreen(menu);
+            case 5: return new ModMenuScreen(menu, com.vortexclient.VortexClient.modules.hud().get(2));
+            case 6: return new com.vortexclient.gui.HudEditorScreen(menu);
+            case 7: return new com.vortexclient.gui.ForgeModsScreen(menu);
+            case 8: return new GuiSelectWorld(menu);
+            case 9: return new net.minecraft.client.gui.GuiCreateWorld(menu);
+            case 10: return new GuiMultiplayer(menu);
+            case 11: return new GuiOptions(menu, mc.gameSettings);
+            case 12: return new GuiVideoSettings(new GuiOptions(menu, mc.gameSettings), mc.gameSettings);
+            case 13: return new com.vortexclient.gui.HudEditorScreen(menu, com.vortexclient.VortexClient.modules.hud().get(0));
+            case 14: com.vortexclient.config.ClientSettings.get().theme = "Midnight"; return new VortexMainMenu();
+            case 15: return new GuiSelectWorld(menu);
+            case 16: return new com.vortexclient.gui.VortexSettingsScreen(menu);
             default: return null;
         }
     }
@@ -46,12 +57,25 @@ public final class AutoShot {
             return;
         }
         if (++frames < 90) return;
+        if (step == 0 && Boolean.getBoolean("vortex.autoshot.fullscreen") && fsPhase < 2) {
+            // fullscreen check: toggle, keep rendering, log the size the game sees
+            com.vortexclient.VortexClient.LOG.info("AutoShot fullscreen phase {}: display {}x{}, mac fullscreen={}",
+                    fsPhase, mc.displayWidth, mc.displayHeight, MacFullscreen.available() && MacFullscreen.isFullscreen());
+            ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-fs" + fsPhase + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            mc.toggleFullscreen();
+            fsPhase++;
+            frames = -60;
+            return;
+        }
         com.vortexclient.VortexClient.LOG.info("AutoShot {}: {}", step, mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getName());
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-" + step + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
         step++;
         frames = 0;
         GuiScreen next = screen(step);
-        if (next == null) mc.shutdown();
+        if (next == null) {
+            com.vortexclient.config.ClientSettings.get().theme = "Mist"; // test only; nothing saved
+            mc.shutdown();
+        }
         else mc.displayGuiScreen(next);
     }
 }

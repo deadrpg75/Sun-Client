@@ -28,6 +28,13 @@ public abstract class MixinGuiButton extends Gui {
 
     @Shadow protected abstract void mouseDragged(Minecraft mc, int mouseX, int mouseY);
 
+    /** Every button uses the click sound picked in Vortex Settings. */
+    @Inject(method = "playPressSound", at = @At("HEAD"), cancellable = true)
+    private void vortex$click(net.minecraft.client.audio.SoundHandler handler, CallbackInfo ci) {
+        ci.cancel();
+        com.vortexclient.util.UiSound.click();
+    }
+
     @Inject(method = "drawButton", at = @At("HEAD"), cancellable = true)
     private void vortex$drawButton(Minecraft mc, int mouseX, int mouseY, CallbackInfo ci) {
         ci.cancel();

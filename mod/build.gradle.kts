@@ -33,7 +33,7 @@ loom {
     }
     forge {
         pack200Provider.set(dev.architectury.pack200.java.Pack200Adapter())
-        mixinConfig("mixins.$modid.json", "mixins.$modid.gui.json")
+        mixinConfig("mixins.$modid.json", "mixins.$modid.gui.json", "mixins.$modid.optifine.json")
     }
     mixin {
         defaultRefmapName.set("mixins.$modid.refmap.json")
@@ -74,7 +74,7 @@ tasks.withType(org.gradle.jvm.tasks.Jar::class) {
         this["ForceLoadAsMod"] = "true"
         this["TweakClass"] = "org.spongepowered.asm.launch.MixinTweaker"
         // The GUI theme config is optional: if another mod loads a target class first, it is skipped instead of crashing.
-        this["MixinConfigs"] = "mixins.$modid.json,mixins.$modid.gui.json"
+        this["MixinConfigs"] = "mixins.$modid.json,mixins.$modid.gui.json,mixins.$modid.optifine.json"
     }
 }
 

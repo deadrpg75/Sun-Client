@@ -1,0 +1,105 @@
+package com.vortexclient.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.vortexclient.VortexClient;
+import net.minecraft.client.Minecraft;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.Charset;
+
+/**
+ * Vortex Settings (theme, sounds, skin, title photo), saved to config/vortex-client.json in the instance.
+ * Plain fields so Gson can read and write them directly.
+ */
+public final class ClientSettings {
+    public static final String[] THEMES = {"Mist", "Dune", "Midnight", "Ember"};
+    public static final String[] CLICK_SOUNDS = {"Classic", "Soft", "Pop", "Chime", "Off"};
+    public static final String[] SKIN_SOURCES = {"Online", "Custom file", "Default"};
+    public static final String[] PHOTOS = {"Lakeside", "Custom file", "Game panorama"};
+
+    public String theme = "Mist";
+    public String clickSound = "Classic";
+    public int uiVolume = 100;            // percent
+    public boolean menuMusic = true;
+    public String skinSource = "Online";
+    public boolean showSkin = true;
+    public boolean spinSkin = false;
+    public String titlePhoto = "Lakeside";
+    public boolean sharpText = true;      // Inter in Vortex menus; off = Minecraft's pixel font
+
+    private static final Charset UTF8 = Charset.forName("UTF-8");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static ClientSettings instance;
+
+    public static ClientSettings get() {
+        if (instance == null) instance = load();
+        return instance;
+    }
+
+    public static File dir() {
+        File d = new File(Minecraft.getMinecraft().mcDataDir, "config/vortex");
+        d.mkdirs();
+        return d;
+    }
+
+    private static File file() { return new File(Minecraft.getMinecraft().mcDataDir, "config/vortex-client.json"); }
+
+    private static ClientSettings load() {
+        File f = file();
+        if (f.isFile()) {
+            Reader r = null;
+            try {
+                r = new InputStreamReader(new FileInputStream(f), UTF8);
+                ClientSettings s = GSON.fromJson(r, ClientSettings.class);
+                if (s != null) return s.sanitized();
+            } catch (Exception e) {
+                VortexClient.LOG.warn("Could not read {}, using defaults", f, e);
+            } finally {
+                try { if (r != null) r.close(); } catch (Exception ignored) {}
+            }
+        }
+        return new ClientSettings();
+    }
+
+    private ClientSettings sanitized() {
+        theme = pick(theme, THEMES);
+        clickSound = pick(clickSound, CLICK_SOUNDS);
+        skinSource = pick(skinSource, SKIN_SOURCES);
+        titlePhoto = pick(titlePhoto, PHOTOS);
+        uiVolume = Math.max(0, Math.min(100, uiVolume));
+        return this;
+    }
+
+    private static String pick(String v, String[] options) {
+        for (String o : options) if (o.equals(v)) return v;
+        return options[0];
+    }
+
+    public void save() {
+        File f = file();
+        Writer w = null;
+        try {
+            f.getParentFile().mkdirs();
+            w = new OutputStreamWriter(new FileOutputStream(f), UTF8);
+            w.write(GSON.toJson(this));
+        } catch (Exception e) {
+            VortexClient.LOG.warn("Could not save {}", f, e);
+        } finally {
+            try { if (w != null) w.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    /** Next option after {@code current} in {@code options}. */
+    public static String cycle(String current, String[] options, int dir) {
+        int i = 0;
+        for (int k = 0; k < options.length; k++) if (options[k].equals(current)) i = k;
+        return options[(i + dir + options.length) % options.length];
+    }
+}

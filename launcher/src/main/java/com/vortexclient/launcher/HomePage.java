@@ -54,7 +54,11 @@ final class HomePage extends JPanel {
         actions.add(play);
         final Instance sel = in;
         actions.add(new Ui.Button("Manage mods", Icons.BOX.size(16), Ui.Button.SECONDARY, 46, new Runnable() { public void run() { app.openInstance(sel); } }));
-        actions.add(new Ui.Button("Open folder", Icons.FOLDER.size(16), Ui.Button.GHOST, 46, new Runnable() { public void run() { app.openFolder(sel.dir); } }));
+        if (Addons.optifine(sel.mods()) == null) {
+            actions.add(new Ui.Button("Install OptiFine", Icons.PLUS.size(15), Ui.Button.SECONDARY, 46, new Runnable() { public void run() { app.installOptifine(sel); } }));
+        } else {
+            actions.add(new Ui.Button("Open folder", Icons.FOLDER.size(16), Ui.Button.GHOST, 46, new Runnable() { public void run() { app.openFolder(sel.dir); } }));
+        }
         content.add(Ui.natural(actions));
         content.add(Ui.gap(14));
         content.add(status);

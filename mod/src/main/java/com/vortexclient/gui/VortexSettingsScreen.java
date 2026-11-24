@@ -1,0 +1,189 @@
+package com.vortexclient.gui;
+
+import com.vortexclient.config.ClientSettings;
+import com.vortexclient.util.SkinManager;
+import com.vortexclient.util.UiSound;
+import net.minecraft.client.gui.GuiScreen;
+import org.lwjgl.input.Mouse;
+
+import java.io.File;
+
+/** Vortex Settings: look, title screen, skin and sounds. Changes apply immediately and save on close. */
+public class VortexSettingsScreen extends VortexScreen {
+    private final ClientSettings s = ClientSettings.get();
+    private boolean draggingVolume;
+    private float volX, volW;
+
+    public VortexSettingsScreen(GuiScreen parent) { super(parent); }
+
+    @Override
+    protected void render(float pt) {
+        float top = header("Vortex Settings", "Saved automatically");
+        float pad = pad();
+        float colW = Math.min(420, width - pad * 2);
+        float x = (width - colW) / 2f;
+        float viewTop = top + 4, viewH = height - viewTop - 6;
+
+        if (draggingVolume) {
+            if (!Mouse.isButtonDown(0)) draggingVolume = false;
+            else {
+                s.uiVolume = Math.round(Math.max(0, Math.min(1, (mx - volX) / volW)) * 100);
+            }
+        }
+
+        clip(0, viewTop, width, viewH);
+        float y = viewTop - scroll;
+
+        y = section("Theme", "Colours for the title screen, Vortex menus and Minecraft's menus.", x, y);
+        y = themes(x, y, colW) + 14;
+
+        y = section("Title screen", null, x, y);
+        y = row(x, y, colW, "Photo", "\"Custom file\" uses title.png in config/vortex.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("photo", ClientSettings.PHOTOS, s.titlePhoto, rx, ry, new Pick() {
+                public void pick(String v) { s.titlePhoto = v; VortexMainMenu.reloadPhoto(); } }); }
+            public float width() { return chipsWidth(ClientSettings.PHOTOS); }
+        });
+        y = row(x, y, colW, "Show my skin", "Your player model next to the photo.", toggleControl("showSkin", s.showSkin, new Runnable() {
+            public void run() { s.showSkin = !s.showSkin; } }));
+        y = row(x, y, colW, "Turn the model", "Slowly rotates the player model.", toggleControl("spin", s.spinSkin, new Runnable() {
+            public void run() { s.spinSkin = !s.spinSkin; } }));
+        y = row(x, y, colW, "Skin", "Online looks your name up on Mojang. Custom file: skin.png in config/vortex.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("skin", ClientSettings.SKIN_SOURCES, s.skinSource, rx, ry, new Pick() {
+                public void pick(String v) { s.skinSource = v; SkinManager.reload(); } }); }
+            public float width() { return chipsWidth(ClientSettings.SKIN_SOURCES); }
+        });
+        float bw = Text.width("Open Vortex folder", 7.5f, Text.SEMIBOLD) + 24;
+        button("folder", "Open Vortex folder", x + colW - bw, y + 2, bw, 16, false, new Runnable() {
+            public void run() { open(ClientSettings.dir()); } });
+        y += 30;
+
+        y = section("Sound", null, x, y);
+        y = row(x, y, colW, "Click sound", "Played by every button. Click one to hear it.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("click", ClientSettings.CLICK_SOUNDS, s.clickSound, rx, ry, new Pick() {
+                public void pick(String v) { s.clickSound = v; UiSound.play(v); } }); }
+            public float width() { return chipsWidth(ClientSettings.CLICK_SOUNDS); }
+        });
+        y = row(x, y, colW, "Menu volume", "Loudness of the click sound.", new Control() {
+            public void draw(float rx, float ry, float rw) { volume(rx, ry); }
+            public float width() { return 130; }
+        });
+        y = row(x, y, colW, "Title music", "Minecraft's music on the title screen.", toggleControl("music", s.menuMusic, new Runnable() {
+            public void run() { s.menuMusic = !s.menuMusic; } }));
+
+        y = section("Text", null, x, y);
+        y = row(x, y, colW, "Sharp text", "Smooth Inter font in Vortex menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
+            public void run() { s.sharpText = !s.sharpText; } }));
+
+        unclip();
+        scrollMax = Math.max(0, (y + scroll) - (viewTop + viewH) + 12);
+    }
+
+    // ------------------------------------------------------------------ layout pieces
+
+    private interface Control { void draw(float x, float y, float w); float width(); }
+    private interface Pick { void pick(String value); }
+
+    private float section(String title, String note, float x, float y) {
+        Text.draw(title.toUpperCase(), x, y, 7, Text.BOLD, Theme.ACCENT);
+        y += Text.height(7) + 3;
+        if (note != null) {
+            Text.draw(note, x, y, 7.5f, Text.REGULAR, Theme.INK_SOFT);
+            y += Text.height(7.5f) + 6;
+        }
+        return y + 2;
+    }
+
+    private float row(float x, float y, float w, String label, String desc, Control c) {
+        float h = 34;
+        Theme.card(x, y, w, h, 7, Theme.SURFACE);
+        float cw = c.width();
+        Text.draw(label, x + 12, y + 6, 8.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+        Text.draw(Text.trim(desc, w - cw - 36, 7, Text.REGULAR), x + 12, y + 19, 7, Text.REGULAR, Theme.INK_SOFT);
+        c.draw(x + w - 12 - cw, y + (h - 16) / 2f, cw);
+        return y + h + 6;
+    }
+
+    private Control toggleControl(final String key, final boolean on, final Runnable flip) {
+        return new Control() {
+            public void draw(float rx, float ry, float rw) {
+                hit(rx - 4, ry - 2, 26, 20, flip);
+                Theme.toggle(rx, ry + 3, on, fade("tg" + key, on));
+            }
+            public float width() { return 18; }
+        };
+    }
+
+    private float chipsWidth(String[] options) {
+        float w = 0;
+        for (String o : options) w += Text.width(o, 7, Text.SEMIBOLD) + 14 + 3;
+        return w - 3;
+    }
+
+    private void chips(String key, String[] options, String current, float x, float y, final Pick pick) {
+        float cx = x;
+        for (final String o : options) {
+            float w = Text.width(o, 7, Text.SEMIBOLD) + 14;
+            boolean sel = o.equals(current);
+            boolean over = hit(cx, y, w, 16, new Runnable() { public void run() { pick.pick(o); } });
+            float f = fade(key + o, over);
+            int bg = sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.SURFACE_LO, Theme.SURFACE_HI, f);
+            RenderUtil.roundedRect(cx, y, w, 16, 8, bg);
+            Text.centered(o, cx + w / 2f, y + (16 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
+            cx += w + 3;
+        }
+    }
+
+    private void volume(float x, float y) {
+        float w = 100;
+        volX = x;
+        volW = w;
+        hit(x - 4, y, w + 8, 16, new Runnable() { public void run() { draggingVolume = true; } });
+        float f = s.uiVolume / 100f;
+        RenderUtil.roundedRect(x, y + 7, w, 2, 1, Theme.LINE);
+        RenderUtil.roundedRect(x, y + 7, w * f, 2, 1, Theme.ACCENT);
+        RenderUtil.circle(x + w * f, y + 8, 4, Theme.SURFACE_HI);
+        RenderUtil.circle(x + w * f, y + 8, 3, Theme.ACCENT);
+        Text.right(s.uiVolume + "%", x + w + 30, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.INK);
+    }
+
+    private float themes(float x, float y, float w) {
+        String[] names = ClientSettings.THEMES;
+        float gap = 6, tw = (w - gap * (names.length - 1)) / names.length, th = 54;
+        String current = Theme.name;
+        for (int i = 0; i < names.length; i++) {
+            final String n = names[i];
+            float tx = x + i * (tw + gap);
+            boolean sel = n.equals(current);
+            boolean over = hit(tx, y, tw, th, new Runnable() {
+                public void run() { s.theme = n; Theme.apply(n); } });
+            float f = fade("theme" + n, over);
+            Theme.card(tx, y - f, tw, th, 7, sel ? Theme.ACCENT : Theme.SURFACE);
+            // preview drawn with that theme's colours
+            String keep = Theme.name;
+            Theme.apply(n);
+            int bgT = Theme.BG_TOP, bgB = Theme.BG_BOTTOM, sur = Theme.SURFACE, ink = Theme.INK, acc = Theme.ACCENT, lo = Theme.SURFACE_LO;
+            Theme.apply(keep);
+            float px = tx + 3, py = y - f + 3, pw = tw - 6, ph = th - 20;
+            RenderUtil.roundedRect(px, py, pw, ph, 5, bgB);
+            RenderUtil.gradient(px, py + 3, pw, ph - 6, bgT, bgB);
+            RenderUtil.roundedRect(px + 6, py + 6, pw * 0.42f, 3, 1.5f, ink);
+            RenderUtil.roundedRect(px + 6, py + 13, pw - 12, ph - 26, 3, sur);
+            RenderUtil.roundedRect(px + 6, py + ph - 10, (pw - 12) * 0.3f, 4, 2, acc);
+            RenderUtil.roundedRect(px + 8 + (pw - 12) * 0.3f, py + ph - 10, (pw - 12) * 0.6f, 4, 2, lo);
+            Text.centered(n, tx + tw / 2f, y - f + th - 14, 7.5f, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
+        }
+        return y + th;
+    }
+
+    static void open(File dir) {
+        try {
+            dir.mkdirs();
+            new ProcessBuilder("open", dir.getAbsolutePath()).start();
+        } catch (Exception e) {
+            org.lwjgl.Sys.openURL("file://" + dir.getAbsolutePath());
+        }
+    }
+
+    @Override
+    public void onGuiClosed() { s.save(); }
+}

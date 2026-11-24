@@ -25,13 +25,13 @@ tasks.jar {
     manifest.attributes["Main-Class"] = "com.vortexclient.launcher.Main"
 }
 
-// ./gradlew :launcher:app  ->  launcher/build/app/Vortex Client.app (macOS, bundles its own Java 17 runtime)
+// ./gradlew :launcher:app  ->  launcher/build/app.noindex/Vortex Client.app (".noindex" keeps Spotlight/Launchpad from listing a second copy) (macOS, bundles its own Java 17 runtime)
 tasks.register<Exec>("app") {
     group = "distribution"
     description = "Packages the launcher as a macOS .app"
     dependsOn(tasks.jar)
     val jar = tasks.jar.get().archiveFile.get().asFile
-    val out = layout.buildDirectory.dir("app").get().asFile
+    val out = layout.buildDirectory.dir("app.noindex").get().asFile
     environment("JAVA_HOME", System.getProperty("java.home"))
     commandLine("bash", file("packaging/build-app.sh").absolutePath, jar.absolutePath, out.absolutePath, project.version.toString())
 }

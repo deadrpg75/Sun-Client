@@ -1,0 +1,161 @@
+package com.vortexclient.gui;
+
+import com.vortexclient.util.UiSound;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.GlStateManager;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Base for the Vortex menus: themed backdrop, a header with a back button, click areas registered
+ * while drawing, hover fades, mouse-wheel scrolling and Esc to go back.
+ */
+public abstract class VortexScreen extends GuiScreen {
+    protected final GuiScreen parent;
+    private final List<Object[]> hits = new ArrayList<Object[]>();   // {float[] rect, Runnable left, Runnable right}
+    private final Map<String, Float> fades = new HashMap<String, Float>();
+    protected int mx, my;
+    protected float scroll, scrollTarget, scrollMax;
+
+    protected VortexScreen(GuiScreen parent) { this.parent = parent; }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        hits.clear();
+        mx = mouseX;
+        my = mouseY;
+        scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
+        scroll += (scrollTarget - scroll) * 0.35f;
+        drawBackdrop();
+        render(partialTicks);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    /** Themed backdrop, or a tint over the world in game. */
+    protected void drawBackdrop() {
+        if (mc.theWorld == null) Theme.backdrop(width, height);
+        else Theme.worldBackground(width, height);
+    }
+
+    /** Draw the screen's content. */
+    protected abstract void render(float partialTicks);
+
+    // ------------------------------------------------------------------ input
+
+    protected boolean hover(float x, float y, float w, float h) { return RenderUtil.inside(mx, my, x, y, w, h); }
+
+    /** Registers a click area; later registrations win when they overlap. Returns whether it's hovered. */
+    protected boolean hit(float x, float y, float w, float h, Runnable left) { return hit(x, y, w, h, left, null); }
+
+    protected boolean hit(float x, float y, float w, float h, Runnable left, Runnable right) {
+        if (clipRect != null) { // only the visible part of a scrolled item is clickable
+            float x2 = Math.min(x + w, clipRect[0] + clipRect[2]), y2 = Math.min(y + h, clipRect[1] + clipRect[3]);
+            x = Math.max(x, clipRect[0]);
+            y = Math.max(y, clipRect[1]);
+            w = x2 - x;
+            h = y2 - y;
+            if (w <= 0 || h <= 0) return false;
+        }
+        hits.add(new Object[]{new float[]{x, y, w, h}, left, right});
+        return hover(x, y, w, h);
+    }
+
+    /** Smoothly animated 0..1 value for {@code key}, heading to {@code on}. */
+    protected float fade(String key, boolean on) {
+        Float v = fades.get(key);
+        float cur = v == null ? (on ? 1f : 0f) : v;
+        cur += ((on ? 1f : 0f) - cur) * 0.3f;
+        fades.put(key, cur);
+        return cur;
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Object[] h = hits.get(i);
+            float[] r = (float[]) h[0];
+            if (!RenderUtil.inside(mouseX, mouseY, r[0], r[1], r[2], r[3])) continue;
+            Runnable action = (Runnable) (button == 1 ? h[2] : button == 0 ? h[1] : null);
+            if (action != null) {
+                UiSound.click();
+                action.run();
+            }
+            return;
+        }
+        onEmptyClick(mouseX, mouseY, button);
+    }
+
+    protected void onEmptyClick(int mouseX, int mouseY, int button) {}
+
+    @Override
+    public void handleMouseInput() throws IOException {
+        super.handleMouseInput();
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0) onScroll(wheel > 0 ? -1 : 1);
+    }
+
+    protected void onScroll(int dir) { scrollTarget += dir * 28; }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+        if (keyCode == Keyboard.KEY_ESCAPE) back();
+    }
+
+    protected void back() { mc.displayGuiScreen(parent); }
+
+    @Override
+    public boolean doesGuiPauseGame() { return mc.theWorld != null && parent != null; }
+
+    // ------------------------------------------------------------------ pieces
+
+    /** Back pill + title + optional subtitle at the top. Returns the y where content can start. */
+    protected float header(String title, String subtitle) {
+        float pad = pad();
+        float bw = Text.width("Back", 7.5f, Text.SEMIBOLD) + 22;
+        boolean over = hit(pad, pad, bw, 16, new Runnable() { public void run() { back(); } });
+        float f = fade("back", over);
+        Theme.card(pad, pad, bw, 16, 8, RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
+        Icons.arrowLeft(pad + 9, pad + 8, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
+        Text.draw("Back", pad + 15, pad + 4, 7.5f, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
+
+        float tx = pad + bw + 12;
+        Text.draw(title, tx, pad - 1, 14, Text.BOLD, Theme.INK_STRONG);
+        if (subtitle != null) Text.draw(subtitle, tx + Text.width(title, 14, Text.BOLD) + 8, pad + 5, 7.5f, Text.MEDIUM, Theme.INK_SOFT);
+        return pad + 28;
+    }
+
+    protected float pad() { return Math.max(10, Math.min(24, width * 0.035f)); }
+
+    /** Rounded button. {@code primary} uses the accent colour. Returns true when hovered. */
+    protected boolean button(String key, String label, float x, float y, float w, float h, boolean primary, Runnable action) {
+        boolean over = hit(x, y, w, h, action);
+        float f = fade(key, over);
+        if (primary) {
+            Theme.card(x, y, w, h, h / 2f, RenderUtil.lerpColor(Theme.ACCENT, RenderUtil.lerpColor(Theme.ACCENT, 0xFFFFFFFF, 0.15f), f));
+            Text.centered(label, x + w / 2f, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, 0xFFFFFFFF);
+        } else {
+            Theme.card(x, y, w, h, h / 2f, RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
+            Text.centered(label, x + w / 2f, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
+        }
+        return over;
+    }
+
+    /** Clips drawing to a rectangle (GUI units). */
+    private float[] clipRect;
+
+    protected void clip(float x, float y, float w, float h) {
+        clipRect = new float[]{x, y, w, h};
+        RenderUtil.scissor(x, y, w, h);
+    }
+
+    protected void unclip() {
+        clipRect = null;
+        RenderUtil.endScissor();
+    }
+}

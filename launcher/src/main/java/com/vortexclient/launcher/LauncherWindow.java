@@ -309,6 +309,54 @@ final class LauncherWindow {
         try { f.mkdirs(); Desktop.getDesktop().open(f); } catch (Exception e) { log.line("Could not open " + f + ": " + e.getMessage()); }
     }
 
+    private volatile boolean waitingForOptifine;
+
+    /**
+     * One-click OptiFine: uses a copy already in Downloads, otherwise opens optifine.net's download page for
+     * the right build and installs the jar into the instance as soon as the browser finishes saving it.
+     */
+    void installOptifine(final Instance in) {
+        File ready = Addons.downloadedOptifine();
+        if (ready == null) {
+            if (waitingForOptifine) { browseUrl(Addons.OPTIFINE_PAGE); return; }
+            browseUrl(Addons.OPTIFINE_PAGE);
+            log.line("Waiting for " + Addons.OPTIFINE_FILE + " in Downloads. Click Download on the OptiFine page.");
+            setStatus("Waiting for the OptiFine download...", Ui.MUTED);
+        }
+        final long since = System.currentTimeMillis();
+        waitingForOptifine = true;
+        job(new Job() {
+            public void run() throws Exception {
+                File jar = Addons.downloadedOptifine();
+                long lastSize = -1;
+                // wait up to 15 minutes for a finished download (same size on two checks in a row)
+                while (System.currentTimeMillis() - since < 15 * 60_000) {
+                    if (jar != null && jar.length() == lastSize) break;
+                    lastSize = jar != null ? jar.length() : -1;
+                    Thread.sleep(1500);
+                    jar = Addons.downloadedOptifine();
+                }
+                if (jar == null) throw new Exception("No OptiFine download showed up in Downloads. Try Install OptiFine again.");
+                File done = Addons.installOptifine(in, jar);
+                log.line("Installed OptiFine into " + in.name + " (" + done.getName() + ").");
+            }
+        }, new java.util.function.Consumer<Exception>() {
+            public void accept(Exception e) {
+                waitingForOptifine = false;
+                if (e == null) {
+                    setStatus("OptiFine installed", Ui.ACCENT);
+                    requestFocusToFront();
+                }
+                refresh();
+            }
+        });
+    }
+
+    private void requestFocusToFront() {
+        frame.toFront();
+        frame.requestFocus();
+    }
+
     void browseUrl(String url) {
         try { Desktop.getDesktop().browse(new URI(url)); } catch (Exception e) { log.line("Open " + url + " in your browser."); }
     }
@@ -444,8 +492,8 @@ final class LauncherWindow {
             bottom.add(Ui.natural(new Ui.Link("Open instance folder", Icons.FOLDER.size(14), 12.5f, new Runnable() {
                 public void run() { openFolder(selected().dir); }
             })));
-            bottom.add(Ui.natural(new Ui.Link("Get OptiFine", Icons.EXTERNAL.size(14), 12.5f, new Runnable() {
-                public void run() { browseUrl(Addons.OPTIFINE_URL); }
+            bottom.add(Ui.natural(new Ui.Link("Install OptiFine", Icons.EXTERNAL.size(14), 12.5f, new Runnable() {
+                public void run() { installOptifine(selected()); }
             })));
             bottom.add(Ui.natural(new Ui.Link("Modrinth.com", Icons.EXTERNAL.size(14), 12.5f, new Runnable() {
                 public void run() { browseUrl("https://modrinth.com/mods?v=1.8.9&g=categories:forge"); }

@@ -1,72 +1,134 @@
 package com.vortexclient.gui;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.renderer.GlStateManager;
+import com.vortexclient.config.ClientSettings;
 
 /**
- * The in-game look, taken from the owner's "main menu" reference: misty blue-grey backdrop,
- * deep slate lettering, cream cards and a terracotta accent.
+ * Colours for every Vortex screen and the restyled vanilla ones. "Mist" is the owner's "main menu"
+ * reference (misty blue-grey, cream cards, slate ink, terracotta accent); the others are variations.
+ * Fields are reassigned by {@link #apply(String)}, so read them at draw time.
  */
 public final class Theme {
-    // light surfaces (title screen)
-    public static final int MIST_TOP = 0xFFE3E8EC, MIST_BOTTOM = 0xFFC9D2DA;
-    public static final int CREAM = 0xFFEEEBE3, CREAM_HI = 0xFFF7F5F0, CREAM_LO = 0xFFE2DED3;
-    public static final int LINE = 0xFFC9C4B8;
-    // ink
-    public static final int SLATE = 0xFF2F4253, SLATE_DEEP = 0xFF1E2C38, SLATE_SOFT = 0xFF6B7885, SLATE_FAINT = 0xFF9AA4AD;
-    // accents
-    public static final int TERRACOTTA = 0xFFC8714B, SAGE = 0xFF6E9A5A;
-
-    // backgrounds behind vanilla screens (their labels are white, so these stay dark)
-    public static final int SCREEN_TOP = 0xFF34495A, SCREEN_BOTTOM = 0xFF1C2833;
-    public static final int WORLD_TOP = 0x702F4253, WORLD_BOTTOM = 0x901C2833;
-    public static final int LIST_HEADER = 0xFF1C2833, LIST_BODY = 0x50101A22;
+    public static int BG_TOP, BG_BOTTOM;
+    public static int SURFACE, SURFACE_HI, SURFACE_LO, LINE;
+    public static int INK, INK_STRONG, INK_SOFT, INK_FAINT;
+    public static int ACCENT, OK, DANGER;
+    /** Light themes draw vanilla menus light too, which needs their white text recoloured. */
+    public static boolean LIGHT;
+    /** True while a vanilla menu is drawn on a light theme (see MixinFontRenderer). */
+    public static boolean remapActive;
+    public static String name = "";
 
     private Theme() {}
 
-    /** Background for any vanilla screen opened from the title screen. */
-    public static void screenBackground(int w, int h) {
-        RenderUtil.gradient(0, 0, w, h, SCREEN_TOP, SCREEN_BOTTOM);
-        // faint horizon line, echoing the reference's frame
-        RenderUtil.rect(0, h * 0.62f, w, 1, 0x14FFFFFF);
+    static { apply("Mist"); }
+
+    public static void apply(String theme) {
+        name = theme;
+        DANGER = 0xFFD0574B;
+        if ("Dune".equals(theme)) {
+            set(0xFFF1E9DC, 0xFFDCCDB4, 0xFFF6F0E6, 0xFFFBF8F2, 0xFFEADFCC, 0xFFD3C3A8,
+                    0xFF4A3A2A, 0xFF33261A, 0xFF85725D, 0xFFB3A28A, 0xFFB5532F, 0xFF6E8F4E, true);
+        } else if ("Midnight".equals(theme)) {
+            set(0xFF1E2A36, 0xFF111820, 0xFF25323F, 0xFF2E3D4C, 0xFF1C2731, 0xFF3A4B5C,
+                    0xFFE8EDF1, 0xFFFFFFFF, 0xFF9AA8B5, 0xFF6A7886, 0xFFE08A5F, 0xFF7FB069, false);
+        } else if ("Ember".equals(theme)) {
+            set(0xFF2A1F1C, 0xFF161110, 0xFF33261F, 0xFF3D2E26, 0xFF271D18, 0xFF4E3B30,
+                    0xFFF3E7DD, 0xFFFFFFFF, 0xFFB39C8A, 0xFF7D6858, 0xFFF08A4B, 0xFF9BC27A, false);
+        } else {
+            name = "Mist";
+            set(0xFFE3E8EC, 0xFFC9D2DA, 0xFFEEEBE3, 0xFFF7F5F0, 0xFFE2DED3, 0xFFC9C4B8,
+                    0xFF2F4253, 0xFF1E2C38, 0xFF6B7885, 0xFF9AA4AD, 0xFFC8714B, 0xFF6E9A5A, true);
+        }
     }
 
-    /** Tint over the world behind the pause menu, options, chat-less screens. */
+    public static void applySaved() { apply(ClientSettings.get().theme); }
+
+    private static void set(int bgTop, int bgBottom, int surface, int hi, int lo, int line,
+                            int ink, int strong, int soft, int faint, int accent, int ok, boolean light) {
+        BG_TOP = bgTop; BG_BOTTOM = bgBottom; SURFACE = surface; SURFACE_HI = hi; SURFACE_LO = lo; LINE = line;
+        INK = ink; INK_STRONG = strong; INK_SOFT = soft; INK_FAINT = faint; ACCENT = accent; OK = ok; LIGHT = light;
+    }
+
+    /** {@code color} with its alpha replaced by {@code alpha} (0..255). */
+    public static int alpha(int color, int alpha) { return (alpha << 24) | (color & 0xFFFFFF); }
+
+    // ------------------------------------------------------------------ backgrounds
+
+    /** Full backdrop for Vortex screens and vanilla menus with no world: gradient plus faint contour arcs. */
+    public static void backdrop(int w, int h) {
+        RenderUtil.gradient(0, 0, w, h, BG_TOP, BG_BOTTOM);
+        int arc = LIGHT ? 0x33FFFFFF : 0x14FFFFFF;
+        float cx = w * 0.82f, cy = h * 0.1f;
+        for (int i = 0; i < 3; i++) RenderUtil.arc(cx, cy, 44 + i * 28, 0.8f, 150 + i * 12, 70, arc);
+        RenderUtil.arc(w * 0.08f, h * 0.96f, 76, 0.8f, 10, 60, arc);
+    }
+
+    /** Tint over the world for menus opened in game. */
     public static void worldBackground(int w, int h) {
-        RenderUtil.gradient(0, 0, w, h, WORLD_TOP, WORLD_BOTTOM);
+        if (LIGHT) RenderUtil.gradient(0, 0, w, h, alpha(BG_TOP, 0xC8), alpha(BG_BOTTOM, 0xE0));
+        else RenderUtil.gradient(0, 0, w, h, alpha(BG_TOP, 0x90), alpha(BG_BOTTOM, 0xC0));
+    }
+
+    // ------------------------------------------------------------------ pieces
+
+    /** Card with a soft shadow. */
+    public static void card(float x, float y, float w, float h, float r, int color) {
+        RenderUtil.roundedRect(x, y + 1, w, h, r, LIGHT ? 0x1F000000 : 0x40000000);
+        RenderUtil.roundedRect(x, y, w, h, r, color);
+    }
+
+    /** Pill switch, 18 x 10. */
+    public static void toggle(float x, float y, boolean on, float anim) {
+        RenderUtil.roundedRect(x, y, 18, 10, 5, RenderUtil.lerpColor(LINE, ACCENT, anim));
+        RenderUtil.circle(x + 5 + anim * 8, y + 5, 3.6f, 0xFFFFFFFF);
     }
 
     /**
-     * A vanilla button in the cream style. {@code slider} is the knob position 0..1 for sliders, or -1.
+     * A vanilla button in the theme. {@code slider} is the knob position 0..1 for sliders, or -1.
      * Returns the text colour to use.
      */
     public static int button(float x, float y, float w, float h, boolean hover, boolean enabled, float slider) {
         if (!enabled) {
-            RenderUtil.roundedRect(x, y, w, h, 3, 0x80EEEBE3);
-            return SLATE_FAINT;
+            RenderUtil.roundedRect(x, y, w, h, 3, alpha(SURFACE, 0x80));
+            return INK_FAINT;
         }
-        RenderUtil.roundedRect(x, y + 1, w, h, 3, 0x40000000);               // soft drop shadow
-        RenderUtil.roundedRect(x, y, w, h, 3, hover ? CREAM_HI : CREAM);
+        RenderUtil.roundedRect(x, y + 1, w, h, 3, LIGHT ? 0x33000000 : 0x55000000);
+        RenderUtil.roundedRect(x, y, w, h, 3, hover ? SURFACE_HI : SURFACE);
         if (slider >= 0) {
             // thin track along the bottom edge, so the label in the middle stays readable
             float tx = x + 6, tw = w - 12, ty = y + h - 4;
             float kx = tx + Math.max(0f, Math.min(1f, slider)) * tw;
             RenderUtil.roundedRect(tx, ty, tw, 1.5f, 0.75f, LINE);
-            RenderUtil.roundedRect(tx, ty, kx - tx, 1.5f, 0.75f, TERRACOTTA);
-            RenderUtil.circle(kx, ty + 0.75f, 2.2f, hover ? TERRACOTTA : SLATE);
+            RenderUtil.roundedRect(tx, ty, kx - tx, 1.5f, 0.75f, ACCENT);
+            RenderUtil.circle(kx, ty + 0.75f, 2.2f, hover ? ACCENT : INK);
         } else if (hover) {
-            RenderUtil.rect(x + w / 2f - Math.min(24, w / 3f), y + h - 3, Math.min(48, w * 2 / 3f), 1, TERRACOTTA);
+            RenderUtil.rect(x + w / 2f - Math.min(24, w / 3f), y + h - 3, Math.min(48, w * 2 / 3f), 1, ACCENT);
         }
-        return hover ? TERRACOTTA : SLATE;
+        return hover ? ACCENT : INK;
     }
 
-    /** Text with extra letter spacing, for the wide-tracked headings in the reference. */
+    /**
+     * Light themes only: vanilla menus draw white and grey text meant for a dark background. Near-grey
+     * colours are mapped to the theme's ink; coloured text (red warnings, yellow, etc.) is left alone.
+     */
+    public static int remapText(int color) {
+        int a = color & 0xFF000000;
+        if (a == 0) a = 0xFF000000;
+        int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+        int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+        if (max - min > 40 || max < 100) return color;          // coloured, or already dark
+        int ink = max >= 200 ? INK : INK_SOFT;
+        return (a & 0xFF000000) | (ink & 0xFFFFFF);
+    }
+
+    // ------------------------------------------------------------------ the old title-screen pixel-font helpers
+
+    /** Text with extra letter spacing (Minecraft font). */
     public static void tracked(String s, float x, float y, float scale, float tracking, int color) {
-        FontRenderer f = Minecraft.getMinecraft().fontRendererObj;
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(x, y, 0);
-        GlStateManager.scale(scale, scale, 1f);
+        net.minecraft.client.gui.FontRenderer f = net.minecraft.client.Minecraft.getMinecraft().fontRendererObj;
+        net.minecraft.client.renderer.GlStateManager.pushMatrix();
+        net.minecraft.client.renderer.GlStateManager.translate(x, y, 0);
+        net.minecraft.client.renderer.GlStateManager.scale(scale, scale, 1f);
         float cx = 0;
         boolean bold = s.startsWith("§l");
         String body = bold ? s.substring(2) : s;
@@ -75,15 +137,6 @@ public final class Theme {
             f.drawString(ch, cx, 0, color, false);
             cx += f.getStringWidth(ch) + tracking;
         }
-        GlStateManager.popMatrix();
-    }
-
-    public static float trackedWidth(String s, float scale, float tracking) {
-        FontRenderer f = Minecraft.getMinecraft().fontRendererObj;
-        boolean bold = s.startsWith("§l");
-        String body = bold ? s.substring(2) : s;
-        float w = 0;
-        for (int i = 0; i < body.length(); i++) w += f.getStringWidth((bold ? "§l" : "") + body.charAt(i)) + tracking;
-        return (w - tracking) * scale;
+        net.minecraft.client.renderer.GlStateManager.popMatrix();
     }
 }

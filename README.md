@@ -65,20 +65,23 @@ Add `--nogui` to skip the window.
 ## Launcher
 - **Home:** offline username, big Play button. The launcher hides while you play, and if the game crashes it comes back on the Console page.
 - **Mods:**
-  - OptiFine status, with a button to its download page
+  - **Install OptiFine** (on Home and each instance): opens OptiFine's official download page for 1.8.9 HD U M5, and as soon as the browser saves the jar to Downloads, the launcher puts it in the instance. If it's already in Downloads, it's installed straight away.
   - One-click install/remove of **Entity Culling**, **Phosphor** and **PolyPatcher** (from Modrinth)
   - "Open mods folder"
 - **Settings:** memory slider, Java 8 path with auto-detect and an architecture check, hide-while-playing, and buttons to open the game and arm64-natives folders.
 - **Console:** full launcher and game log, with a Copy button.
 
 ## In game
-- **Title screen:** a light Vortex screen: the wordmark, the game's panorama slowly panning in a framed window, and a tab bar with **Play** (joins your first saved server, or opens the server list), **Worlds**, **Servers** and **Settings**. The profile card has your head, Vortex Mods, Forge Mods and Quit.
-- **Every other screen** uses the same palette: cream buttons and sliders, slate backgrounds instead of dirt, and the pause menu gets a **Vortex Mods** button. If another mod loads Minecraft's GUI classes too early, the button restyle is skipped (logged) rather than crashing.
-- **Design check:** launching with `JAVA_TOOL_OPTIONS=-Dvortex.autoshot=true` opens each themed screen, saves `screenshots/vortex-*.png` in the instance and quits.
-- **Right Shift** (right only) opens the **mod menu**:
-  - Tabs: All / HUD / Mods / Performance, plus search
-  - Click a card to toggle it. Click **...** (or right-click the card) for its options: switches, sliders, colours and modes.
-  - **Edit HUD Layout** opens the editor: drag elements, and they snap to screen edges, the centre and each other (hold Ctrl for free move). Scroll to resize, right-click resets size, **R** resets everything.
+- **Title screen** (from the reference design): the VORTEX wordmark, the lakeside photo (or your own `config/vortex/title.png`, or the game panorama) with your skin as a 3D model beside it, and four tabs:
+  - **LONER**: singleplayer worlds
+  - **ARENA**: servers and multiplayer
+  - **SETTINGS**: pick **Minecraft Settings** (the normal options, themed) or **Vortex Settings**
+  - **MODS**: pick **Forge Mods** (every installed mod with details and its config screen) or **Vortex Mods**
+- **Vortex Settings:** theme (Mist, Dune, Midnight, Ember), title photo, show/turn your skin, skin source (Online lookup of your name, a custom `config/vortex/skin.png`, or the default), click sound (Classic, Soft, Pop, Chime, Off) and volume, title music, sharp text.
+- **Vortex Mods** (also **Right Shift**): category tabs and search; click a card to switch a mod on or off, click **≡** (or right-click) for its settings. **Edit HUD** opens the editor.
+- **HUD editor:** drag elements to move them (they snap to edges, the centre and each other; hold Ctrl or turn Snapping off for free placement), drag the corner handle to resize, click **≡** for that element's settings. The toolbar has Elements (turn HUD items on/off), Snapping, Reset all, Vortex Mods and Done. Delete hides the selected element, R resets it.
+- **Every other menu** (world list, create world, servers, options, other mods' config screens) uses the same theme. The pause menu gets a **Vortex Mods** button.
+- **Fullscreen on macOS** (F11 or Video Settings) uses the system's fullscreen, like the green window button. LWJGL's own fullscreen froze on current macOS.
 - **HUD elements:** FPS, CPS, Keystrokes, Armor, Potion Effects, Ping, Coordinates, Clock, Toggle Sprint status.
 - **Mods:** Toggle Sprint (+ optional toggle sneak), Zoom (hold C, scroll to adjust), Fullbright.
 - **FPS Boost:**

@@ -6,114 +6,208 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
-import java.util.List;
 
 /**
- * Drag HUD elements around. Snaps to screen edges, the centre lines and other elements
- * (hold Ctrl/Cmd to disable snapping). Scroll to resize, right-click resets size.
+ * Lunar-style HUD editor. Drag an element to move it (snaps to edges, the centre and other elements;
+ * hold Ctrl or turn Snapping off for free placement), drag its corner handle to resize, and click its
+ * ≡ button for its settings. The toolbar turns elements on and off.
  */
-public class HudEditorScreen extends GuiScreen {
+public class HudEditorScreen extends VortexScreen {
     private static final int SNAP = 5;
+    private static boolean snapping = true;
 
-    private final GuiScreen parent;
-    private HudModule dragging;
+    private HudModule selected, dragging, resizing, popup;
+    private boolean elementsOpen;
     private int dragOffX, dragOffY;
+    private float resizeStartScale, resizeStartW, resizeStartH;
     private Integer guideX, guideY;
+    private final ModuleSettings settings = new ModuleSettings();
 
-    public HudEditorScreen(GuiScreen parent) { this.parent = parent; }
+    public HudEditorScreen(GuiScreen parent) { super(parent); }
+
+    /** Opens with {@code m} selected and its settings showing (used by the screenshot test). */
+    public HudEditorScreen(GuiScreen parent, HudModule m) {
+        super(parent);
+        selected = popup = m;
+    }
 
     @Override
-    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        if (mc.theWorld == null) RenderUtil.gradient(0, 0, width, height, 0xFF34495A, 0xFF1C2833);
-        else RenderUtil.rect(0, 0, width, height, 0x40000000);
+    protected void drawBackdrop() {
+        if (mc.theWorld == null) {
+            Theme.backdrop(width, height);
+            int grid = Theme.LIGHT ? 0x0F000000 : 0x0AFFFFFF;
+            for (int gx = 0; gx < width; gx += 20) RenderUtil.rect(gx, 0, 0.5f, height, grid);
+            for (int gy = 0; gy < height; gy += 20) RenderUtil.rect(0, gy, width, 0.5f, grid);
+        } else {
+            RenderUtil.rect(0, 0, width, height, 0x38000000);
+        }
+    }
 
-        // faint centre lines
-        RenderUtil.rect(width / 2f - 0.5f, 0, 1, height, 0x14FFFFFF);
-        RenderUtil.rect(0, height / 2f - 0.5f, width, 1, 0x14FFFFFF);
-
+    @Override
+    protected void render(float pt) {
         ScaledResolution sr = new ScaledResolution(mc);
-        HudModule hovered = dragging != null ? dragging : hudAt(sr, mouseX, mouseY);
-        for (HudModule m : VortexClient.modules.hud()) {
+        int centre = Theme.alpha(Theme.ACCENT, 0x30);
+        RenderUtil.rect(width / 2f - 0.25f, 0, 0.5f, height, centre);
+        RenderUtil.rect(0, height / 2f - 0.25f, width, 0.5f, centre);
+
+        // elements (registered first, so the handles and toolbar on top take clicks first)
+        for (final HudModule m : VortexClient.modules.hud()) {
             if (!m.isEnabled() || m.getWidth(true) <= 0) continue;
-            int x = m.screenX(sr, true), y = m.screenY(sr, true);
-            int w = m.scaledWidth(true), h = m.scaledHeight(true);
-            boolean hot = m == hovered;
-            RenderUtil.rect(x - 2, y - 2, w + 4, h + 4, hot ? 0x30C8714B : 0x14FFFFFF);
-            RenderUtil.outline(x - 2, y - 2, w + 4, h + 4, 1, hot ? RenderUtil.ACCENT : 0x50FFFFFF);
+            final int x = m.screenX(sr, true), y = m.screenY(sr, true), w = m.scaledWidth(true), h = m.scaledHeight(true);
+            boolean over = hit(x - 2, y - 2, w + 4, h + 4, new Runnable() {
+                public void run() {
+                    selected = m;
+                    dragging = m;
+                    dragOffX = mx - x;
+                    dragOffY = my - y;
+                    if (popup != null && popup != m) popup = null;
+                    elementsOpen = false;
+                } }, new Runnable() { public void run() { selected = m; popup = m; } });
+            boolean sel = m == selected;
+            float f = fade("hud" + m.getId(), over || sel);
+            RenderUtil.roundedRect(x - 2, y - 2, w + 4, h + 4, 2, Theme.alpha(Theme.ACCENT, (int) (0x10 + f * 0x20)));
+            RenderUtil.outline(x - 2, y - 2, w + 4, h + 4, sel ? 1 : 0.5f, sel ? Theme.ACCENT : Theme.alpha(Theme.ACCENT, (int) (0x50 + f * 0x80)));
             m.draw(sr, true);
-            if (hot) {
-                String label = m.getName() + "  " + Math.round(m.getScale() * 100) + "%";
-                float ly = y - 13 < 0 ? y + h + 4 : y - 13;
-                RenderUtil.roundedRect(x - 2, ly, RenderUtil.width(label) + 8, 11, 3, 0xE01E2C38);
-                RenderUtil.text(label, x + 2, ly + 2, RenderUtil.TEXT);
-            }
-        }
-        GlStateManager.color(1f, 1f, 1f, 1f);
-
-        if (dragging != null) {
-            if (guideX != null) RenderUtil.rect(guideX - 0.5f, 0, 1, height, RenderUtil.ACCENT);
-            if (guideY != null) RenderUtil.rect(0, guideY - 0.5f, width, 1, RenderUtil.ACCENT);
+            GlStateManager.color(1f, 1f, 1f, 1f);
         }
 
-        // top bar
-        boolean backHover = RenderUtil.inside(mouseX, mouseY, width / 2f - 50, 6, 100, 18);
-        RenderUtil.roundedRect(width / 2f - 50, 6, 100, 18, 9, backHover ? 0xFF9A8DFF : RenderUtil.ACCENT);
-        RenderUtil.textCentered(parent instanceof ModMenuScreen ? "Back to Mods" : "Open Mods", width / 2f, 11, 0xFFFFFFFF);
+        if (dragging != null && snapping && !isCtrlKeyDown()) {
+            if (guideX != null) RenderUtil.rect(guideX - 0.5f, 0, 1, height, Theme.ACCENT);
+            if (guideY != null) RenderUtil.rect(0, guideY - 0.5f, width, 1, Theme.ACCENT);
+        }
 
-        String hint = "Drag to move  ·  Scroll to resize  ·  Right-click resets size  ·  R resets all  ·  Hold Ctrl for free move";
-        RenderUtil.textCentered(hint, width / 2f, height - 12, RenderUtil.MUTED);
-        super.drawScreen(mouseX, mouseY, partialTicks);
+        if (selected != null && selected.isEnabled()) selectionControls(sr, selected);
+        toolbar();
+        if (elementsOpen) elementsPanel();
+        if (popup != null) settingsPopup(sr, popup);
     }
 
-    private HudModule hudAt(ScaledResolution sr, int mx, int my) {
-        List<HudModule> hud = VortexClient.modules.hud();
-        for (int i = hud.size() - 1; i >= 0; i--) {
-            HudModule m = hud.get(i);
-            if (!m.isEnabled() || m.getWidth(true) <= 0) continue;
-            int x = m.screenX(sr, true), y = m.screenY(sr, true);
-            if (RenderUtil.inside(mx, my, x - 2, y - 2, m.scaledWidth(true) + 4, m.scaledHeight(true) + 4)) return m;
+    /** Name tag, ≡ settings button and the resize handle around the selected element. */
+    private void selectionControls(ScaledResolution sr, final HudModule m) {
+        final int x = m.screenX(sr, true), y = m.screenY(sr, true), w = m.scaledWidth(true), h = m.scaledHeight(true);
+        String label = m.getName() + "  ·  " + Math.round(m.getScale() * 100) + "%";
+        float lw = Text.width(label, 6.5f, Text.SEMIBOLD) + 10;
+        float ly = y - 15 < 2 ? y + h + 4 : y - 15;
+        RenderUtil.roundedRect(x - 2, ly, lw, 11, 5.5f, Theme.ACCENT);
+        Text.draw(label, x + 3, ly + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, 0xFFFFFFFF);
+
+        // ≡ settings
+        float bx = x + w - 10, by = ly;
+        if (bx < x - 2 + lw + 3) bx = x - 2 + lw + 3;
+        boolean mo = hit(bx, by, 13, 11, new Runnable() { public void run() { popup = popup == m ? null : m; elementsOpen = false; } });
+        Theme.card(bx, by, 13, 11, 5.5f, mo || popup == m ? Theme.ACCENT : Theme.SURFACE_HI);
+        Icons.menu(bx + 6.5f, by + 5.5f, mo || popup == m ? 0xFFFFFFFF : Theme.INK);
+
+        // resize handle
+        float hx = x + w + 2 - 4, hy = y + h + 2 - 4;
+        boolean ro = hit(hx - 2, hy - 2, 12, 12, new Runnable() {
+            public void run() {
+                resizing = m;
+                resizeStartScale = m.getScale();
+                resizeStartW = Math.max(1, m.scaledWidth(true));
+                resizeStartH = Math.max(1, m.scaledHeight(true));
+            } });
+        RenderUtil.roundedRect(hx, hy, 8, 8, 2.5f, ro || resizing == m ? Theme.ACCENT : Theme.SURFACE_HI);
+        RenderUtil.outline(hx, hy, 8, 8, 0.5f, Theme.ACCENT);
+        Icons.resize(hx + 4, hy + 4, ro || resizing == m ? 0xFFFFFFFF : Theme.ACCENT);
+    }
+
+    private void toolbar() {
+        String[] labels = {"Elements", snapping ? "Snapping on" : "Snapping off", "Reset all", "Vortex Mods", "Done"};
+        float[] ws = new float[labels.length];
+        float total = 0;
+        for (int i = 0; i < labels.length; i++) { ws[i] = Text.width(labels[i], 7.5f, Text.SEMIBOLD) + 20; total += ws[i] + 4; }
+        total += 8 - 4;
+        float x = (width - total) / 2f, y = height - 28;
+        hit(x, y, total, 22, null);
+        Theme.card(x, y, total, 22, 11, Theme.alpha(Theme.SURFACE_HI, 0xF0));
+        float bx = x + 4;
+        Runnable[] actions = {
+                new Runnable() { public void run() { elementsOpen = !elementsOpen; popup = null; } },
+                new Runnable() { public void run() { snapping = !snapping; } },
+                new Runnable() { public void run() { for (HudModule m : VortexClient.modules.hud()) m.resetPosition(); } },
+                new Runnable() { public void run() { mc.displayGuiScreen(parent instanceof ModMenuScreen ? parent : new ModMenuScreen(HudEditorScreen.this)); } },
+                new Runnable() { public void run() { back(); } },
+        };
+        for (int i = 0; i < labels.length; i++) {
+            boolean primary = i == labels.length - 1;
+            button("tb" + i, labels[i], bx, y + 3, ws[i], 16, primary, actions[i]);
+            bx += ws[i] + 4;
         }
-        return null;
+    }
+
+    /** Every HUD element with an on/off switch. */
+    private void elementsPanel() {
+        float w = 150, rowH = 18;
+        float h = 26 + VortexClient.modules.hud().size() * rowH + 6;
+        float x = (width - w) / 2f, y = height - 34 - h;
+        hit(x, y, w, h, null);
+        Theme.card(x, y, w, h, 9, Theme.SURFACE_HI);
+        Text.draw("HUD elements", x + 12, y + 9, 8.5f, Text.BOLD, Theme.INK_STRONG);
+        float ry = y + 26;
+        for (final HudModule m : VortexClient.modules.hud()) {
+            boolean over = hit(x + 4, ry, w - 8, rowH, new Runnable() { public void run() { m.toggle(); if (!m.isEnabled() && selected == m) selected = null; } });
+            if (over) RenderUtil.roundedRect(x + 4, ry, w - 8, rowH, 5, Theme.SURFACE_LO);
+            Text.draw(m.getName(), x + 12, ry + (rowH - Text.height(7.5f)) / 2f, 7.5f, Text.MEDIUM, Theme.INK);
+            Theme.toggle(x + w - 30, ry + 4, m.isEnabled(), fade("el" + m.getId(), m.isEnabled()));
+            ry += rowH;
+        }
+    }
+
+    /** Settings for one element, next to it. */
+    private void settingsPopup(ScaledResolution sr, final HudModule m) {
+        float w = Math.min(210, width - 20);
+        float h = Math.min(height - 44, 40 + ModuleSettings.height(m) + 32);
+        int ex = m.screenX(sr, true), ey = m.screenY(sr, true), ew = m.scaledWidth(true);
+        float x = ex + ew + 10 + w < width - 6 ? ex + ew + 10 : ex - w - 10;
+        x = Math.max(6, Math.min(width - w - 6, x));
+        float y = Math.max(6, Math.min(height - 40 - h, ey - 10));
+        hit(x, y, w, h, null);
+        Theme.card(x, y, w, h, 9, Theme.SURFACE_HI);
+        Text.draw(m.getName(), x + 12, y + 10, 10, Text.BOLD, Theme.INK_STRONG);
+        boolean co = hit(x + w - 20, y + 7, 14, 14, new Runnable() { public void run() { popup = null; } });
+        Icons.close(x + w - 13, y + 14, co ? Theme.ACCENT : Theme.INK_SOFT);
+        clip(x, y + 28, w, h - 30);
+        settings.draw(this, m, x + 12, y + 30 - scroll, w - 24);
+        unclip();
+        scrollMax = Math.max(0, ModuleSettings.height(m) + 32 - (h - 32));
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
-        if (button == 0 && RenderUtil.inside(mouseX, mouseY, width / 2f - 50, 6, 100, 18)) {
-            mc.displayGuiScreen(parent instanceof ModMenuScreen ? parent : new ModMenuScreen(parent));
+    protected void onEmptyClick(int mouseX, int mouseY, int button) {
+        selected = null;
+        popup = null;
+        elementsOpen = false;
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
+        if (resizing != null) {
+            ScaledResolution sr = new ScaledResolution(mc);
+            int x = resizing.screenX(sr, true), y = resizing.screenY(sr, true);
+            float ratio = Math.max((mouseX - x) / resizeStartW, (mouseY - y) / resizeStartH);
+            resizing.scale.set((double) Math.round(resizeStartScale * ratio * 20) / 20.0);
             return;
         }
-        ScaledResolution sr = new ScaledResolution(mc);
-        HudModule m = hudAt(sr, mouseX, mouseY);
-        if (m == null) return;
-        if (button == 0) {
-            dragging = m;
-            dragOffX = mouseX - m.screenX(sr, true);
-            dragOffY = mouseY - m.screenY(sr, true);
-        } else if (button == 1) {
-            m.scale.reset();
-        }
-    }
-
-    @Override
-    protected void mouseClickMove(int mouseX, int mouseY, int button, long timeSinceLastClick) {
         if (dragging == null) return;
         int w = dragging.scaledWidth(true), h = dragging.scaledHeight(true);
         int nx = clamp(mouseX - dragOffX, 0, Math.max(0, width - w));
         int ny = clamp(mouseY - dragOffY, 0, Math.max(0, height - h));
         guideX = null;
         guideY = null;
-
-        if (!isCtrlKeyDown()) {
+        if (snapping && !isCtrlKeyDown()) {
             ScaledResolution sr = new ScaledResolution(mc);
-            // candidate lines: screen edges, screen centre, other elements' edges and centres
             int bestDx = SNAP + 1, bestDy = SNAP + 1, snapX = nx, snapY = ny;
-            int[][] xs = {{0, 0}, {width, 0}, {width / 2, 1}};
-            int[][] ys = {{0, 0}, {height, 0}, {height / 2, 1}};
-            for (int[] c : xs) { int[] r = snap1(nx, w, c[0], bestDx); if (r != null) { bestDx = r[0]; snapX = r[1]; guideX = c[0]; } }
-            for (int[] c : ys) { int[] r = snap1(ny, h, c[0], bestDy); if (r != null) { bestDy = r[0]; snapY = r[1]; guideY = c[0]; } }
+            for (int line : new int[]{0, width, width / 2}) {
+                int[] r = snap1(nx, w, line, bestDx);
+                if (r != null) { bestDx = r[0]; snapX = r[1]; guideX = line; }
+            }
+            for (int line : new int[]{0, height, height / 2}) {
+                int[] r = snap1(ny, h, line, bestDy);
+                if (r != null) { bestDy = r[0]; snapY = r[1]; guideY = line; }
+            }
             for (HudModule o : VortexClient.modules.hud()) {
                 if (o == dragging || !o.isEnabled() || o.getWidth(true) <= 0) continue;
                 int ox = o.screenX(sr, true), oy = o.screenY(sr, true), ow = o.scaledWidth(true), oh = o.scaledHeight(true);
@@ -133,7 +227,7 @@ public class HudEditorScreen extends GuiScreen {
         dragging.y = ny / (float) height;
     }
 
-    /** Tries aligning the element's start, centre or end to {@code line}. Returns {distance, newPos} if closer than {@code best}. */
+    /** Aligns the element's start, centre or end to {@code line}. Returns {distance, newPos} if closer than {@code best}. */
     private static int[] snap1(int pos, int size, int line, int best) {
         int[] result = null;
         int[] candidates = {line, line - size / 2, line - size};
@@ -151,34 +245,30 @@ public class HudEditorScreen extends GuiScreen {
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
         dragging = null;
+        resizing = null;
         guideX = guideY = null;
     }
 
     @Override
-    public void handleMouseInput() throws IOException {
-        super.handleMouseInput();
-        int wheel = Mouse.getEventDWheel();
-        if (wheel == 0) return;
-        int mx = Mouse.getEventX() * width / mc.displayWidth;
-        int my = height - Mouse.getEventY() * height / mc.displayHeight - 1;
-        HudModule m = hudAt(new ScaledResolution(mc), mx, my);
-        if (m != null) m.scale.set(m.scale.get() + (wheel > 0 ? 0.1 : -0.1));
+    protected void onScroll(int dir) {
+        if (popup != null) { super.onScroll(dir); return; }
+        if (selected != null) selected.scale.set(selected.scale.get() + (dir < 0 ? 0.05 : -0.05));
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
-        if (keyCode == Keyboard.KEY_R) {
-            for (HudModule m : VortexClient.modules.hud()) m.resetPosition();
+    protected void keyTyped(char c, int key) throws IOException {
+        if (key == Keyboard.KEY_ESCAPE) {
+            if (popup != null || elementsOpen) { popup = null; elementsOpen = false; }
+            else back();
             return;
         }
-        if (keyCode == Keyboard.KEY_ESCAPE) mc.displayGuiScreen(parent);
-        else if (keyCode == VortexClient.OPEN_MENU.getKeyCode()) mc.displayGuiScreen(null);
+        if (selected != null && (key == Keyboard.KEY_DELETE || key == Keyboard.KEY_BACK)) { selected.setEnabled(false); selected = null; popup = null; }
+        if (selected != null && key == Keyboard.KEY_R) selected.resetPosition();
+        if (key == VortexClient.OPEN_MENU.getKeyCode()) mc.displayGuiScreen(null);
     }
 
     @Override
-    public void onGuiClosed() {
-        VortexClient.config.save(VortexClient.modules);
-    }
+    public void onGuiClosed() { VortexClient.config.save(VortexClient.modules); }
 
     @Override
     public boolean doesGuiPauseGame() { return false; }
