@@ -127,7 +127,7 @@ public class Crosshair extends Module {
             GlStateManager.tryBlendFuncSeparate(775, 769, 1, 0);   // vanilla-style: shows the opposite of what's behind
             GlStateManager.color(1f, 1f, 1f, 1f);
         } else {
-            GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+            GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
             GlStateManager.color((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, (c >>> 24) / 255f);
         }
         net.minecraft.client.renderer.Tessellator tess = net.minecraft.client.renderer.Tessellator.getInstance();
@@ -141,7 +141,7 @@ public class Crosshair extends Module {
         }
         tess.draw();
         GlStateManager.enableTexture2D();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
         GlStateManager.color(1f, 1f, 1f, 1f);
     }
 }

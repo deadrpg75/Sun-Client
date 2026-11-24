@@ -93,6 +93,7 @@ public final class MacFullscreen {
 
     private static long quietUntil;
     private static Boolean lastFullscreen;
+    private static long lastStyleCheck;
     private static int lastW, lastH;
 
     private static boolean quiet;
@@ -106,11 +107,17 @@ public final class MacFullscreen {
     public static void frameStart() {
         if (!available()) { quiet = false; return; }
         if (frames < 1000) frames++;
-        if (pending != null && frames >= 30 && window() != null) set(pending);
+        if (pending != null && frames >= 30 && hasWindow()) set(pending);
         long now = System.currentTimeMillis();
-        boolean fs = isFullscreen();
-        if (lastFullscreen != null && fs != lastFullscreen) quietUntil = Math.max(quietUntil, now + 1200);
-        lastFullscreen = fs;
+        // Asking AppKit about the window costs several JNA calls; at 800+ FPS doing that every frame showed up
+        // as ~4% of frame time. A size change (cheap to read) or 100 ms passing triggers the real check.
+        int cw = org.lwjgl.opengl.Display.getWidth(), ch = org.lwjgl.opengl.Display.getHeight();
+        if (now - lastStyleCheck >= 100 || cw != lastW || ch != lastH) {
+            lastStyleCheck = now;
+            boolean fs = isFullscreen();
+            if (lastFullscreen != null && fs != lastFullscreen) quietUntil = Math.max(quietUntil, now + 1200);
+            lastFullscreen = fs;
+        }
         int w = org.lwjgl.opengl.Display.getWidth(), h = org.lwjgl.opengl.Display.getHeight();
         if ((w != lastW || h != lastH) && lastW != 0) quietUntil = Math.max(quietUntil, now + 400);
         lastW = w;

@@ -31,11 +31,21 @@ public class ClientEvents {
     public void onOverlay(RenderGameOverlayEvent.Post event) {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
         if (mc.gameSettings.showDebugInfo || mc.currentScreen instanceof HudEditorScreen) return;
-        for (HudModule m : VortexClient.modules.hud()) {
-            // in the pause menu the music player is drawn above the menu instead (see onDrawScreenPost)
-            if (m instanceof com.vortexclient.module.hud.MusicHud && mc.currentScreen instanceof GuiIngameMenu) continue;
-            if (m.isEnabled()) m.draw(event.resolution, false);
-        }
+        final net.minecraft.client.gui.ScaledResolution sr = event.resolution;
+        Runnable drawHud = new Runnable() {
+            public void run() {
+                for (HudModule m : VortexClient.modules.hud()) {
+                    // in the pause menu the music player is drawn above the menu instead (see onDrawScreenPost)
+                    if (m instanceof com.vortexclient.module.hud.MusicHud && mc.currentScreen instanceof GuiIngameMenu) continue;
+                    if (m.isEnabled()) m.draw(sr, false);
+                }
+            }
+        };
+        com.vortexclient.module.mods.Performance perf = com.vortexclient.module.mods.Performance.INSTANCE;
+        // cache only in game with no menu open (menus make the music player clickable, which needs live drawing)
+        boolean cache = perf != null && perf.isEnabled() && perf.hudCache.on() && mc.currentScreen == null;
+        if (cache) com.vortexclient.util.HudCache.render(sr, perf.hudRefresh.getInt(), drawHud);
+        else drawHud.run();
         GlStateManager.color(1f, 1f, 1f, 1f);
     }
 

@@ -17,13 +17,30 @@ import java.io.FileWriter;
 public final class Bench {
     public static boolean enabled() { return Boolean.getBoolean("vortex.bench"); }
 
+    /** Server-like load: armored, enchanted, name-tagged player-sized mobs all around (like a duel lobby). */
+    private static final boolean CROWD = Boolean.getBoolean("vortex.bench.crowd");
+
+    private void spawnCrowd() {
+        String armor = "Equipment:[{id:diamond_sword,tag:{ench:[{id:16,lvl:5}]}},{id:diamond_boots,tag:{ench:[{id:0,lvl:4}]}},"
+                + "{id:diamond_leggings,tag:{ench:[{id:0,lvl:4}]}},{id:diamond_chestplate,tag:{ench:[{id:0,lvl:4}]}},{id:diamond_helmet,tag:{ench:[{id:0,lvl:4}]}}]";
+        int n = 0;
+        for (int ring = 0; ring < 3; ring++) {
+            for (int i = 0; i < 10; i++) {
+                double a = Math.PI * 2 * i / 10 + ring * 0.3, r = 4 + ring * 5;
+                String cmd = String.format(java.util.Locale.ROOT, "/summon Zombie ~%.1f ~ ~%.1f {NoAI:1,PersistenceRequired:1,CustomName:\"Player%d\",CustomNameVisible:1,%s}",
+                        Math.sin(a) * r, Math.cos(a) * r + 8, n++, armor);
+                mc.thePlayer.sendChatMessage(cmd);
+            }
+        }
+    }
+
     private final Minecraft mc = Minecraft.getMinecraft();
     private int phase = -1;
     private long phaseStart;
     private final StringBuilder report = new StringBuilder();
     private int min = Integer.MAX_VALUE, max, sum, n, lastFps = -1;
     private long lastSample;
-    private static final String[] VIEWS = {"forward", "ground", "sky"};
+    private static final String[] VIEWS = CROWD ? new String[]{"crowd"} : new String[]{"forward", "ground", "sky"};
     private static final float[] PITCH = {0, 90, -90};
 
     @SubscribeEvent
@@ -40,12 +57,19 @@ public final class Bench {
             com.vortexclient.module.mods.Performance perf = com.vortexclient.module.mods.Performance.INSTANCE;
             if (perf != null) perf.unfocusedFps.set(0.0);      // the test window isn't in front
             mc.displayGuiScreen(null);
-            mc.launchIntegratedServer("vortex-bench", "Vortex Bench", new net.minecraft.world.WorldSettings(4242L,
-                    net.minecraft.world.WorldSettings.GameType.CREATIVE, false, false, net.minecraft.world.WorldType.FLAT));
+            net.minecraft.world.WorldSettings ws = new net.minecraft.world.WorldSettings(4242L,
+                    net.minecraft.world.WorldSettings.GameType.CREATIVE, false, false, net.minecraft.world.WorldType.FLAT);
+            ws.enableCommands();
+            mc.launchIntegratedServer(CROWD ? "vortex-bench-crowd" : "vortex-bench", "Vortex Bench", ws);
             return;
         }
         if (mc.theWorld == null || mc.thePlayer == null) return;
-        if (phase == 0) { phase = 1; phaseStart = now; return; }   // world just loaded
+        if (phase == 0) {                                            // world just loaded
+            phase = 1;
+            phaseStart = now;
+            if (CROWD) spawnCrowd();
+            return;
+        }
         if (phase == 1) {                                            // warm up: let chunks build
             mc.thePlayer.rotationPitch = 0;
             if (now - phaseStart > 12000) { phase = 2; phaseStart = now; reset(); }
@@ -62,7 +86,7 @@ public final class Bench {
             lastFps = fps;
             min = Math.min(min, fps); max = Math.max(max, fps); sum += fps; n++;
         }
-        if (now - phaseStart > 11000) {
+        if (now - phaseStart > (CROWD ? 30000 : 11000)) {
             String line = String.format("BENCH %-8s avg %4d  min %4d  max %4d  (%d samples)", VIEWS[view], n == 0 ? 0 : sum / n, n == 0 ? 0 : min, max, n);
             VortexClient.LOG.info(line);
             report.append(line).append('\n');

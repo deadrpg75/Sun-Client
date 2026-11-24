@@ -70,7 +70,7 @@ public class ArmorHud extends HudModule {
         List<ItemStack> items = items(editing);
         GlStateManager.enableRescaleNormal();
         GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
         RenderHelper.enableGUIStandardItemLighting();
         for (int i = 0; i < items.size(); i++) {
             mc.getRenderItem().renderItemAndEffectIntoGUI(items.get(i), 0, i * ROW);

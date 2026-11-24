@@ -282,7 +282,7 @@ public class VortexMainMenu extends GuiScreen {
         GlStateManager.scale(-1, -1, 1);
         GlStateManager.translate(0, -1.501f, 0);
         GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
         GlStateManager.color(1f, 1f, 1f, 1f);
         GlStateManager.enableAlpha();
         GlStateManager.disableCull();

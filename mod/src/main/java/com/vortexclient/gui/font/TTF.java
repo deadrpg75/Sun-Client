@@ -176,7 +176,7 @@ public final class TTF {
         GlStateManager.enableBlend();
         GlStateManager.enableTexture2D();
         GlStateManager.disableAlpha();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
         GlStateManager.color(((argb >> 16) & 0xFF) / 255f, ((argb >> 8) & 0xFF) / 255f, (argb & 0xFF) / 255f, a);
         GlStateManager.bindTexture(texture.getGlTextureId());
 

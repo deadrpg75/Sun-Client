@@ -121,6 +121,26 @@ public class ModMenuScreen extends VortexScreen {
         boolean on = m.isEnabled();
         Text.draw(on ? "On" : "Off", x + 11, y + h - 15, 7.5f, Text.SEMIBOLD, on ? Theme.ACCENT : Theme.INK_FAINT);
         Theme.toggle(x + w - 29, y + h - 16, on, fade("on" + m.getId(), on));
+        if (m instanceof com.vortexclient.module.mods.Crosshair) {
+            float ps = h - 30;
+            crosshairPreview((com.vortexclient.module.mods.Crosshair) m, x + w - 32 - ps, y + 22, ps, ps - 8);
+        }
+    }
+
+    /** The crosshair at its real in-game size over a sky/grass backdrop and a dark one. */
+    private void crosshairPreview(com.vortexclient.module.mods.Crosshair c, float x, float y, float w, float h) {
+        RenderUtil.roundedRect(x - 1, y - 1, w + 2, h + 2, 6, Theme.LINE);
+        pushClip(x, y, w, h);
+        RenderUtil.gradient(x, y, w / 2f, h * 0.62f, 0xFF7FB0E8, 0xFFB8D4F0);
+        RenderUtil.gradient(x, y + h * 0.62f, w / 2f, h * 0.38f, 0xFF6E9A4E, 0xFF4F7536);
+        RenderUtil.gradient(x + w / 2f, y, w / 2f, h, 0xFF262A33, 0xFF14161B);
+        int sf = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
+        net.minecraft.client.renderer.GlStateManager.pushMatrix();
+        net.minecraft.client.renderer.GlStateManager.scale(1f / sf, 1f / sf, 1f);
+        c.drawAt((x + w / 4f) * sf, (y + h / 2f) * sf, 1);
+        c.drawAt((x + w * 3 / 4f) * sf, (y + h / 2f) * sf, 1);
+        net.minecraft.client.renderer.GlStateManager.popMatrix();
+        popClip();
     }
 
     private void openSettings(Module m) {
@@ -137,7 +157,9 @@ public class ModMenuScreen extends VortexScreen {
         y += 22;
 
         float viewTop = y, viewH = height - y - 6;
-        float contentH = 56 + ModuleSettings.height(m) + 40;
+        boolean xhair = m instanceof com.vortexclient.module.mods.Crosshair;
+        float previewH = xhair ? 70 : 0;
+        float contentH = 56 + previewH + ModuleSettings.height(m) + 40;
         clip(0, viewTop, width, viewH);
         float cy = y - scroll;
         Theme.card(x, cy, w, contentH, 10, Theme.SURFACE);
@@ -145,7 +167,8 @@ public class ModMenuScreen extends VortexScreen {
         Text.draw(Text.trim(m.getDescription(), w - 80, 7.5f, Text.REGULAR), x + 16, cy + 12 + Text.height(13) + 2, 7.5f, Text.REGULAR, Theme.INK_SOFT);
         hit(x + w - 40, cy + 12, 30, 18, new Runnable() { public void run() { m.toggle(); } });
         Theme.toggle(x + w - 34, cy + 16, m.isEnabled(), fade("open" + m.getId(), m.isEnabled()));
-        float after = settings.draw(this, m, x + 16, cy + 48, w - 32);
+        if (xhair) crosshairPreview((com.vortexclient.module.mods.Crosshair) m, x + 16, cy + 48, w - 32, previewH - 10);
+        float after = settings.draw(this, m, x + 16, cy + 48 + previewH, w - 32);
         unclip();
         scrollMax = Math.max(0, after + scroll - (viewTop + viewH) + 16);
     }

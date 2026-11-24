@@ -47,7 +47,7 @@ public class BlockOutline extends Module {
         float r = (c >> 16 & 255) / 255f, g = (c >> 8 & 255) / 255f, b = (c & 255) / 255f;
 
         GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
         GlStateManager.disableTexture2D();
         GlStateManager.depthMask(false);
         if (fill.on()) {

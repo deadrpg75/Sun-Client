@@ -53,6 +53,15 @@ public class CrosshairBuilderScreen extends VortexScreen {
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
                 if (work.get(x, y)) RenderUtil.rect(gx + x * cell, gy + y * cell, cell, cell, col);
+        // grid: a line between every cell, stronger every 4 cells
+        for (int i = 1; i < n; i++) {
+            boolean major = i % 4 == 0;
+            if (n >= 64 && !major && i % 2 == 1) continue;          // 64x64: every other line, so it stays readable
+            int lc = major ? 0x40FFFFFF : 0x1CFFFFFF;
+            float t = major ? 0.6f : 0.35f;
+            RenderUtil.rect(gx + i * cell - t / 2f, gy, t, gs, lc);
+            RenderUtil.rect(gx, gy + i * cell - t / 2f, gs, t, lc);
+        }
         int guide = Theme.alpha(Theme.ACCENT, 0x70);
         if (mirrorX) RenderUtil.rect(gx + gs / 2f - 0.25f, gy, 0.5f, gs, guide);
         if (mirrorY) RenderUtil.rect(gx, gy + gs / 2f - 0.25f, gs, 0.5f, guide);

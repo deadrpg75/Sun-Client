@@ -158,4 +158,25 @@ public abstract class VortexScreen extends GuiScreen {
         clipRect = null;
         RenderUtil.endScissor();
     }
+
+    private final java.util.ArrayDeque<float[]> clipStack = new java.util.ArrayDeque<float[]>();
+
+    /** Clip inside the current clip (if any); undo with {@link #popClip()}. */
+    protected void pushClip(float x, float y, float w, float h) {
+        clipStack.push(clipRect == null ? new float[0] : clipRect);
+        if (clipRect != null) {
+            float x2 = Math.min(x + w, clipRect[0] + clipRect[2]), y2 = Math.min(y + h, clipRect[1] + clipRect[3]);
+            x = Math.max(x, clipRect[0]);
+            y = Math.max(y, clipRect[1]);
+            w = Math.max(0, x2 - x);
+            h = Math.max(0, y2 - y);
+        }
+        clip(x, y, w, h);
+    }
+
+    protected void popClip() {
+        float[] prev = clipStack.isEmpty() ? new float[0] : clipStack.pop();
+        if (prev.length == 0) unclip();
+        else clip(prev[0], prev[1], prev[2], prev[3]);
+    }
 }

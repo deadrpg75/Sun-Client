@@ -46,6 +46,8 @@ public final class AutoShot {
             case 17: com.vortexclient.config.ClientSettings.get().theme = "Mist"; com.vortexclient.config.ClientSettings.get().cherryView = 2; return new VortexMainMenu();
             case 18: return new com.vortexclient.gui.CrosshairBuilderScreen(menu, com.vortexclient.VortexClient.modules.crosshair);
             case 19: return new net.minecraft.client.gui.GuiScreenResourcePacks(menu);
+            case 20: return new ModMenuScreen(menu, com.vortexclient.VortexClient.modules.crosshair);
+            case 21: return new ModMenuScreen(menu);
             default: return null;
         }
     }
