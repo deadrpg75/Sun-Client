@@ -29,6 +29,9 @@ ant generate-all compile headers
 # One fix for current SDKs: pass BOOL directly to setWantsBestResolutionOpenGLSurface (Retina)
 sed -i '' 's/\[window_info->view performSelector:NSSelectorFromString(@"setWantsBestResolutionOpenGLSurface:") withObject:YES\];/[window_info->view setWantsBestResolutionOpenGLSurface:YES];/' src/native/macosx/org_lwjgl_opengl_Display.m
 
+# Run NSOpenGLContext view calls on the main thread (current macOS aborts otherwise)
+python3 "$HERE/patch_mainthread.py" "$WORK/lwjgl"
+
 # 3. Compile the natives for arm64 (jawt_md.h restores a struct from Apple's removed JavaVM.framework)
 mkdir -p "$WORK/compat/JavaVM" "$WORK/obj"
 cp "$HERE/jawt_md.h" "$WORK/compat/jawt_md.h"

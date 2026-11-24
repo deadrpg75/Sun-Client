@@ -47,12 +47,23 @@ public final class MenuFont {
     /** Draws like FontRenderer.drawString; returns the end x like vanilla does. */
     public static int draw(String text, float x, float y, int color, boolean shadow) {
         if ((color & 0xFC000000) == 0) color |= 0xFF000000;
+        if (Theme.hdHud && !Theme.hdMenus) color = hudColor(color);
         boolean light = Theme.remapActive;
         if (light) { color = Theme.remapText(color); shadow = false; }
         float top = y + 7 - regular().ascent();
         if (shadow) run(text, x + 0.55f, top + 0.55f, color, true, light);
         float end = run(text, x, top, color, false, light);
         return (int) Math.ceil(end);
+    }
+
+    /** HUD text: white text takes the mod's colour; everything gets its opacity. */
+    private static int hudColor(int color) {
+        com.vortexclient.module.mods.VortexFont f = com.vortexclient.module.mods.VortexFont.INSTANCE;
+        if (f == null) return color;
+        int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+        if (r > 235 && g > 235 && b > 235) color = (color & 0xFF000000) | (f.color.argb() & 0xFFFFFF);
+        int a = Math.round(((color >>> 24) & 0xFF) * f.opacity.getFloat() / 100f);
+        return (a << 24) | (color & 0xFFFFFF);
     }
 
     private static float run(String s, float x, float y, int base, boolean shadow, boolean light) {

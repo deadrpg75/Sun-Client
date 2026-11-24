@@ -20,7 +20,7 @@ public class KeystrokesHud extends HudModule {
     private final BoolSetting showMouse = add(new BoolSetting("Mouse buttons", true));
     private final BoolSetting showCps = add(new BoolSetting("CPS on mouse buttons", true));
     private final BoolSetting showSpace = add(new BoolSetting("Space bar", true));
-    private final ColorSetting pressedColor = add(new ColorSetting("Pressed color", 0xD0FFFFFF));
+    private final ColorSetting pressedColor = add(new ColorSetting("Pressed color", 0xFFFFFFFF));
     private final float[] fade = new float[7];
 
     public KeystrokesHud() { super("Keystrokes", "Shows WASD, mouse and space presses", true, 0.88f, 0.01f); }

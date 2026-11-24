@@ -18,17 +18,17 @@ public abstract class MixinFontRenderer {
     /** HD text: Minecraft's menus use the sharp Vortex font while Theme.hdMenus is set (see ClientEvents). */
     @Inject(method = "drawString(Ljava/lang/String;FFIZ)I", at = @At("HEAD"), cancellable = true)
     private void vortex$hdDraw(String text, float x, float y, int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
-        if (Theme.hdMenus && MenuFont.canDraw(text)) cir.setReturnValue(MenuFont.draw(text, x, y, color, shadow));
+        if ((Theme.hdMenus || Theme.hdHud) && MenuFont.canDraw(text)) cir.setReturnValue(MenuFont.draw(text, x, y, color, shadow));
     }
 
     @Inject(method = "getStringWidth", at = @At("HEAD"), cancellable = true)
     private void vortex$hdWidth(String text, CallbackInfoReturnable<Integer> cir) {
-        if (Theme.hdMenus && MenuFont.canDraw(text)) cir.setReturnValue((int) Math.ceil(MenuFont.width(text)));
+        if ((Theme.hdMenus || Theme.hdHud) && MenuFont.canDraw(text)) cir.setReturnValue((int) Math.ceil(MenuFont.width(text)));
     }
 
     @Inject(method = "getCharWidth", at = @At("HEAD"), cancellable = true)
     private void vortex$hdChar(char c, CallbackInfoReturnable<Integer> cir) {
-        if (Theme.hdMenus && c != '§' && MenuFont.canDraw(String.valueOf(c))) cir.setReturnValue(Math.round(MenuFont.charWidth(c)));
+        if ((Theme.hdMenus || Theme.hdHud) && c != '§' && MenuFont.canDraw(String.valueOf(c))) cir.setReturnValue(Math.round(MenuFont.charWidth(c)));
     }
 
     @ModifyVariable(method = "drawString(Ljava/lang/String;FFIZ)I", at = @At("HEAD"), argsOnly = true, ordinal = 0)

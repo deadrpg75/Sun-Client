@@ -80,8 +80,6 @@ public class VortexSettingsScreen extends VortexScreen {
         }
 
         y = section("Text", null, x, y);
-        y = row(x, y, colW, "HD text in Minecraft menus", "World list, options, servers and other mods' menus use the sharp font too.",
-                toggleControl("hdmenus", s.hdMenuText, new Runnable() { public void run() { s.hdMenuText = !s.hdMenuText; } }));
         y = row(x, y, colW, "Sharp text", "Smooth Inter font in Vortex menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
             public void run() { s.sharpText = !s.sharpText; } }));
 

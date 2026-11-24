@@ -91,7 +91,7 @@ Add `--nogui` to skip the window.
 - **Crosshair:** styles (cross, cross + dot, dot, circle, T, X, square) with length, gap, thickness, colour, outline and vanilla-style invert, or your own pixel-art crosshair from the **builder** (8×8, 16×16, 32×32 or 64×64 grid, mirror drawing, presets, live in-game preview).
 - **Music:** now playing from Spotify or Apple Music: album art, song, artist, album, progress with time left. Open chat or the pause menu to click previous / play-pause / next or drag the bar to seek. Optional keys under Controls. The first time, macOS asks to let the game control the app (System Settings → Privacy & Security → Automation).
 - **More mods:** Block Outline, No Hurt Cam, Low Fire, Time Changer, Clear Weather, Chat Timestamps, and HUDs for Combo, Reach, Direction, Speed, Memory, Server, Day and Pack.
-- **HD menu text:** Minecraft's own menus use the sharp font too (Vortex Settings → Text).
+- **Vortex Font** (Vortex Mods, off by default): the sharp font for Minecraft's menus and/or the HUD, with opacity and colour. When it's off, text uses your resource pack's font.
 - **FPS Boost:**
   - Entity and tile-entity (chest, sign, skull) render distance limits
   - Background FPS cap

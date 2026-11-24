@@ -18,6 +18,8 @@ public final class Theme {
     public static boolean remapActive;
     /** True while a vanilla menu is drawn or handles input with "HD menu text" on (see MixinFontRenderer). */
     public static boolean hdMenus;
+    /** True while HUD elements draw with the Vortex Font mod's HUD option on. */
+    public static boolean hdHud;
     public static String name = "";
 
     private Theme() {}

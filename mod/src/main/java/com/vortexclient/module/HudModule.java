@@ -31,9 +31,17 @@ public abstract class HudModule extends Module {
 
     public float getScale() { return scale.getFloat(); }
 
-    public int scaledWidth(boolean editing) { return Math.round(getWidth(editing) * getScale()); }
+    public int scaledWidth(boolean editing) {
+        boolean prev = com.vortexclient.gui.Theme.hdHud;
+        com.vortexclient.gui.Theme.hdHud = com.vortexclient.module.mods.VortexFont.forHud();
+        try { return Math.round(getWidth(editing) * getScale()); } finally { com.vortexclient.gui.Theme.hdHud = prev; }
+    }
 
-    public int scaledHeight(boolean editing) { return Math.round(getHeight(editing) * getScale()); }
+    public int scaledHeight(boolean editing) {
+        boolean prev = com.vortexclient.gui.Theme.hdHud;
+        com.vortexclient.gui.Theme.hdHud = com.vortexclient.module.mods.VortexFont.forHud();
+        try { return Math.round(getHeight(editing) * getScale()); } finally { com.vortexclient.gui.Theme.hdHud = prev; }
+    }
 
     public int screenX(ScaledResolution sr, boolean editing) {
         int max = Math.max(0, sr.getScaledWidth() - scaledWidth(editing));
@@ -52,6 +60,12 @@ public abstract class HudModule extends Module {
     }
 
     public void draw(ScaledResolution sr, boolean editing) {
+        boolean prevFont = com.vortexclient.gui.Theme.hdHud;
+        com.vortexclient.gui.Theme.hdHud = com.vortexclient.module.mods.VortexFont.forHud();
+        try { drawInner(sr, editing); } finally { com.vortexclient.gui.Theme.hdHud = prevFont; }
+    }
+
+    private void drawInner(ScaledResolution sr, boolean editing) {
         if (getWidth(editing) <= 0) return;
         GlStateManager.pushMatrix();
         GlStateManager.translate(screenX(sr, editing), screenY(sr, editing), 0);

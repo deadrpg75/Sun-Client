@@ -105,7 +105,7 @@ public class ClientEvents {
     private static void menuScope(net.minecraft.client.gui.GuiScreen gui, boolean on) {
         boolean vanilla = on && isVanillaMenu(gui);
         Theme.remapActive = vanilla && Theme.LIGHT;
-        Theme.hdMenus = vanilla && com.vortexclient.config.ClientSettings.get().hdMenuText;
+        Theme.hdMenus = vanilla && com.vortexclient.module.mods.VortexFont.forMenus();
     }
 
     @SubscribeEvent

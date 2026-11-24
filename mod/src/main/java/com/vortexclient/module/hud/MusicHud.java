@@ -30,7 +30,7 @@ public class MusicHud extends HudModule {
     public final BoolSetting showArt = add(new BoolSetting("Album art", true));
     public final BoolSetting showAlbum = add(new BoolSetting("Album name", true));
     public final BoolSetting showIdle = add(new BoolSetting("Show when nothing plays", false));
-    public final ColorSetting accent = add(new ColorSetting("Bar color", 0xFF34C759));
+    public final ColorSetting accent = add(new ColorSetting("Bar color", 0xFFFFFFFF));
 
     private ResourceLocation artTex;
     private DynamicTexture artDyn;

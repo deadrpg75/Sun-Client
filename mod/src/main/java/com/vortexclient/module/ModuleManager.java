@@ -40,6 +40,7 @@ public class ModuleManager {
         add(zoom = new Zoom());
         add(new Fullbright());
         add(crosshair = new com.vortexclient.module.mods.Crosshair());
+        add(new com.vortexclient.module.mods.VortexFont());
         add(new com.vortexclient.module.mods.BlockOutline());
         add(new com.vortexclient.module.mods.NoHurtCam());
         add(new com.vortexclient.module.mods.LowFire());
