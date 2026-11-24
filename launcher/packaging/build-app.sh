@@ -33,4 +33,13 @@ iconutil -c icns "$WORK/Vortex.iconset" -o "$WORK/Vortex.icns"
   --mac-package-identifier com.vortexclient.launcher \
   --mac-package-name "Vortex Client" \
   --dest "$OUT"
-echo "Built $OUT/Vortex Client.app"
+# Install into /Applications and leave no second copy behind: macOS registers every .app it sees,
+# so a copy in the build folder shows up as a duplicate "Vortex Client" in Launchpad and Finder.
+LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+APP="/Applications/Vortex Client.app"
+rm -rf "$APP"
+ditto "$OUT/Vortex Client.app" "$APP"
+"$LSREG" -u "$OUT/Vortex Client.app" >/dev/null 2>&1 || true
+rm -rf "$OUT" "$WORK"
+"$LSREG" -f "$APP" >/dev/null 2>&1 || true
+echo "Installed $APP"

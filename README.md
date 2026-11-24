@@ -52,7 +52,7 @@ This builds the mod **and packs it inside the launcher**, so `:mod:installMod` i
 ```bash
 ./gradlew :launcher:app
 ```
-This makes `launcher/build/app/Vortex Client.app`, which has its own Java 17 runtime built in. Drag it into Applications and open it like any other app. The game itself still runs on the Java 8 chosen in the launcher's Settings.
+This builds `Vortex Client.app` (with its own Java 17 runtime) and installs it straight into Applications, replacing the old one. No second copy is left in the project, so you only ever see one Vortex Client. The game itself still runs on the Java 8 chosen in the launcher's Settings.
 
 **From the jar:**
 ```bash

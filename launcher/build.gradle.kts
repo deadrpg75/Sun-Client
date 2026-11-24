@@ -25,7 +25,7 @@ tasks.jar {
     manifest.attributes["Main-Class"] = "com.vortexclient.launcher.Main"
 }
 
-// ./gradlew :launcher:app  ->  launcher/build/app.noindex/Vortex Client.app (".noindex" keeps Spotlight/Launchpad from listing a second copy) (macOS, bundles its own Java 17 runtime)
+// ./gradlew :launcher:app  ->  builds "Vortex Client.app" and installs it into /Applications (no copy is left in build/) (macOS, bundles its own Java 17 runtime)
 tasks.register<Exec>("app") {
     group = "distribution"
     description = "Packages the launcher as a macOS .app"
