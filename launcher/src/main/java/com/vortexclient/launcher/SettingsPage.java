@@ -99,6 +99,16 @@ final class SettingsPage extends JPanel {
         mem.setPreferredSize(new Dimension(200, 36));
         c.add(row("Memory", "Default RAM for instances. 3–4 GB is plenty for PvP.", mem));
 
+        if (Platform.isAppleSilicon()) {
+            String arm = Platform.findJava8Arm64();
+            c.add(row("Native Apple Silicon", arm != null
+                    ? "Runs the game natively instead of through Rosetta (much faster). Uses " + arm.replace("/Contents/Home/bin/java", "").replaceAll(".*/", "") + "."
+                    : "Needs an Apple Silicon (arm64) Java 8, e.g. Azul Zulu 8 for macOS ARM. Until then the game uses Rosetta.",
+                    new Ui.Toggle(app.settings.nativeArm64, new Consumer<Boolean>() {
+                        public void accept(Boolean on) { app.settings.nativeArm64 = on; app.settings.save(); }
+                    })));
+        }
+
         c.add(row("Hide while playing", "Hide the launcher while the game is running.", new Ui.Toggle(app.settings.hideWhilePlaying, new Consumer<Boolean>() {
             public void accept(Boolean on) { app.settings.hideWhilePlaying = on; app.settings.save(); }
         })));

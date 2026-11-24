@@ -1,0 +1,54 @@
+package com.vortexclient.util;
+
+import com.vortexclient.VortexClient;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+/**
+ * Vortex's own small macOS helper (src/native/vortexmac.m, universal arm64 + x86_64): fullscreen toggle,
+ * window state and App Nap. Used instead of JNA because Minecraft 1.8.9's JNA (3.4.0) has no Apple Silicon
+ * build, so it can't work when the game runs natively.
+ */
+public final class MacNative {
+    private static Boolean loaded;
+
+    private MacNative() {}
+
+    public static synchronized boolean ok() {
+        if (loaded == null) loaded = load();
+        return loaded;
+    }
+
+    private static boolean load() {
+        if (!System.getProperty("os.name", "").toLowerCase().contains("mac")) return false;
+        InputStream in = MacNative.class.getResourceAsStream("/natives/libvortexmac.dylib");
+        if (in == null) return false;
+        try {
+            File f = File.createTempFile("vortexmac", ".dylib");
+            f.deleteOnExit();
+            OutputStream out = new FileOutputStream(f);
+            try {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            } finally {
+                out.close();
+                in.close();
+            }
+            System.load(f.getAbsolutePath());
+            hasWindow();      // make sure the functions link
+            return true;
+        } catch (Throwable t) {
+            VortexClient.LOG.warn("Vortex macOS helper unavailable: {}", t.toString());
+            return false;
+        }
+    }
+
+    static native boolean hasWindow();
+    static native boolean isFullscreen();
+    static native void toggleFullscreen();
+    static native boolean beginActivity();
+}

@@ -233,7 +233,7 @@ final class LauncherWindow {
             public void run() {
                 int code = -1;
                 try {
-                    Platform.JavaInfo info = Platform.inspect(settings.javaPath);
+                    Platform.JavaInfo info = Platform.inspect(settings.runtimeJava());
                     log.line("Using " + info);
                     if (!info.isJava8()) throw new IllegalStateException("Forge 1.8.9 needs Java 8, this is Java " + info.version);
                     Addons.installBundledMod(instance, log);

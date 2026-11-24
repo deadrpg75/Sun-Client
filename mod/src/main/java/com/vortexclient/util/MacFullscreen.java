@@ -28,6 +28,7 @@ public final class MacFullscreen {
 
     public static synchronized boolean available() {
         if (available == null) {
+            if (isMac() && MacNative.ok()) { available = true; return true; }   // Vortex's own helper (works natively too)
             try {
                 if (!isMac()) throw new IllegalStateException("not macOS");
                 objc = NativeLibrary.getInstance("objc");
@@ -70,9 +71,10 @@ public final class MacFullscreen {
         return w;
     }
 
-    public static boolean hasWindow() { return window() != null; }
+    public static boolean hasWindow() { return MacNative.ok() ? MacNative.hasWindow() : window() != null; }
 
     public static boolean isFullscreen() {
+        if (MacNative.ok()) return MacNative.isFullscreen();
         Pointer w = window();
         return w != null && (Pointer.nativeValue(send(w, "styleMask")) & FULLSCREEN_MASK) != 0;
     }
@@ -82,13 +84,13 @@ public final class MacFullscreen {
     private static int frames;
 
     public static void set(boolean fullscreen) {
-        Pointer w = window();
         // macOS ignores the request until the window is on screen, so at startup wait for the first frames
-        if (w == null || frames < 30) { pending = fullscreen; return; }
+        if (!hasWindow() || frames < 30) { pending = fullscreen; return; }
         pending = null;
         if (isFullscreen() == fullscreen) return;
         quietUntil = System.currentTimeMillis() + 1200;
-        send(w, "performSelectorOnMainThread:withObject:waitUntilDone:", sel("toggleFullScreen:"), Pointer.NULL, 0);
+        if (MacNative.ok()) { MacNative.toggleFullscreen(); return; }
+        send(window(), "performSelectorOnMainThread:withObject:waitUntilDone:", sel("toggleFullScreen:"), Pointer.NULL, 0);
     }
 
     private static long quietUntil;

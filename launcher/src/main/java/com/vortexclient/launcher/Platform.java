@@ -79,6 +79,53 @@ final class Platform {
         return found.isEmpty() ? null : found.get(0);
     }
 
+    private static Boolean appleSilicon;
+
+    /** True on Apple Silicon, even when this launcher itself runs under Rosetta. */
+    static boolean isAppleSilicon() {
+        if (appleSilicon == null) {
+            appleSilicon = false;
+            if (isMac()) {
+                try {
+                    Process p = new ProcessBuilder("sysctl", "-n", "hw.optional.arm64").redirectErrorStream(true).start();
+                    String out = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8"))).readLine();
+                    appleSilicon = p.waitFor() == 0 && out != null && out.trim().equals("1");
+                } catch (Exception ignored) {}
+            }
+        }
+        return appleSilicon;
+    }
+
+    /** An arm64 Java 8 JDK for native play, preferring full JDKs (Zulu etc.) over Oracle's browser-plugin JRE. */
+    static String findJava8Arm64() {
+        if (!isMac()) return null;
+        String home = System.getProperty("user.home");
+        List<String> found = new ArrayList<String>();
+        for (String root : new String[]{"/Library/Java/JavaVirtualMachines", home + "/Library/Java/JavaVirtualMachines", home + "/Downloads", home + "/Applications"}) {
+            File[] dirs = new File(root).listFiles();
+            if (dirs == null) continue;
+            Arrays.sort(dirs);
+            for (File d : dirs) {
+                for (String sub : new String[]{"Contents/Home/bin/java", "bin/java"}) {
+                    File java = new File(d, sub);
+                    if (java.canExecute()) found.add(java.getAbsolutePath());
+                }
+            }
+        }
+        try {
+            Process p = new ProcessBuilder("/usr/libexec/java_home", "-v", "1.8", "-a", "arm64").redirectErrorStream(true).start();
+            String h = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8"))).readLine();
+            if (p.waitFor() == 0 && h != null && !h.contains("Internet Plug-Ins")) found.add(new File(h.trim(), "bin/java").getAbsolutePath());
+        } catch (Exception ignored) {}
+        for (String java : found) {
+            try {
+                if (!"arm64".equals(machOArch(new File(java)))) continue;
+                if (inspect(java).isJava8()) return java;
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
     /** Reads the CPU types of a Mach-O (thin or universal) file. Returns e.g. "arm64", "x86_64", "arm64+x86_64". */
     static String machOArch(File f) throws IOException {
         DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(f)));

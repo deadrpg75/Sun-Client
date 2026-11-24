@@ -17,6 +17,10 @@ public final class MacActivity {
 
     public static void begin() {
         if (!MacFullscreen.isMac() || token != null) return;
+        if (MacNative.ok()) {
+            if (MacNative.beginActivity()) VortexClient.LOG.info("macOS App Nap disabled for the game");
+            return;
+        }
         try {
             NativeLibrary objc = NativeLibrary.getInstance("objc");
             Function msg = objc.getFunction("objc_msgSend");

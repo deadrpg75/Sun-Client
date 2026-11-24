@@ -22,7 +22,7 @@ final class GameLauncher {
     static List<String> command(Paths paths, Installer.Result install, Settings s, Instance instance) {
         int memory = instance.memoryMb > 0 ? instance.memoryMb : s.memoryMb;
         List<String> cmd = new ArrayList<String>();
-        cmd.add(s.javaPath);
+        cmd.add(s.runtimeJava());
         cmd.add("-Xms" + Math.min(memory, 1024) + "M");
         cmd.add("-Xmx" + memory + "M");
         // Low-pause GC flags that work on Java 8 and smooth out frame-time spikes.

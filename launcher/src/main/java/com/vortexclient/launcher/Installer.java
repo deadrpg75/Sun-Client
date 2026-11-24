@@ -115,6 +115,7 @@ final class Installer {
         Http.download(Json.str(client.get("url")), clientJar, Json.str(client.get("sha1")));
         result.classpath.add(clientJar);
 
+        if (java.isArm64()) useBundledArm64Lwjgl(result.classpath);
         prepareNatives(nativeJars, java);
         result.assetIndex = downloadAssets(version);
         result.loggingArgument = downloadLoggingConfig(version);
@@ -156,6 +157,45 @@ final class Installer {
             if (matches) allowed = "allow".equals(rule.get("action"));
         }
         return allowed;
+    }
+
+    /**
+     * Native Apple Silicon: Mojang only ships Intel LWJGL 2 natives for macOS, so the launcher carries an arm64
+     * build made from LWJGL's own source (tools/lwjgl-arm64). Its natives go to natives-arm64/ (overlaid by
+     * prepareNatives) and its Java jars replace Mojang's LWJGL jars, so Java and native code always match.
+     */
+    private void useBundledArm64Lwjgl(List<File> classpath) throws IOException {
+        File javaDir = new File(paths.nativesArm64, "java");
+        javaDir.mkdirs();
+        for (String n : new String[]{"liblwjgl.dylib", "openal.dylib"}) extractBundled("/arm64/" + n, new File(paths.nativesArm64, n));
+        File lwjgl = new File(javaDir, "lwjgl.jar"), util = new File(javaDir, "lwjgl_util.jar");
+        extractBundled("/arm64/lwjgl.jar", lwjgl);
+        extractBundled("/arm64/lwjgl_util.jar", util);
+        for (int i = 0; i < classpath.size(); i++) {
+            String p = classpath.get(i).getPath().replace(File.separatorChar, '/');
+            if (p.contains("/org/lwjgl/lwjgl/lwjgl/")) classpath.set(i, lwjgl);
+            else if (p.contains("/org/lwjgl/lwjgl/lwjgl_util/")) classpath.set(i, util);
+        }
+        log.line("Running natively on Apple Silicon (arm64 LWJGL).");
+    }
+
+    private static void extractBundled(String resource, File dest) throws IOException {
+        InputStream in = Installer.class.getResourceAsStream(resource);
+        if (in == null) throw new IOException("This launcher build is missing " + resource);
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        try { Http.copy(in, buf); } finally { in.close(); }
+        byte[] data = buf.toByteArray();
+        if (dest.isFile() && dest.length() == data.length && java.util.Arrays.equals(data, readAllBytes(dest))) return;
+        dest.getParentFile().mkdirs();
+        OutputStream out = new FileOutputStream(dest);
+        try { out.write(data); } finally { out.close(); }
+    }
+
+    private static byte[] readAllBytes(File f) throws IOException {
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        InputStream in = new FileInputStream(f);
+        try { Http.copy(in, buf); } finally { in.close(); }
+        return buf.toByteArray();
     }
 
     /**

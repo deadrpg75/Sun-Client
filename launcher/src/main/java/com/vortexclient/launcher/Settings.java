@@ -11,6 +11,8 @@ final class Settings {
     String selectedInstance = "";
     String backgroundImage = "";
     String curseforgeKey = "";
+    /** Apple Silicon Macs: run the game natively (arm64 Java 8 + Vortex's arm64 LWJGL) instead of under Rosetta. */
+    boolean nativeArm64 = true;
 
     private final File file;
 
@@ -29,6 +31,7 @@ final class Settings {
             selectedInstance = p.getProperty("selectedInstance", selectedInstance);
             backgroundImage = p.getProperty("backgroundImage", backgroundImage);
             curseforgeKey = p.getProperty("curseforgeKey", curseforgeKey);
+            nativeArm64 = Boolean.parseBoolean(p.getProperty("nativeArm64", String.valueOf(nativeArm64)));
             CurseForge.apiKey = curseforgeKey;
         } catch (Exception ignored) {}
         return this;
@@ -43,11 +46,21 @@ final class Settings {
         p.setProperty("selectedInstance", selectedInstance);
         p.setProperty("backgroundImage", backgroundImage);
         p.setProperty("curseforgeKey", curseforgeKey);
+        p.setProperty("nativeArm64", String.valueOf(nativeArm64));
         CurseForge.apiKey = curseforgeKey;
         try {
             file.getParentFile().mkdirs();
             OutputStream out = new FileOutputStream(file);
             try { p.store(out, "Vortex Launcher"); } finally { out.close(); }
         } catch (IOException ignored) {}
+    }
+
+    /** The Java the game actually runs on: a native arm64 Java 8 when that mode is on and one exists. */
+    String runtimeJava() {
+        if (nativeArm64 && Platform.isAppleSilicon()) {
+            String arm = Platform.findJava8Arm64();
+            if (arm != null) return arm;
+        }
+        return javaPath;
     }
 }

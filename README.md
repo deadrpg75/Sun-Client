@@ -83,6 +83,7 @@ Add `--nogui` to skip the window.
 - **HUD editor:** every corner of a selected element has a resize handle, so elements at screen edges can be resized too.
 - **Every other menu** (world list, create world, servers, options, other mods' config screens) uses the same theme. The pause menu gets a **Vortex Mods** button.
 - **Fullscreen on macOS** (F11 or Video Settings) uses the system's fullscreen, like the green window button. LWJGL's own fullscreen froze on current macOS.
+- **Native Apple Silicon** (launcher Settings, on by default): the game runs natively with an arm64 Java 8 and an arm64 LWJGL built from source (`tools/lwjgl-arm64`), instead of through Rosetta. About 1.5–2.7× the FPS. Needs an arm64 Java 8 such as Azul Zulu 8 for macOS ARM.
 - **Retina resolution** (Vortex Settings, on by default): the game draws at your screen's full pixel count instead of being stretched 2x by macOS. Costs some FPS; restart to apply.
 - **Cherry photos** are rendered by `tools/panorama/CherryPanorama.java` from a seed with the game's block textures. Run it with the 1.8.9 client jar to make new ones.
 - **HUD elements:** FPS, CPS, Keystrokes, Armor, Potion Effects, Ping, Coordinates, Clock, Toggle Sprint status.

@@ -34,6 +34,8 @@ public final class Main {
             else if (a.equals("--java") && i + 1 < args.length) settings.javaPath = args[++i];
             else if (a.equals("--memory") && i + 1 < args.length) settings.memoryMb = Integer.parseInt(args[++i]);
             else if (a.equals("--instance") && i + 1 < args.length) settings.selectedInstance = args[++i];
+            else if (a.equals("--rosetta")) settings.nativeArm64 = false;
+            else if (a.equals("--native")) settings.nativeArm64 = true;
             else if (a.equals("--preview") && i + 1 < args.length) previewDir = new File(args[++i]);
         }
         if (settings.javaPath == null || settings.javaPath.isEmpty() || !new File(settings.javaPath).canExecute()) {
@@ -61,7 +63,7 @@ public final class Main {
         try {
             String problem = validate(settings);
             if (problem != null) { log.line(problem); return 1; }
-            Platform.JavaInfo java = Platform.inspect(settings.javaPath);
+            Platform.JavaInfo java = Platform.inspect(settings.runtimeJava());
             log.line("Using " + java);
             if (!java.isJava8()) { log.line("Forge 1.8.9 needs Java 8, found " + java.version); return 1; }
             settings.save();
