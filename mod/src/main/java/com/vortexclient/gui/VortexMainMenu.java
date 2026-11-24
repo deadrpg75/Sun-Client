@@ -35,6 +35,13 @@ import java.util.List;
  */
 public class VortexMainMenu extends GuiScreen {
     private static final ResourceLocation LAKESIDE = new ResourceLocation("vortex", "textures/gui/menu_hero.png");
+    /** Cherry grove renders (tools/panorama), 2560 x 1440: morning, noon, sunset, misty dawn. */
+    private static final ResourceLocation[] CHERRY = new ResourceLocation[4];
+    private static final String[] CHERRY_NAMES = {"Blossom morning", "Clear noon", "Sakura sunset", "Misty dawn"};
+    static {
+        for (int i = 0; i < CHERRY.length; i++) CHERRY[i] = new ResourceLocation("vortex", "textures/gui/cherry_" + (i + 1) + ".jpg");
+    }
+    private static final java.util.Set<ResourceLocation> MIPMAPPED = new java.util.HashSet<ResourceLocation>();
     private static final ResourceLocation PANORAMA = new ResourceLocation("textures/gui/title/background/panorama_0.png");
     private static ResourceLocation customPhoto;
     private static float customW, customH;
@@ -119,8 +126,9 @@ public class VortexMainMenu extends GuiScreen {
 
         drawTitle(x, titleY, titleSize, contentW);
         float heroW = contentW - (skin ? skinW + gap : 0);
-        drawHero(x, heroY, heroW, heroH);
+        drawHero(mouseX, mouseY, x, heroY, heroW, heroH);
         if (skin) drawSkinCard(x + heroW + gap, heroY, skinW, heroH);
+        if ("Cherry Grove".equals(ClientSettings.get().titlePhoto)) drawViewSwitch(mouseX, mouseY, x, heroY, heroW, heroH);
         drawTabs(mouseX, mouseY, x, tabsY, contentW, tabsH);
         drawProfile(mouseX, mouseY, x, profileY, contentW, profileH);
     }
@@ -142,17 +150,10 @@ public class VortexMainMenu extends GuiScreen {
         }
         Text.draw("CLIENT  ·  1.8.9", cx + 6, y + Text.height(size) - Text.height(7) - size * 0.2f, 7, Text.SEMIBOLD, Theme.INK_SOFT);
 
-        // compass crosshair with a terracotta dot
-        float ccx = x + contentW - 14, ccy = y + Text.height(size) / 2f;
-        int line = Theme.LIGHT ? 0x80FFFFFF : 0x40FFFFFF;
-        RenderUtil.arc(ccx, ccy, 10, 0.8f, 0, 360, line);
-        RenderUtil.rect(ccx - 15, ccy - 0.4f, 30, 0.8f, line);
-        RenderUtil.rect(ccx - 0.4f, ccy - 15, 0.8f, 30, line);
-        RenderUtil.circle(ccx, ccy, 2.6f, Theme.ACCENT);
     }
 
     /** The chosen photo in a frame, cropped to fill. */
-    private void drawHero(float x, float y, float w, float h) {
+    private void drawHero(int mx, int my, float x, float y, float w, float h) {
         float frame = 2.5f, r = 8;
         Theme.card(x, y, w, h, r, Theme.SURFACE_HI);
         float ix = x + frame, iy = y + frame, iw = w - frame * 2, ih = h - frame * 2;
@@ -160,7 +161,10 @@ public class VortexMainMenu extends GuiScreen {
         ResourceLocation tex = LAKESIDE;
         float pw = 778, ph = 464;
         String photo = ClientSettings.get().titlePhoto;
-        if ("Custom file".equals(photo)) {
+        if ("Cherry Grove".equals(photo)) {
+            tex = CHERRY[Math.abs(ClientSettings.get().cherryView) % CHERRY.length];
+            pw = 2560; ph = 1440;
+        } else if ("Custom file".equals(photo)) {
             loadCustomPhoto();
             if (customPhoto != null) { tex = customPhoto; pw = customW; ph = customH; }
         } else if ("Game panorama".equals(photo)) {
@@ -172,13 +176,56 @@ public class VortexMainMenu extends GuiScreen {
 
         mc.getTextureManager().bindTexture(tex);
         boolean smooth = tex != PANORAMA;
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, smooth ? GL11.GL_LINEAR : GL11.GL_NEAREST);
+        boolean mips = smooth && mipmaps(tex);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, mips ? GL11.GL_LINEAR_MIPMAP_LINEAR : smooth ? GL11.GL_LINEAR : GL11.GL_NEAREST);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, smooth ? GL11.GL_LINEAR : GL11.GL_NEAREST);
         GlStateManager.enableBlend();
         GlStateManager.color(1f, 1f, 1f, 1f);
         texturedRect(ix, iy, iw, ih, u / pw, v / ph, (u + uw) / pw, (v + vh) / ph);
         RenderUtil.cornerMasks(ix, iy, iw, ih, r - 2, Theme.SURFACE_HI);
     }
+
+    /** Builds mipmaps once for a big photo (bound), so it stays smooth when drawn smaller than its size. */
+    private static boolean mipmaps(ResourceLocation tex) {
+        if (MIPMAPPED.contains(tex)) return true;
+        try {
+            if (!org.lwjgl.opengl.GLContext.getCapabilities().GL_EXT_framebuffer_object) return false;
+            org.lwjgl.opengl.EXTFramebufferObject.glGenerateMipmapEXT(GL11.GL_TEXTURE_2D);
+            MIPMAPPED.add(tex);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Round "next view" button and dots on the photo's corner. */
+    private void drawViewSwitch(int mx, int my, float x, float y, float w, float h) {
+        final ClientSettings s = ClientSettings.get();
+        int view = Math.abs(s.cherryView) % CHERRY.length;
+        float bs = 18, bx = x + w - bs - 9, by = y + h - bs - 9;
+        boolean over = hit(mx, my, bx, by, bs, bs, new Runnable() {
+            public void run() { s.cherryView = (s.cherryView + 1) % CHERRY.length; s.save(); } });
+        switchFade += ((over ? 1f : 0f) - switchFade) * 0.3f;
+        RenderUtil.circle(bx + bs / 2f, by + bs / 2f + 0.6f, bs / 2f, 0x30000000);
+        RenderUtil.circle(bx + bs / 2f, by + bs / 2f, bs / 2f, RenderUtil.lerpColor(0xE6FFFFFF, Theme.ACCENT, switchFade));
+        int ic = RenderUtil.lerpColor(Theme.INK_STRONG, 0xFFFFFFFF, switchFade);
+        RenderUtil.arc(bx + bs / 2f, by + bs / 2f, 4.2f, 1.3f, 40, 280, ic);
+        Icons.chevronRight(bx + bs / 2f + 3.4f, by + bs / 2f - 3.2f, ic);
+
+        // which view, as dots, with its name on hover
+        float dotsW = CHERRY.length * 7 - 3, dx = bx - 10 - dotsW, dy = by + bs / 2f;
+        RenderUtil.roundedRect(dx - 6, dy - 5, dotsW + 12, 10, 5, 0x66000000);
+        for (int i = 0; i < CHERRY.length; i++) RenderUtil.circle(dx + i * 7 + 2, dy, i == view ? 2.2f : 1.6f, i == view ? 0xFFFFFFFF : 0x99FFFFFF);
+        if (over) {
+            String name = CHERRY_NAMES[(view + 1) % CHERRY.length];
+            String label = "Next: " + name;
+            float lw = Text.width(label, 6.5f, Text.MEDIUM) + 12;
+            RenderUtil.roundedRect(bx + bs - lw, by - 14, lw, 11, 5.5f, Theme.INK_STRONG);
+            Text.draw(label, bx + bs - lw + 6, by - 14 + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.SURFACE_HI);
+        }
+    }
+
+    private float switchFade;
 
     private static void loadCustomPhoto() {
         if (photoChecked) return;

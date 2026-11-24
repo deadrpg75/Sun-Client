@@ -79,6 +79,29 @@ public final class MacFullscreen {
     public static void set(boolean fullscreen) {
         Pointer w = window();
         if (w == null || isFullscreen() == fullscreen) return;
+        quietUntil = System.currentTimeMillis() + 1200;
         send(w, "performSelectorOnMainThread:withObject:waitUntilDone:", sel("toggleFullScreen:"), Pointer.NULL, 0);
+    }
+
+    private static long quietUntil;
+    private static Boolean lastFullscreen;
+    private static int lastW, lastH;
+
+    /**
+     * True while the window is switching in or out of fullscreen (from us or the green button). With Retina
+     * on, copying a frame to the window while macOS resizes it crashes Apple's OpenGL driver, so the game
+     * skips that copy for a moment. Checked once per frame.
+     */
+    public static boolean inTransition() {
+        if (!Retina.enabled() || !available()) return false;
+        long now = System.currentTimeMillis();
+        boolean fs = isFullscreen();
+        if (lastFullscreen != null && fs != lastFullscreen) quietUntil = Math.max(quietUntil, now + 1200);
+        lastFullscreen = fs;
+        int w = org.lwjgl.opengl.Display.getWidth(), h = org.lwjgl.opengl.Display.getHeight();
+        if ((w != lastW || h != lastH) && lastW != 0) quietUntil = Math.max(quietUntil, now + 300);
+        lastW = w;
+        lastH = h;
+        return now < quietUntil;
     }
 }

@@ -22,7 +22,7 @@ public final class ClientSettings {
     public static final String[] THEMES = {"Mist", "Dune", "Midnight", "Ember"};
     public static final String[] CLICK_SOUNDS = {"Classic", "Soft", "Pop", "Chime", "Off"};
     public static final String[] SKIN_SOURCES = {"Online", "Custom file", "Default"};
-    public static final String[] PHOTOS = {"Lakeside", "Custom file", "Game panorama"};
+    public static final String[] PHOTOS = {"Cherry Grove", "Lakeside", "Custom file", "Game panorama"};
 
     public String theme = "Mist";
     public String clickSound = "Classic";
@@ -31,8 +31,10 @@ public final class ClientSettings {
     public String skinSource = "Online";
     public boolean showSkin = true;
     public boolean spinSkin = false;
-    public String titlePhoto = "Lakeside";
+    public String titlePhoto = "Cherry Grove";
+    public int cherryView = 0;            // which of the cherry grove renders is showing
     public boolean sharpText = true;      // Inter in Vortex menus; off = Minecraft's pixel font
+    public boolean retina = true;         // full-resolution rendering on Retina Macs (applies on restart)
 
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

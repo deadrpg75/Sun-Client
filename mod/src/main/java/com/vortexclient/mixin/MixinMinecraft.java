@@ -9,12 +9,19 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft {
     @Shadow public GameSettings gameSettings;
+
+    /** Skip showing the frame while macOS animates a fullscreen switch (Retina only; see MacFullscreen). */
+    @Redirect(method = "runGameLoop", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/shader/Framebuffer;framebufferRender(II)V"))
+    private void vortex$showFrame(net.minecraft.client.shader.Framebuffer fb, int w, int h) {
+        if (!MacFullscreen.inTransition()) fb.framebufferRender(w, h);
+    }
 
     /**
      * On macOS, fullscreen (F11, Video Settings, or saved in options.txt) uses the system's own fullscreen

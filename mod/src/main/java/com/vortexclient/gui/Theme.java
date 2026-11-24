@@ -54,13 +54,9 @@ public final class Theme {
 
     // ------------------------------------------------------------------ backgrounds
 
-    /** Full backdrop for Vortex screens and vanilla menus with no world: gradient plus faint contour arcs. */
+    /** Full backdrop for Vortex screens and vanilla menus with no world. */
     public static void backdrop(int w, int h) {
         RenderUtil.gradient(0, 0, w, h, BG_TOP, BG_BOTTOM);
-        int arc = LIGHT ? 0x33FFFFFF : 0x14FFFFFF;
-        float cx = w * 0.82f, cy = h * 0.1f;
-        for (int i = 0; i < 3; i++) RenderUtil.arc(cx, cy, 44 + i * 28, 0.8f, 150 + i * 12, 70, arc);
-        RenderUtil.arc(w * 0.08f, h * 0.96f, 76, 0.8f, 10, 60, arc);
     }
 
     /** Tint over the world for menus opened in game. */

@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.7",
+  "package": "com.vortexclient.mixin.retina",
+  "refmap": "mixins.vortex.refmap.json",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "MixinRetinaMinecraft",
+    "MixinRetinaGuiScreen",
+    "MixinRetinaEntityRenderer",
+    "MixinRetinaGuiChat",
+    "MixinRetinaSplash"
+  ]
+}

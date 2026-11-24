@@ -72,7 +72,7 @@ Add `--nogui` to skip the window.
 - **Console:** full launcher and game log, with a Copy button.
 
 ## In game
-- **Title screen** (from the reference design): the VORTEX wordmark, the lakeside photo (or your own `config/vortex/title.png`, or the game panorama) with your skin as a 3D model beside it, and four tabs:
+- **Title screen** (from the reference design): the VORTEX wordmark, a cherry-grove photo (four views; the ↻ button on the photo switches between them; or the lakeside photo, your own `config/vortex/title.png`, or the game panorama) with your skin as a 3D model beside it, and four tabs:
   - **LONER**: singleplayer worlds
   - **ARENA**: servers and multiplayer
   - **SETTINGS**: pick **Minecraft Settings** (the normal options, themed) or **Vortex Settings**
@@ -82,6 +82,8 @@ Add `--nogui` to skip the window.
 - **HUD editor:** drag elements to move them (they snap to edges, the centre and each other; hold Ctrl or turn Snapping off for free placement), drag the corner handle to resize, click **≡** for that element's settings. The toolbar has Elements (turn HUD items on/off), Snapping, Reset all, Vortex Mods and Done. Delete hides the selected element, R resets it.
 - **Every other menu** (world list, create world, servers, options, other mods' config screens) uses the same theme. The pause menu gets a **Vortex Mods** button.
 - **Fullscreen on macOS** (F11 or Video Settings) uses the system's fullscreen, like the green window button. LWJGL's own fullscreen froze on current macOS.
+- **Retina resolution** (Vortex Settings, on by default): the game draws at your screen's full pixel count instead of being stretched 2x by macOS. Costs some FPS; restart to apply.
+- **Cherry photos** are rendered by `tools/panorama/CherryPanorama.java` from a seed with the game's block textures. Run it with the 1.8.9 client jar to make new ones.
 - **HUD elements:** FPS, CPS, Keystrokes, Armor, Potion Effects, Ping, Coordinates, Clock, Toggle Sprint status.
 - **Mods:** Toggle Sprint (+ optional toggle sneak), Zoom (hold C, scroll to adjust), Fullbright.
 - **FPS Boost:**

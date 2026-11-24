@@ -40,8 +40,13 @@ public class Zoom extends Module {
             }
         }
         float target = zooming ? Math.max(1.5f, Math.min(30f, factor.getFloat() + scrollExtra)) : 1f;
+        float before = current;
         current += (target - current) * (1f - (float) Math.exp(-dt * 18f));
         if (Math.abs(current - target) < 0.001f) current = target;
+        // Minecraft only re-picks which chunks to draw when the camera moves or turns. A changing FOV
+        // doesn't count, so after zooming out the chunks that were outside the zoomed view stayed
+        // missing until you moved. Mark the visible-chunk list stale while the zoom changes.
+        if (current != before && mc.renderGlobal != null) mc.renderGlobal.setDisplayListEntitiesDirty();
     }
 
     /** Returns true if the scroll was used for zoom (so the hotbar shouldn't change). */

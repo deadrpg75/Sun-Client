@@ -41,7 +41,9 @@ public final class AutoShot {
             case 13: return new com.vortexclient.gui.HudEditorScreen(menu, com.vortexclient.VortexClient.modules.hud().get(0));
             case 14: com.vortexclient.config.ClientSettings.get().theme = "Midnight"; return new VortexMainMenu();
             case 15: return new GuiSelectWorld(menu);
-            case 16: return new com.vortexclient.gui.VortexSettingsScreen(menu);
+            case 16: com.vortexclient.config.ClientSettings.get().theme = "Mist"; com.vortexclient.gui.Theme.apply("Mist");
+                     return new com.vortexclient.gui.VortexSettingsScreen(menu); // it saves on close, so restore first
+            case 17: com.vortexclient.config.ClientSettings.get().theme = "Mist"; com.vortexclient.config.ClientSettings.get().cherryView = 2; return new VortexMainMenu();
             default: return null;
         }
     }
@@ -67,6 +69,9 @@ public final class AutoShot {
             frames = -60;
             return;
         }
+        com.vortexclient.VortexClient.LOG.info("AutoShot display: game {}x{}, window {}x{} points, scale {}, retina {}, gui scale {}",
+                mc.displayWidth, mc.displayHeight, org.lwjgl.opengl.Display.getWidth(), org.lwjgl.opengl.Display.getHeight(),
+                org.lwjgl.opengl.Display.getPixelScaleFactor(), Retina.enabled(), new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor());
         com.vortexclient.VortexClient.LOG.info("AutoShot {}: {}", step, mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getName());
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-" + step + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
         step++;
@@ -74,6 +79,7 @@ public final class AutoShot {
         GuiScreen next = screen(step);
         if (next == null) {
             com.vortexclient.config.ClientSettings.get().theme = "Mist"; // test only; nothing saved
+            com.vortexclient.config.ClientSettings.get().cherryView = 0;
             mc.shutdown();
         }
         else mc.displayGuiScreen(next);

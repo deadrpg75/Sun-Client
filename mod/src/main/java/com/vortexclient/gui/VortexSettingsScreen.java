@@ -70,6 +70,15 @@ public class VortexSettingsScreen extends VortexScreen {
         y = row(x, y, colW, "Title music", "Minecraft's music on the title screen.", toggleControl("music", s.menuMusic, new Runnable() {
             public void run() { s.menuMusic = !s.menuMusic; } }));
 
+        y = section("Display", null, x, y);
+        y = row(x, y, colW, "Retina resolution", "Draws at your screen's full pixel count. Sharper, a bit fewer FPS. Restart to apply.",
+                toggleControl("retina", s.retina, new Runnable() { public void run() { s.retina = !s.retina; } }));
+        if (s.retina != com.vortexclient.util.Retina.enabled() && com.vortexclient.util.MacFullscreen.isMac()) {
+            Text.draw(s.retina ? "Turns on next time you start the game." : "Turns off next time you start the game.",
+                    x + 12, y - 4, 7, Text.MEDIUM, Theme.ACCENT);
+            y += 10;
+        }
+
         y = section("Text", null, x, y);
         y = row(x, y, colW, "Sharp text", "Smooth Inter font in Vortex menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
             public void run() { s.sharpText = !s.sharpText; } }));
