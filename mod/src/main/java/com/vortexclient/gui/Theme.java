@@ -16,6 +16,8 @@ public final class Theme {
     public static boolean LIGHT;
     /** True while a vanilla menu is drawn on a light theme (see MixinFontRenderer). */
     public static boolean remapActive;
+    /** True while a vanilla menu is drawn or handles input with "HD menu text" on (see MixinFontRenderer). */
+    public static boolean hdMenus;
     public static String name = "";
 
     private Theme() {}

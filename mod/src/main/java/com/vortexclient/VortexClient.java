@@ -32,6 +32,9 @@ public class VortexClient {
 
     public static final KeyBinding OPEN_MENU = new KeyBinding("Open mod menu", Keyboard.KEY_RSHIFT, NAME);
     public static final KeyBinding ZOOM = new KeyBinding("Zoom", Keyboard.KEY_C, NAME);
+    public static final KeyBinding MUSIC_PLAY = new KeyBinding("Music: play / pause", Keyboard.KEY_NONE, NAME);
+    public static final KeyBinding MUSIC_NEXT = new KeyBinding("Music: next song", Keyboard.KEY_NONE, NAME);
+    public static final KeyBinding MUSIC_PREV = new KeyBinding("Music: previous song", Keyboard.KEY_NONE, NAME);
 
     public static ModuleManager modules;
     public static Config config;
@@ -40,6 +43,9 @@ public class VortexClient {
     public void init(FMLInitializationEvent event) {
         ClientRegistry.registerKeyBinding(OPEN_MENU);
         ClientRegistry.registerKeyBinding(ZOOM);
+        ClientRegistry.registerKeyBinding(MUSIC_PLAY);
+        ClientRegistry.registerKeyBinding(MUSIC_NEXT);
+        ClientRegistry.registerKeyBinding(MUSIC_PREV);
 
         com.vortexclient.gui.Theme.applySaved();
         modules = new ModuleManager();

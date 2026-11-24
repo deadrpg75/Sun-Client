@@ -86,6 +86,9 @@ Add `--nogui` to skip the window.
 - **Cherry photos** are rendered by `tools/panorama/CherryPanorama.java` from a seed with the game's block textures. Run it with the 1.8.9 client jar to make new ones.
 - **HUD elements:** FPS, CPS, Keystrokes, Armor, Potion Effects, Ping, Coordinates, Clock, Toggle Sprint status.
 - **Mods:** Toggle Sprint (+ optional toggle sneak), Zoom (hold C, scroll to adjust), Fullbright.
+- **Crosshair:** styles (cross, cross + dot, dot, circle, T, X, square) with length, gap, thickness, colour, outline and vanilla-style invert, or your own pixel-art crosshair from the **builder** (8×8, 16×16, 32×32 or 64×64 grid, mirror drawing, presets, live in-game preview).
+- **Music:** now playing from Spotify or Apple Music: album art, song, artist, album, progress with time left. Open chat or the pause menu to click previous / play-pause / next or drag the bar to seek. Optional keys under Controls. The first time, macOS asks to let the game control the app (System Settings → Privacy & Security → Automation).
+- **HD menu text:** Minecraft's own menus use the sharp font too (Vortex Settings → Text).
 - **FPS Boost:**
   - Entity and tile-entity (chest, sign, skull) render distance limits
   - Background FPS cap

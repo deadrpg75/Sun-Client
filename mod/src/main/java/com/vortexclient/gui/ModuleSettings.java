@@ -25,6 +25,7 @@ final class ModuleSettings {
     }
 
     private static float rowHeight(Setting<?> s) {
+        if (s instanceof com.vortexclient.module.setting.TextSetting) return 0;   // saved data, not a control
         return s instanceof ColorSetting ? ROW + 14 : ROW;
     }
 
@@ -36,6 +37,7 @@ final class ModuleSettings {
         }
         for (final Setting<?> s : m.getSettings()) {
             float rh = rowHeight(s);
+            if (rh == 0) continue;
             RenderUtil.rect(x, y + rh - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
             Text.draw(s.getName(), x, y + 5, 8, Text.SEMIBOLD, Theme.INK);
             float right = x + w;

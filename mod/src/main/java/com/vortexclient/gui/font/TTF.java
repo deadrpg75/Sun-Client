@@ -30,7 +30,8 @@ public final class TTF {
     static {
         StringBuilder b = new StringBuilder();
         for (char c = 32; c < 127; c++) b.append(c);
-        b.append("·•—–…←→↑↓✓✕×°©⚙≡");
+        for (char c = 160; c < 383; c++) b.append(c);          // Latin-1 and Latin Extended-A (é, ñ, ü, ł …)
+        b.append("·•—–…←→↑↓↔↕✓✕×°©⚙≡");
         CHARS = b.toString();
     }
     private static final Map<String, Font> BASE = new HashMap<String, Font>();
@@ -137,6 +138,22 @@ public final class TTF {
             if (gl != null) w += gl[6];
         }
         return w / scale;
+    }
+
+    /** Distance from the top of the line box to the baseline, in GUI units. */
+    public float ascent() {
+        ensure();
+        return ascent / scale;
+    }
+
+    /** True if every character has a glyph (otherwise callers fall back to Minecraft's font). */
+    public boolean canDisplay(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '§') { i++; continue; }
+            if (CHARS.indexOf(c) < 0) return false;
+        }
+        return true;
     }
 
     /** Height of a line (ascent + descent) in GUI units. */

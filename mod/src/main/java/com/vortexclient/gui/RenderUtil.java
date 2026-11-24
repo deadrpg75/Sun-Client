@@ -117,6 +117,20 @@ public final class RenderUtil {
         end();
     }
 
+    public static void triangle(float x1, float y1, float x2, float y2, float x3, float y3, int color) {
+        begin(color);
+        GlStateManager.disableCull();
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLES, DefaultVertexFormats.POSITION);
+        wr.pos(x1, y1, 0).endVertex();
+        wr.pos(x2, y2, 0).endVertex();
+        wr.pos(x3, y3, 0).endVertex();
+        tess.draw();
+        GlStateManager.enableCull();
+        end();
+    }
+
     public static void circle(float cx, float cy, float r, int color) {
         begin(color);
         Tessellator tess = Tessellator.getInstance();

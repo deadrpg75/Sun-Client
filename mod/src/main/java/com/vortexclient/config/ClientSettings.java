@@ -34,6 +34,7 @@ public final class ClientSettings {
     public String titlePhoto = "Cherry Grove";
     public int cherryView = 0;            // which of the cherry grove renders is showing
     public boolean sharpText = true;      // Inter in Vortex menus; off = Minecraft's pixel font
+    public boolean hdMenuText = true;     // Minecraft's menus use the sharp font too
     public boolean retina = true;         // full-resolution rendering on Retina Macs (applies on restart)
 
     private static final Charset UTF8 = Charset.forName("UTF-8");

@@ -17,7 +17,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinMinecraft {
     @Shadow public GameSettings gameSettings;
 
-    /** Skip showing the frame while macOS animates a fullscreen switch (Retina only; see MacFullscreen). */
+    @Inject(method = "runGameLoop", at = @At("HEAD"))
+    private void vortex$frameStart(CallbackInfo ci) {
+        MacFullscreen.frameStart();
+    }
+
+    /** Skip clearing the window while macOS animates a fullscreen switch (see MacFullscreen). */
+    @Redirect(method = "runGameLoop", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GlStateManager;clear(I)V"))
+    private void vortex$clear(int mask) {
+        if (!MacFullscreen.inTransition()) net.minecraft.client.renderer.GlStateManager.clear(mask);
+    }
+
+    /** Skip showing the frame while macOS animates a fullscreen switch (see MacFullscreen). */
     @Redirect(method = "runGameLoop", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/shader/Framebuffer;framebufferRender(II)V"))
     private void vortex$showFrame(net.minecraft.client.shader.Framebuffer fb, int w, int h) {
         if (!MacFullscreen.inTransition()) fb.framebufferRender(w, h);

@@ -87,21 +87,27 @@ public final class MacFullscreen {
     private static Boolean lastFullscreen;
     private static int lastW, lastH;
 
+    private static boolean quiet;
+
     /**
-     * True while the window is switching in or out of fullscreen (from us or the green button). With Retina
-     * on, copying a frame to the window while macOS resizes it crashes Apple's OpenGL driver, so the game
-     * skips that copy for a moment. Checked once per frame.
+     * Called at the start of every frame. While the window is switching in or out of fullscreen (from us or
+     * the green button), drawing to the window itself (the frame's clear and the final copy) can crash Apple's
+     * OpenGL driver mid-resize, so those are skipped for a moment. Rendering into the game's own framebuffer
+     * carries on.
      */
-    public static boolean inTransition() {
-        if (!Retina.enabled() || !available()) return false;
+    public static void frameStart() {
+        if (!available()) { quiet = false; return; }
         long now = System.currentTimeMillis();
         boolean fs = isFullscreen();
         if (lastFullscreen != null && fs != lastFullscreen) quietUntil = Math.max(quietUntil, now + 1200);
         lastFullscreen = fs;
         int w = org.lwjgl.opengl.Display.getWidth(), h = org.lwjgl.opengl.Display.getHeight();
-        if ((w != lastW || h != lastH) && lastW != 0) quietUntil = Math.max(quietUntil, now + 300);
+        if ((w != lastW || h != lastH) && lastW != 0) quietUntil = Math.max(quietUntil, now + 400);
         lastW = w;
         lastH = h;
-        return now < quietUntil;
+        quiet = now < quietUntil;
     }
+
+    /** True while frames shouldn't touch the window (see {@link #frameStart()}). */
+    public static boolean inTransition() { return quiet || System.currentTimeMillis() < quietUntil; }
 }

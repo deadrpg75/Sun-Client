@@ -44,7 +44,46 @@ public final class AutoShot {
             case 16: com.vortexclient.config.ClientSettings.get().theme = "Mist"; com.vortexclient.gui.Theme.apply("Mist");
                      return new com.vortexclient.gui.VortexSettingsScreen(menu); // it saves on close, so restore first
             case 17: com.vortexclient.config.ClientSettings.get().theme = "Mist"; com.vortexclient.config.ClientSettings.get().cherryView = 2; return new VortexMainMenu();
+            case 18: return new com.vortexclient.gui.CrosshairBuilderScreen(menu, com.vortexclient.VortexClient.modules.crosshair);
             default: return null;
+        }
+    }
+
+    private int worldPhase = -1, worldFrames;
+    private boolean inWorldTest, savedPause = true;
+
+    /** Flat creative world: crosshair and music widget in game, then the pause menu. Test only. */
+    private void worldTest() {
+        com.vortexclient.module.ModuleManager mm = com.vortexclient.VortexClient.modules;
+        if (worldPhase < 0) {
+            worldPhase = 0;
+            mm.crosshair.setEnabled(true);
+            mm.crosshair.style.set("Pixel art");
+            mm.crosshair.art.set(com.vortexclient.module.mods.CrosshairArt.preset("Ring + dot", 32).encode());
+            for (com.vortexclient.module.HudModule h : mm.hud()) if (h.getName().equals("Music")) { h.setEnabled(true); h.getSettings(); ((com.vortexclient.module.hud.MusicHud) h).showIdle.set(true); }
+            mc.displayGuiScreen(null);
+            savedPause = mc.gameSettings.pauseOnLostFocus;
+            mc.gameSettings.pauseOnLostFocus = false;      // the test window isn't focused
+            mc.launchIntegratedServer("vortex-autoshot", "Vortex Test", new net.minecraft.world.WorldSettings(1201L,
+                    net.minecraft.world.WorldSettings.GameType.CREATIVE, false, false, net.minecraft.world.WorldType.FLAT));
+            return;
+        }
+        if (mc.theWorld == null || mc.thePlayer == null) return;
+        if (++worldFrames < 200) return;
+        if (worldPhase == 0) {
+            ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-world.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+            worldPhase = 1;
+            worldFrames = 120;
+        } else {
+            ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-pause.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            mc.gameSettings.pauseOnLostFocus = savedPause;
+            mm.crosshair.setEnabled(false);
+            for (com.vortexclient.module.HudModule h : mm.hud()) if (h.getName().equals("Music")) { h.setEnabled(false); ((com.vortexclient.module.hud.MusicHud) h).showIdle.set(false); }
+            com.vortexclient.VortexClient.config.save(mm);
+            com.vortexclient.config.ClientSettings.get().theme = "Mist";
+            com.vortexclient.config.ClientSettings.get().cherryView = 0;
+            mc.shutdown();
         }
     }
 
@@ -54,10 +93,12 @@ public final class AutoShot {
         if (step < 0) {
             if (!(mc.currentScreen instanceof VortexMainMenu)) return; // wait for the title screen
             step = 0;
+            if (Boolean.getBoolean("vortex.autoshot.worldOnly")) { inWorldTest = true; return; }
             frames = 0;
             mc.displayGuiScreen(screen(0));
             return;
         }
+        if (inWorldTest) { worldTest(); return; }
         if (++frames < 90) return;
         if (step == 0 && Boolean.getBoolean("vortex.autoshot.fullscreen") && fsPhase < 2) {
             // fullscreen check: toggle, keep rendering, log the size the game sees
@@ -77,6 +118,7 @@ public final class AutoShot {
         step++;
         frames = 0;
         GuiScreen next = screen(step);
+        if (next == null && Boolean.getBoolean("vortex.autoshot.world")) { inWorldTest = true; worldTest(); return; }
         if (next == null) {
             com.vortexclient.config.ClientSettings.get().theme = "Mist"; // test only; nothing saved
             com.vortexclient.config.ClientSettings.get().cherryView = 0;

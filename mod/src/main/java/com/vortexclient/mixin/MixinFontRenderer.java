@@ -3,7 +3,10 @@ package com.vortexclient.mixin;
 import com.vortexclient.gui.Theme;
 import net.minecraft.client.gui.FontRenderer;
 import org.spongepowered.asm.mixin.Mixin;
+import com.vortexclient.gui.font.MenuFont;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
@@ -12,6 +15,22 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  */
 @Mixin(FontRenderer.class)
 public abstract class MixinFontRenderer {
+    /** HD text: Minecraft's menus use the sharp Vortex font while Theme.hdMenus is set (see ClientEvents). */
+    @Inject(method = "drawString(Ljava/lang/String;FFIZ)I", at = @At("HEAD"), cancellable = true)
+    private void vortex$hdDraw(String text, float x, float y, int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
+        if (Theme.hdMenus && MenuFont.canDraw(text)) cir.setReturnValue(MenuFont.draw(text, x, y, color, shadow));
+    }
+
+    @Inject(method = "getStringWidth", at = @At("HEAD"), cancellable = true)
+    private void vortex$hdWidth(String text, CallbackInfoReturnable<Integer> cir) {
+        if (Theme.hdMenus && MenuFont.canDraw(text)) cir.setReturnValue((int) Math.ceil(MenuFont.width(text)));
+    }
+
+    @Inject(method = "getCharWidth", at = @At("HEAD"), cancellable = true)
+    private void vortex$hdChar(char c, CallbackInfoReturnable<Integer> cir) {
+        if (Theme.hdMenus && c != '§' && MenuFont.canDraw(String.valueOf(c))) cir.setReturnValue(Math.round(MenuFont.charWidth(c)));
+    }
+
     @ModifyVariable(method = "drawString(Ljava/lang/String;FFIZ)I", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private int vortex$color(int color) {
         return Theme.remapActive ? Theme.remapText(color) : color;

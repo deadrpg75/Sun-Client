@@ -123,7 +123,16 @@ final class Installer {
     }
 
     private Map<String, Object> versionJson() throws IOException {
-        Map<String, Object> manifest = Json.obj(Json.parse(Http.getString(MANIFEST)));
+        File cached = new File(paths.versions, MC_VERSION + "/" + MC_VERSION + ".json");
+        Map<String, Object> manifest;
+        try {
+            manifest = Json.obj(Json.parse(Http.getString(MANIFEST)));
+        } catch (IOException e) {
+            // offline or Mojang unreachable: everything is already downloaded after the first launch
+            if (!cached.isFile()) throw e;
+            log.line("Couldn't reach Mojang (" + e.getMessage() + "), using the downloaded files.");
+            return Json.obj(Json.parse(readFile(cached)));
+        }
         for (Object o : Json.arr(manifest.get("versions"))) {
             Map<String, Object> v = Json.obj(o);
             if (MC_VERSION.equals(v.get("id"))) {

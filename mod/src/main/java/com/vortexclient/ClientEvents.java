@@ -32,9 +32,21 @@ public class ClientEvents {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
         if (mc.gameSettings.showDebugInfo || mc.currentScreen instanceof HudEditorScreen) return;
         for (HudModule m : VortexClient.modules.hud()) {
+            // in the pause menu the music player is drawn above the menu instead (see onDrawScreenPost)
+            if (m instanceof com.vortexclient.module.hud.MusicHud && mc.currentScreen instanceof GuiIngameMenu) continue;
             if (m.isEnabled()) m.draw(event.resolution, false);
         }
         GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    /** Custom crosshair replaces the vanilla one (only where vanilla would draw it). */
+    @SubscribeEvent
+    public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS) return;
+        com.vortexclient.module.mods.Crosshair c = VortexClient.modules.crosshair;
+        if (c == null || !c.isEnabled()) return;
+        event.setCanceled(true);
+        c.render(event.resolution);
     }
 
     @SubscribeEvent
@@ -51,6 +63,10 @@ public class ClientEvents {
         if (key == VortexClient.OPEN_MENU.getKeyCode() && key != Keyboard.KEY_NONE) {
             mc.displayGuiScreen(new ModMenuScreen(null));
         }
+        if (key == Keyboard.KEY_NONE) return;
+        if (key == VortexClient.MUSIC_PLAY.getKeyCode()) com.vortexclient.util.NowPlaying.togglePlay();
+        else if (key == VortexClient.MUSIC_NEXT.getKeyCode()) com.vortexclient.util.NowPlaying.next();
+        else if (key == VortexClient.MUSIC_PREV.getKeyCode()) com.vortexclient.util.NowPlaying.previous();
     }
 
     /** Swap the vanilla title screen for ours. */
@@ -72,12 +88,42 @@ public class ClientEvents {
      */
     @SubscribeEvent
     public void onDrawScreenPre(GuiScreenEvent.DrawScreenEvent.Pre event) {
-        Theme.remapActive = Theme.LIGHT && isVanillaMenu(event.gui);
+        menuScope(event.gui, true);
+    }
+
+    /** Sets the menu text flags for a vanilla menu (on while it draws or handles input, off after). */
+    private static void menuScope(net.minecraft.client.gui.GuiScreen gui, boolean on) {
+        boolean vanilla = on && isVanillaMenu(gui);
+        Theme.remapActive = vanilla && Theme.LIGHT;
+        Theme.hdMenus = vanilla && com.vortexclient.config.ClientSettings.get().hdMenuText;
     }
 
     @SubscribeEvent
+    public void onMouseInputPre(GuiScreenEvent.MouseInputEvent.Pre event) { menuScope(event.gui, true); }
+
+    @SubscribeEvent
+    public void onMouseInputPost(GuiScreenEvent.MouseInputEvent.Post event) { menuScope(event.gui, false); }
+
+    @SubscribeEvent
+    public void onKeyInputPre(GuiScreenEvent.KeyboardInputEvent.Pre event) { menuScope(event.gui, true); }
+
+    @SubscribeEvent
+    public void onKeyInputPost(GuiScreenEvent.KeyboardInputEvent.Post event) { menuScope(event.gui, false); }
+
+    @SubscribeEvent
+    public void onInitGuiPre(GuiScreenEvent.InitGuiEvent.Pre event) { menuScope(event.gui, true); }
+
+    @SubscribeEvent
     public void onDrawScreenPost(GuiScreenEvent.DrawScreenEvent.Post event) {
-        Theme.remapActive = false;
+        menuScope(event.gui, false);
+        if (event.gui instanceof GuiIngameMenu) {
+            for (HudModule m : VortexClient.modules.hud()) {
+                if (m instanceof com.vortexclient.module.hud.MusicHud && m.isEnabled()) {
+                    m.draw(new net.minecraft.client.gui.ScaledResolution(mc), false);
+                    GlStateManager.color(1f, 1f, 1f, 1f);
+                }
+            }
+        }
         if (event.gui instanceof GuiDownloadTerrain) { // draws the dirt texture directly, so it is painted over
             Theme.backdrop(event.gui.width, event.gui.height);
             Text.centered("Loading world…", event.gui.width / 2f, event.gui.height / 2f - 5, 9, Text.SEMIBOLD, Theme.INK);
@@ -98,6 +144,7 @@ public class ClientEvents {
     /** Pause menu: a "Vortex Mods" button in the empty row between Achievements and Options. */
     @SubscribeEvent
     public void onInitGui(GuiScreenEvent.InitGuiEvent.Post event) {
+        menuScope(event.gui, false);
         if (!(event.gui instanceof GuiIngameMenu)) return;
         event.buttonList.add(new GuiButton(PAUSE_MODS_ID, event.gui.width / 2 - 100, event.gui.height / 4 + 56, 200, 20, "Vortex Mods"));
     }

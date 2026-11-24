@@ -1,0 +1,174 @@
+package com.vortexclient.gui;
+
+import com.vortexclient.VortexClient;
+import com.vortexclient.module.mods.Crosshair;
+import com.vortexclient.module.mods.CrosshairArt;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+
+import java.io.IOException;
+
+/**
+ * Pixel-art crosshair builder: draw on an 8x8 to 64x64 grid (left click draws, right click erases),
+ * mirror left/right and up/down, start from a preset, and see it at its real in-game size.
+ */
+public class CrosshairBuilderScreen extends VortexScreen {
+    private final Crosshair crosshair;
+    private CrosshairArt work;
+    private boolean erase, mirrorX = true, mirrorY = true;
+    private int painting = -1;            // -1 none, 0 erase, 1 draw
+    private float gx, gy, gs;             // grid rect
+
+    public CrosshairBuilderScreen(GuiScreen parent, Crosshair crosshair) {
+        super(parent);
+        this.crosshair = crosshair;
+        this.work = CrosshairArt.decode(crosshair.art.get());
+    }
+
+    private void commit() {
+        crosshair.art.set(work.encode());
+        crosshair.style.set("Pixel art");
+        if (!crosshair.isEnabled()) crosshair.setEnabled(true);
+    }
+
+    @Override
+    protected void render(float pt) {
+        float top = header("Crosshair Builder", work.size + " × " + work.size);
+        float pad = pad();
+        float panelW = Math.min(170, width * 0.36f);
+        gs = Math.min(height - top - pad, width - panelW - pad * 3);
+        gx = pad;
+        gy = top;
+
+        // grid
+        Theme.card(gx - 4, gy - 4, gs + 8, gs + 8, 8, Theme.SURFACE);
+        int n = work.size;
+        float cell = gs / n;
+        RenderUtil.rect(gx, gy, gs, gs, 0xFF1C2833);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if (n <= 32 && ((x + y) & 1) == 0) RenderUtil.rect(gx + x * cell, gy + y * cell, cell, cell, 0xFF22303D);
+        int col = crosshair.color.argb() | 0xFF000000;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if (work.get(x, y)) RenderUtil.rect(gx + x * cell, gy + y * cell, cell, cell, col);
+        int guide = Theme.alpha(Theme.ACCENT, 0x70);
+        if (mirrorX) RenderUtil.rect(gx + gs / 2f - 0.25f, gy, 0.5f, gs, guide);
+        if (mirrorY) RenderUtil.rect(gx, gy + gs / 2f - 0.25f, gs, 0.5f, guide);
+        // hovered cell
+        int[] hc = cellAt(mx, my);
+        if (hc != null) RenderUtil.outline(gx + hc[0] * cell, gy + hc[1] * cell, cell, cell, Math.max(0.5f, cell / 10f), Theme.ACCENT);
+
+        // side panel
+        float px = gx + gs + pad, pw = width - px - pad, y = top;
+        y = label("Grid size", px, y);
+        float cx = px;
+        for (final int size : Crosshair.GRIDS) {
+            float w = Text.width(size + "×", 7.5f, Text.SEMIBOLD) + 14;
+            boolean sel = size == work.size;
+            chip("g" + size, size + "×", cx, y, w, sel, new Runnable() { public void run() { work = work.resized(size); commit(); } });
+            cx += w + 3;
+        }
+        y += 22;
+
+        y = label("Tool", px, y);
+        chip("draw", "Draw", px, y, 40, !erase, new Runnable() { public void run() { erase = false; } });
+        chip("erase", "Erase", px + 43, y, 40, erase, new Runnable() { public void run() { erase = true; } });
+        chip("clear", "Clear", px + 86, y, 40, false, new Runnable() { public void run() { work.clear(); commit(); } });
+        y += 22;
+        y = label("Mirror", px, y);
+        chip("mx", "Left ↔ right", px, y, 62, mirrorX, new Runnable() { public void run() { mirrorX = !mirrorX; } });
+        chip("my", "Up ↕ down", px + 65, y, 56, mirrorY, new Runnable() { public void run() { mirrorY = !mirrorY; } });
+        y += 22;
+
+        y = label("Presets", px, y);
+        cx = px;
+        for (final String name : CrosshairArt.PRESETS) {
+            float w = Text.width(name, 7, Text.SEMIBOLD) + 12;
+            if (cx + w > px + pw) { cx = px; y += 19; }
+            chip("p" + name, name, cx, y, w, false, new Runnable() { public void run() { work = CrosshairArt.preset(name, work.size); commit(); } });
+            cx += w + 3;
+        }
+        y += 24;
+
+        // live preview at real size, over light and dark halves
+        y = label("In game", px, y);
+        float ph = Math.max(30, Math.min(90, height - y - pad - 18 - 14));
+        Theme.card(px, y, pw, ph, 8, Theme.SURFACE);
+        RenderUtil.gradient(px + 3, y + 3, pw / 2f - 3, ph - 6, 0xFF87B6E8, 0xFF5E8C4A);
+        RenderUtil.gradient(px + pw / 2f, y + 3, pw / 2f - 3, ph - 6, 0xFF2B2E3A, 0xFF3D2B22);
+        int sf = new ScaledResolution(mc).getScaleFactor();
+        GlStateManager.pushMatrix();
+        GlStateManager.scale(1f / sf, 1f / sf, 1f);
+        clip(px + 3, y + 3, pw - 6, ph - 6);
+        boolean was = crosshair.style.is("Pixel art");
+        String keep = crosshair.style.get();
+        crosshair.style.set("Pixel art");
+        crosshair.drawAt((px + pw / 4f) * sf, (y + ph / 2f) * sf, 1);
+        crosshair.drawAt((px + pw * 3 / 4f) * sf, (y + ph / 2f) * sf, 1);
+        if (!was) crosshair.style.set(keep);
+        unclip();
+        GlStateManager.popMatrix();
+        y += ph + 8;
+
+        button("done", "Use this crosshair", px, y, pw, 18, true, new Runnable() {
+            public void run() { commit(); back(); } });
+    }
+
+    private float label(String s, float x, float y) {
+        Text.draw(s.toUpperCase(), x, y, 6.5f, Text.BOLD, Theme.ACCENT);
+        return y + Text.height(6.5f) + 3;
+    }
+
+    private void chip(String key, String text, float x, float y, float w, boolean sel, Runnable r) {
+        boolean over = hit(x, y, w, 16, r);
+        float f = fade(key, over);
+        RenderUtil.roundedRect(x, y, w, 16, 8, sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
+        Text.centered(text, x + w / 2f, y + (16 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
+    }
+
+    private int[] cellAt(int mouseX, int mouseY) {
+        if (!RenderUtil.inside(mouseX, mouseY, gx, gy, gs, gs)) return null;
+        int n = work.size;
+        return new int[]{Math.min(n - 1, (int) ((mouseX - gx) / gs * n)), Math.min(n - 1, (int) ((mouseY - gy) / gs * n))};
+    }
+
+    private void paint(int mouseX, int mouseY) {
+        int[] c = cellAt(mouseX, mouseY);
+        if (c == null || painting < 0) return;
+        boolean on = painting == 1;
+        int n = work.size;
+        work.set(c[0], c[1], on);
+        if (mirrorX) work.set(n - 1 - c[0], c[1], on);
+        if (mirrorY) work.set(c[0], n - 1 - c[1], on);
+        if (mirrorX && mirrorY) work.set(n - 1 - c[0], n - 1 - c[1], on);
+    }
+
+    @Override
+    protected void onEmptyClick(int mouseX, int mouseY, int button) {
+        if (cellAt(mouseX, mouseY) == null) return;
+        painting = button == 1 || erase ? 0 : 1;
+        paint(mouseX, mouseY);
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int button, long time) { paint(mouseX, mouseY); }
+
+    @Override
+    protected void mouseReleased(int mouseX, int mouseY, int state) {
+        if (painting >= 0) commit();
+        painting = -1;
+    }
+
+    @Override
+    protected void keyTyped(char c, int key) throws IOException {
+        super.keyTyped(c, key);
+    }
+
+    @Override
+    public void onGuiClosed() {
+        commit();
+        VortexClient.config.save(VortexClient.modules);
+    }
+}

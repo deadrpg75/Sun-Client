@@ -15,6 +15,7 @@ public class ModuleManager {
     private final List<HudModule> hud = new ArrayList<HudModule>();
 
     public final Zoom zoom;
+    public com.vortexclient.module.mods.Crosshair crosshair;
     public final Performance performance;
 
     public ModuleManager() {
@@ -26,9 +27,11 @@ public class ModuleManager {
         add(new PingHud());
         add(new CoordinatesHud());
         add(new ClockHud());
+        add(new MusicHud());
         add(new ToggleSprint());
         add(zoom = new Zoom());
         add(new Fullbright());
+        add(crosshair = new com.vortexclient.module.mods.Crosshair());
         add(performance = new Performance());
     }
 
