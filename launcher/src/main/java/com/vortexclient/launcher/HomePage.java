@@ -43,6 +43,11 @@ final class HomePage extends JPanel {
         sub.add(Ui.label("Minecraft " + Installer.MC_VERSION + " Forge", Ui.SEMIBOLD, 15.5f, Ui.TEXT));
         sub.add(Ui.label("   ·   " + in.modCount() + " mods   ·   " + Ui.relativeTime(in.lastPlayed), Ui.REGULAR, 15.5f, Ui.MUTED));
         content.add(Ui.natural(sub));
+        if (in.recommended) {
+            content.add(Ui.gap(10));
+            content.add(Ui.natural(Ui.label("Recommended for max FPS · OptiFine, Entity Culling, Phosphor and competitive settings.",
+                    Ui.REGULAR, 13.5f, Ui.ACCENT)));
+        }
         content.add(Ui.gap(28));
         content.add(Ui.rule());
         content.add(Ui.gap(28));

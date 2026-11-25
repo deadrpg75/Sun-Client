@@ -1,0 +1,20 @@
+{
+  "name": "Max FPS",
+  "mods": [
+    {
+      "projectId": "optifine",
+      "slug": "optifine",
+      "title": "OptiFine"
+    },
+    {
+      "projectId": "NNAgCjsB",
+      "slug": "entityculling",
+      "title": "Entity Culling"
+    },
+    {
+      "projectId": "oCBQFmrZ",
+      "slug": "phosphorlegacyforge",
+      "title": "Phosphor Legacy Forge"
+    }
+  ]
+}

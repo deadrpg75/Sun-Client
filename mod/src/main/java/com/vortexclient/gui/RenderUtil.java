@@ -151,7 +151,7 @@ public final class RenderUtil {
         GlStateManager.disableTexture2D();
         GlStateManager.disableAlpha();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
-        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        GlStateManager.shadeModel(GL11.GL_SMOOTH); GL11.glShadeModel(GL11.GL_SMOOTH);   // direct too: the cache can be stale (OptiFine)
         Tessellator tess = Tessellator.getInstance();
         WorldRenderer wr = tess.getWorldRenderer();
         wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);

@@ -1,0 +1,16 @@
+{
+  "theme": "Midnight",
+  "clickSound": "Pop",
+  "uiVolume": 100,
+  "menuMusic": true,
+  "skinSource": "Online",
+  "showSkin": true,
+  "spinSkin": true,
+  "titlePhoto": "Cherry Grove",
+  "cherryView": 2,
+  "sharpText": true,
+  "hdMenuText": true,
+  "retina": true,
+  "lowResWorld": true,
+  "impactView": "fps"
+}

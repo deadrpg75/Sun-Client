@@ -48,6 +48,27 @@ public class ClientEvents {
         if (cache) com.vortexclient.util.HudCache.render(sr, perf.hudRefresh.getInt(), drawHud);
         else drawHud.run();
         com.vortexclient.util.HudState.clean();
+        // side-by-side comparisons: -Dvortex.label="A: Retina ON" draws a big label at the top
+        String label = System.getProperty("vortex.label", "").replace('_', ' ');
+        if (label != null && !label.isEmpty()) {
+            float lw = com.vortexclient.gui.Text.width(label, 14, com.vortexclient.gui.Text.BOLD) + 20;
+            com.vortexclient.gui.RenderUtil.roundedRect(sr.getScaledWidth() / 2f - lw / 2f, 26, lw, 24, 6, 0xE0000000);
+            com.vortexclient.gui.Text.centered(label, sr.getScaledWidth() / 2f, 30, 14, com.vortexclient.gui.Text.BOLD, 0xFFFFD84A);
+        }
+        restoreGuiState();
+    }
+
+    /**
+     * Puts blending back the way vanilla's HUD expects it. Vortex text and the HUD cache leave blending on;
+     * the server scoreboard (and other vanilla text) uses a nearly transparent colour that only looks solid
+     * with blending off, so a leak made it ~12% visible.
+     */
+    public static void restoreGuiState() {
+        GlStateManager.disableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.enableAlpha();
+        GlStateManager.enableTexture2D();
+        com.vortexclient.util.HudState.white();
     }
 
     /** Custom crosshair replaces the vanilla one (only where vanilla would draw it). */
@@ -137,7 +158,7 @@ public class ClientEvents {
             for (HudModule m : VortexClient.modules.hud()) {
                 if (m instanceof com.vortexclient.module.hud.MusicHud && m.isEnabled()) {
                     m.draw(new net.minecraft.client.gui.ScaledResolution(mc), false);
-                    GlStateManager.color(1f, 1f, 1f, 1f);
+                    restoreGuiState();
                 }
             }
         }
@@ -177,6 +198,17 @@ public class ClientEvents {
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
+        // a resource pack brought its own crosshair: offer it on a calm screen (never during play)
+        java.util.List<com.vortexclient.util.PackCrosshair.Found> pack = com.vortexclient.util.PackCrosshair.pending();
+        if (pack != null && !com.vortexclient.util.AutoShot.enabled() && !com.vortexclient.util.Bench.enabled()
+                && (mc.currentScreen instanceof com.vortexclient.gui.VortexMainMenu
+                || mc.currentScreen instanceof net.minecraft.client.gui.GuiOptions
+                || mc.currentScreen instanceof GuiIngameMenu)) {
+            com.vortexclient.gui.CrosshairPackPrompt prompt = new com.vortexclient.gui.CrosshairPackPrompt(mc.currentScreen, pack);
+            mc.displayGuiScreen(prompt);
+            String test = System.getProperty("vortex.test.packPrompt");     // tests: "accept" / "decline"
+            if (test != null) prompt.close("accept".equals(test));
+        }
         for (Module m : VortexClient.modules.all()) {
             if (m.isEnabled()) m.onTick();
         }

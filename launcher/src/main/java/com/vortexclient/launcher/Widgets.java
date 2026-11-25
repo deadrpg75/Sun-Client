@@ -261,7 +261,9 @@ final class Widgets {
         InstanceCard(LauncherWindow app, Instance in) {
             this.app = app;
             this.in = in;
-            setToolTipText("Click to select · double-click to manage");
+            setToolTipText(in.recommended
+                    ? "Recommended for max FPS: OptiFine, Entity Culling, Phosphor and competitive video settings. Click to select · double-click to manage"
+                    : "Click to select · double-click to manage");
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseClicked(MouseEvent e) {
                     if (e.getClickCount() == 2) InstanceCard.this.app.openInstance(InstanceCard.this.in);
@@ -306,6 +308,15 @@ final class Widgets {
             g2.setFont(Ui.font(Ui.REGULAR, 12.5f));
             g2.setColor(Ui.MUTED);
             g2.drawString(Ui.ellipsize(in.modCount() + " mods  ·  " + Ui.relativeTime(in.lastPlayed), g2.getFontMetrics(), w - 32), 16, h - 12);
+            if (in.recommended) {                       // "MAX FPS · RECOMMENDED" badge, top left
+                g2.setFont(Ui.font(Ui.BOLD, 10f));
+                String badge = "MAX FPS · RECOMMENDED";
+                int bw = g2.getFontMetrics().stringWidth(badge) + 16;
+                g2.setColor(Ui.alpha(Ui.ACCENT, 46));
+                g2.fill(Ui.rr(12, 12, bw, 20, 10));
+                g2.setColor(Ui.ACCENT);
+                g2.drawString(badge, 20, 26);
+            }
             if (sel) {
                 g2.setColor(Ui.ACCENT);
                 g2.setStroke(new BasicStroke(1.6f));

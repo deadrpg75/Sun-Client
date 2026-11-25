@@ -51,4 +51,29 @@ public final class MacNative {
     static native boolean isFullscreen();
     static native void toggleFullscreen();
     static native boolean beginActivity();
+    private static native String refreshContext(boolean best);
+    private static native long backingSize();
+
+    /** Sets the GL view to a Retina (2x) or plain (1x) drawable and refreshes it (see vortexmac.m). */
+    public static boolean refreshDrawable(boolean retina) {
+        if (!ok()) return false;
+        try {
+            VortexClient.LOG.info("Refreshed GL drawable: {}", refreshContext(retina));
+            return true;
+        } catch (UnsatisfiedLinkError e) {
+            return false;
+        }
+    }
+
+    /** The drawable's real size in pixels {w, h}, or null if unknown. */
+    public static int[] drawableSize() {
+        if (!ok()) return null;
+        try {
+            long v = backingSize();
+            int w = (int) (v >>> 32), h = (int) v;
+            return w > 0 && h > 0 ? new int[]{w, h} : null;
+        } catch (UnsatisfiedLinkError e) {
+            return null;
+        }
+    }
 }

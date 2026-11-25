@@ -13,8 +13,17 @@ tasks.withType(JavaCompile::class) {
 
 // Pack the built Vortex mod inside the launcher jar; the launcher copies it into mods/ on every Play.
 val modJar = project(":mod").tasks.named("remapJar")
+
+// The default "Max FPS" instance new users get mirrors the owner's "Final" instance: copy its settings in on
+// every build (does nothing on machines without that instance). See tools/default-instance/sync.py.
+val syncDefaultInstance = tasks.register<Exec>("syncDefaultInstance") {
+    commandLine("python3", rootProject.file("tools/default-instance/sync.py").absolutePath)
+    isIgnoreExitValue = true
+    outputs.upToDateWhen { false }
+}
+
 tasks.processResources {
-    dependsOn(modJar)
+    dependsOn(modJar, syncDefaultInstance)
     from(modJar) {
         rename { "vortex-mod.jar" }
     }

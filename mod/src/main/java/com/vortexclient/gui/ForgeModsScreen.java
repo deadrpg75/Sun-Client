@@ -81,6 +81,8 @@ public class ForgeModsScreen extends VortexScreen {
             Text.centered(letter, x + 16, ry + 4 + (14 - Text.height(7.5f)) / 2f, 7.5f, Text.BOLD, sel ? 0xFFFFFFFF : Theme.INK);
             Text.draw(Text.trim(m.getName(), listW - 44, 8, Text.SEMIBOLD), x + 28, ry + 2, 8, Text.SEMIBOLD, Theme.INK_STRONG);
             Text.draw(Text.trim(m.getVersion(), listW - 44, 6.5f, Text.REGULAR), x + 28, ry + 12, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+            com.vortexclient.module.Impact.Level lvl = com.vortexclient.module.Impact.forgeMod(m.getModId(), ModMenuScreen.quality());
+            if (lvl != null) RenderUtil.circle(x + listW - 10, ry + 8, 2.4f, com.vortexclient.module.Impact.color(lvl));
             ry += rowH;
         }
         unclip();

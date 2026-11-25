@@ -68,6 +68,7 @@ final class GameLauncher {
 
     /** Starts the game and streams its output to {@code log}. Returns the exit code. */
     static int run(Paths paths, Installer.Result install, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
+        if (s.syncSettings) SettingsSync.pull(paths, instance, log);
         List<String> cmd = command(paths, install, s, instance);
         instance.lastPlayed = System.currentTimeMillis();
         instance.save();
@@ -79,6 +80,7 @@ final class GameLauncher {
         while ((line = r.readLine()) != null) log.line(line);
         int code = p.waitFor();
         log.line("Game exited with code " + code);
+        if (s.syncSettings) SettingsSync.push(paths, instance);
         return code;
     }
 }

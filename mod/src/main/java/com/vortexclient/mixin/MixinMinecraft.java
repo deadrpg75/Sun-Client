@@ -16,10 +16,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft {
     @Shadow public GameSettings gameSettings;
+    @Shadow private void resize(int width, int height) {}
+
+    private void vortex$resize(int w, int h) { resize(w, h); }
 
     @Inject(method = "runGameLoop", at = @At("HEAD"))
     private void vortex$frameStart(CallbackInfo ci) {
         MacFullscreen.frameStart();
+        // keep the game the size of the drawable it really has (Retina on or off, windowed or fullscreen)
+        Minecraft mc = (Minecraft) (Object) this;
+        if (!MacFullscreen.inTransition() && Display.isCreated()) {
+            int w = Math.max(1, com.vortexclient.util.Retina.px(Display.getWidth()));
+            int h = Math.max(1, com.vortexclient.util.Retina.px(Display.getHeight()));
+            if (w != mc.displayWidth || h != mc.displayHeight) vortex$resize(w, h);
+        }
+        // With the off-screen framebuffer off, vanilla never sets the viewport after the window opens; GL
+        // keeps the size from before Retina doubled the drawable, so the game drew in the bottom-left quarter.
+        if (!net.minecraft.client.renderer.OpenGlHelper.isFramebufferEnabled()) {
+            net.minecraft.client.renderer.GlStateManager.viewport(0, 0, mc.displayWidth, mc.displayHeight);
+        }
     }
 
     /** Skip clearing the window while macOS animates a fullscreen switch (see MacFullscreen). */
@@ -61,6 +76,20 @@ public abstract class MixinMinecraft {
      * instead of LWJGL's, which leaves a frozen black screen on current macOS. LWJGL keeps thinking it is
      * windowed, so Minecraft's normal resize handling picks up the new size.
      */
+    /**
+     * macOS blends the game window with whatever is behind it using the frame's alpha channel. Vanilla
+     * leaves partial alpha wherever it drew translucent things (the scoreboard writes ~12% alpha text with
+     * blending off), which made the sidebar and HUD boxes see-through. Force alpha to 1 before the swap.
+     */
+    @Inject(method = "updateDisplay", at = @At("HEAD"), require = 0)
+    private void vortex$opaqueWindow(CallbackInfo ci) {
+        if (MacFullscreen.inTransition()) return;   // clearing mid-resize crashed Apple's GL driver
+        net.minecraft.client.renderer.GlStateManager.colorMask(false, false, false, true);
+        net.minecraft.client.renderer.GlStateManager.clearColor(0f, 0f, 0f, 1f);
+        net.minecraft.client.renderer.GlStateManager.clear(org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT);
+        net.minecraft.client.renderer.GlStateManager.colorMask(true, true, true, true);
+    }
+
     @Inject(method = "toggleFullscreen", at = @At("HEAD"), cancellable = true)
     private void vortex$macFullscreen(CallbackInfo ci) {
         if (!MacFullscreen.available()) return;

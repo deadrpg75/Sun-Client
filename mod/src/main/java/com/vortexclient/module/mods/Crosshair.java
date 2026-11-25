@@ -31,8 +31,16 @@ public class Crosshair extends Module {
     public final NumberSetting thickness = add(new NumberSetting("Thickness", 2, 1, 8, 1, "px"));
     public final NumberSetting pixelSize = add(new NumberSetting("Pixel art scale", 2, 1, 6, 1, "x"));
     public final TextSetting art = add(new TextSetting("Art", CrosshairArt.preset("Classic cross", 16).encode()));
-    public final ActionSetting builder = add(new ActionSetting("Pixel art builder", "Open", new Runnable() {
+    public final BoolSetting targetColor = add(new BoolSetting("Colour on target", false));
+    public final ColorSetting target = add(new ColorSetting("Target colour", 0xFFFF4D4D));
+    public final ModeSetting targets = add(new ModeSetting("Targets", "Players", "Players + mobs"));
+    /** Saved crosshairs (JSON list of snapshots, see {@link #snapshot()}). Edited in the builder's Library tab. */
+    public final TextSetting library = add(new TextSetting("Library", "[]"));
+    public final ActionSetting builder = add(new ActionSetting("Builder, colours and library", "Open", new Runnable() {
         public void run() { mc.displayGuiScreen(new CrosshairBuilderScreen(mc.currentScreen, Crosshair.this)); }
+    }));
+    public final ActionSetting saveToLibrary = add(new ActionSetting("Save to library", "Save", new Runnable() {
+        public void run() { saveToLibrary(null); }
     }));
 
     private CrosshairArt cached;
@@ -59,9 +67,117 @@ public class Crosshair extends Module {
         GlStateManager.color(1f, 1f, 1f, 1f);
     }
 
+    // ------------------------------------------------------------------ target colour
+
+    /**
+     * True while vanilla's own crosshair target is a player (or any living mob, if chosen). Vanilla only picks
+     * an entity within hitting range, so this is the same "highlight on hover" other clients have.
+     */
+    public boolean onTarget() {
+        if (!targetColor.on() || mc.objectMouseOver == null || mc.objectMouseOver.entityHit == null) return false;
+        net.minecraft.entity.Entity e = mc.objectMouseOver.entityHit;
+        if (e instanceof net.minecraft.entity.player.EntityPlayer) return true;
+        return targets.is("Players + mobs") && e instanceof net.minecraft.entity.EntityLivingBase;
+    }
+
+    // ------------------------------------------------------------------ library
+
+    private static final com.google.gson.Gson GSON = new com.google.gson.Gson();
+
+    /** Everything that makes up the look, by setting id (the library stores these). */
+    public java.util.Map<String, Object> snapshot() {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
+        m.put("style", style.get());
+        m.put("color", color.argb());
+        m.put("opacity", opacity.get());
+        m.put("outline", outline.on());
+        m.put("invert", invert.on());
+        m.put("length", length.get());
+        m.put("gap", gap.get());
+        m.put("thickness", thickness.get());
+        m.put("pixelSize", pixelSize.get());
+        m.put("art", art.get());
+        return m;
+    }
+
+    public void apply(java.util.Map<String, Object> m) {
+        try {
+            if (m.get("style") != null) style.set(String.valueOf(m.get("style")));
+            if (m.get("color") != null) color.set(((Number) m.get("color")).intValue());
+            if (m.get("opacity") != null) opacity.set(((Number) m.get("opacity")).doubleValue());
+            if (m.get("outline") != null) outline.set((Boolean) m.get("outline"));
+            if (m.get("invert") != null) invert.set((Boolean) m.get("invert"));
+            if (m.get("length") != null) length.set(((Number) m.get("length")).doubleValue());
+            if (m.get("gap") != null) gap.set(((Number) m.get("gap")).doubleValue());
+            if (m.get("thickness") != null) thickness.set(((Number) m.get("thickness")).doubleValue());
+            if (m.get("pixelSize") != null) pixelSize.set(((Number) m.get("pixelSize")).doubleValue());
+            if (m.get("art") != null) art.set(String.valueOf(m.get("art")));
+        } catch (Exception ignored) {
+            // a hand-edited or old entry: keep whatever applied
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public java.util.List<java.util.Map<String, Object>> libraryEntries() {
+        try {
+            java.util.List<java.util.Map<String, Object>> l = GSON.fromJson(library.get(), java.util.List.class);
+            return l != null ? l : new java.util.ArrayList<java.util.Map<String, Object>>();
+        } catch (Exception e) {
+            return new java.util.ArrayList<java.util.Map<String, Object>>();
+        }
+    }
+
+    private void setLibrary(java.util.List<java.util.Map<String, Object>> l) {
+        library.set(GSON.toJson(l));
+        com.vortexclient.VortexClient.config.save(com.vortexclient.VortexClient.modules);
+    }
+
+    /** Saves the current look. {@code name} null = "Crosshair N". */
+    public void saveToLibrary(String name) {
+        java.util.List<java.util.Map<String, Object>> l = libraryEntries();
+        java.util.Map<String, Object> m = snapshot();
+        m.put("name", name != null ? name : "Crosshair " + (l.size() + 1));
+        l.add(m);
+        setLibrary(l);
+    }
+
+    /** Adds a ready-made entry (e.g. a resource pack's crosshair). Returns its index. */
+    public int addToLibrary(java.util.Map<String, Object> entry) {
+        java.util.List<java.util.Map<String, Object>> l = libraryEntries();
+        l.add(entry);
+        setLibrary(l);
+        return l.size() - 1;
+    }
+
+    public void useFromLibrary(int i) {
+        java.util.List<java.util.Map<String, Object>> l = libraryEntries();
+        if (i < 0 || i >= l.size()) return;
+        apply(l.get(i));
+        if (!isEnabled()) setEnabled(true);
+        com.vortexclient.VortexClient.config.save(com.vortexclient.VortexClient.modules);
+    }
+
+    public void deleteFromLibrary(int i) {
+        java.util.List<java.util.Map<String, Object>> l = libraryEntries();
+        if (i < 0 || i >= l.size()) return;
+        l.remove(i);
+        setLibrary(l);
+    }
+
+    /** Draws a library entry (previews): applies it, draws, puts the current look back. */
+    public void drawEntryAt(java.util.Map<String, Object> m, float cx, float cy, float k) {
+        java.util.Map<String, Object> keep = snapshot();
+        boolean tc = targetColor.on();
+        apply(m);
+        targetColor.set(false);
+        drawAt(cx, cy, k);
+        apply(keep);
+        targetColor.set(tc);
+    }
+
     /** Draws at (cx, cy) in the current units, {@code k} pixels per unit (previews use k > 1). */
     public void drawAt(float cx, float cy, float k) {
-        int base = color.argb();
+        int base = onTarget() ? target.argb() : color.argb();
         int a = Math.round(opacity.getInt() * 2.55f);
         int c = (a << 24) | (base & 0xFFFFFF);
         int o = (a << 24);

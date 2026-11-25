@@ -109,6 +109,11 @@ final class SettingsPage extends JPanel {
                     })));
         }
 
+        c.add(row("Sync settings between instances", "Video, OptiFine and Vortex settings (HUD, mods, presets) stay the same in every instance. Off: each instance keeps its own.",
+                new Ui.Toggle(app.settings.syncSettings, new Consumer<Boolean>() {
+                    public void accept(Boolean on) { app.settings.syncSettings = on; app.settings.save(); }
+                })));
+
         c.add(row("Hide while playing", "Hide the launcher while the game is running.", new Ui.Toggle(app.settings.hideWhilePlaying, new Consumer<Boolean>() {
             public void accept(Boolean on) { app.settings.hideWhilePlaying = on; app.settings.save(); }
         })));

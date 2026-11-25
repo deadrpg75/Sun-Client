@@ -38,7 +38,71 @@ public class ModMenuScreen extends VortexScreen {
             if (!q.isEmpty() && !m.getName().toLowerCase().contains(q) && !m.getDescription().toLowerCase().contains(q)) continue;
             out.add(m);
         }
+        // best first for the chosen view (stable, so the usual order stays within a colour)
+        final boolean qv = quality();
+        java.util.Collections.sort(out, new java.util.Comparator<Module>() {
+            public int compare(Module a, Module b) { return Integer.compare(com.vortexclient.module.Impact.rank(a, qv), com.vortexclient.module.Impact.rank(b, qv)); }
+        });
         return out;
+    }
+
+    static boolean quality() { return "quality".equals(com.vortexclient.config.ClientSettings.get().impactView); }
+
+    private String note = "";
+    private long noteUntil;
+
+    /** "Max FPS | Max quality" switch: which colours and sort order the cards use. */
+    private float viewSwitch(float right, float y) {
+        String[] opts = {"Max FPS", "Max quality"};
+        float x = right;
+        for (int i = opts.length - 1; i >= 0; i--) x -= Text.width(opts[i], 7, Text.SEMIBOLD) + 14;
+        x -= 4;
+        float x0 = x;
+        RenderUtil.roundedRect(x - 2, y, right - x + 2, 16, 8, Theme.alpha(Theme.SURFACE, 0xC0));
+        for (int i = 0; i < opts.length; i++) {
+            final String v = i == 0 ? "fps" : "quality";
+            float w = Text.width(opts[i], 7, Text.SEMIBOLD) + 14;
+            boolean sel = v.equals(com.vortexclient.config.ClientSettings.get().impactView);
+            boolean over = hit(x, y + 1, w, 14, new Runnable() { public void run() {
+                com.vortexclient.config.ClientSettings.get().impactView = v; com.vortexclient.config.ClientSettings.get().save(); } });
+            if (sel || over) RenderUtil.roundedRect(x, y + 1, w, 14, 7, sel ? Theme.ACCENT : Theme.SURFACE_HI);
+            Text.centered(opts[i], x + w / 2f, y + 1 + (14 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
+            x += w;
+        }
+        return x0;
+    }
+
+    /** Preset buttons and the colour legend. Returns the y below them. */
+    private float presetRow(float x, float y, float right) {
+        Text.draw("PRESETS", x, y + (16 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, Theme.ACCENT);
+        float bx = x + Text.width("PRESETS", 6.5f, Text.BOLD) + 8;
+        int[] dots = {com.vortexclient.module.Impact.GREEN, com.vortexclient.module.Impact.YELLOW, com.vortexclient.module.Impact.RED};
+        for (int i = 0; i < com.vortexclient.module.Presets.ALL.length; i++) {
+            final String p = com.vortexclient.module.Presets.ALL[i];
+            float w = Text.width(p, 7.5f, Text.SEMIBOLD) + 26;
+            button("preset" + i, p, bx, y, w, 16, false, new Runnable() { public void run() {
+                String n = com.vortexclient.module.Presets.apply(p);
+                note = p + " applied" + (n != null ? ". " + n : "");
+                noteUntil = System.currentTimeMillis() + 4000;
+            } });
+            RenderUtil.circle(bx + 8, y + 8, 2.4f, dots[i]);
+            bx += w + 4;
+        }
+        // legend, right aligned
+        boolean q = quality();
+        String[] words = q ? new String[]{"Best", "Some loss", "Lower quality"} : new String[]{"No cost", "Small cost", "Costs FPS"};
+        float lx = right;
+        for (int i = words.length - 1; i >= 0; i--) {
+            float w = Text.width(words[i], 6.5f, Text.MEDIUM);
+            lx -= w;
+            if (lx < bx + 8) break;
+            Text.draw(words[i], lx, y + (16 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.INK_SOFT);
+            RenderUtil.circle(lx - 5, y + 8, 2.2f, dots[i]);
+            lx -= 14;
+        }
+        if (System.currentTimeMillis() < noteUntil)
+            Text.draw(note, x, y + 19, 7, Text.SEMIBOLD, Theme.ACCENT);
+        return y + (System.currentTimeMillis() < noteUntil ? 32 : 22);
     }
 
     @Override
@@ -52,6 +116,7 @@ public class ModMenuScreen extends VortexScreen {
         float ew = Text.width("Edit HUD", 7.5f, Text.SEMIBOLD) + 30;
         button("hud", "Edit HUD", width - pad - ew, pad, ew, 16, true, new Runnable() {
             public void run() { mc.displayGuiScreen(new HudEditorScreen(ModMenuScreen.this)); } });
+        viewSwitch(width - pad - ew - 8, pad);
 
         if (open != null) { renderSettings(top, pad); return; }
 
@@ -76,8 +141,8 @@ public class ModMenuScreen extends VortexScreen {
             if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(sx + 20 + qw, y + 3.5f, 0.8f, 9, Theme.ACCENT);
         }
 
-        // grid
-        float gy = y + 24, gh = height - gy - 6;
+        // presets + legend, then the grid
+        float gy = presetRow(pad, y + 22, width - pad) + 2, gh = height - gy - 6;
         float gap = 8, gw = width - pad * 2;
         int cols = Math.max(1, Math.min(4, (int) ((gw + gap) / (150 + gap))));
         float cw = (gw - gap * (cols - 1)) / cols, ch = 66;
@@ -120,6 +185,17 @@ public class ModMenuScreen extends VortexScreen {
         }
         boolean on = m.isEnabled();
         Text.draw(on ? "On" : "Off", x + 11, y + h - 15, 7.5f, Text.SEMIBOLD, on ? Theme.ACCENT : Theme.INK_FAINT);
+        // FPS / quality effect of having it on
+        com.vortexclient.module.Impact.Level lvl = com.vortexclient.module.Impact.module(m, quality());
+        int ic = com.vortexclient.module.Impact.color(lvl);
+        String il = com.vortexclient.module.Impact.label(lvl, quality());
+        float ix = x + 11 + Text.width("Off", 7.5f, Text.SEMIBOLD) + 9;
+        float iw = Text.width(il, 6.5f, Text.SEMIBOLD) + 14;
+        if (ix + iw < x + w - 34) {
+            RenderUtil.roundedRect(ix, y + h - 16.5f, iw, 11, 5.5f, Theme.alpha(ic, 0x30));
+            RenderUtil.circle(ix + 5.5f, y + h - 11, 2f, ic);
+            Text.draw(il, ix + 10, y + h - 16.5f + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.LIGHT ? Theme.INK : ic);
+        }
         Theme.toggle(x + w - 29, y + h - 16, on, fade("on" + m.getId(), on));
         if (m instanceof com.vortexclient.module.mods.Crosshair) {
             float ps = h - 30;

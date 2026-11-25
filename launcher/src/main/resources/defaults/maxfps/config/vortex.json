@@ -1,0 +1,281 @@
+{
+  "fps": {
+    "enabled": true,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "format": "144 FPS",
+    "x": 0.0,
+    "y": 0.0
+  },
+  "cps": {
+    "enabled": false,
+    "scale": 1.1,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "show_right_click": true,
+    "x": 0.78911567,
+    "y": 0.2943723
+  },
+  "keystrokes": {
+    "enabled": true,
+    "scale": 1.0,
+    "mouse_buttons": true,
+    "cps_on_mouse_buttons": true,
+    "space_bar": true,
+    "pressed_color": "#FFFFFFFF",
+    "x": 0.9047619,
+    "y": 0.0
+  },
+  "armor_hud": {
+    "enabled": true,
+    "scale": 1.0,
+    "show_held_item": true,
+    "durability": "Value",
+    "x": 0.95238096,
+    "y": 0.7164502
+  },
+  "potion_effects": {
+    "enabled": true,
+    "scale": 1.0,
+    "show_icons": true,
+    "x": 0.0,
+    "y": 0.4134199
+  },
+  "ping": {
+    "enabled": true,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "x": 0.0,
+    "y": 0.060606062
+  },
+  "coordinates": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "show_facing": true,
+    "x": 0.005,
+    "y": 0.23
+  },
+  "clock": {
+    "enabled": true,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "24_hour": false,
+    "x": 0.4612245,
+    "y": 0.0
+  },
+  "music": {
+    "enabled": true,
+    "scale": 1.0,
+    "background": true,
+    "album_art": true,
+    "album_name": true,
+    "show_when_nothing_plays": true,
+    "bar_color": "#FFFFFFFF",
+    "x": 0.005,
+    "y": 0.7
+  },
+  "combo_counter": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "reset_after": 2.5,
+    "x": 0.005,
+    "y": 0.3
+  },
+  "reach_display": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "x": 0.005,
+    "y": 0.36
+  },
+  "direction": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "x": 0.45,
+    "y": 0.005
+  },
+  "speed": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "x": 0.005,
+    "y": 0.48
+  },
+  "memory": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "x": 0.005,
+    "y": 0.42
+  },
+  "server_address": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "x": 0.005,
+    "y": 0.54
+  },
+  "day_counter": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "x": 0.005,
+    "y": 0.6
+  },
+  "pack_display": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "x": 0.005,
+    "y": 0.66
+  },
+  "scoreboard": {
+    "enabled": true,
+    "scale": 1.0,
+    "text_opacity": 100.0,
+    "title_color": "#FFFFFFFF",
+    "background": true,
+    "background_opacity": 40.0,
+    "red_numbers": true,
+    "text_shadow": false,
+    "x": 1.0,
+    "y": 0.36
+  },
+  "toggle_sprint": {
+    "enabled": true,
+    "scale": 1.0,
+    "background": false,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "toggle_sneak_too": false,
+    "show_status": true,
+    "x": 0.008163265,
+    "y": 0.9805195
+  },
+  "zoom": {
+    "enabled": true,
+    "zoom_level": 4.0,
+    "cinematic_camera": true,
+    "scroll_to_adjust": true
+  },
+  "fullbright": {
+    "enabled": true
+  },
+  "crosshair": {
+    "enabled": false,
+    "style": "Pixel art",
+    "color": "#FFFFFFFF",
+    "opacity": 100.0,
+    "black_outline": true,
+    "invert_like_vanilla": false,
+    "length": 7.0,
+    "gap": 3.0,
+    "thickness": 2.0,
+    "pixel_art_scale": 2.0,
+    "art": "32:0000000000000000000000000003c000001ff800007ffe0000ffff0001f00f8003c003c0078001e0070000e00f0000f00e0000700e0000701e03c0781e03c0781e03c0781e03c0780e0000700e0000700f0000f0070000e0078001e003c003c001f00f8000ffff00007ffe00001ff8000003c000000000000000000000000000"
+  },
+  "vortex_font": {
+    "enabled": true,
+    "minecraft_menus": true,
+    "hud": true,
+    "opacity": 100.0,
+    "hud_text_color": "#FFFFFFFF"
+  },
+  "block_outline": {
+    "enabled": true,
+    "outline_color": "#FF5AC8FA",
+    "thickness": 4.0,
+    "outline_opacity": 100.0,
+    "fill_the_block": false,
+    "fill_opacity": 15.0
+  },
+  "no_hurt_cam": {
+    "enabled": true,
+    "shake_strength": 0.0
+  },
+  "low_fire": {
+    "enabled": true,
+    "lower_by": 30.0
+  },
+  "time_changer": {
+    "enabled": true,
+    "time": "Day"
+  },
+  "clear_weather": {
+    "enabled": false
+  },
+  "skybeat": {
+    "enabled": false,
+    "sky_colours": "Album cover",
+    "sky_style": "Aurora",
+    "sky_motion": true,
+    "custom_hue": 265.0,
+    "custom_saturation": 65.0,
+    "sky_tint": 85.0,
+    "transition": 4.0,
+    "tint_clouds": true,
+    "sky_player": true,
+    "position": "Fixed",
+    "direction": 163.0,
+    "elevation": 19.0,
+    "size": 100.0,
+    "arrow_buttons": "Skip track",
+    "vinyl_disc": false
+  },
+  "chat_timestamps": {
+    "enabled": false,
+    "format": "14:05"
+  },
+  "fps_boost": {
+    "enabled": true,
+    "entity_render_distance": 48.0,
+    "apply_to_players": false,
+    "chest_sign_skull_distance": 32.0,
+    "fps_when_tabbed_out": 15.0,
+    "skip_gl_error_checks": true,
+    "hud_caching": true,
+    "hud_refresh_rate": 60.0
+  }
+}

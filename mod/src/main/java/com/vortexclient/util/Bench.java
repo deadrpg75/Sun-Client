@@ -20,6 +20,32 @@ public final class Bench {
     /** Server-like load: armored, enchanted, name-tagged player-sized mobs all around (like a duel lobby). */
     private static final boolean CROWD = Boolean.getBoolean("vortex.bench.crowd");
 
+    /** "Forward with some elements in sight": houses, trees, walls, water and a few armored players in front. */
+    private static final boolean SCENE = Boolean.getBoolean("vortex.bench.scene");
+
+    private void buildScene() {
+        java.util.List<String> c = new java.util.ArrayList<String>();
+        for (int i = 0; i < 6; i++) {                                // houses: planks shell, glass windows, roof
+            int x = -30 + i * 11, z = 14 + (i % 2) * 8;
+            c.add(String.format("/fill ~%d ~ ~%d ~%d ~4 ~%d planks 0 hollow", x, z, x + 6, z + 6));
+            c.add(String.format("/fill ~%d ~1 ~%d ~%d ~2 ~%d glass", x + 2, z, x + 4, z));
+            c.add(String.format("/fill ~%d ~5 ~%d ~%d ~5 ~%d stonebrick", x - 1, z - 1, x + 7, z + 7));
+        }
+        for (int i = 0; i < 8; i++) {                                // trees
+            int x = -26 + i * 8, z = 32 + (i % 3) * 3;
+            c.add(String.format("/fill ~%d ~3 ~%d ~%d ~6 ~%d leaves", x - 2, z - 2, x + 2, z + 2));
+            c.add(String.format("/fill ~%d ~ ~%d ~%d ~5 ~%d log", x, z, x, z));
+        }
+        c.add("/fill ~-20 ~ ~44 ~20 ~6 ~44 cobblestone");               // wall far back
+        c.add("/fill ~-6 ~-1 ~6 ~6 ~-1 ~10 water");                     // pool in front (animated)
+        String armor = "Equipment:[{id:diamond_sword},{id:diamond_boots},{id:iron_leggings},{id:diamond_chestplate},{id:diamond_helmet}]";
+        for (int i = 0; i < 8; i++) {
+            c.add(String.format(java.util.Locale.ROOT, "/summon Zombie ~%d ~ ~%d {NoAI:1,PersistenceRequired:1,CustomName:\"Player%d\",CustomNameVisible:1,%s}",
+                    -14 + i * 4, 4 + (i % 2) * 3, i, armor));
+        }
+        for (String cmd : c) mc.thePlayer.sendChatMessage(cmd);
+    }
+
     private void spawnCrowd() {
         String armor = "Equipment:[{id:diamond_sword,tag:{ench:[{id:16,lvl:5}]}},{id:diamond_boots,tag:{ench:[{id:0,lvl:4}]}},"
                 + "{id:diamond_leggings,tag:{ench:[{id:0,lvl:4}]}},{id:diamond_chestplate,tag:{ench:[{id:0,lvl:4}]}},{id:diamond_helmet,tag:{ench:[{id:0,lvl:4}]}}]";
@@ -39,9 +65,12 @@ public final class Bench {
     private long phaseStart;
     private final StringBuilder report = new StringBuilder();
     private int min = Integer.MAX_VALUE, max, sum, n, lastFps = -1;
+    private final java.util.List<Integer> samples = new java.util.ArrayList<Integer>();
+    private static final long VIEW_MS = Long.getLong("vortex.bench.viewMs", 11000L);
     private long lastSample;
-    private static final String[] VIEWS = CROWD ? new String[]{"crowd"} : new String[]{"forward", "ground", "sky"};
-    private static final float[] PITCH = {0, 90, -90};
+    private static final String[] VIEWS = CROWD ? new String[]{"crowd"}
+            : System.getProperty("vortex.bench.views", "forward,ground,sky").split(",");
+    private static float pitch(String view) { return "ground".equals(view) ? 90 : "sky".equals(view) ? -90 : 0; }
 
     @SubscribeEvent
     public void onRender(TickEvent.RenderTickEvent e) {
@@ -60,7 +89,7 @@ public final class Bench {
             net.minecraft.world.WorldSettings ws = new net.minecraft.world.WorldSettings(4242L,
                     net.minecraft.world.WorldSettings.GameType.CREATIVE, false, false, net.minecraft.world.WorldType.FLAT);
             ws.enableCommands();
-            mc.launchIntegratedServer(CROWD ? "vortex-bench-crowd" : "vortex-bench", "Vortex Bench", ws);
+            mc.launchIntegratedServer(CROWD ? "vortex-bench-crowd" : SCENE ? "vortex-bench-scene" : "vortex-bench", "Vortex Bench", ws);
             return;
         }
         if (mc.theWorld == null || mc.thePlayer == null) return;
@@ -68,6 +97,7 @@ public final class Bench {
             phase = 1;
             phaseStart = now;
             if (CROWD) spawnCrowd();
+            if (SCENE) buildScene();
             return;
         }
         if (phase == 1) {                                            // warm up: let chunks build
@@ -78,16 +108,19 @@ public final class Bench {
         int view = phase - 2;
         if (view >= VIEWS.length) return;
         mc.thePlayer.rotationYaw = 0;
-        mc.thePlayer.rotationPitch = PITCH[view];
-        mc.thePlayer.prevRotationPitch = PITCH[view];
+        mc.thePlayer.rotationPitch = pitch(VIEWS[view]);
+        mc.thePlayer.prevRotationPitch = pitch(VIEWS[view]);
         int fps = Minecraft.getDebugFPS();
         if (now - phaseStart > 2500 && now - lastSample >= 1000 && fps != lastFps) {   // skip 2.5 s settle per view
             lastSample = now;
             lastFps = fps;
             min = Math.min(min, fps); max = Math.max(max, fps); sum += fps; n++;
+            samples.add(fps);
         }
-        if (now - phaseStart > (CROWD ? 30000 : 11000)) {
-            String line = String.format("BENCH %-8s avg %4d  min %4d  max %4d  (%d samples)", VIEWS[view], n == 0 ? 0 : sum / n, n == 0 ? 0 : min, max, n);
+        if (now - phaseStart > (CROWD ? 30000 : VIEW_MS)) {
+            java.util.Collections.sort(samples);
+            int median = samples.isEmpty() ? 0 : samples.get(samples.size() / 2);
+            String line = String.format("BENCH %-8s median %4d  avg %4d  min %4d  max %4d  (%d samples)", VIEWS[view], median, n == 0 ? 0 : sum / n, n == 0 ? 0 : min, max, n);
             VortexClient.LOG.info(line);
             report.append(line).append('\n');
             phase++;
@@ -97,11 +130,11 @@ public final class Bench {
         }
     }
 
-    private void reset() { min = Integer.MAX_VALUE; max = 0; sum = 0; n = 0; lastFps = -1; lastSample = 0; }
+    private void reset() { min = Integer.MAX_VALUE; max = 0; sum = 0; n = 0; lastFps = -1; lastSample = 0; samples.clear(); }
 
     private void finish() {
         report.insert(0, "display " + mc.displayWidth + "x" + mc.displayHeight + ", render distance " + mc.gameSettings.renderDistanceChunks
-                + ", retina " + Retina.enabled() + "\n");
+                + ", retina " + Retina.enabled() + ", scale " + Retina.scale() + (SCENE ? ", scene" : "") + "\n");
         try {
             FileWriter w = new FileWriter(new File(mc.mcDataDir, "bench.txt"));
             w.write(report.toString());

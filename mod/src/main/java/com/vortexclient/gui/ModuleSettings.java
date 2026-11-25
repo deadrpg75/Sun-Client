@@ -39,7 +39,11 @@ final class ModuleSettings {
             float rh = rowHeight(s);
             if (rh == 0) continue;
             RenderUtil.rect(x, y + rh - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
-            Text.draw(s.getName(), x, y + 5, 8, Text.SEMIBOLD, Theme.INK);
+            if (com.vortexclient.module.Impact.rated(s)) {
+                int ic = com.vortexclient.module.Impact.color(com.vortexclient.module.Impact.setting(m, s, ModMenuScreen.quality()));
+                RenderUtil.circle(x + 2.5f, y + 9.5f, 2.3f, ic);
+            }
+            Text.draw(s.getName(), x + 9, y + 5, 8, Text.SEMIBOLD, Theme.INK);
             float right = x + w;
             if (s instanceof BoolSetting) {
                 final BoolSetting b = (BoolSetting) s;

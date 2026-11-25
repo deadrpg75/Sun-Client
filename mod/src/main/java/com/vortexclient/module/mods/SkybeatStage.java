@@ -325,9 +325,9 @@ final class SkybeatStage {
         GlStateManager.disableDepth();
         GlStateManager.depthMask(false);
         GlStateManager.disableCull();
-        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        GlStateManager.shadeModel(GL11.GL_SMOOTH); GL11.glShadeModel(GL11.GL_SMOOTH);   // direct too: the cache can be stale (OptiFine)
         try {
-            draw(t);
+            if (!cachedCard(t, s)) draw(t);
         } finally {
             TTF.screenZoom = zoomWas;
             GlStateManager.shadeModel(GL11.GL_FLAT);
@@ -343,6 +343,101 @@ final class SkybeatStage {
             GlStateManager.color(1f, 1f, 1f, 1f);
             GlStateManager.popMatrix();
         }
+    }
+
+
+    // ------------------------------------------------------------------ card cache
+
+    /** Space around the card that shadows / the hint can use, in card units. */
+    private static final float M = 24;
+    private int cardFbo = -1, cardTex = -1, cardW, cardH;
+    private long cardAt;
+    private boolean cardBroken;
+
+    /**
+     * Draws the card from an off-screen texture that is re-rendered 30 times a second at ~1.25x the card's
+     * on-screen pixel density, instead of redrawing every shape and glyph each frame (was ~12% of a frame
+     * looking at the sky). False if framebuffers aren't available (the caller then draws directly).
+     */
+    private boolean cachedCard(NowPlaying.Track t, float s) {
+        if (cardBroken || !net.minecraft.client.renderer.OpenGlHelper.framebufferSupported) return false;
+        float fov = mc.gameSettings.fovSetting;
+        float pxPerUnit = mc.displayHeight / (2f * D * (float) Math.tan(Math.toRadians(fov / 2f))) * s;
+        float k = Math.max(1.5f, Math.min(6f, Math.round(pxPerUnit * 1.25f * 2f) / 2f));
+        int tw = Math.round((W + 2 * M) * k), th = Math.round((H + 2 * M) * k);
+        long now = System.nanoTime();
+        boolean fresh = false;
+        if (cardFbo < 0 || tw != cardW || th != cardH) {
+            if (!createCard(tw, th)) { cardBroken = true; return false; }
+            fresh = true;
+        }
+        if (fresh || now - cardAt > 33_000_000L) {
+            cardAt = now;
+            int previous = GL11.glGetInteger(org.lwjgl.opengl.EXTFramebufferObject.GL_FRAMEBUFFER_BINDING_EXT);
+            net.minecraft.client.renderer.OpenGlHelper.glBindFramebuffer(net.minecraft.client.renderer.OpenGlHelper.GL_FRAMEBUFFER, cardFbo);
+            GlStateManager.viewport(0, 0, cardW, cardH);
+            GlStateManager.clearColor(0f, 0f, 0f, 0f);
+            GlStateManager.clear(GL11.GL_COLOR_BUFFER_BIT);
+            GlStateManager.matrixMode(GL11.GL_PROJECTION);
+            GlStateManager.pushMatrix();
+            GlStateManager.loadIdentity();
+            GlStateManager.ortho(-M, W + M, H + M, -M, -1000, 1000);
+            GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+            GlStateManager.pushMatrix();
+            GlStateManager.loadIdentity();
+            float zoomWas = TTF.screenZoom;
+            TTF.screenZoom = k / new ScaledResolution(mc).getScaleFactor();
+            try {
+                draw(t);
+            } finally {
+                TTF.screenZoom = zoomWas;
+                GlStateManager.matrixMode(GL11.GL_PROJECTION);
+                GlStateManager.popMatrix();
+                GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+                GlStateManager.popMatrix();
+                net.minecraft.client.renderer.OpenGlHelper.glBindFramebuffer(net.minecraft.client.renderer.OpenGlHelper.GL_FRAMEBUFFER, previous);
+                GlStateManager.viewport(0, 0, mc.displayWidth, mc.displayHeight);
+            }
+        }
+        // the cache holds premultiplied colour (Vortex draws with 770,771,1,771 into a cleared buffer)
+        GlStateManager.enableTexture2D();
+        GlStateManager.bindTexture(cardTex);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GlStateManager.disableAlpha();
+        GlStateManager.resetColor();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        wr.pos(-M, H + M, 0).tex(0, 0).endVertex();
+        wr.pos(W + M, H + M, 0).tex(1, 0).endVertex();
+        wr.pos(W + M, -M, 0).tex(1, 1).endVertex();
+        wr.pos(-M, -M, 0).tex(0, 1).endVertex();
+        tess.draw();
+        return true;
+    }
+
+    private boolean createCard(int w, int h) {
+        if (cardFbo >= 0) net.minecraft.client.renderer.OpenGlHelper.glDeleteFramebuffers(cardFbo);
+        if (cardTex >= 0) GL11.glDeleteTextures(cardTex);
+        cardW = w;
+        cardH = h;
+        cardFbo = net.minecraft.client.renderer.OpenGlHelper.glGenFramebuffers();
+        cardTex = GL11.glGenTextures();
+        GlStateManager.bindTexture(cardTex);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_CLAMP);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_CLAMP);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer) null);
+        int previous = GL11.glGetInteger(org.lwjgl.opengl.EXTFramebufferObject.GL_FRAMEBUFFER_BINDING_EXT);
+        net.minecraft.client.renderer.OpenGlHelper.glBindFramebuffer(net.minecraft.client.renderer.OpenGlHelper.GL_FRAMEBUFFER, cardFbo);
+        net.minecraft.client.renderer.OpenGlHelper.glFramebufferTexture2D(net.minecraft.client.renderer.OpenGlHelper.GL_FRAMEBUFFER,
+                net.minecraft.client.renderer.OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, cardTex, 0);
+        int status = net.minecraft.client.renderer.OpenGlHelper.glCheckFramebufferStatus(net.minecraft.client.renderer.OpenGlHelper.GL_FRAMEBUFFER);
+        net.minecraft.client.renderer.OpenGlHelper.glBindFramebuffer(net.minecraft.client.renderer.OpenGlHelper.GL_FRAMEBUFFER, previous);
+        return status == net.minecraft.client.renderer.OpenGlHelper.GL_FRAMEBUFFER_COMPLETE;
     }
 
     /** Rasterise the card's text at about the pixel density it lands on screen. */

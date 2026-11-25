@@ -71,8 +71,14 @@ public class VortexSettingsScreen extends VortexScreen {
             public void run() { s.menuMusic = !s.menuMusic; } }));
 
         y = section("Display", null, x, y);
-        y = row(x, y, colW, "Retina resolution", "Draws at your screen's full pixel count. Sharper, a bit fewer FPS. Restart to apply.",
-                toggleControl("retina", s.retina, new Runnable() { public void run() { s.retina = !s.retina; } }));
+        final String[] RETINA = {"Off", "Menus only (Recommended)", "Full"};
+        // FPS / quality colour for the current Retina mode (same view as Vortex Mods)
+        rowLevel = com.vortexclient.module.Impact.retina(!s.retina ? "Off" : s.lowResWorld ? "Menus only" : "Full", ModMenuScreen.quality());
+        y = row(x, y, colW, "Retina resolution", "Menus only: sharp menus, game at 1x (same FPS as Off). Full costs FPS.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("retina", RETINA, !s.retina ? "Off" : s.lowResWorld ? RETINA[1] : "Full", rx, ry, new Pick() {
+                public void pick(String v) { s.retina = !"Off".equals(v); s.lowResWorld = RETINA[1].equals(v); } }); }
+            public float width() { return chipsWidth(RETINA); }
+        });
         if (s.retina != com.vortexclient.util.Retina.enabled() && com.vortexclient.util.MacFullscreen.isMac()) {
             Text.draw(s.retina ? "Turns on next time you start the game." : "Turns off next time you start the game.",
                     x + 12, y - 4, 7, Text.MEDIUM, Theme.ACCENT);
@@ -102,11 +108,17 @@ public class VortexSettingsScreen extends VortexScreen {
         return y + 2;
     }
 
+    /** Impact colour for the next row (null = none of these settings changes FPS or in-game quality: green). */
+    private com.vortexclient.module.Impact.Level rowLevel;
+
     private float row(float x, float y, float w, String label, String desc, Control c) {
         float h = 34;
         Theme.card(x, y, w, h, 7, Theme.SURFACE);
         float cw = c.width();
-        Text.draw(label, x + 12, y + 6, 8.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+        com.vortexclient.module.Impact.Level lvl = rowLevel != null ? rowLevel : com.vortexclient.module.Impact.Level.GOOD;
+        rowLevel = null;
+        RenderUtil.circle(x + 12, y + 10.5f, 2.3f, com.vortexclient.module.Impact.color(lvl));
+        Text.draw(label, x + 19, y + 6, 8.5f, Text.SEMIBOLD, Theme.INK_STRONG);
         Text.draw(Text.trim(desc, w - cw - 36, 7, Text.REGULAR), x + 12, y + 19, 7, Text.REGULAR, Theme.INK_SOFT);
         c.draw(x + w - 12 - cw, y + (h - 16) / 2f, cw);
         return y + h + 6;

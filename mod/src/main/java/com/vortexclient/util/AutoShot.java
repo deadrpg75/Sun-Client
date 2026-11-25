@@ -23,6 +23,7 @@ public final class AutoShot {
     private int step = -1, frames, fsPhase;
 
     private GuiScreen screen(int i) {
+        if (i > Integer.getInteger("vortex.autoshot.to", 999)) return null;   // stop early (e.g. to skip the theme steps)
         GuiScreen menu = new VortexMainMenu();
         switch (i) {
             case 0: return menu;
@@ -71,14 +72,22 @@ public final class AutoShot {
             mc.displayGuiScreen(null);
             savedPause = mc.gameSettings.pauseOnLostFocus;
             mc.gameSettings.pauseOnLostFocus = false;      // the test window isn't focused
-            mc.launchIntegratedServer("vortex-autoshot", "Vortex Test", new net.minecraft.world.WorldSettings(1201L,
-                    net.minecraft.world.WorldSettings.GameType.CREATIVE, false, false, net.minecraft.world.WorldType.FLAT));
+            net.minecraft.world.WorldSettings ws = new net.minecraft.world.WorldSettings(1201L,
+                    net.minecraft.world.WorldSettings.GameType.CREATIVE, false, false, net.minecraft.world.WorldType.FLAT);
+            ws.enableCommands();
+            mc.launchIntegratedServer("vortex-autoshot", "Vortex Test", ws);
             return;
         }
         if (mc.theWorld == null || mc.thePlayer == null) return;
-        if (++worldFrames < 200) return;
+        if (worldFrames == 60) {   // a server-style sidebar scoreboard, like a duels lobby
+            for (String c : new String[]{"/scoreboard objectives add duels dummy DUELS", "/scoreboard objectives setdisplay sidebar duels",
+                    "/scoreboard players set Wins duels 12", "/scoreboard players set Losses duels 5", "/scoreboard players set Streak duels 6",
+                    "/scoreboard players set www.example.org duels 0"}) mc.thePlayer.sendChatMessage(c);
+        }
+        if (++worldFrames < 200 + Integer.getInteger("vortex.autoshot.holdFrames", 0)) return;
         if (worldPhase == 0) {
             ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-world.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            saveAlpha(new java.io.File(mc.mcDataDir, "screenshots/vortex-world-alpha.png"));
             mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
             worldPhase = 1;
             worldFrames = 120;
@@ -101,6 +110,9 @@ public final class AutoShot {
         if (step < 0) {
             if (!(mc.currentScreen instanceof VortexMainMenu)) return; // wait for the title screen
             step = Integer.getInteger("vortex.autoshot.from", 0);
+            String preset = System.getProperty("vortex.autoshot.preset");      // test a preset (e.g. "Max quality")
+            if (preset != null) com.vortexclient.VortexClient.LOG.info("Preset {}: {}", preset,
+                    com.vortexclient.module.Presets.apply(preset.replace('_', ' ')));
             if (Boolean.getBoolean("vortex.autoshot.worldOnly")) { inWorldTest = true; return; }
             frames = 0;
             mc.displayGuiScreen(screen(step));
@@ -133,5 +145,20 @@ public final class AutoShot {
             mc.shutdown();
         }
         else mc.displayGuiScreen(next);
+    }
+
+    /** The frame's alpha channel as greyscale: macOS blends the window with the desktop where it isn't 255. */
+    private static void saveAlpha(java.io.File out) {
+        Minecraft mc = Minecraft.getMinecraft();
+        int w = mc.displayWidth, h = mc.displayHeight;
+        java.nio.ByteBuffer buf = org.lwjgl.BufferUtils.createByteBuffer(w * h);
+        org.lwjgl.opengl.GL11.glPixelStorei(org.lwjgl.opengl.GL11.GL_PACK_ALIGNMENT, 1);
+        org.lwjgl.opengl.GL11.glReadPixels(0, 0, w, h, org.lwjgl.opengl.GL11.GL_ALPHA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, buf);
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_BYTE_GRAY);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int a = buf.get((h - 1 - y) * w + x) & 0xFF;
+            img.getRaster().setSample(x, y, 0, a);
+        }
+        try { javax.imageio.ImageIO.write(img, "png", out); } catch (Exception ignored) {}
     }
 }
