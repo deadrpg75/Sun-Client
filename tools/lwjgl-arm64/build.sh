@@ -33,6 +33,8 @@ sed -i '' 's/\[window_info->view performSelector:NSSelectorFromString(@"setWants
 python3 "$HERE/patch_mainthread.py" "$WORK/lwjgl"
 # Only refresh the GL context when the window size / scale changes (it ran every frame)
 python3 "$HERE/patch_update.py" "$WORK/lwjgl"
+# Mouse buttons 4 and 5 (they all arrived as the middle button)
+python3 "$HERE/patch_mousebuttons.py" "$WORK/lwjgl"
 
 # 3. Compile the natives for arm64 (jawt_md.h restores a struct from Apple's removed JavaVM.framework)
 mkdir -p "$WORK/compat/JavaVM" "$WORK/obj"

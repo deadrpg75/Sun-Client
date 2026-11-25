@@ -33,6 +33,31 @@ public final class PackCrosshair implements IResourceManagerReloadListener {
     }
 
     private static volatile java.util.List<Found> pending;
+    /** Every loaded pack's crosshair, answered or not (for the "+ Crosshair" buttons on the resource pack screen). */
+    private static volatile java.util.List<Found> everything = new java.util.ArrayList<Found>();
+
+    public static Found forPack(String packName) {
+        String c = clean(packName);
+        for (Found f : everything) if (f.pack.equals(c)) return f;
+        return null;
+    }
+
+    /** True if this crosshair (same art and colour) is already in the Vortex library. */
+    public static boolean inLibrary(Found f) {
+        for (Map<String, Object> e : VortexClient.modules.crosshair.libraryEntries())
+            if (String.valueOf(e.get("art")).equals(String.valueOf(f.entry.get("art")))
+                    && String.valueOf(e.get("color")).equals(String.valueOf(f.entry.get("color")))) return true;
+        return false;
+    }
+
+    /** Adds a pack's crosshair to the library and uses it. */
+    public static void add(Found f) {
+        if (inLibrary(f)) return;
+        Crosshair ch = VortexClient.modules.crosshair;
+        ch.useFromLibrary(ch.addToLibrary(f.entry));
+        ch.setEnabled(true);
+        VortexClient.config.save(VortexClient.modules);
+    }
 
     /** Crosshairs waiting to be offered, lowest pack first (the last one is what's on screen), or null. */
     public static java.util.List<Found> pending() { return pending; }
@@ -50,7 +75,8 @@ public final class PackCrosshair implements IResourceManagerReloadListener {
     @Override
     public void onResourceManagerReload(IResourceManager rm) {
         try {
-            java.util.List<Found> all = findAll(rm);
+            everything = findAll(rm, false);
+            java.util.List<Found> all = findAll(rm, true);
             pending = all.isEmpty() ? null : all;
         } catch (Throwable t) {
             pending = null;
@@ -63,7 +89,7 @@ public final class PackCrosshair implements IResourceManagerReloadListener {
      * two packs is offered once, and crosshairs already answered are skipped.
      */
     @SuppressWarnings("unchecked")
-    private static java.util.List<Found> findAll(IResourceManager rm) throws Exception {
+    private static java.util.List<Found> findAll(IResourceManager rm, boolean skipAsked) throws Exception {
         java.util.List<Found> out = new java.util.ArrayList<Found>();
         if (VortexClient.modules == null || VortexClient.modules.crosshair == null) return out;
         java.util.List<IResource> all;
@@ -83,7 +109,7 @@ public final class PackCrosshair implements IResourceManagerReloadListener {
         // highest first, so when two packs have the same crosshair the higher one is kept
         java.util.Set<String> seen = new java.util.HashSet<String>();
         for (int i = all.size() - 1; i >= 0; i--) {
-            Found f = find(all.get(i));
+            Found f = find(all.get(i), skipAsked);
             if (f == null || !seen.add(f.entry.get("art") + "|" + f.entry.get("color"))) continue;
             f.inUse = top != null && top.equals(all.get(i).getResourcePackName());
             out.add(0, f);                                    // keep the list lowest -> highest
@@ -91,7 +117,7 @@ public final class PackCrosshair implements IResourceManagerReloadListener {
         return out;
     }
 
-    private static Found find(IResource res) throws Exception {
+    private static Found find(IResource res, boolean skipAsked) throws Exception {
         Crosshair ch = VortexClient.modules.crosshair;
         String pack = res.getResourcePackName();
         if (pack == null || pack.equalsIgnoreCase("default")) return null;            // vanilla
@@ -131,7 +157,7 @@ public final class PackCrosshair implements IResourceManagerReloadListener {
         if (grid != n) art = art.resized(grid);
         String key = clean(pack) + "#" + Integer.toHexString(art.encode().hashCode());
         java.util.List<String> asked = ClientSettings.get().crosshairPacksAsked;
-        if (asked != null && asked.contains(key)) return null;
+        if (skipAsked && asked != null && asked.contains(key)) return null;
 
         // look: white crosshairs were drawn inverted by vanilla, coloured ones in their own colour
         boolean white = minChannel > 200;

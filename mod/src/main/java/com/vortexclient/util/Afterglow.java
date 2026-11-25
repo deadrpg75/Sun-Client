@@ -1,0 +1,173 @@
+package com.vortexclient.util;
+
+import com.vortexclient.VortexClient;
+import com.vortexclient.module.mods.AfterglowMod;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL21;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
+/**
+ * Afterglow's capture. Called right before every buffer swap (MixinMinecraft.updateDisplay), at most at the
+ * chosen frame rate: the finished frame is read into one of two pixel-pack buffers without waiting, and the
+ * other one (read a frame earlier, so the GPU is done with it) is handed to the native H.264 encoder. The same
+ * frame feeds a manual recording and the shadow-rewind buffer.
+ */
+public final class Afterglow {
+    private static long record, shadow;
+    private static int capW, capH;
+    private static final int[] pbo = {-1, -1};
+    private static final long[] pboTime = new long[2];
+    private static final boolean[] pboFull = new boolean[2];
+    private static int pboSize, cur;
+    private static long lastNs, recordStart;
+    private static volatile String toast = "";
+    private static volatile long toastUntil;
+    private static volatile boolean saving;
+
+    private Afterglow() {}
+
+    static {
+        // quitting while recording still finishes the file (an unfinished .mp4 has no index and won't play)
+        Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() {
+            public void run() { try { if (record != 0) { MacNative.recClose(record); record = 0; } } catch (Throwable ignored) {} }
+        }, "Afterglow finish"));
+    }
+
+    public static boolean recording() { return record != 0; }
+
+    public static boolean saving() { return saving; }
+
+    public static long recordingSeconds() { return record == 0 ? 0 : (System.currentTimeMillis() - recordStart) / 1000; }
+
+    public static String toast() { return System.currentTimeMillis() < toastUntil ? toast : null; }
+
+    private static void say(String s) { toast = s; toastUntil = System.currentTimeMillis() + 3000; }
+
+    static File dir() { return new File(Minecraft.getMinecraft().mcDataDir, "recordings"); }
+
+    public static void openFolder() {
+        try { dir().mkdirs(); new ProcessBuilder("open", dir().getAbsolutePath()).start(); } catch (Exception ignored) {}
+    }
+
+    private static String stamp() { return new SimpleDateFormat("yyyy-MM-dd HH-mm-ss").format(new Date()); }
+
+    private static int[] outSize(int w, int h) {
+        AfterglowMod m = AfterglowMod.INSTANCE;
+        int maxH = m.resolution.is("720p") ? 720 : m.resolution.is("1080p") ? 1080 : 100000;
+        if (h <= maxH) return new int[]{w & ~1, h & ~1};
+        return new int[]{Math.round(w * (maxH / (float) h)) & ~1, maxH & ~1};
+    }
+
+    // ------------------------------------------------------------------ controls (game thread)
+
+    public static void toggleRecording() {
+        AfterglowMod m = AfterglowMod.INSTANCE;
+        if (m == null || !m.isEnabled() || !MacNative.ok()) { say("Turn on Afterglow in Solar Mods first"); return; }
+        if (record != 0) {
+            long h = record;
+            record = 0;
+            MacNative.recClose(h);
+            say("Recording saved to recordings/");
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        int[] o = outSize(mc.displayWidth, mc.displayHeight);
+        File f = new File(dir(), "Afterglow " + stamp() + ".mp4");
+        record = MacNative.recOpen(f.getAbsolutePath(), false, mc.displayWidth, mc.displayHeight, o[0], o[1], m.fpsValue(), m.kbps(), 0);
+        if (record == 0) { say("Couldn't start recording"); return; }
+        capW = mc.displayWidth; capH = mc.displayHeight;
+        recordStart = System.currentTimeMillis();
+        say("Recording · F9 to stop");
+    }
+
+    public static void saveShadow() {
+        final AfterglowMod m = AfterglowMod.INSTANCE;
+        if (m == null || !m.isEnabled() || !m.shadow.on() || shadow == 0) { say("Shadow rewind is off (Solar Mods > Afterglow)"); return; }
+        if (saving) return;
+        saving = true;
+        final long h = shadow;
+        final int seconds = m.length.getInt();
+        final File out = new File(dir(), "Afterglow clip " + stamp() + ".mp4");
+        say("Saving the last " + seconds + " s…");
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                boolean ok = false;
+                try { ok = MacNative.recSaveLast(h, out.getAbsolutePath(), seconds); } catch (Throwable ignored) {}
+                say(ok ? "Clip saved: " + out.getName() : "Couldn't save the clip");
+                saving = false;
+            }
+        }, "Afterglow save");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    public static void stopAll() {
+        if (record != 0) { MacNative.recClose(record); record = 0; }
+        if (shadow != 0 && !saving) { MacNative.recClose(shadow); shadow = 0; }
+    }
+
+    // ------------------------------------------------------------------ capture (game thread, before swap)
+
+    public static void frame() {
+        AfterglowMod m = AfterglowMod.INSTANCE;
+        if (m == null || !MacNative.ok()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        boolean wantShadow = m.isEnabled() && m.shadow.on();
+        if (!wantShadow && shadow != 0 && !saving) { MacNative.recClose(shadow); shadow = 0; }
+        if (record == 0 && !wantShadow) return;
+        long now = System.nanoTime();
+        if (now - lastNs < 1_000_000_000L / m.fpsValue()) return;
+        lastNs = now;
+
+        int w = mc.displayWidth, h = mc.displayHeight;
+        if (w != capW || h != capH) {                       // window changed size (fullscreen, Retina menus)
+            if (record != 0) { MacNative.recClose(record); record = 0; say("Recording stopped: the window size changed"); }
+            if (shadow != 0 && !saving) { MacNative.recClose(shadow); shadow = 0; }
+            capW = w; capH = h;
+            pboFull[0] = pboFull[1] = false;
+        }
+        if (wantShadow && shadow == 0 && !saving) {
+            int[] o = outSize(w, h);
+            shadow = MacNative.recOpen(new File(dir(), ".shadow").getAbsolutePath(), true, w, h, o[0], o[1], m.fpsValue(), m.kbps(), m.length.getInt());
+        }
+
+        int size = w * h * 4;
+        if (pbo[0] < 0 || size != pboSize) {
+            for (int i = 0; i < 2; i++) {
+                if (pbo[i] < 0) pbo[i] = GL15.glGenBuffers();
+                GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[i]);
+                GL15.glBufferData(GL21.GL_PIXEL_PACK_BUFFER, size, GL15.GL_STREAM_READ);
+                pboFull[i] = false;
+            }
+            pboSize = size;
+        }
+        // read this frame into one buffer (no wait)...
+        GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[cur]);
+        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+        GL11.glReadPixels(0, 0, w, h, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, 0L);
+        pboTime[cur] = now;
+        pboFull[cur] = true;
+        // ...and encode the previous one, which the GPU has finished by now
+        int prev = cur ^ 1;
+        if (pboFull[prev]) {
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[prev]);
+            ByteBuffer px = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, size, null);
+            if (px != null) {
+                if (record != 0) MacNative.recFrame(record, px, w * 4, pboTime[prev]);
+                if (shadow != 0) MacNative.recFrame(shadow, px, w * 4, pboTime[prev]);
+                GL15.glUnmapBuffer(GL21.GL_PIXEL_PACK_BUFFER);
+            }
+            pboFull[prev] = false;
+        }
+        GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
+        cur = prev;
+    }
+}

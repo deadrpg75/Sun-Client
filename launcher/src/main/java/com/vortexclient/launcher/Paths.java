@@ -14,9 +14,11 @@ final class Paths {
 
     Paths() {
         String home = System.getProperty("user.home");
-        base = Platform.isMac()
-                ? new File(home, "Library/Application Support/VortexClient")
-                : new File(home, ".vortexclient");
+        File sun = Platform.isMac() ? new File(home, "Library/Application Support/SunClient") : new File(home, ".sunclient");
+        File vortex = Platform.isMac() ? new File(home, "Library/Application Support/VortexClient") : new File(home, ".vortexclient");
+        // Sun Client (v0.4) was Vortex: move the old data folder over once; if that fails (e.g. the game is open), keep using it
+        if (!sun.exists() && vortex.isDirectory() && !vortex.renameTo(sun)) sun = vortex;
+        base = sun;
         legacyBase = Platform.isMac()
                 ? new File(home, "Library/Application Support/VertexClient")
                 : new File(home, ".vertexclient");
@@ -29,7 +31,7 @@ final class Paths {
         cache = new File(base, "cache");
     }
 
-    /** Creates the folders, first moving the data of the old "Vertex" launcher over if there is any. */
+    /** Creates the folders, first moving the data of the old "Vertex" launcher (v0.2) over if there is any. */
     void create() {
         if (!base.exists() && legacyBase.isDirectory()) legacyBase.renameTo(base);
         for (File f : new File[]{base, libraries, versions, assets, natives, nativesArm64, instances, cache}) f.mkdirs();

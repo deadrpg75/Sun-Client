@@ -18,7 +18,7 @@ public class VortexSettingsScreen extends VortexScreen {
 
     @Override
     protected void render(float pt) {
-        float top = header("Vortex Settings", "Saved automatically");
+        float top = header("Solar Settings", "Saved automatically");
         float pad = pad();
         float colW = Math.min(420, width - pad * 2);
         float x = (width - colW) / 2f;
@@ -34,7 +34,7 @@ public class VortexSettingsScreen extends VortexScreen {
         clip(0, viewTop, width, viewH);
         float y = viewTop - scroll;
 
-        y = section("Theme", "Colours for the title screen, Vortex menus and Minecraft's menus.", x, y);
+        y = section("Theme", "Sunrise is light and energetic, Sunset calm. Auto follows your Mac's light or dark mode.", x, y);
         y = themes(x, y, colW) + 14;
 
         y = section("Title screen", null, x, y);
@@ -52,8 +52,8 @@ public class VortexSettingsScreen extends VortexScreen {
                 public void pick(String v) { s.skinSource = v; SkinManager.reload(); } }); }
             public float width() { return chipsWidth(ClientSettings.SKIN_SOURCES); }
         });
-        float bw = Text.width("Open Vortex folder", 7.5f, Text.SEMIBOLD) + 24;
-        button("folder", "Open Vortex folder", x + colW - bw, y + 2, bw, 16, false, new Runnable() {
+        float bw = Text.width("Open Sun Client folder", 7.5f, Text.SEMIBOLD) + 24;
+        button("folder", "Open Sun Client folder", x + colW - bw, y + 2, bw, 16, false, new Runnable() {
             public void run() { open(ClientSettings.dir()); } });
         y += 30;
 
@@ -86,7 +86,7 @@ public class VortexSettingsScreen extends VortexScreen {
         }
 
         y = section("Text", null, x, y);
-        y = row(x, y, colW, "Sharp text", "Smooth Inter font in Vortex menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
+        y = row(x, y, colW, "Sharp text", "Smooth Inter and Sora in Solar menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
             public void run() { s.sharpText = !s.sharpText; } }));
 
         unclip();
@@ -170,7 +170,7 @@ public class VortexSettingsScreen extends VortexScreen {
     private float themes(float x, float y, float w) {
         String[] names = ClientSettings.THEMES;
         float gap = 6, tw = (w - gap * (names.length - 1)) / names.length, th = 54;
-        String current = Theme.name;
+        String current = ClientSettings.get().theme;
         for (int i = 0; i < names.length; i++) {
             final String n = names[i];
             float tx = x + i * (tw + gap);

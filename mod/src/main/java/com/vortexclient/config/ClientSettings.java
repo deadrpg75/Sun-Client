@@ -19,12 +19,12 @@ import java.nio.charset.Charset;
  * Plain fields so Gson can read and write them directly.
  */
 public final class ClientSettings {
-    public static final String[] THEMES = {"Mist", "Dune", "Midnight", "Ember"};
+    public static final String[] THEMES = {"Auto", "Sunrise", "Sunset"};
     public static final String[] CLICK_SOUNDS = {"Classic", "Soft", "Pop", "Chime", "Off"};
     public static final String[] SKIN_SOURCES = {"Online", "Custom file", "Default"};
     public static final String[] PHOTOS = {"Cherry Grove", "Lakeside", "Custom file", "Game panorama"};
 
-    public String theme = "Mist";
+    public String theme = "Auto";
     public String clickSound = "Classic";
     public int uiVolume = 100;            // percent
     public boolean menuMusic = true;
@@ -39,6 +39,8 @@ public final class ClientSettings {
     public boolean lowResWorld = true;    // with retina: "Menus only" = 2x only while no world is loaded, 1x in game (full FPS)
     /** Vortex Mods colour view: "fps" (green = more FPS) or "quality" (green = best picture). */
     public String impactView = "fps";
+    /** The last preset applied from Vortex Mods ("" = none yet). */
+    public String preset = "";
     /** Resource pack crosshairs already offered for the library (see util.PackCrosshair). */
     public java.util.List<String> crosshairPacksAsked = new java.util.ArrayList<String>();
 
@@ -77,6 +79,9 @@ public final class ClientSettings {
     }
 
     private ClientSettings sanitized() {
+        // before Sun Client: Mist and Dune were the light themes, Midnight and Ember the dark ones
+        if ("Mist".equals(theme) || "Dune".equals(theme)) theme = "Sunrise";
+        if ("Midnight".equals(theme) || "Ember".equals(theme)) theme = "Sunset";
         theme = pick(theme, THEMES);
         clickSound = pick(clickSound, CLICK_SOUNDS);
         skinSource = pick(skinSource, SKIN_SOURCES);

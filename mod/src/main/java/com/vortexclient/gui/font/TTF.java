@@ -70,7 +70,9 @@ public final class TTF {
     private static Font base(String weight) {
         Font f = BASE.get(weight);
         if (f != null) return f;
-        InputStream in = TTF.class.getResourceAsStream("/assets/vortex/fonts/Inter-" + weight + ".ttf");
+        // "Sora-Light" / "Sora-SemiBold": Sun Client's display face; anything else is an Inter weight
+        String file = weight.startsWith("Sora") ? weight : "Inter-" + weight;
+        InputStream in = TTF.class.getResourceAsStream("/assets/vortex/fonts/" + file + ".ttf");
         try {
             f = Font.createFont(Font.TRUETYPE_FONT, in);
         } catch (Exception e) {
@@ -186,6 +188,7 @@ public final class TTF {
         if (a <= 0.01f) return 0;
         GlStateManager.enableBlend();
         GlStateManager.enableTexture2D();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);           // the cache can be stale (see RenderUtil.begin)
         GlStateManager.disableAlpha();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
         GlStateManager.color(((argb >> 16) & 0xFF) / 255f, ((argb >> 8) & 0xFF) / 255f, (argb & 0xFF) / 255f, a);

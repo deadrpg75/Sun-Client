@@ -55,6 +55,15 @@ public class ClientEvents {
             com.vortexclient.gui.RenderUtil.roundedRect(sr.getScaledWidth() / 2f - lw / 2f, 26, lw, 24, 6, 0xE0000000);
             com.vortexclient.gui.Text.centered(label, sr.getScaledWidth() / 2f, 30, 14, com.vortexclient.gui.Text.BOLD, 0xFFFFD84A);
         }
+        // Afterglow messages (recording started / clip saved), top right for 3 s
+        String toast = com.vortexclient.util.Afterglow.toast();
+        if (toast != null) {
+            float tw = Text.width(toast, 7.5f, Text.SEMIBOLD) + 22;
+            float tx = sr.getScaledWidth() - tw - 6, ty = 6;
+            com.vortexclient.gui.RenderUtil.roundedRect(tx, ty, tw, 16, 8, 0xE0141014);
+            com.vortexclient.gui.RenderUtil.circle(tx + 9, ty + 8, 3f, com.vortexclient.util.Afterglow.recording() ? 0xFFFF453A : 0xFFFFB347);
+            Text.draw(toast, tx + 16, ty + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, 0xFFFFFFFF);
+        }
         restoreGuiState();
     }
 
@@ -96,6 +105,8 @@ public class ClientEvents {
     /** Right Shift (only the right one) opens the mod menu. Checked on the raw key event so nothing can swallow it. */
     @SubscribeEvent
     public void onKey(InputEvent.KeyInputEvent event) {
+        if (VortexClient.AFTERGLOW_RECORD.isPressed()) com.vortexclient.util.Afterglow.toggleRecording();
+        if (VortexClient.AFTERGLOW_SAVE.isPressed()) com.vortexclient.util.Afterglow.saveShadow();
         if (mc.currentScreen != null || !Keyboard.getEventKeyState()) return;
         int key = Keyboard.getEventKey();
         if (key == VortexClient.OPEN_MENU.getKeyCode() && key != Keyboard.KEY_NONE) {
@@ -137,7 +148,111 @@ public class ClientEvents {
     }
 
     @SubscribeEvent
-    public void onMouseInputPre(GuiScreenEvent.MouseInputEvent.Pre event) { menuScope(event.gui, true); }
+    public void onMouseInputPre(GuiScreenEvent.MouseInputEvent.Pre event) {
+        menuScope(event.gui, true);
+        // "+ Crosshair" on the resource pack screen
+        if (event.gui instanceof net.minecraft.client.gui.GuiScreenResourcePacks && org.lwjgl.input.Mouse.getEventButton() == 0
+                && org.lwjgl.input.Mouse.getEventButtonState()) {
+            int mx = com.vortexclient.util.Retina.px(org.lwjgl.input.Mouse.getEventX()) * event.gui.width / mc.displayWidth;
+            int my = event.gui.height - com.vortexclient.util.Retina.px(org.lwjgl.input.Mouse.getEventY()) * event.gui.height / mc.displayHeight - 1;
+            for (Object[] b : packButtons) {
+                float[] r = (float[]) b[0];
+                if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
+                    com.vortexclient.util.PackCrosshair.add((com.vortexclient.util.PackCrosshair.Found) b[1]);
+                    com.vortexclient.util.UiSound.click();
+                    event.setCanceled(true);
+                    return;
+                }
+            }
+        }
+        // Sundial's "Sort" button above your inventory
+        if (event.gui instanceof net.minecraft.client.gui.inventory.GuiInventory && sortButton != null && org.lwjgl.input.Mouse.getEventButton() == 0
+                && org.lwjgl.input.Mouse.getEventButtonState()) {
+            int mx = com.vortexclient.util.Retina.px(org.lwjgl.input.Mouse.getEventX()) * event.gui.width / mc.displayWidth;
+            int my = event.gui.height - com.vortexclient.util.Retina.px(org.lwjgl.input.Mouse.getEventY()) * event.gui.height / mc.displayHeight - 1;
+            float[] r = sortButton;
+            if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
+                com.vortexclient.module.mods.HotbarSorter.INSTANCE.sort();
+                com.vortexclient.util.UiSound.click();
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    private float[] sortButton;
+    private int sortOnOpenIn = -1;
+
+    /** Sundial: a "Sort" button above the player's own inventory, and the sort key while it is open. */
+    private void sundialButton(net.minecraft.client.gui.inventory.GuiInventory gui, int mouseX, int mouseY) {
+        com.vortexclient.module.mods.HotbarSorter hs = com.vortexclient.module.mods.HotbarSorter.INSTANCE;
+        sortButton = null;
+        if (hs == null || !hs.isEnabled()) return;
+        String label = hs.busy() ? "Sorting…" : "Sort hotbar";
+        float bw = com.vortexclient.gui.Text.width(label, 7, com.vortexclient.gui.Text.SEMIBOLD) + 18, bh = 14;
+        float bx = gui.width / 2f + 88 - bw, by = gui.height / 2f - 83 - bh - 4;
+        boolean over = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
+        com.vortexclient.gui.RenderUtil.roundedRect(bx, by, bw, bh, 7, over ? com.vortexclient.gui.Theme.ACCENT : 0xE0202020);
+        com.vortexclient.gui.Text.centered(label, bx + bw / 2f, by + (bh - com.vortexclient.gui.Text.height(7)) / 2f, 7,
+                com.vortexclient.gui.Text.SEMIBOLD, 0xFFFFFFFF);
+        sortButton = new float[]{bx, by, bw, bh};
+        restoreGuiState();
+    }
+
+    @SubscribeEvent
+    public void onKeyboardInGui(GuiScreenEvent.KeyboardInputEvent.Pre event) {
+        if (!(event.gui instanceof net.minecraft.client.gui.inventory.GuiInventory) || !org.lwjgl.input.Keyboard.getEventKeyState()) return;
+        int key = org.lwjgl.input.Keyboard.getEventKey();
+        com.vortexclient.module.mods.HotbarSorter hs = com.vortexclient.module.mods.HotbarSorter.INSTANCE;
+        if (hs != null && hs.isEnabled() && key != 0 && key == VortexClient.SORT_HOTBAR.getKeyCode()) {
+            hs.sort();
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public void onOpenInventory(net.minecraftforge.client.event.GuiOpenEvent event) {
+        com.vortexclient.module.mods.HotbarSorter hs = com.vortexclient.module.mods.HotbarSorter.INSTANCE;
+        if (event.gui instanceof net.minecraft.client.gui.inventory.GuiInventory && hs != null && hs.isEnabled() && hs.onOpen.on())
+            sortOnOpenIn = 3;     // a few ticks so the server's inventory contents are there
+    }
+
+    @SubscribeEvent
+    public void onClientTickSundial(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || sortOnOpenIn < 0) return;
+        if (--sortOnOpenIn == 0 && mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory)
+            com.vortexclient.module.mods.HotbarSorter.INSTANCE.sort();
+    }
+
+    /** Hit boxes of the "+ Crosshair" buttons drawn last frame: {x, y, w, h} and the pack's crosshair. */
+    private final java.util.List<Object[]> packButtons = new java.util.ArrayList<Object[]>();
+
+    /** Next to each loaded pack that has its own crosshair: add it to the Vortex library, or a check mark if it's there. */
+    private void packCrosshairButtons(net.minecraft.client.gui.GuiScreenResourcePacks gui, int mouseX, int mouseY) {
+        packButtons.clear();
+        net.minecraft.client.gui.GuiResourcePackSelected list;
+        try { list = ((com.vortexclient.mixin.AccessorResourcePacks) gui).vortex$selectedList(); } catch (Throwable t) { return; }
+        if (list == null) return;
+        java.util.List<net.minecraft.client.resources.ResourcePackListEntry> entries = list.getList();
+        for (int i = 0; i < entries.size(); i++) {
+            if (!(entries.get(i) instanceof net.minecraft.client.resources.ResourcePackListEntryFound)) continue;
+            String name = ((net.minecraft.client.resources.ResourcePackListEntryFound) entries.get(i)).func_148318_i().getResourcePackName();
+            com.vortexclient.util.PackCrosshair.Found f = com.vortexclient.util.PackCrosshair.forPack(name);
+            if (f == null) continue;
+            float rowY = list.top + 4 - list.getAmountScrolled() + i * list.slotHeight + list.headerPadding;
+            if (rowY + list.slotHeight < list.top || rowY > list.bottom) continue;
+            boolean added = com.vortexclient.util.PackCrosshair.inLibrary(f);
+            String label = added ? "✓ Crosshair added" : "+ Crosshair";
+            float bw = com.vortexclient.gui.Text.width(label, 6.5f, com.vortexclient.gui.Text.SEMIBOLD) + 12, bh = 12;
+            float bx = list.left + list.getListWidth() - bw - 6, by = rowY + list.slotHeight - bh - 6;
+            boolean over = !added && mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
+            int bg = added ? 0xCC1E3A28 : over ? com.vortexclient.gui.Theme.ACCENT : 0xE0202020;
+            com.vortexclient.gui.RenderUtil.roundedRect(bx, by, bw, bh, 6, bg);
+            com.vortexclient.gui.Text.centered(label, bx + bw / 2f, by + (bh - com.vortexclient.gui.Text.height(6.5f)) / 2f, 6.5f,
+                    com.vortexclient.gui.Text.SEMIBOLD, added ? com.vortexclient.module.Impact.GREEN : 0xFFFFFFFF);
+            if (!added) packButtons.add(new Object[]{new float[]{bx, by, bw, bh}, f});
+        }
+        restoreGuiState();
+    }
 
     @SubscribeEvent
     public void onMouseInputPost(GuiScreenEvent.MouseInputEvent.Post event) { menuScope(event.gui, false); }
@@ -153,6 +268,10 @@ public class ClientEvents {
 
     @SubscribeEvent
     public void onDrawScreenPost(GuiScreenEvent.DrawScreenEvent.Post event) {
+        if (event.gui instanceof net.minecraft.client.gui.GuiScreenResourcePacks)
+            packCrosshairButtons((net.minecraft.client.gui.GuiScreenResourcePacks) event.gui, event.mouseX, event.mouseY);
+        if (event.gui instanceof net.minecraft.client.gui.inventory.GuiInventory)
+            sundialButton((net.minecraft.client.gui.inventory.GuiInventory) event.gui, event.mouseX, event.mouseY);
         menuScope(event.gui, false);
         if (event.gui instanceof GuiIngameMenu) {
             for (HudModule m : VortexClient.modules.hud()) {
@@ -179,16 +298,40 @@ public class ClientEvents {
 
     private static final int PAUSE_MODS_ID = 0x7654;
 
-    /** Pause menu: a "Vortex Mods" button in the empty row between Achievements and Options. */
+    /** Pause menu: a "Solar Mods" button in the empty row between Achievements and Options. */
     @SubscribeEvent
     public void onInitGui(GuiScreenEvent.InitGuiEvent.Post event) {
         menuScope(event.gui, false);
         if (!(event.gui instanceof GuiIngameMenu)) return;
-        event.buttonList.add(new GuiButton(PAUSE_MODS_ID, event.gui.width / 2 - 100, event.gui.height / 4 + 56, 200, 20, "Vortex Mods"));
+        event.buttonList.add(new GuiButton(PAUSE_MODS_ID, event.gui.width / 2 - 100, event.gui.height / 4 + 56, 200, 20, "Solar Mods"));
+        com.vortexclient.module.mods.AfterglowMod ag = com.vortexclient.module.mods.AfterglowMod.INSTANCE;
+        if (ag != null && ag.isEnabled()) {
+            int y = event.gui.height / 4 - 16;
+            event.buttonList.add(new GuiButton(PAUSE_REC_ID, event.gui.width / 2 - 100, y, 98, 20, recLabel()));
+            event.buttonList.add(new GuiButton(PAUSE_CLIP_ID, event.gui.width / 2 + 2, y, 98, 20, "Save last " + ag.length.getInt() + " s"));
+        }
+    }
+
+    private static final int PAUSE_REC_ID = 0x5A11, PAUSE_CLIP_ID = 0x5A12;
+
+    private static String recLabel() {
+        long s = com.vortexclient.util.Afterglow.recordingSeconds();
+        return com.vortexclient.util.Afterglow.recording() ? String.format("Stop recording %d:%02d", s / 60, s % 60) : "Start recording";
     }
 
     @SubscribeEvent
     public void onPauseAction(GuiScreenEvent.ActionPerformedEvent.Pre event) {
+        if (event.gui instanceof GuiIngameMenu && event.button.id == PAUSE_REC_ID) {
+            com.vortexclient.util.Afterglow.toggleRecording();
+            event.button.displayString = recLabel();
+            event.setCanceled(true);
+            return;
+        }
+        if (event.gui instanceof GuiIngameMenu && event.button.id == PAUSE_CLIP_ID) {
+            com.vortexclient.util.Afterglow.saveShadow();
+            event.setCanceled(true);
+            return;
+        }
         if (event.gui instanceof GuiIngameMenu && event.button.id == PAUSE_MODS_ID) {
             mc.displayGuiScreen(new ModMenuScreen(event.gui));
             event.setCanceled(true);

@@ -34,7 +34,7 @@ final class CurseForge {
         c.setReadTimeout(20000);
         c.setRequestProperty("x-api-key", apiKey.trim());
         c.setRequestProperty("Accept", "application/json");
-        c.setRequestProperty("User-Agent", "VortexLauncher/0.3.0");
+        c.setRequestProperty("User-Agent", "SunClientLauncher/0.4.0");
         int code = c.getResponseCode();
         if (code == 403 || code == 401) throw new IOException("CurseForge rejected the API key (check it in Settings)");
         if (code != 200) throw new IOException("CurseForge answered " + code + " for " + path);

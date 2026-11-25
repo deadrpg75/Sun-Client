@@ -6,7 +6,7 @@ import com.vortexclient.module.Module;
 public class Fullbright extends Module {
     private float savedGamma = 1f;
 
-    public Fullbright() { super("Fullbright", "See clearly in the dark", Category.MODS, false); }
+    public Fullbright() { super("Daylight", "Fullbright: see clearly in the dark", Category.MODS, false); withId("fullbright"); }
 
     @Override
     protected void onEnable() {

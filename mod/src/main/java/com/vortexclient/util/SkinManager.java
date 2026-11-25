@@ -124,7 +124,7 @@ public final class SkinManager {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(5000);
         c.setReadTimeout(5000);
-        c.setRequestProperty("User-Agent", "VortexClient");
+        c.setRequestProperty("User-Agent", "SunClient");
         if (c.getResponseCode() != 200) return null;
         InputStream in = c.getInputStream();
         try {

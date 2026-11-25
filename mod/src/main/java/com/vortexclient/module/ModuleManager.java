@@ -41,6 +41,12 @@ public class ModuleManager {
         add(zoom = new Zoom());
         add(new Fullbright());
         add(crosshair = new com.vortexclient.module.mods.Crosshair());
+        add(new com.vortexclient.module.mods.FocalPoint());
+        add(new com.vortexclient.module.mods.HitColor());
+        add(new com.vortexclient.module.mods.Hitboxes());
+        add(new com.vortexclient.module.mods.ItemPhysics());
+        add(new com.vortexclient.module.mods.HotbarSorter());
+        add(new com.vortexclient.module.mods.AfterglowMod());
         add(new com.vortexclient.module.mods.VortexFont());
         add(new com.vortexclient.module.mods.BlockOutline());
         add(new com.vortexclient.module.mods.NoHurtCam());

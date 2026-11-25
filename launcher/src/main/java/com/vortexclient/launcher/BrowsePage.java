@@ -42,7 +42,7 @@ final class BrowsePage extends JPanel {
 
         content.add(Ui.natural(Ui.eyebrow("Modrinth + CurseForge  ·  Minecraft " + Modrinth.GAME_VERSION, Icons.COMPASS.size(14).tint(Ui.TEXT_2))));
         content.add(Ui.gap(12));
-        content.add(Ui.label("Browse", Ui.BOLD, 44f, Ui.TEXT));
+        content.add(Ui.displayLabel("Browse", Ui.LIGHT_W, 44f, Ui.TEXT));
         content.add(Ui.gap(6));
         content.add(Ui.label("Mods, modpacks and resource packs from Modrinth and CurseForge that run on 1.8.9 Forge, installed into the instance you pick.",
                 Ui.REGULAR, 15f, Ui.MUTED));

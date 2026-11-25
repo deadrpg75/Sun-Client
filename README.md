@@ -1,4 +1,6 @@
-# Vortex Client (prototype) — Minecraft 1.8.9 for macOS on Apple Silicon
+# Sun Client — Minecraft 1.8.9 for macOS on Apple Silicon
+
+*The Sun always comes before the moon.* (Formerly Vortex Client; renamed in 0.4.)
 
 There are two parts:
 
@@ -31,7 +33,7 @@ Minecraft 1.8.9 uses LWJGL 2. Mojang only publishes Intel (`x86_64`) macOS nativ
 
 Put them (loose files, or a natives `.jar`) in:
 ```
-~/Library/Application Support/VortexClient/natives-arm64/
+~/Library/Application Support/SunClient/natives-arm64/
 ```
 You can build them from the LWJGL 2 source (github.com/LWJGL/lwjgl) or copy them from a launcher that already runs 1.8.9 natively on Apple Silicon. The launcher reads the Mach-O header and tells you if the architecture is wrong.
 
@@ -52,11 +54,11 @@ This builds the mod **and packs it inside the launcher**, so `:mod:installMod` i
 ```bash
 ./gradlew :launcher:app
 ```
-This builds `Vortex Client.app` (with its own Java 17 runtime) and installs it straight into Applications, replacing the old one. No second copy is left in the project, so you only ever see one Vortex Client. The game itself still runs on the Java 8 chosen in the launcher's Settings.
+This builds `Sun Client.app` (with its own Java 17 runtime) and installs it straight into Applications, replacing the old one (an old `Vortex Client.app` goes to the Trash). No second copy is left in the project, so you only ever see one Sun Client. The game itself still runs on the Java 8 chosen in the launcher's Settings.
 
 **From the jar:**
 ```bash
-$(/usr/libexec/java_home -v 17)/bin/java -jar launcher/build/libs/vortex-launcher-0.3.0.jar
+$(/usr/libexec/java_home -v 17)/bin/java -jar launcher/build/libs/sun-client-launcher-0.4.0.jar
 ```
 Add `--nogui` to skip the window.
 
@@ -75,23 +77,25 @@ Add `--nogui` to skip the window.
 - **Title screen** (from the reference design): the VORTEX wordmark, a cherry-grove photo (four views; the ↻ button on the photo switches between them; or the lakeside photo, your own `config/vortex/title.png`, or the game panorama) with your skin as a 3D model beside it, and four tabs:
   - **LONER**: singleplayer worlds
   - **ARENA**: servers and multiplayer
-  - **SETTINGS**: pick **Minecraft Settings** (the normal options, themed) or **Vortex Settings**
-  - **MODS**: pick **Forge Mods** (every installed mod with details and its config screen) or **Vortex Mods**
-- **Vortex Settings:** theme (Mist, Dune, Midnight, Ember), title photo, show/turn your skin, skin source (Online lookup of your name, a custom `config/vortex/skin.png`, or the default), click sound (Classic, Soft, Pop, Chime, Off) and volume, title music, sharp text.
-- **Vortex Mods** (also **Right Shift**): category tabs and search; click a card to switch a mod on or off, click **≡** (or right-click) for its settings. **Edit HUD** opens the editor.
-- **HUD editor:** drag elements to move them (they snap to edges, the centre and each other; hold Ctrl or turn Snapping off for free placement), drag the corner handle to resize, click **≡** for that element's settings. The toolbar has Elements (turn HUD items on/off), Snapping, Reset all, Vortex Mods and Done. Delete hides the selected element, R resets it.
+  - **SETTINGS**: pick **Minecraft Settings** (the normal options, themed) or **Solar Settings**
+  - **MODS**: pick **Forge Mods** (every installed mod with details and its config screen) or **Solar Mods**
+- **Solar Settings:** theme (Auto, Sunrise, Sunset; Auto follows macOS light / dark), title photo, show/turn your skin, skin source (Online lookup of your name, a custom `config/vortex/skin.png`, or the default), click sound (Classic, Soft, Pop, Chime, Off) and volume, title music, sharp text.
+- **Solar Mods** (also **Right Shift**): the Max FPS / Balanced / Max quality presets at the top, category tabs and search; click a card to switch a mod on or off, click **≡** (or right-click) for its settings. **Solar HUD** opens the editor. Every mod and setting shows its FPS or quality impact in green / yellow / red.
+- **Solar HUD (HUD editor):** drag elements to move them (they snap to edges, the centre and each other; hold Ctrl or turn Snapping off for free placement), drag the corner handle to resize, click **≡** for that element's settings. The toolbar has Elements (turn HUD items on/off), Snapping, Reset all, Solar Mods and Done. Delete hides the selected element, R resets it.
 - **HUD editor:** every corner of a selected element has a resize handle, so elements at screen edges can be resized too.
-- **Every other menu** (world list, create world, servers, options, other mods' config screens) uses the same theme. The pause menu gets a **Vortex Mods** button.
+- **Every other menu** (world list, create world, servers, options, other mods' config screens) uses the same theme. The pause menu gets a **Solar Mods** button (and Afterglow recording buttons when that mod is on).
 - **Fullscreen on macOS** (F11 or Video Settings) uses the system's fullscreen, like the green window button. LWJGL's own fullscreen froze on current macOS.
 - **Native Apple Silicon** (launcher Settings, on by default): the game runs natively with an arm64 Java 8 and an arm64 LWJGL built from source (`tools/lwjgl-arm64`), instead of through Rosetta. About 1.5–2.7× the FPS. Needs an arm64 Java 8 such as Azul Zulu 8 for macOS ARM.
-- **Retina resolution** (Vortex Settings, on by default): the game draws at your screen's full pixel count instead of being stretched 2x by macOS. Costs some FPS; restart to apply.
+- **Retina resolution** (Solar Settings): Off, **Menus only** (default and recommended: sharp menus, the game at 1x, same FPS as Off) or Full (the game at full pixel count, costs FPS). Turning it on or off needs a restart.
 - **Cherry photos** are rendered by `tools/panorama/CherryPanorama.java` from a seed with the game's block textures. Run it with the 1.8.9 client jar to make new ones.
 - **HUD elements:** FPS, CPS, Keystrokes, Armor, Potion Effects, Ping, Coordinates, Clock, Toggle Sprint status.
 - **Mods:** Toggle Sprint (+ optional toggle sneak), Zoom (hold C, scroll to adjust), Fullbright.
 - **Crosshair:** styles (cross, cross + dot, dot, circle, T, X, square) with length, gap, thickness, colour, outline and vanilla-style invert, or your own pixel-art crosshair from the **builder** (8×8, 16×16, 32×32 or 64×64 grid, mirror drawing, presets, live in-game preview).
 - **Music:** now playing from Spotify or Apple Music: album art, song, artist, album, progress with time left. Open chat or the pause menu to click previous / play-pause / next or drag the bar to seek. Optional keys under Controls. The first time, macOS asks to let the game control the app (System Settings → Privacy & Security → Automation).
 - **More mods:** Block Outline, No Hurt Cam, Low Fire, Time Changer, Clear Weather, Chat Timestamps, and HUDs for Combo, Reach, Direction, Speed, Memory, Server, Day and Pack.
-- **Vortex Font** (Vortex Mods, off by default): the sharp font for Minecraft's menus and/or the HUD, with opacity and colour. When it's off, text uses your resource pack's font.
+- **Solar Font** (Solar Mods, off by default): the sharp font for Minecraft's menus and/or the HUD, with opacity and colour. When it's off, text uses your resource pack's font.
+- **New in 0.4 (Solar Mods):** Afterglow (record clips with F9, or save the last 30 s with F10, as .mp4 in the instance's `recordings` folder; no sound yet), Sunburn (hit colour), Focal Point (crosshair changes on a target in range), Halo (hitboxes per entity kind), Gravity (item physics), Sundial (hotbar sorter, only when you press Sort with your inventory open). Renamed: Solar Flare (FPS Boost), Golden Hour (Time Changer), Daylight (Fullbright), Clear Skies, Telescope (Zoom), Highlight (Block Outline).
+- **Launcher:** the "Horizon" look in Sunrise, Sunset or Auto (Settings → Theme). On first start it creates a recommended **Max FPS** instance (OptiFine, Entity Culling, Phosphor and tuned settings). Settings can sync between instances (Settings → Sync settings between instances).
 - **FPS Boost:**
   - Entity and tile-entity (chest, sign, skull) render distance limits
   - Background FPS cap

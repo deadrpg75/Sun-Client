@@ -198,7 +198,7 @@ public final class NowPlaying {
             int code = p.waitFor();
             String out = b.toString().trim();
             if (code != 0) {
-                error = out.contains("-1743") ? "Allow Vortex to control your music app: System Settings → Privacy & Security → Automation" : out;
+                error = out.contains("-1743") ? "Allow Sun Client to control your music app: System Settings → Privacy & Security → Automation" : out;
                 return null;
             }
             error = null;

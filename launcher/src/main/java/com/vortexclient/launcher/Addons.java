@@ -4,6 +4,9 @@ import java.io.*;
 
 /** The Vortex mod bundled in the launcher jar, plus OptiFine detection. */
 final class Addons {
+    /** The bundled Sun Client mod, as packed in the launcher jar and copied into mods/. */
+    static final String MOD_FILE = "sun-client.jar";
+
     /** Performance mods recommended for 1.8.9 PvP (Modrinth slugs). */
     static final String[] RECOMMENDED = {"entityculling", "phosphorlegacyforge"};
 
@@ -69,29 +72,30 @@ final class Addons {
     static void installBundledMod(Instance instance, Installer.Log log) throws IOException {
         File mods = instance.mods();
         mods.mkdirs();
-        File target = new File(mods, "vortex-mod.jar");
+        File target = new File(mods, MOD_FILE);
         File[] old = mods.listFiles();
         if (old != null) for (File f : old) {
             String n = f.getName();
-            if ((n.matches("vertex-.*\\.jar") || n.matches("vortex-.*\\.jar")) && !n.equals("vortex-mod.jar")) f.delete();
+            // older names of this mod (Vertex, Vortex): a second copy would load the mod twice
+            if ((n.matches("vertex-.*\\.jar") || n.matches("vortex-.*\\.jar")) && !n.equals(MOD_FILE)) f.delete();
         }
         if (!instance.includeVortex) {
-            if (target.delete()) log.line("Vortex mod switched off for " + instance.name + ".");
+            if (target.delete()) log.line("Sun Client mod switched off for " + instance.name + ".");
             return;
         }
-        InputStream in = Addons.class.getResourceAsStream("/vortex-mod.jar");
+        InputStream in = Addons.class.getResourceAsStream("/" + MOD_FILE);
         if (in == null) {
             log.line("Launcher was built without a bundled mod; using whatever is in the mods folder.");
             return;
         }
-        File tmp = new File(mods, "vortex-mod.jar.part");
+        File tmp = new File(mods, MOD_FILE + ".part");
         try (OutputStream out = new FileOutputStream(tmp)) { Http.copy(in, out); } finally { in.close(); }
         if (target.isFile() && Http.sha1(target).equals(Http.sha1(tmp))) {
             tmp.delete();
         } else {
             target.delete();
             if (!tmp.renameTo(target)) throw new IOException("Could not write " + target);
-            log.line("Installed Vortex mod into " + instance.name + ".");
+            log.line("Installed the Sun Client mod into " + instance.name + ".");
         }
     }
 }

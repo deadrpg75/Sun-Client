@@ -125,8 +125,8 @@ public abstract class VortexScreen extends GuiScreen {
         Text.draw("Back", pad + 15, pad + 4, 7.5f, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
 
         float tx = pad + bw + 12;
-        Text.draw(title, tx, pad - 1, 14, Text.BOLD, Theme.INK_STRONG);
-        if (subtitle != null) Text.draw(subtitle, tx + Text.width(title, 14, Text.BOLD) + 8, pad + 5, 7.5f, Text.MEDIUM, Theme.INK_SOFT);
+        Text.draw(title, tx, pad - 1, 14, Text.DISPLAY_LIGHT, Theme.INK_STRONG);
+        if (subtitle != null) Text.draw(subtitle, tx + Text.width(title, 14, Text.DISPLAY_LIGHT) + 8, pad + 5, 7.5f, Text.MEDIUM, Theme.INK_SOFT);
         return pad + 28;
     }
 
@@ -137,11 +137,16 @@ public abstract class VortexScreen extends GuiScreen {
         boolean over = hit(x, y, w, h, action);
         float f = fade(key, over);
         if (primary) {
-            Theme.card(x, y, w, h, h / 2f, RenderUtil.lerpColor(Theme.ACCENT, RenderUtil.lerpColor(Theme.ACCENT, 0xFFFFFFFF, 0.15f), f));
-            Text.centered(label, x + w / 2f, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, 0xFFFFFFFF);
+            // Horizon primary: ink body with the glowing sun beam underneath
+            int body = Theme.LIGHT ? Theme.INK_STRONG : Theme.INK;
+            Theme.card(x, y, w, h, 5, RenderUtil.lerpColor(body, Theme.ACCENT, 0.12f * f));
+            Text.centered(label, x + w / 2f, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.LIGHT ? 0xFFFFFFFF : Theme.BG_TOP);
+            float inset = w * (0.14f - 0.08f * f);
+            RenderUtil.beam(x + inset, y + h + 1.6f, w - inset * 2, Theme.ACCENT);
         } else {
-            Theme.card(x, y, w, h, h / 2f, RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
+            Theme.card(x, y, w, h, 5, RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
             Text.centered(label, x + w / 2f, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
+            if (f > 0.05f) RenderUtil.beam(x + w * 0.2f, y + h + 1.2f, w * 0.6f, Theme.alpha(Theme.ACCENT, (int) (255 * f)));
         }
         return over;
     }

@@ -61,7 +61,7 @@ public class ScoreboardHud extends HudModule {
         List<String[]> out = new ArrayList<String[]>();
         if (obj == null) {
             if (!editing) return null;
-            out.add(new String[]{EnumChatFormatting.YELLOW + "" + EnumChatFormatting.BOLD + "VORTEX", ""});
+            out.add(new String[]{EnumChatFormatting.YELLOW + "" + EnumChatFormatting.BOLD + "SUN CLIENT", ""});
             for (String[] r : Arrays.asList(new String[]{"Kills: " + EnumChatFormatting.GREEN + "12", "3"},
                     new String[]{"Deaths: " + EnumChatFormatting.RED + "4", "2"}, new String[]{"", "1"},
                     new String[]{EnumChatFormatting.YELLOW + "play.server.net", "0"})) out.add(r);

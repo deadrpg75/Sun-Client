@@ -76,4 +76,10 @@ public final class MacNative {
             return null;
         }
     }
+
+    // Afterglow (recording), see vortexmac.m
+    static native long recOpen(String path, boolean segmented, int w, int h, int outW, int outH, int fps, int kbps, int keepSeconds);
+    static native boolean recFrame(long handle, java.nio.ByteBuffer pixels, int stride, long timeNs);
+    static native boolean recSaveLast(long handle, String out, int seconds);
+    static native void recClose(long handle);
 }

@@ -33,9 +33,11 @@ final class HomePage extends JPanel {
         playButtons.clear();
         if (in == null) return;
 
+        content.add(Ui.natural(Ui.displayLabel("The Sun always comes before the moon.", Ui.LIGHT_W, 15f, Ui.ACCENT_TEXT)));
+        content.add(Ui.gap(22));
         content.add(Ui.natural(Ui.eyebrow("Selected instance", Icons.ARROW_RIGHT.size(13).tint(Ui.TEXT_2))));
         content.add(Ui.gap(12));
-        JLabel title = Ui.label(in.name, Ui.BOLD, 50f, Ui.TEXT);
+        JLabel title = Ui.displayLabel(in.name, Ui.LIGHT_W, 54f, Ui.TEXT);
         content.add(title);
         content.add(Ui.gap(6));
         Ui.Row sub = new Ui.Row(0);
@@ -84,7 +86,7 @@ final class HomePage extends JPanel {
             public void run() { app.show("browse"); }
         })));
         content.add(Ui.gap(4));
-        content.add(Ui.label("Performance mods that pair well with Vortex. They install into " + in.name + ".", Ui.REGULAR, 13.5f, Ui.MUTED));
+        content.add(Ui.label("Performance mods that pair well with Sun Client. They install into " + in.name + ".", Ui.REGULAR, 13.5f, Ui.MUTED));
         content.add(Ui.gap(8));
         if (recommended.isEmpty()) {
             content.add(Widgets.empty("Loading from Modrinth…"));
@@ -134,7 +136,7 @@ final class HomePage extends JPanel {
     private JComponent sessionPanel() {
         JPanel panel = new JPanel(new BorderLayout()) {
             @Override protected void paintComponent(Graphics g) {
-                g.setColor(Ui.alpha(Ui.SIDEBAR, 225));
+                g.setColor(Ui.SIDEBAR);                         // glass: the sun shows through
                 g.fillRect(0, 0, getWidth(), getHeight());
                 g.setColor(Ui.BORDER);
                 g.fillRect(0, 0, 1, getHeight());
@@ -221,9 +223,9 @@ final class HomePage extends JPanel {
         col.add(Ui.label("What's new in " + LauncherWindow.VERSION, Ui.SEMIBOLD, 16f, Ui.TEXT));
         col.add(Ui.gap(12));
         String[][] news = {
-                {"Instances", "Separate mods, packs and worlds per setup."},
-                {"Modrinth", "Browse and install 1.8.9 mods, modpacks and resource packs."},
-                {"Vortex", "New name, new look."},
+                {"Sun Client", "New name and the Horizon look, in Sunrise and Sunset."},
+                {"Solar Mods", "Afterglow clips, Halo hitboxes, Sundial, Gravity, Sunburn and Focal Point."},
+                {"Max FPS", "A tuned instance for the highest frame rate, set up for you."},
         };
         for (String[] n : news) {
             col.add(Ui.label(n[0], Ui.MEDIUM, 13.5f, Ui.TEXT));

@@ -12,6 +12,7 @@
     "MixinGui",
     "MixinMusicTicker",
     "MixinGuiScreenBackground",
-    "MixinGuiScreenResourcePacks"
+    "MixinGuiScreenResourcePacks",
+    "AccessorResourcePacks"
   ]
 }

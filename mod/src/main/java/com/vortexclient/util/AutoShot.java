@@ -79,6 +79,37 @@ public final class AutoShot {
             return;
         }
         if (mc.theWorld == null || mc.thePlayer == null) return;
+        if (worldFrames == 60 && Boolean.getBoolean("vortex.autoshot.newMods")) {
+            // Halo + Gravity + Afterglow test: a mob, an armour stand and dropped items in front, record a few seconds
+            for (com.vortexclient.module.Module m : mm.all()) {
+                String id = m.getId();
+                if (id.equals("hitboxes") || id.equals("item_physics") || id.equals("recorder")) { savedStates.put(m, m.isEnabled()); m.setEnabled(true); }
+            }
+            for (String c : new String[]{"/summon Zombie ~2 ~ ~5 {NoAI:1,CustomName:\"Target\",CustomNameVisible:1}", "/summon ArmorStand ~-2 ~ ~5",
+                    "/summon Item ~0.5 ~1 ~2.5 {Item:{id:diamond_sword,Count:1}}", "/summon Item ~-0.6 ~1 ~2.8 {Item:{id:ender_pearl,Count:3}}",
+                    "/summon Item ~1.2 ~1 ~3.2 {Item:{id:wool,Count:16,Damage:14}}", "/summon Item ~-1.4 ~2 ~3 {Item:{id:golden_apple,Count:2}}"})
+                mc.thePlayer.sendChatMessage(c);
+            mc.thePlayer.rotationPitch = 30;
+        }
+        if (worldFrames == 120 && Boolean.getBoolean("vortex.autoshot.newMods") && worldPhase == 0) Afterglow.toggleRecording();
+        if (Boolean.getBoolean("vortex.autoshot.hitTest") && worldPhase == 0) {
+            // Sunburn + Focal Point: a zombie right under the crosshair, hurt just before the screenshot
+            if (worldFrames == 60) {
+                for (com.vortexclient.module.Module m : mm.all()) {
+                    String id = m.getId();
+                    if (id.equals("hit_color") || id.equals("target_crosshair") || id.equals("crosshair")) { savedStates.put(m, m.isEnabled()); m.setEnabled(true); }
+                }
+                com.vortexclient.module.mods.HitColor.INSTANCE.color.set(0xFF2E7BFF);
+                com.vortexclient.module.mods.HitColor.INSTANCE.opacity.set(60.0);
+                com.vortexclient.module.mods.FocalPoint.INSTANCE.color.set(0xFF34C759);
+                com.vortexclient.module.mods.FocalPoint.INSTANCE.size.set(200.0);
+                com.vortexclient.module.mods.FocalPoint.INSTANCE.targets.set("Players + mobs");
+                mc.thePlayer.sendChatMessage("/summon Zombie ~ ~ ~2.2 {NoAI:1}");
+                mc.thePlayer.rotationYaw = 0; mc.thePlayer.rotationPitch = 15;
+            }
+            if (worldFrames > 60) { mc.thePlayer.rotationYaw = 0; mc.thePlayer.rotationPitch = 15; }
+            if (worldFrames >= 150 && worldFrames % 6 == 0) mc.thePlayer.sendChatMessage("/effect @e[type=Zombie] 6 1 0");   // instant health hurts undead
+        }
         if (worldFrames == 60) {   // a server-style sidebar scoreboard, like a duels lobby
             for (String c : new String[]{"/scoreboard objectives add duels dummy DUELS", "/scoreboard objectives setdisplay sidebar duels",
                     "/scoreboard players set Wins duels 12", "/scoreboard players set Losses duels 5", "/scoreboard players set Streak duels 6",
@@ -86,12 +117,14 @@ public final class AutoShot {
         }
         if (++worldFrames < 200 + Integer.getInteger("vortex.autoshot.holdFrames", 0)) return;
         if (worldPhase == 0) {
+            if (Boolean.getBoolean("vortex.autoshot.newMods") && Afterglow.recording()) { Afterglow.toggleRecording(); Afterglow.saveShadow(); }
             ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-world.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
             saveAlpha(new java.io.File(mc.mcDataDir, "screenshots/vortex-world-alpha.png"));
             mc.displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
             worldPhase = 1;
             worldFrames = 120;
         } else {
+            if (Afterglow.saving()) { worldFrames--; return; }           // let a shadow-rewind save finish
             ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-pause.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
             mc.gameSettings.pauseOnLostFocus = savedPause;
             mm.crosshair.setEnabled(false);

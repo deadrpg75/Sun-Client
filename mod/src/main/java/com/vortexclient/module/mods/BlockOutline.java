@@ -28,7 +28,8 @@ public class BlockOutline extends Module {
     public final NumberSetting fillOpacity = add(new NumberSetting("Fill opacity", 15, 5, 60, 5, "%"));
 
     public BlockOutline() {
-        super("Block Outline", "Custom colour and thickness for the block you're looking at", Category.MODS, false);
+        super("Highlight", "Block outline: custom colour and thickness for the block you're looking at", Category.MODS, false);
+        withId("block_outline");
         INSTANCE = this;
     }
 

@@ -132,15 +132,18 @@ public class CrosshairBuilderScreen extends VortexScreen {
             chip("invert", "Invert", px + (pw - 3) / 2f + 3, y, (pw - 3) / 2f, crosshair.invert.on(), new Runnable() { public void run() { crosshair.invert.toggle(); } });
             y += 24;
             y = label("On a target in range", px, y);
-            chip("tc", crosshair.targetColor.on() ? "Change colour: on" : "Change colour: off", px, y, pw, crosshair.targetColor.on(),
-                    new Runnable() { public void run() { crosshair.targetColor.toggle(); } });
+            final com.vortexclient.module.mods.FocalPoint fp = com.vortexclient.module.mods.FocalPoint.INSTANCE;
+            chip("tc", fp.isEnabled() ? "Focal Point: on" : "Focal Point: off", px, y, pw, fp.isEnabled(),
+                    new Runnable() { public void run() { fp.toggle(); } });
             y += 20;
-            if (crosshair.targetColor.on()) {
-                y = swatches("t", crosshair.target, px, y, pw) + 2;
-                chip("tp", "Players", px, y, (pw - 3) / 2f, crosshair.targets.is("Players"), new Runnable() { public void run() { crosshair.targets.set("Players"); } });
-                chip("tm", "Players + mobs", px + (pw - 3) / 2f + 3, y, (pw - 3) / 2f, crosshair.targets.is("Players + mobs"),
-                        new Runnable() { public void run() { crosshair.targets.set("Players + mobs"); } });
-                y += 22;
+            if (fp.isEnabled()) {
+                y = swatches("t", fp.color, px, y, pw) + 2;
+                chip("tp", "Players", px, y, (pw - 3) / 2f, fp.targets.is("Players"), new Runnable() { public void run() { fp.targets.set("Players"); } });
+                chip("tm", "Players + mobs", px + (pw - 3) / 2f + 3, y, (pw - 3) / 2f, fp.targets.is("Players + mobs"),
+                        new Runnable() { public void run() { fp.targets.set("Players + mobs"); } });
+                y += 20;
+                Text.draw("Size, opacity and shape: Solar Mods > Focal Point", px, y, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+                y += 14;
             }
         } else {
             button("save", "Save current to library", px, y, pw, 16, true, new Runnable() { public void run() { if (edited) commit(); crosshair.saveToLibrary(null); } });

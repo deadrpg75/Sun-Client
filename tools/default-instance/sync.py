@@ -10,7 +10,11 @@ OptiFine can't be redistributed, so it is listed as "optifine" and the launcher 
 """
 import json, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
-src = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Library/Application Support/VortexClient/instances/final")
+if len(sys.argv) > 1:
+    src = sys.argv[1]
+else:   # Sun Client's data folder (VortexClient before v0.4)
+    src = os.path.expanduser("~/Library/Application Support/SunClient/instances/final")
+    if not os.path.isdir(src): src = os.path.expanduser("~/Library/Application Support/VortexClient/instances/final")
 out = os.path.join(here, "..", "..", "launcher", "src", "main", "resources", "defaults", "maxfps")
 if not os.path.isdir(src):
     print("sync.py: no Final instance at", src, "- keeping the existing template"); sys.exit(0)

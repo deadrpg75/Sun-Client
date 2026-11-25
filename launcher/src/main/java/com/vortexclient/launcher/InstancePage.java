@@ -44,7 +44,7 @@ final class InstancePage extends JPanel {
         back.addMouseListener(new MouseAdapter() { @Override public void mouseClicked(MouseEvent e) { app.show("home"); } });
         content.add(back);
         content.add(Ui.gap(12));
-        content.add(Ui.label(in.name, Ui.BOLD, 44f, Ui.TEXT));
+        content.add(Ui.displayLabel(in.name, Ui.LIGHT_W, 44f, Ui.TEXT));
         content.add(Ui.gap(6));
         int packs = in.resourcePackFiles().size();
         String line = "Forge " + Installer.MC_VERSION + "   ·   " + in.modCount() + " mods   ·   " + packs + " resource pack" + (packs == 1 ? "" : "s");
@@ -83,7 +83,7 @@ final class InstancePage extends JPanel {
     // ------------------------------------------------------------------ mods
 
     private void mods(final Instance in) {
-        content.add(new Widgets.FileRow("Vortex Client", "Bundled with the launcher  ·  HUD, mod menu, zoom, FPS boost", null, true,
+        content.add(new Widgets.FileRow("Sun Client", "Bundled with the launcher  ·  HUD, Solar Mods, Afterglow, Solar Flare", null, true,
                 in.includeVortex, new Consumer<Boolean>() {
             public void accept(Boolean on) {
                 in.includeVortex = on;

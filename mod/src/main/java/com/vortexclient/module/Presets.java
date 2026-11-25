@@ -25,7 +25,9 @@ public final class Presets {
         GameSettings gs = mc.gameSettings;
         boolean fps = MAX_FPS.equals(preset), quality = MAX_QUALITY.equals(preset);
 
+        StringBuilder failed = new StringBuilder();
         // ---- Vortex mods
+        try {
         module("skybeat", !fps);
         module("fullbright", false);
         module("low_fire", !quality);
@@ -39,8 +41,11 @@ public final class Presets {
             perf.tileCull.set(fps ? 32.0 : quality ? 0.0 : 48.0);
             perf.skipGlErrorChecks.set(true);
         }
+        } catch (Throwable t) { failed.append(" Vortex mods"); VortexClient.LOG.warn("Preset: Vortex mods failed", t); }
 
         // ---- Minecraft video settings
+        try {
+        gs.setOptionFloatValue(GameSettings.Options.RENDER_DISTANCE, fps ? 8 : quality ? 16 : 12);
         gs.renderDistanceChunks = fps ? 8 : quality ? 16 : 12;
         gs.fancyGraphics = quality;
         gs.ambientOcclusion = fps ? 0 : quality ? 2 : 1;
@@ -54,8 +59,12 @@ public final class Presets {
         gs.fboEnable = false;                      // the framebuffer blit is the big Retina cost on Apple GL
         int mip = fps ? 0 : quality ? 4 : 2;
         if (gs.mipmapLevels != mip) gs.setOptionFloatValue(GameSettings.Options.MIPMAP_LEVELS, mip);
+        } catch (Throwable t) { failed.append(" video"); VortexClient.LOG.warn("Preset: video settings failed", t); }
 
         // ---- OptiFine (ignored without it). Ints: 0 default, 1 fast, 2 fancy, 3 off.
+        // Fog off except Max quality: it faded the last chunks into the sky (looked like they were whitening out).
+        of(gs, "ofFogType", quality ? 2 : 3);
+        of(gs, "ofAoLevel", fps ? 0f : quality ? 1f : 0.5f);      // OptiFine's smooth lighting level
         of(gs, "ofFastRender", true);              // no visual change, big FPS win
         of(gs, "ofFastMath", !quality);
         of(gs, "ofRenderRegions", false);          // ~70% slower on Apple's OpenGL
@@ -80,8 +89,10 @@ public final class Presets {
         of(gs, "ofEmissiveTextures", !fps);
         of(gs, "ofCustomEntityModels", !fps);
         of(gs, "ofShowGlErrors", false);
-        gs.saveOptions();
-        if (mc.renderGlobal != null) mc.renderGlobal.loadRenderers();
+        try {
+            gs.saveOptions();
+            if (mc.renderGlobal != null) mc.renderGlobal.loadRenderers();
+        } catch (Throwable t) { failed.append(" saving"); VortexClient.LOG.warn("Preset: saving failed", t); }
 
         // ---- Retina: Menus only is the recommended mode (sharp menus, in-game FPS the same as Off)
         ClientSettings cs = ClientSettings.get();
@@ -89,7 +100,12 @@ public final class Presets {
         cs.retina = true;
         cs.lowResWorld = !quality;
         cs.save();
+        cs.preset = preset;
+        cs.impactView = quality ? "quality" : fps ? "fps" : "balanced";
+        cs.save();
         VortexClient.config.save(VortexClient.modules);
+        VortexClient.LOG.info("Preset {}: render distance {}, fancy {}, mipmaps {}", preset, gs.renderDistanceChunks, gs.fancyGraphics, gs.mipmapLevels);
+        if (failed.length() > 0) return "Some settings couldn't change:" + failed + ".";
         return !wasOn ? "Retina turns on next time you start the game." : null;
     }
 
@@ -102,6 +118,8 @@ public final class Presets {
             java.lang.reflect.Field f = GameSettings.class.getField(field);
             if (f.getType() == boolean.class) f.setBoolean(gs, (Boolean) value);
             else if (f.getType() == int.class) f.setInt(gs, (Integer) value);
+            else if (f.getType() == float.class) f.setFloat(gs, (Float) value);
+            else if (f.getType() == double.class) f.setDouble(gs, ((Float) value).doubleValue());
         } catch (Throwable ignored) {
             // OptiFine isn't installed, or this OptiFine has no such option
         }

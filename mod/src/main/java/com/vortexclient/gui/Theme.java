@@ -3,8 +3,8 @@ package com.vortexclient.gui;
 import com.vortexclient.config.ClientSettings;
 
 /**
- * Colours for every Vortex screen and the restyled vanilla ones. "Mist" is the owner's "main menu"
- * reference (misty blue-grey, cream cards, slate ink, terracotta accent); the others are variations.
+ * Colours for every Sun Client screen and the restyled vanilla ones, in the "Horizon" look: Sunrise (light,
+ * energetic: dawn blue to warm gold) and Sunset (calm: dusk navy to coral). "Auto" follows macOS light / dark.
  * Fields are reassigned by {@link #apply(String)}, so read them at draw time.
  */
 public final class Theme {
@@ -12,36 +12,56 @@ public final class Theme {
     public static int SURFACE, SURFACE_HI, SURFACE_LO, LINE;
     public static int INK, INK_STRONG, INK_SOFT, INK_FAINT;
     public static int ACCENT, OK, DANGER;
+    /** Horizon art: sky stops, the sun's two colours and the glowing line. */
+    public static int SKY_MID, SKY_LOW, SUN_A, SUN_B, HORIZON;
     /** Light themes draw vanilla menus light too, which needs their white text recoloured. */
     public static boolean LIGHT;
     /** True while a vanilla menu is drawn on a light theme (see MixinFontRenderer). */
     public static boolean remapActive;
     /** True while a vanilla menu is drawn or handles input with "HD menu text" on (see MixinFontRenderer). */
     public static boolean hdMenus;
-    /** True while HUD elements draw with the Vortex Font mod's HUD option on. */
+    /** True while HUD elements draw with the Solar Font mod's HUD option on. */
     public static boolean hdHud;
+    /** The resolved theme: "Sunrise" or "Sunset". */
     public static String name = "";
 
     private Theme() {}
 
-    static { apply("Mist"); }
+    static { apply("Auto"); }
+
+    private static Boolean macDark;
+
+    /** macOS Dark mode (read once; "Auto" uses it). */
+    private static boolean macDark() {
+        if (macDark == null) {
+            try {
+                Process p = new ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
+                byte[] b = new byte[64];
+                int n = p.getInputStream().read(b);
+                p.waitFor();
+                macDark = n > 0 && new String(b, 0, n).trim().equalsIgnoreCase("Dark");
+            } catch (Exception e) {
+                macDark = true;
+            }
+        }
+        return macDark;
+    }
 
     public static void apply(String theme) {
+        if ("Mist".equals(theme) || "Dune".equals(theme)) theme = "Sunrise";
+        if ("Midnight".equals(theme) || "Ember".equals(theme)) theme = "Sunset";
+        if (!"Sunrise".equals(theme) && !"Sunset".equals(theme)) theme = macDark() ? "Sunset" : "Sunrise";
         name = theme;
-        DANGER = 0xFFD0574B;
-        if ("Dune".equals(theme)) {
-            set(0xFFF1E9DC, 0xFFDCCDB4, 0xFFF6F0E6, 0xFFFBF8F2, 0xFFEADFCC, 0xFFD3C3A8,
-                    0xFF4A3A2A, 0xFF33261A, 0xFF85725D, 0xFFB3A28A, 0xFFB5532F, 0xFF6E8F4E, true);
-        } else if ("Midnight".equals(theme)) {
-            set(0xFF1E2A36, 0xFF111820, 0xFF25323F, 0xFF2E3D4C, 0xFF1C2731, 0xFF3A4B5C,
-                    0xFFE8EDF1, 0xFFFFFFFF, 0xFF9AA8B5, 0xFF6A7886, 0xFFE08A5F, 0xFF7FB069, false);
-        } else if ("Ember".equals(theme)) {
-            set(0xFF2A1F1C, 0xFF161110, 0xFF33261F, 0xFF3D2E26, 0xFF271D18, 0xFF4E3B30,
-                    0xFFF3E7DD, 0xFFFFFFFF, 0xFFB39C8A, 0xFF7D6858, 0xFFF08A4B, 0xFF9BC27A, false);
+        if ("Sunrise".equals(theme)) {
+            set(0xFFE9F2FF, 0xFFFFE2C8, 0xFFFBF7F2, 0xFFFFFFFF, 0xFFF1EAE2, 0xFFE3D9CE,
+                    0xFF18212E, 0xFF0E1520, 0xFF66758A, 0xFF9AA4B2, 0xFFF08A24, 0xFF4E9A5A, true);
+            SKY_MID = 0xFFF7EFE9; SKY_LOW = 0xFFFFE9D6; SUN_A = 0xFFFFCF6B; SUN_B = 0xFFFF9A4D; HORIZON = 0xB4F08A24;
+            DANGER = 0xFFE5484D;
         } else {
-            name = "Mist";
-            set(0xFFE3E8EC, 0xFFC9D2DA, 0xFFEEEBE3, 0xFFF7F5F0, 0xFFE2DED3, 0xFFC9C4B8,
-                    0xFF2F4253, 0xFF1E2C38, 0xFF6B7885, 0xFF9AA4AD, 0xFFC8714B, 0xFF6E9A5A, true);
+            set(0xFF0C1630, 0xFFE07558, 0xFF16203F, 0xFF1F2A52, 0xFF111934, 0xFF2C3762,
+                    0xFFF1ECF6, 0xFFFFFFFF, 0xFF9AA0C2, 0xFF6C7198, 0xFFFF9E6B, 0xFF7CE3A6, false);
+            SKY_MID = 0xFF1F2550; SKY_LOW = 0xFF6B3A63; SUN_A = 0xFFFFC58A; SUN_B = 0xFFFF7A5A; HORIZON = 0xBEFFAA82;
+            DANGER = 0xFFFF7A7A;
         }
     }
 
@@ -58,9 +78,32 @@ public final class Theme {
 
     // ------------------------------------------------------------------ backgrounds
 
-    /** Full backdrop for Vortex screens and vanilla menus with no world. */
+    /** Full backdrop for Sun Client screens and vanilla menus with no world: the Horizon sky and its glowing line. */
     public static void backdrop(int w, int h) {
-        RenderUtil.gradient(0, 0, w, h, BG_TOP, BG_BOTTOM);
+        horizon(w, h, false);
+    }
+
+    /**
+     * The Horizon: sky gradient down to the line at 72% height, a calmer band below, the glowing line and (on the
+     * title screen) the sun half risen behind it.
+     */
+    public static void horizon(int w, int h, boolean sun) {
+        float hy = h * 0.72f;
+        RenderUtil.gradient(0, 0, w, hy * 0.55f, BG_TOP, SKY_MID);
+        RenderUtil.gradient(0, hy * 0.55f, w, hy * 0.45f + 0.5f, SKY_MID, LIGHT ? SKY_LOW : BG_BOTTOM);
+        RenderUtil.gradient(0, hy, w, h - hy, LIGHT ? SKY_LOW : RenderUtil.lerpColor(BG_BOTTOM, BG_TOP, 0.55f), LIGHT ? SURFACE_LO : BG_TOP);
+        if (sun) {
+            float r = Math.min(w, h) * 0.16f, cx = w * 0.8f;
+            RenderUtil.halfDisc(cx, hy, r * 2.2f, alpha(SUN_B, 0x18));      // glow stays above the horizon
+            RenderUtil.halfDisc(cx, hy, r * 1.5f, alpha(SUN_A, 0x22));
+            RenderUtil.halfDisc(cx, hy, r, SUN_B);
+            RenderUtil.halfDisc(cx, hy - r * 0.05f, r * 0.92f, RenderUtil.lerpColor(SUN_B, SUN_A, 0.6f));
+            for (int i = 1; i <= 3; i++) {
+                float lw = r * 2 * (1 - i * 0.22f);
+                RenderUtil.roundedRect(cx - lw / 2f, hy + i * 3.2f, lw, 0.9f, 0.45f, alpha(SUN_B, 0x70 - i * 0x18));
+            }
+        }
+        RenderUtil.beam(0, hy, w, HORIZON);
     }
 
     /** Tint over the world for menus opened in game. */
@@ -102,7 +145,8 @@ public final class Theme {
             RenderUtil.roundedRect(tx, ty, kx - tx, 1.5f, 0.75f, ACCENT);
             RenderUtil.circle(kx, ty + 0.75f, 2.2f, hover ? ACCENT : INK);
         } else if (hover) {
-            RenderUtil.rect(x + w / 2f - Math.min(24, w / 3f), y + h - 3, Math.min(48, w * 2 / 3f), 1, ACCENT);
+            float bw = Math.min(64, w * 0.7f);
+            RenderUtil.beam(x + w / 2f - bw / 2f, y + h - 2.5f, bw, ACCENT);       // Horizon beam
         }
         return hover ? ACCENT : INK;
     }

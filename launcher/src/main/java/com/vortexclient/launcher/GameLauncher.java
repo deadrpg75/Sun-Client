@@ -34,7 +34,7 @@ final class GameLauncher {
         cmd.add("-XX:G1ReservePercent=20");
         cmd.add("-XX:G1HeapRegionSize=16M");
         cmd.add("-XX:+DisableExplicitGC");
-        if (Platform.isMac()) cmd.add("-Xdock:name=Vortex Client");
+        if (Platform.isMac()) cmd.add("-Xdock:name=Sun Client");
         cmd.add("-Djava.library.path=" + paths.natives.getAbsolutePath());
         cmd.add("-Dfml.ignoreInvalidMinecraftCertificates=true");
         cmd.add("-Dfml.ignorePatchDiscrepancies=true");

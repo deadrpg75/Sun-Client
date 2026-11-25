@@ -25,20 +25,65 @@ import java.util.function.IntConsumer;
  * (no bitmaps scaled up), so it stays sharp on Retina displays.
  */
 final class Ui {
-    // ---- palette
-    static final Color BG = new Color(0x09, 0x09, 0x0A);
-    static final Color SIDEBAR = new Color(0x0D, 0x0D, 0x0E);
-    static final Color SURFACE = new Color(0x13, 0x13, 0x15);
-    static final Color SURFACE_2 = new Color(0x1C, 0x1C, 0x1F);
-    static final Color BORDER = new Color(0x25, 0x25, 0x29);
-    static final Color BORDER_STRONG = new Color(0x3A, 0x3A, 0x40);
-    static final Color TEXT = new Color(0xF4, 0xF4, 0xF5);
-    static final Color TEXT_2 = new Color(0xC4, 0xC4, 0xC9);
-    static final Color MUTED = new Color(0x83, 0x83, 0x8B);
-    static final Color FAINT = new Color(0x5A, 0x5A, 0x62);
-    static final Color ACCENT = new Color(0x4A, 0xDE, 0x80);
-    static final Color GOLD = new Color(0xE8, 0xC5, 0x47);
-    static final Color RED = new Color(0xF8, 0x71, 0x71);
+    // ---- palette: Sun Client "Horizon" in two themes, set by applyTheme (read at paint time, so not final)
+    static Color BG, SIDEBAR, SURFACE, SURFACE_SOLID, SURFACE_2, BORDER, BORDER_STRONG;
+    static Color TEXT, TEXT_2, MUTED, FAINT, ACCENT, ACCENT_TEXT, GOLD, RED;
+    static Color PRIMARY_BG, PRIMARY_FG, SKY_TOP, SKY_MID, SKY_LOW, SKY_BOTTOM, SUN_A, SUN_B, HORIZON, GROUND;
+    static boolean LIGHT;
+    /** "Sunrise" or "Sunset" (the resolved one when the setting is Auto). */
+    static String theme = "";
+
+    private static final Map<JLabel, Integer> LABELS = new WeakHashMap<JLabel, Integer>();   // before the static block below
+
+    static { applyTheme("Sunset"); }
+
+    /** Sunrise: light and energetic (dawn blue to warm gold). Sunset: calm (dusk navy to coral). */
+    static void applyTheme(String name) {
+        if ("Sunrise".equals(name)) {
+            theme = "Sunrise"; LIGHT = true;
+            BG = new Color(0xF6F1EC); SIDEBAR = new Color(255, 255, 255, 120); SURFACE = new Color(255, 255, 255, 178);
+            SURFACE_SOLID = new Color(0xFBF8F4); SURFACE_2 = new Color(255, 255, 255, 230);
+            BORDER = new Color(24, 33, 46, 26); BORDER_STRONG = new Color(24, 33, 46, 60);
+            TEXT = new Color(0x18212E); TEXT_2 = new Color(0x3A4656); MUTED = new Color(0x66758A); FAINT = new Color(0x9AA4B2);
+            ACCENT = new Color(0xF08A24); ACCENT_TEXT = new Color(0xC2620C); GOLD = new Color(0xE8A33D); RED = new Color(0xE5484D);
+            PRIMARY_BG = new Color(0x18212E); PRIMARY_FG = Color.WHITE;
+            SKY_TOP = new Color(0xE9F2FF); SKY_MID = new Color(0xF7EFE9); SKY_LOW = new Color(0xFFE9D6); SKY_BOTTOM = new Color(0xFFE2C8);
+            SUN_A = new Color(0xFFCF6B); SUN_B = new Color(0xFF9A4D); HORIZON = new Color(240, 138, 36, 180); GROUND = new Color(255, 236, 220, 150);
+        } else {
+            theme = "Sunset"; LIGHT = false;
+            BG = new Color(0x0C1630); SIDEBAR = new Color(8, 14, 34, 125); SURFACE = new Color(14, 22, 50, 150);
+            SURFACE_SOLID = new Color(0x141D3D); SURFACE_2 = new Color(32, 42, 84, 190);
+            BORDER = new Color(241, 236, 246, 26); BORDER_STRONG = new Color(241, 236, 246, 56);
+            TEXT = new Color(0xF1ECF6); TEXT_2 = new Color(0xCFC8DC); MUTED = new Color(0x9AA0C2); FAINT = new Color(0x6C7198);
+            ACCENT = new Color(0xFF9E6B); ACCENT_TEXT = new Color(0xFFB48A); GOLD = new Color(0xFFC58A); RED = new Color(0xFF7A7A);
+            PRIMARY_BG = new Color(0xF1ECF6); PRIMARY_FG = new Color(0x0C1630);
+            SKY_TOP = new Color(0x0C1630); SKY_MID = new Color(0x1F2550); SKY_LOW = new Color(0x6B3A63); SKY_BOTTOM = new Color(0xE07558);
+            SUN_A = new Color(0xFFC58A); SUN_B = new Color(0xFF7A5A); HORIZON = new Color(255, 170, 130, 190); GROUND = new Color(10, 12, 30, 150);
+        }
+        // labels made with a palette colour follow the theme
+        Color[] now = palette();
+        synchronized (LABELS) {
+            for (Map.Entry<JLabel, Integer> e : LABELS.entrySet()) e.getKey().setForeground(now[e.getValue()]);
+        }
+    }
+
+    private static Color[] palette() {
+        return new Color[]{TEXT, TEXT_2, MUTED, FAINT, ACCENT, ACCENT_TEXT, GOLD, RED, PRIMARY_FG};
+    }
+
+    /** "Auto" follows macOS (Dark mode = Sunset). */
+    static String resolveTheme(String setting) {
+        if ("Sunrise".equals(setting) || "Sunset".equals(setting)) return setting;
+        try {
+            Process p = new ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
+            byte[] b = new byte[64];
+            int n = p.getInputStream().read(b);
+            p.waitFor();
+            return n > 0 && new String(b, 0, n).trim().equalsIgnoreCase("Dark") ? "Sunset" : "Sunrise";
+        } catch (Exception e) {
+            return "Sunset";
+        }
+    }
 
     static final int REGULAR = 0, MEDIUM = 1, SEMIBOLD = 2, BOLD = 3;
 
@@ -51,6 +96,32 @@ final class Ui {
     static Font font(int weight, float size) {
         if (fonts == null) loadFonts();
         return fonts[weight].deriveFont(size);
+    }
+
+    /** Sora, the Horizon display face (titles, brand). Weights: LIGHT, REGULAR, SEMIBOLD, BOLD. */
+    static final int LIGHT_W = 0;
+    private static Font[] display;
+
+    static Font display(int weight, float size) {
+        if (display == null) {
+            String[] files = {"Sora-Light", "Sora-Regular", "Sora-SemiBold", "Sora-Bold"};
+            Font[] f = new Font[4];
+            for (int i = 0; i < 4; i++) {
+                try (InputStream in = Ui.class.getResourceAsStream("/fonts/" + files[i] + ".ttf")) {
+                    f[i] = Font.createFont(Font.TRUETYPE_FONT, in);
+                } catch (Exception e) {
+                    f[i] = font(i >= 2 ? SEMIBOLD : REGULAR, 12);
+                }
+            }
+            display = f;
+        }
+        return display[weight].deriveFont(size);
+    }
+
+    static JLabel displayLabel(String text, int weight, float size, Color color) {
+        JLabel l = label(text, REGULAR, size, color);
+        l.setFont(display(weight, size));
+        return l;
     }
 
     static Font mono(float size) {
@@ -325,6 +396,8 @@ final class Ui {
         };
         l.setFont(font(weight, size));
         l.setForeground(color);
+        Color[] pal = palette();
+        for (int i = 0; i < pal.length; i++) if (pal[i] == color) { synchronized (LABELS) { LABELS.put(l, i); } break; }
         return l;
     }
 
@@ -494,17 +567,27 @@ final class Ui {
             boolean hv = hover && isEnabled();
             Color bg, fg;
             Color border = null;
+            boolean beam = false;          // Horizon: a glowing sun-beam line under the button
+            int bh = h;
             switch (kind) {
-                case PRIMARY: bg = pressed ? new Color(0xD4D4D8) : hv ? new Color(0xE7E7EA) : Color.WHITE; fg = new Color(0x0A0A0B); break;
-                case ACCENT_KIND: bg = pressed ? mix(ACCENT, Color.BLACK, 0.15f) : hv ? mix(ACCENT, Color.WHITE, 0.12f) : ACCENT; fg = new Color(0x05170C); break;
-                case SECONDARY: bg = hv ? SURFACE_2 : SURFACE; fg = TEXT; border = hv ? BORDER_STRONG : BORDER; break;
+                case PRIMARY:
+                    bh = h - 5;
+                    bg = pressed ? mix(PRIMARY_BG, ACCENT, 0.25f) : hv ? mix(PRIMARY_BG, ACCENT, 0.12f) : PRIMARY_BG;
+                    fg = PRIMARY_FG; beam = true; break;
+                case ACCENT_KIND: bg = pressed ? mix(ACCENT, Color.BLACK, 0.15f) : hv ? mix(ACCENT, Color.WHITE, 0.12f) : ACCENT; fg = new Color(0x1A1206); break;
+                case SECONDARY:
+                    bh = h - 3;
+                    bg = hv ? SURFACE_2 : SURFACE; fg = TEXT; border = hv ? BORDER_STRONG : BORDER; beam = hv; break;
                 case DANGER: bg = hv ? alpha(RED, 28) : new Color(0, 0, 0, 0); fg = RED; border = alpha(RED, hv ? 120 : 70); break;
-                default: bg = hv ? SURFACE_2 : new Color(0, 0, 0, 0); fg = hv ? TEXT : TEXT_2; break;
+                default:
+                    bh = h - 3;
+                    bg = new Color(0, 0, 0, 0); fg = hv ? TEXT : TEXT_2; beam = hv; break;
             }
-            float r = 6;
+            float r = 8;
             g2.setColor(bg);
-            g2.fill(rr(0, 0, w, h, r));
-            if (border != null) hairline(g2, 0, 0, w, h, r, border);
+            g2.fill(rr(0, 0, w, bh, r));
+            if (border != null) hairline(g2, 0, 0, w, bh, r, border);
+            if (beam) paintBeam(g2, w, h, kind == PRIMARY ? (hv ? 0.06f : 0.14f) : 0.18f, kind == PRIMARY ? 1f : 0.8f);
             g2.setFont(btnFont);
             FontMetrics fm = g2.getFontMetrics();
             int tw = text == null || text.isEmpty() ? 0 : fm.stringWidth(text);
@@ -512,12 +595,26 @@ final class Ui {
             int x = (w - tw - iw) / 2;
             if (icon != null) {
                 Icon ic = icon instanceof Icons.Glyph ? ((Icons.Glyph) icon).tint(fg) : icon;
-                ic.paintIcon(this, g2, x, (h - ic.getIconHeight()) / 2);
+                ic.paintIcon(this, g2, x, (bh - ic.getIconHeight()) / 2);
             }
             g2.setColor(fg);
-            if (tw > 0) textMid(g2, text, x + iw, h / 2f);
+            if (tw > 0) textMid(g2, text, x + iw, bh / 2f);
             g2.dispose();
         }
+    }
+
+    /** The Horizon beam: a thin accent line along the bottom edge with a soft glow above it. */
+    static void paintBeam(Graphics2D g2, int w, int h, float inset, float strength) {
+        float x0 = w * inset, x1 = w * (1 - inset), y = h - 2.5f;
+        Graphics2D g = (Graphics2D) g2.create();
+        for (int i = 4; i >= 1; i--) {
+            g.setColor(alpha(ACCENT, Math.round(26 * strength / i)));
+            g.fill(rr(x0 - i * 2, y - i * 1.4f, (x1 - x0) + i * 4, 2 + i * 2.8f, 1 + i * 1.4f));
+        }
+        g.setPaint(new LinearGradientPaint(x0, 0, x1, 0, new float[]{0f, 0.5f, 1f},
+                new Color[]{alpha(ACCENT, 0), alpha(ACCENT, Math.round(255 * strength)), alpha(ACCENT, 0)}));
+        g.fill(rr(x0, y, x1 - x0, 2, 1));
+        g.dispose();
     }
 
     /** Text link with an optional leading icon ("Open folder", "Changelog"). */
@@ -573,13 +670,13 @@ final class Ui {
             Graphics2D g2 = smooth(g);
             int w = getWidth(), h = getHeight();
             if (selected || hover) {
-                g2.setColor(selected ? SURFACE_2 : alpha(Color.WHITE, 8));
-                g2.fill(rr(0, 0, w, h, 6));
+                g2.setColor(selected ? (LIGHT ? PRIMARY_BG : alpha(ACCENT, 38)) : alpha(TEXT, 14));
+                g2.fill(rr(0, 0, w, h, 8));
             }
-            Color c = selected ? TEXT : hover ? TEXT : TEXT_2;
+            Color c = selected ? (LIGHT ? PRIMARY_FG : ACCENT_TEXT) : hover ? TEXT : TEXT_2;
             int x = 10;
             if (icon != null) {
-                Icon ic = icon instanceof Icons.Glyph ? ((Icons.Glyph) icon).tint(selected ? TEXT : MUTED) : icon;
+                Icon ic = icon instanceof Icons.Glyph ? ((Icons.Glyph) icon).tint(selected ? c : MUTED) : icon;
                 ic.paintIcon(this, g2, x, (h - ic.getIconHeight()) / 2);
                 x += ic.getIconWidth() + 12;
             }
@@ -811,7 +908,7 @@ final class Ui {
     static JPopupMenu popup() {
         JPopupMenu menu = new JPopupMenu();
         menu.setUI(new BasicPopupMenuUI());
-        menu.setBackground(SURFACE);
+        menu.setBackground(SURFACE_SOLID);
         menu.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDER_STRONG), new EmptyBorder(4, 4, 4, 4)));
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
         return menu;
@@ -964,16 +1061,22 @@ final class Ui {
         }
     }
 
-    /** The Vortex mark: three offset arcs. */
+    /** The Sun Client mark: the sun half risen over the horizon, with its reflection. {@code c} colours the lines. */
     static void paintLogo(Graphics2D g2, float x, float y, float size, Color c) {
         Graphics2D g = (Graphics2D) g2.create();
         g.translate(x, y);
         g.scale(size / 24f, size / 24f);
+        Shape clip = g.getClip();
+        g.clip(new Rectangle2D.Float(0, 0, 24, 14.2f));
+        g.setPaint(new GradientPaint(0, 6, SUN_A, 0, 14, SUN_B));
+        g.fill(new Ellipse2D.Float(5, 7, 14, 14));
+        g.setClip(clip);
         g.setColor(c);
-        g.setStroke(new BasicStroke(2.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new Arc2D.Float(2, 2, 20, 20, 30, 270, Arc2D.OPEN));
-        g.draw(new Arc2D.Float(6, 6, 12, 12, 150, 270, Arc2D.OPEN));
-        g.fill(new Ellipse2D.Float(10, 10, 4, 4));
+        g.fill(rr(1.5, 14.6, 21, 1.9, 0.95));
+        g.setColor(alpha(c, 150));
+        g.fill(rr(6, 18.2, 12, 1.5, 0.75));
+        g.setColor(alpha(c, 80));
+        g.fill(rr(9, 21.2, 6, 1.4, 0.7));
         g.dispose();
     }
 

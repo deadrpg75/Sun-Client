@@ -127,7 +127,7 @@ public class HudEditorScreen extends VortexScreen {
     }
 
     private void toolbar() {
-        String[] labels = {"Elements", snapping ? "Snapping on" : "Snapping off", "Reset all", "Vortex Mods", "Done"};
+        String[] labels = {"Elements", snapping ? "Snapping on" : "Snapping off", "Reset all", "Solar Mods", "Done"};
         float[] ws = new float[labels.length];
         float total = 0;
         for (int i = 0; i < labels.length; i++) { ws[i] = Text.width(labels[i], 7.5f, Text.SEMIBOLD) + 20; total += ws[i] + 4; }

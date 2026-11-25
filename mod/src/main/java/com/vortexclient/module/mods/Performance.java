@@ -26,7 +26,8 @@ public class Performance extends Module {
     }));
 
     public Performance() {
-        super("FPS Boost", "Culling, background FPS cap and a competitive preset", Category.PERFORMANCE, true);
+        super("Solar Flare", "FPS boost: culling, HUD caching, background FPS cap and a competitive preset", Category.PERFORMANCE, true);
+        withId("fps_boost");
         INSTANCE = this;
     }
 

@@ -36,7 +36,7 @@ public class HubScreen extends VortexScreen {
                 new Option("Minecraft Settings", "Video, sound, controls, language, resource packs and everything else from the game.",
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.sliders(cx, cy, c); } },
                         new Runnable() { public void run() { self[0].mc.displayGuiScreen(new GuiOptions(self[0], self[0].mc.gameSettings)); } }),
-                new Option("Vortex Settings", "Themes, click sounds, your skin, the title photo and text style.",
+                new Option("Solar Settings", "Sunrise or Sunset, click sounds, your skin, the title photo and Retina.",
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.vortex(cx, cy, 4, c); } },
                         new Runnable() { public void run() { self[0].mc.displayGuiScreen(new VortexSettingsScreen(self[0])); } }));
         return self[0];
@@ -49,7 +49,7 @@ public class HubScreen extends VortexScreen {
                 new Option("Forge Mods", "Every mod in this instance, with its details and config screen.",
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.blocks(cx, cy, c); } },
                         new Runnable() { public void run() { self[0].mc.displayGuiScreen(new ForgeModsScreen(self[0])); } }),
-                new Option("Vortex Mods", "HUD, Toggle Sprint, Zoom, FPS Boost and the HUD editor.",
+                new Option("Solar Mods", "HUD, presets, Afterglow, Halo, Sundial, Solar Flare and Solar HUD.",
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.vortex(cx, cy, 4, c); } },
                         new Runnable() { public void run() { self[0].mc.displayGuiScreen(new ModMenuScreen(self[0])); } }));
         return self[0];

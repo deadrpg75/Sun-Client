@@ -72,6 +72,47 @@ public class ModMenuScreen extends VortexScreen {
         return x0;
     }
 
+    /**
+     * The three setups as one bar: Max FPS | Balanced | Max quality. Clicking applies that preset (Vortex mods,
+     * video, OptiFine, Retina) and switches the card colours to match. Returns the y below it.
+     */
+    private float presetBar(float x, float y, float w) {
+        String[] names = com.vortexclient.module.Presets.ALL;
+        String[] subs = {"Highest frame rate for PvP", "Good looks, still high FPS", "Best picture, lower FPS"};
+        String[] views = {"fps", "balanced", "quality"};
+        int[] dots = {com.vortexclient.module.Impact.GREEN, com.vortexclient.module.Impact.YELLOW, com.vortexclient.module.Impact.RED};
+        String current = com.vortexclient.config.ClientSettings.get().impactView;
+        float gap = 6, sw = (w - gap * 2) / 3f, h = 34;
+        for (int i = 0; i < 3; i++) {
+            final String p = names[i];
+            float sx = x + i * (sw + gap);
+            boolean sel = views[i].equals(current);
+            boolean over = hit(sx, y, sw, h, new Runnable() { public void run() {
+                String n = com.vortexclient.module.Presets.apply(p);
+                note = p + " applied: video, OptiFine and Solar settings changed" + (n != null ? ". " + n : ".");
+                noteUntil = System.currentTimeMillis() + 5000;
+            } });
+            float f = fade("preset" + i, over);
+            Theme.card(sx, y, sw, h, 8, sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
+            RenderUtil.circle(sx + 13, y + 11, 3f, sel ? 0xFFFFFFFF : dots[i]);
+            Text.draw(p, sx + 22, y + 6, 9.5f, Text.BOLD, sel ? 0xFFFFFFFF : Theme.INK_STRONG);
+            Text.draw(Text.trim(subs[i], sw - 30, 7, Text.REGULAR), sx + 22, y + 20, 7, Text.REGULAR, sel ? 0xE6FFFFFF : Theme.INK_SOFT);
+        }
+        y += h + 6;
+        // legend for the colours on the cards
+        boolean q = quality();
+        String[] words = q ? new String[]{"Best quality", "Some loss", "Lower quality"} : new String[]{"No FPS cost", "Small cost", "Costs FPS"};
+        float lx = x;
+        for (int i = 0; i < 3; i++) {
+            RenderUtil.circle(lx + 3, y + 4.5f, 2.2f, dots[i]);
+            Text.draw(words[i], lx + 8, y + 4.5f - Text.height(6.5f) / 2f, 6.5f, Text.MEDIUM, Theme.INK_SOFT);
+            lx += Text.width(words[i], 6.5f, Text.MEDIUM) + 18;
+        }
+        if (System.currentTimeMillis() < noteUntil)
+            Text.draw(note, lx + 6, y + 4.5f - Text.height(7) / 2f, 7, Text.SEMIBOLD, Theme.ACCENT);
+        return y + 12;
+    }
+
     /** Preset buttons and the colour legend. Returns the y below them. */
     private float presetRow(float x, float y, float right) {
         Text.draw("PRESETS", x, y + (16 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, Theme.ACCENT);
@@ -109,14 +150,14 @@ public class ModMenuScreen extends VortexScreen {
     protected void render(float pt) {
         int on = 0;
         for (Module m : VortexClient.modules.all()) if (m.isEnabled()) on++;
-        float top = header("Vortex Mods", on + " of " + VortexClient.modules.all().size() + " on");
+        float top = header("Solar Mods", on + " of " + VortexClient.modules.all().size() + " on");
         float pad = pad();
 
         // HUD editor, top right
-        float ew = Text.width("Edit HUD", 7.5f, Text.SEMIBOLD) + 30;
-        button("hud", "Edit HUD", width - pad - ew, pad, ew, 16, true, new Runnable() {
+        float ew = Text.width("Solar HUD", 7.5f, Text.SEMIBOLD) + 30;
+        button("hud", "Solar HUD", width - pad - ew, pad, ew, 16, true, new Runnable() {
             public void run() { mc.displayGuiScreen(new HudEditorScreen(ModMenuScreen.this)); } });
-        viewSwitch(width - pad - ew - 8, pad);
+
 
         if (open != null) { renderSettings(top, pad); return; }
 
@@ -142,7 +183,7 @@ public class ModMenuScreen extends VortexScreen {
         }
 
         // presets + legend, then the grid
-        float gy = presetRow(pad, y + 22, width - pad) + 2, gh = height - gy - 6;
+        float gy = presetBar(pad, y + 22, width - pad * 2) + 4, gh = height - gy - 6;
         float gap = 8, gw = width - pad * 2;
         int cols = Math.max(1, Math.min(4, (int) ((gw + gap) / (150 + gap))));
         float cw = (gw - gap * (cols - 1)) / cols, ch = 66;

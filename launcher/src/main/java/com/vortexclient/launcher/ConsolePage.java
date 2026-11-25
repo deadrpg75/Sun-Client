@@ -16,7 +16,7 @@ final class ConsolePage extends JPanel {
         head.add(Ui.natural(Ui.eyebrow("Logs", Icons.TERMINAL.size(14).tint(Ui.TEXT_2))));
         head.add(Ui.gap(12));
         Ui.Row title = new Ui.Row(8);
-        title.add(Ui.flex(Ui.label("Console", Ui.BOLD, 44f, Ui.TEXT)));
+        title.add(Ui.flex(Ui.displayLabel("Console", Ui.LIGHT_W, 44f, Ui.TEXT)));
         title.add(new Ui.Button("Copy", null, Ui.Button.SECONDARY, 32, new Runnable() {
             public void run() { Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text.getText()), null); }
         }));

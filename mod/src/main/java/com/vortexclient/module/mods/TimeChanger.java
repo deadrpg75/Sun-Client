@@ -11,7 +11,8 @@ public class TimeChanger extends Module {
     private long saved = -1;
 
     public TimeChanger() {
-        super("Time Changer", "Your own time of day, client side only", Category.MODS, false);
+        super("Golden Hour", "Time changer: your own time of day, client side only", Category.MODS, false);
+        withId("time_changer");
         INSTANCE = this;
     }
 

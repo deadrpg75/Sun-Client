@@ -31,9 +31,6 @@ public class Crosshair extends Module {
     public final NumberSetting thickness = add(new NumberSetting("Thickness", 2, 1, 8, 1, "px"));
     public final NumberSetting pixelSize = add(new NumberSetting("Pixel art scale", 2, 1, 6, 1, "x"));
     public final TextSetting art = add(new TextSetting("Art", CrosshairArt.preset("Classic cross", 16).encode()));
-    public final BoolSetting targetColor = add(new BoolSetting("Colour on target", false));
-    public final ColorSetting target = add(new ColorSetting("Target colour", 0xFFFF4D4D));
-    public final ModeSetting targets = add(new ModeSetting("Targets", "Players", "Players + mobs"));
     /** Saved crosshairs (JSON list of snapshots, see {@link #snapshot()}). Edited in the builder's Library tab. */
     public final TextSetting library = add(new TextSetting("Library", "[]"));
     public final ActionSetting builder = add(new ActionSetting("Builder, colours and library", "Open", new Runnable() {
@@ -73,11 +70,12 @@ public class Crosshair extends Module {
      * True while vanilla's own crosshair target is a player (or any living mob, if chosen). Vanilla only picks
      * an entity within hitting range, so this is the same "highlight on hover" other clients have.
      */
+    private boolean previewing;      // library previews never show the target look
+
     public boolean onTarget() {
-        if (!targetColor.on() || mc.objectMouseOver == null || mc.objectMouseOver.entityHit == null) return false;
-        net.minecraft.entity.Entity e = mc.objectMouseOver.entityHit;
-        if (e instanceof net.minecraft.entity.player.EntityPlayer) return true;
-        return targets.is("Players + mobs") && e instanceof net.minecraft.entity.EntityLivingBase;
+        if (previewing) return false;
+        FocalPoint f = FocalPoint.INSTANCE;
+        return f != null && f.active();
     }
 
     // ------------------------------------------------------------------ library
@@ -167,23 +165,24 @@ public class Crosshair extends Module {
     /** Draws a library entry (previews): applies it, draws, puts the current look back. */
     public void drawEntryAt(java.util.Map<String, Object> m, float cx, float cy, float k) {
         java.util.Map<String, Object> keep = snapshot();
-        boolean tc = targetColor.on();
         apply(m);
-        targetColor.set(false);
-        drawAt(cx, cy, k);
+        previewing = true;
+        try { drawAt(cx, cy, k); } finally { previewing = false; }
         apply(keep);
-        targetColor.set(tc);
     }
 
     /** Draws at (cx, cy) in the current units, {@code k} pixels per unit (previews use k > 1). */
     public void drawAt(float cx, float cy, float k) {
-        int base = onTarget() ? target.argb() : color.argb();
-        int a = Math.round(opacity.getInt() * 2.55f);
+        FocalPoint fp = onTarget() ? FocalPoint.INSTANCE : null;        // a target is under the crosshair
+        int base = fp != null && fp.changeColor.on() ? fp.color.argb() : color.argb();
+        int a = Math.round((fp != null ? fp.opacity.getInt() : opacity.getInt()) * 2.55f);
+        if (fp != null) k *= fp.size.getFloat() / 100f;
+        String st = fp != null && !fp.shape.is("Same") ? fp.shape.get() : style.get();
         int c = (a << 24) | (base & 0xFFFFFF);
         int o = (a << 24);
-        boolean inv = invert.on();
+        boolean inv = invert.on() && !(fp != null && fp.changeColor.on());   // a target colour needs normal drawing
         java.util.List<float[]> parts = new java.util.ArrayList<float[]>();
-        if (style.is("Pixel art")) {
+        if (st.equals("Pixel art")) {
             CrosshairArt img = art();
             float px = pixelSize.getInt() * k, half = img.size * px / 2f;
             float x0 = Math.round(cx - half), y0 = Math.round(cy - half);
@@ -193,17 +192,17 @@ public class Crosshair extends Module {
         } else {
             float t = thickness.getInt() * k, l = length.getInt() * k, g = gap.getInt() * k;
             float ox = Math.round(cx - t / 2f), oy = Math.round(cy - t / 2f);
-            if (style.is("Cross") || style.is("Cross + dot") || style.is("T")) {
-                if (!style.is("T")) parts.add(new float[]{ox, oy - g - l, t, l});     // up
+            if (st.equals("Cross") || st.equals("Cross + dot") || st.equals("T")) {
+                if (!st.equals("T")) parts.add(new float[]{ox, oy - g - l, t, l});     // up
                 parts.add(new float[]{ox, oy + t + g, t, l});                          // down
                 parts.add(new float[]{ox - g - l, oy, l, t});                          // left
                 parts.add(new float[]{ox + t + g, oy, l, t});                          // right
             }
-            if (style.is("Cross + dot") || style.is("Dot")) {
-                float d = style.is("Dot") ? Math.max(t, l / 2f) : t;
+            if (st.equals("Cross + dot") || st.equals("Dot")) {
+                float d = st.equals("Dot") ? Math.max(t, l / 2f) : t;
                 parts.add(new float[]{Math.round(cx - d / 2f), Math.round(cy - d / 2f), d, d});
             }
-            if (style.is("Square")) {
+            if (st.equals("Square")) {
                 float sz = g * 2 + t + l;
                 float x = Math.round(cx - sz / 2f), y = Math.round(cy - sz / 2f);
                 parts.add(new float[]{x, y, sz, t});
@@ -211,7 +210,7 @@ public class Crosshair extends Module {
                 parts.add(new float[]{x, y, t, sz});
                 parts.add(new float[]{x + sz - t, y, t, sz});
             }
-            if (style.is("X")) {
+            if (st.equals("X")) {
                 int n = Math.round(l / k);
                 for (int i = 0; i < n; i++) {
                     float d = (g / k + i + 1) * k;
@@ -220,7 +219,7 @@ public class Crosshair extends Module {
                             parts.add(new float[]{Math.round(cx + sx * d - t / 2f), Math.round(cy + sy * d - t / 2f), t, t});
                 }
             }
-            if (style.is("Circle")) {
+            if (st.equals("Circle")) {
                 float r = g + l / 2f + t;
                 if (outline.on() && !inv) RenderUtil.arc(cx, cy, r, t + 2 * k, 0, 360, o);
                 RenderUtil.arc(cx, cy, r, t, 0, 360, c);
