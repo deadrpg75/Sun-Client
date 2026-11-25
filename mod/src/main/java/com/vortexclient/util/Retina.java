@@ -19,10 +19,34 @@ public final class Retina {
 
     public static boolean enabled() { return enabled; }
 
-    /** Points → pixels (identity when Retina mode is off). */
+    /**
+     * Whether the drawable should be 2x right now: Retina on, and with "Menus only" just while no world is
+     * loaded (see MacFullscreen.frameStart).
+     */
+    public static boolean wanted() {
+        if (!enabled) return false;
+        if (!ClientSettings.get().lowResWorld) return true;
+        return net.minecraft.client.Minecraft.getMinecraft().theWorld == null;
+    }
+
+    /** Drawable pixels per window point, measured from the real drawable (0 = not measured yet). */
+    private static volatile float measured;
+
+    /** Called with the drawable's real pixel width (see MacFullscreen.frameStart). */
+    public static void measured(int drawablePixels, int windowPoints) {
+        if (drawablePixels > 0 && windowPoints > 0) measured = drawablePixels / (float) windowPoints;
+    }
+
+    /** The current pixels-per-point of the game's drawable. */
+    public static float scale() {
+        if (measured > 0) return measured;
+        return enabled ? Display.getPixelScaleFactor() : 1f;
+    }
+
+    /** Points → pixels, using the drawable's real scale (1 when it is a plain 1x drawable). */
     public static int px(int points) {
-        if (!enabled) return points;
-        return Math.round(points * Display.getPixelScaleFactor());
+        float s = scale();
+        return s == 1f ? points : Math.round(points * s);
     }
 
     /** Called just before the game window is created. */

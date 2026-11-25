@@ -1,0 +1,105 @@
+{
+  "fps": {
+    "enabled": true
+  },
+  "ping": {
+    "enabled": true
+  },
+  "keystrokes": {
+    "enabled": true
+  },
+  "armor_hud": {
+    "enabled": true
+  },
+  "potion_effects": {
+    "enabled": true
+  },
+  "scoreboard": {
+    "enabled": true
+  },
+  "toggle_sprint": {
+    "enabled": true
+  },
+  "zoom": {
+    "enabled": true
+  },
+  "fps_boost": {
+    "enabled": true,
+    "entity_render_distance": 48.0,
+    "apply_to_players": false,
+    "chest_sign_skull_distance": 32.0,
+    "fps_when_tabbed_out": 15.0,
+    "skip_gl_error_checks": true,
+    "hud_caching": true,
+    "hud_refresh_rate": 60.0
+  },
+  "cps": {
+    "enabled": false
+  },
+  "clock": {
+    "enabled": false
+  },
+  "biome": {
+    "enabled": false
+  },
+  "combo_counter": {
+    "enabled": false
+  },
+  "reach_display": {
+    "enabled": false
+  },
+  "inventory_hud": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": false
+  },
+  "coordinates": {
+    "enabled": false
+  },
+  "hit_color": {
+    "enabled": false
+  },
+  "target_crosshair": {
+    "enabled": false
+  },
+  "hitboxes": {
+    "enabled": false
+  },
+  "item_physics": {
+    "enabled": false
+  },
+  "hotbar_sorter": {
+    "enabled": false
+  },
+  "recorder": {
+    "enabled": false
+  },
+  "skybeat": {
+    "enabled": false
+  },
+  "time_changer": {
+    "enabled": false
+  },
+  "clear_weather": {
+    "enabled": false
+  },
+  "no_hurt_cam": {
+    "enabled": false
+  },
+  "low_fire": {
+    "enabled": false
+  },
+  "block_outline": {
+    "enabled": false
+  },
+  "vortex_font": {
+    "enabled": false
+  },
+  "motion_blur": {
+    "enabled": false
+  },
+  "auto_gg": {
+    "enabled": false
+  }
+}

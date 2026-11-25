@@ -13,6 +13,8 @@ final class Settings {
     String curseforgeKey = "";
     /** Apple Silicon Macs: run the game natively (arm64 Java 8 + Vortex's arm64 LWJGL) instead of under Rosetta. */
     boolean nativeArm64 = true;
+    /** Same video / OptiFine / Vortex settings in every instance (see SettingsSync). */
+    boolean syncSettings = true;
 
     private final File file;
 
@@ -32,6 +34,7 @@ final class Settings {
             backgroundImage = p.getProperty("backgroundImage", backgroundImage);
             curseforgeKey = p.getProperty("curseforgeKey", curseforgeKey);
             nativeArm64 = Boolean.parseBoolean(p.getProperty("nativeArm64", String.valueOf(nativeArm64)));
+            syncSettings = Boolean.parseBoolean(p.getProperty("syncSettings", String.valueOf(syncSettings)));
             CurseForge.apiKey = curseforgeKey;
         } catch (Exception ignored) {}
         return this;
@@ -47,6 +50,7 @@ final class Settings {
         p.setProperty("backgroundImage", backgroundImage);
         p.setProperty("curseforgeKey", curseforgeKey);
         p.setProperty("nativeArm64", String.valueOf(nativeArm64));
+        p.setProperty("syncSettings", String.valueOf(syncSettings));
         CurseForge.apiKey = curseforgeKey;
         try {
             file.getParentFile().mkdirs();

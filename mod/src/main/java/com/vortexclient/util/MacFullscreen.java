@@ -106,10 +106,34 @@ public final class MacFullscreen {
      * OpenGL driver mid-resize, so those are skipped for a moment. Rendering into the game's own framebuffer
      * carries on.
      */
+    private static long lastMeasure;
+    private static boolean drawable2x;
+    private static int measuredFor;
+
     public static void frameStart() {
         if (!available()) { quiet = false; return; }
         if (frames < 1000) frames++;
         if (pending != null && frames >= 30 && hasWindow()) set(pending);
+        // make the drawable 2x (Retina on) or 1x (off) once the window is up, then keep measuring it so the
+        // game is always sized to the drawable it really has (see Retina.scale and MixinMinecraft)
+        // Retina "Menus only": 2x while no world is loaded (title screen, server list, settings), 1x in a world,
+        // because presenting a 2x surface every frame costs ~2.5 ms on Apple GPUs (624 -> 228 FPS)
+        boolean want = Retina.wanted();
+        boolean switched = false;
+        if (frames == 5 || frames == 60 || (frames > 60 && want != drawable2x && !inTransition())) {
+            if (MacNative.refreshDrawable(want)) {
+                drawable2x = want;
+                switched = true;
+            }
+        }
+        long t = System.currentTimeMillis();
+        int dw = org.lwjgl.opengl.Display.getWidth(), dh = org.lwjgl.opengl.Display.getHeight();
+        if (frames >= 5 && (switched || t - lastMeasure >= 500 || dw != measuredFor)) {
+            lastMeasure = t;
+            measuredFor = dw;
+            int[] size = MacNative.drawableSize();
+            if (size != null) Retina.measured(size[0], dw);
+        }
         long now = System.currentTimeMillis();
         // Asking AppKit about the window costs several JNA calls; at 800+ FPS doing that every frame showed up
         // as ~4% of frame time. A size change (cheap to read) or 100 ms passing triggers the real check.

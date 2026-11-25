@@ -6,24 +6,38 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 /**
  * Skybeat's sky: a dome drawn over the vanilla sky (before the sun, moon and stars, so they stay
  * visible) and painted from four colours: the album's main colour fills the sky, the others form a
  * pattern across it (aurora curtains, nebula clouds, rays, waves, a swirl, or a plain gradient), and
  * everything fades into the tinted fog at the horizon. Brightness follows vanilla's day / night / rain.
+ *
+ * The pattern is painted per pixel into a 512x160 texture on a background thread and drawn with linear
+ * filtering. (It used to be vertex colours on a 96x40 grid, which relied on smooth shading; OptiFine left
+ * GL in flat shading behind GlStateManager's back, so the sky showed as big coloured squares.)
  */
 final class SkybeatSky {
-    private static final int AZ = 96, EL = 40;
+    /** Texture resolution: azimuth x elevation (EL_MIN..90 degrees). Filtered linearly, so it is smooth at any screen size. */
+    private static final int TW = 512, TH = 160;
+    /** Dome mesh (only carries the texture, so it can stay coarse). */
+    private static final int AZ = 64, EL = 24;
     private static final float EL_MIN = -12f, R = 50f;
 
     private final Skybeat mod;
     private final Minecraft mc = Minecraft.getMinecraft();
-    private final float[][] pos = new float[(AZ + 1) * (EL + 1)][];
-    private final float[] azr = new float[(AZ + 1) * (EL + 1)], eln = new float[(AZ + 1) * (EL + 1)];
-    private final int[] rgba = new int[(AZ + 1) * (EL + 1)];
-    private float time;
-    private long computedAt;                 // colours are recomputed at most 30 times a second
+    private final float[] meshPos = new float[(AZ + 1) * (EL + 1) * 3];
+    private final float[] meshU = new float[(AZ + 1) * (EL + 1)], meshV = new float[(AZ + 1) * (EL + 1)];
+    // per texel: azimuth (radians), elevation 0..1 (negative below the horizon) and the unit direction
+    private final float[] texAz = new float[TW * TH], texEl = new float[TW * TH], texDir = new float[TW * TH * 3];
+    private final int[] pixels = new int[TW * TH];
+    private final java.nio.IntBuffer upload = org.lwjgl.BufferUtils.createIntBuffer(TW * TH);
+    private volatile boolean fresh;          // pixels hold a new frame waiting for upload
+    private volatile long wantedAt;          // the render thread asked for a new frame
+    private int tex = -1;
+    private Thread worker;
+    private volatile float time;
 
     SkybeatSky(Skybeat mod) {
         this.mod = mod;
@@ -33,10 +47,24 @@ final class SkybeatSky {
             for (int i = 0; i <= AZ; i++) {
                 double a = Math.PI * 2 * i / AZ;
                 int k = j * (AZ + 1) + i;
-                pos[k] = new float[]{(float) (Math.sin(a) * Math.cos(e) * R), (float) (Math.sin(e) * R),
-                        (float) (-Math.cos(a) * Math.cos(e) * R)};
-                azr[k] = (float) a;
-                eln[k] = el / 90f;
+                meshPos[k * 3] = (float) (Math.sin(a) * Math.cos(e) * R);
+                meshPos[k * 3 + 1] = (float) (Math.sin(e) * R);
+                meshPos[k * 3 + 2] = (float) (-Math.cos(a) * Math.cos(e) * R);
+                meshU[k] = (float) i / AZ;
+                meshV[k] = (float) j / EL;
+            }
+        }
+        for (int y = 0; y < TH; y++) {
+            float el = EL_MIN + (90f - EL_MIN) * (y + 0.5f) / TH;
+            double e = Math.toRadians(el);
+            for (int x = 0; x < TW; x++) {
+                double a = Math.PI * 2 * (x + 0.5) / TW;
+                int k = y * TW + x;
+                texAz[k] = (float) a;
+                texEl[k] = el / 90f;
+                texDir[k * 3] = (float) (Math.sin(a) * Math.cos(e));
+                texDir[k * 3 + 1] = (float) Math.sin(e);
+                texDir[k * 3 + 2] = (float) (-Math.cos(a) * Math.cos(e));
             }
         }
     }
@@ -48,40 +76,85 @@ final class SkybeatSky {
     void render(float partialTicks) {
         float tint = mod.tint();
         if (tint <= 0.003f || mc.theWorld == null || !mc.theWorld.provider.isSurfaceWorld()) return;
-        long now = System.nanoTime();
-        if (now - computedAt > 33_000_000L) {
-            computedAt = now;
-            compute(tint);
+        ensureWorker();
+        wantedAt = System.nanoTime();
+        if (tex < 0) {
+            tex = GL11.glGenTextures();
+            GlStateManager.bindTexture(tex);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_CLAMP);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, TW, TH, 0, GL12.GL_BGRA,
+                    GL12.GL_UNSIGNED_INT_8_8_8_8_REV, (java.nio.IntBuffer) null);
+            synchronized (pixels) { compute(); }   // first frame right away, so the sky never pops in
+            fresh = true;
+        }
+        if (fresh) {
+            synchronized (pixels) {
+                upload.clear();
+                upload.put(pixels).flip();
+                fresh = false;
+            }
+            GlStateManager.bindTexture(tex);
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, TW, TH, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, upload);
         }
         draw(partialTicks);
     }
 
-    private void compute(float tint) {
-        float light = Math.max(mod.lastLight, 0.09f);
-        float[][] c = mod.colors;
-        String style = mod.style.get();
-        float[] w = new float[3];
+    /** Paints the sky texture on its own thread, ~30 times a second while the sky is being drawn. */
+    private void ensureWorker() {
+        if (worker != null && worker.isAlive()) return;
+        worker = new Thread(new Runnable() {
+            public void run() {
+                while (true) {
+                    try {
+                        Thread.sleep(50);
+                        if (System.nanoTime() - wantedAt > 500_000_000L || fresh) continue;   // sky not shown, or not uploaded yet
+                        synchronized (pixels) { compute(); }
+                        fresh = true;
+                    } catch (InterruptedException e) {
+                        return;
+                    } catch (Throwable t) {
+                        // a half-updated colour set must never kill the thread
+                    }
+                }
+            }
+        }, "Vortex Skybeat sky");
+        worker.setDaemon(true);
+        worker.setPriority(Thread.MIN_PRIORITY);
+        worker.start();
+    }
 
-        for (int k = 0; k < pos.length; k++) {
-            float e = Math.max(0f, eln[k]);
-            weights(style, azr[k], e, pos[k], w);
+    private void compute() {
+        float tint = mod.tint();
+        float light = Math.max(mod.lastLight, 0.09f);
+        float[][] c = new float[4][];
+        for (int i = 0; i < 4; i++) c[i] = mod.colors[i].clone();
+        float[] hz = mod.horizon.clone();
+        String style = mod.style.get();
+        float t = time;
+        float[] w = new float[3], p = new float[3];
+        for (int k = 0; k < pixels.length; k++) {
+            float el = texEl[k], e = Math.max(0f, el);
+            p[0] = texDir[k * 3] * R; p[1] = texDir[k * 3 + 1] * R; p[2] = texDir[k * 3 + 2] * R;
+            weights(style, texAz[k], e, p, w, t);
             float r = c[0][0], g = c[0][1], b = c[0][2];
             for (int i = 0; i < 3; i++) {
-                float t = Math.min(1f, w[i]);
-                r += (c[i + 1][0] - r) * t;
-                g += (c[i + 1][1] - g) * t;
-                b += (c[i + 1][2] - b) * t;
+                float f = Math.min(1f, w[i]);
+                r += (c[i + 1][0] - r) * f;
+                g += (c[i + 1][1] - g) * f;
+                b += (c[i + 1][2] - b) * f;
             }
             float dark = 1f - 0.16f * e * e;                   // a little deeper toward the zenith
-            float hb = 0.85f * smooth(0.24f, 0f, eln[k]);      // melt into the fog at the horizon
-            r = (r * dark + (mod.horizon[0] - r * dark) * hb) * light;
-            g = (g * dark + (mod.horizon[1] - g * dark) * hb) * light;
-            b = (b * dark + (mod.horizon[2] - b * dark) * hb) * light;
-            float a = tint * smooth(EL_MIN / 90f, 0f, eln[k]);
-            rgba[k] = (Math.round(Skybeat.clamp(a, 0, 1) * 255) << 24) | (Math.round(Skybeat.clamp(r, 0, 1) * 255) << 16)
+            float hb = 0.85f * smooth(0.24f, 0f, el);          // melt into the fog at the horizon
+            r = (r * dark + (hz[0] - r * dark) * hb) * light;
+            g = (g * dark + (hz[1] - g * dark) * hb) * light;
+            b = (b * dark + (hz[2] - b * dark) * hb) * light;
+            float a = tint * smooth(EL_MIN / 90f, 0f, el);
+            pixels[k] = (Math.round(Skybeat.clamp(a, 0, 1) * 255) << 24) | (Math.round(Skybeat.clamp(r, 0, 1) * 255) << 16)
                     | (Math.round(Skybeat.clamp(g, 0, 1) * 255) << 8) | Math.round(Skybeat.clamp(b, 0, 1) * 255);
         }
-
     }
 
     private void draw(float partialTicks) {
@@ -90,16 +163,19 @@ final class SkybeatSky {
         // vanilla has already turned the matrix for the sun; undo that so the pattern stays put
         GlStateManager.rotate(-mc.theWorld.getCelestialAngle(partialTicks) * 360f, 1, 0, 0);
         GlStateManager.rotate(90f, 0, 1, 0);
-        GlStateManager.disableTexture2D();
+        GlStateManager.enableTexture2D();
+        GlStateManager.bindTexture(tex);
         GlStateManager.disableAlpha();
         GlStateManager.disableFog();
         GlStateManager.disableCull();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
-        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        // OptiFine and others set GL colour directly, so GlStateManager's cache can't be trusted here
+        GlStateManager.resetColor();
+        GlStateManager.color(1f, 1f, 1f, 1f);
         Tessellator tess = Tessellator.getInstance();
         WorldRenderer wr = tess.getWorldRenderer();
-        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
         for (int j = 0; j < EL; j++) {
             for (int i = 0; i < AZ; i++) {
                 int k0 = j * (AZ + 1) + i, k1 = k0 + 1, k2 = k0 + AZ + 2, k3 = k0 + AZ + 1;
@@ -109,7 +185,6 @@ final class SkybeatSky {
         tess.draw();
         GlStateManager.popMatrix();
         // back to the state vanilla expects for the sun
-        GlStateManager.shadeModel(GL11.GL_FLAT);
         if (cull) GlStateManager.enableCull();
         if (fog) GlStateManager.enableFog();
         GlStateManager.enableTexture2D();
@@ -118,14 +193,11 @@ final class SkybeatSky {
     }
 
     private void v(WorldRenderer wr, int k) {
-        float[] p = pos[k];
-        int c = rgba[k];
-        wr.pos(p[0], p[1], p[2]).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).endVertex();
+        wr.pos(meshPos[k * 3], meshPos[k * 3 + 1], meshPos[k * 3 + 2]).tex(meshU[k], meshV[k]).endVertex();
     }
 
     /** How strongly each of the three secondary colours shows at this point (0..1 each). */
-    private void weights(String style, float az, float e, float[] p, float[] w) {
-        float t = time;
+    private void weights(String style, float az, float e, float[] p, float[] w, float t) {
         w[0] = w[1] = w[2] = 0;
         if ("Aurora".equals(style)) {
             for (int i = 0; i < 3; i++) {

@@ -120,6 +120,37 @@ final class LauncherWindow {
         frame.setLocationRelativeTo(null);
         setDockIcon();
         frame.setVisible(true);
+        finishDefaultSetup();
+    }
+
+    /** Installs the mods of the default "Max FPS" instance (first start), in the background. */
+    private void finishDefaultSetup() {
+        for (final Instance in : instances.all()) {
+            if (!in.setupPending) continue;
+            setStatus("Setting up " + in.name + " for max FPS…", Ui.MUTED);
+            job(new Job() {
+                public void run() throws Exception {
+                    for (String[] m : Instances.templateMods()) {
+                        if ("optifine".equals(m[0])) {
+                            java.io.File jar = Addons.downloadedOptifine();      // otherwise "Install OptiFine" stays on the home page
+                            if (jar != null) Addons.installOptifine(in, jar);
+                            continue;
+                        }
+                        if (in.has(m[0])) continue;
+                        log.line("Installing " + m[2] + " into " + in.name + "…");
+                        Modrinth.install(Modrinth.project(m[1] != null ? m[1] : m[0]), in, log);
+                    }
+                    in.setupPending = false;
+                    in.save();
+                }
+            }, new java.util.function.Consumer<Exception>() {
+                public void accept(Exception e) {
+                    // offline: try again next start
+                    setStatus(e == null ? in.name + " is ready" : "Couldn't download " + in.name + "'s mods. Will retry next start.", e == null ? Ui.ACCENT : Ui.RED);
+                    refresh();
+                }
+            });
+        }
     }
 
     /** True where the window content runs under a transparent title bar (macOS, Java 12+). */

@@ -57,13 +57,21 @@ public class VortexClient {
         // On 1.8.9 tick/input events may live on the FML bus; registering twice is ignored if they are the same bus.
         FMLCommonHandler.instance().bus().register(events);
         com.vortexclient.util.MacActivity.begin();
+        // offer crosshairs from resource packs for the Vortex library (checked after every resource reload)
+        net.minecraft.client.resources.IResourceManager rm = Minecraft.getMinecraft().getResourceManager();
+        if (rm instanceof net.minecraft.client.resources.IReloadableResourceManager) {
+            com.vortexclient.util.PackCrosshair pc = new com.vortexclient.util.PackCrosshair();
+            ((net.minecraft.client.resources.IReloadableResourceManager) rm).registerReloadListener(pc);
+            pc.onResourceManagerReload(rm);           // the packs that are already loaded
+        }
         if (com.vortexclient.util.Bench.enabled()) FMLCommonHandler.instance().bus().register(new com.vortexclient.util.Bench());
         if (com.vortexclient.util.AutoShot.enabled()) {
             com.vortexclient.util.AutoShot shot = new com.vortexclient.util.AutoShot();
             FMLCommonHandler.instance().bus().register(shot);
         }
 
-        Display.setTitle(NAME + " " + VERSION + " | 1.8.9");
+        String label = System.getProperty("vortex.label", "").replace('_', ' ');
+        Display.setTitle(NAME + " " + VERSION + " | 1.8.9" + (label.isEmpty() ? "" : " | " + label));
         LOG.info("{} {} loaded with {} modules", NAME, VERSION, modules.all().size());
     }
 }

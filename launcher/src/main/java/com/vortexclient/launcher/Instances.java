@@ -13,7 +13,7 @@ final class Instances {
         this.paths = paths;
         migrateLegacy();
         reload();
-        if (list.isEmpty()) create("Normal");
+        if (list.isEmpty()) createDefault();
     }
 
     synchronized void reload() {
@@ -45,6 +45,57 @@ final class Instances {
         in.save();
         list.add(in);
         return in;
+    }
+
+    /** Files of the default instance template (launcher resources /defaults/maxfps/, made by tools/default-instance/sync.py). */
+    private static final String[] TEMPLATE = {"options.txt", "optionsof.txt", "config/vortex.json", "config/vortex-client.json",
+            "config/entityculling.json", "config/phosphor.json"};
+
+    /**
+     * First start: one "Max FPS" instance with the owner's tuned settings (OptiFine, Entity Culling, Phosphor,
+     * competitive video settings). Its mods are installed in the background by LauncherWindow.finishDefaultSetup.
+     */
+    synchronized Instance createDefault() {
+        String name = "Max FPS";
+        try {
+            Map<String, Object> meta = Json.obj(Json.parse(resource("instance.json")));
+            if (meta != null && meta.get("name") != null) name = Json.str(meta.get("name"));
+        } catch (Exception ignored) {}
+        Instance in = create(name);
+        for (String rel : TEMPLATE) {
+            try {
+                String data = resource(rel);
+                if (data == null) continue;
+                File f = new File(in.dir, rel);
+                f.getParentFile().mkdirs();
+                java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(f), java.nio.charset.Charset.forName("UTF-8"));
+                try { w.write(data); } finally { w.close(); }
+            } catch (IOException ignored) {}
+        }
+        in.recommended = true;
+        in.setupPending = true;
+        in.save();
+        return in;
+    }
+
+    /** The default template's mods: [projectId, slug, title] ("optifine" = OptiFine's own installer). */
+    static List<String[]> templateMods() {
+        List<String[]> out = new ArrayList<String[]>();
+        try {
+            Map<String, Object> meta = Json.obj(Json.parse(resource("instance.json")));
+            List<Object> mods = Json.arr(meta.get("mods"));
+            if (mods != null) for (Object o : mods) {
+                Map<String, Object> m = Json.obj(o);
+                out.add(new String[]{Json.str(m.get("projectId")), Json.str(m.get("slug")), Json.str(m.get("title"))});
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    private static String resource(String rel) throws IOException {
+        java.io.InputStream in = Instances.class.getResourceAsStream("/defaults/maxfps/" + rel);
+        if (in == null) return null;
+        try { return Modrinth.readAll(in); } finally { in.close(); }
     }
 
     /** Moves the instance folder to the macOS Trash (so it can be recovered). */

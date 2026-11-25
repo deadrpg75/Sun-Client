@@ -22,6 +22,10 @@ final class Instance {
     int memoryMb;              // 0 = use the launcher default
     String iconUrl = "";       // set for modpack instances
     String packProjectId = "", packVersion = "";
+    /** The default "Max FPS" instance (see Instances.createDefault): shown with a "Recommended" badge and guide. */
+    boolean recommended;
+    /** Its mods still have to be installed (done in the background once the launcher window is up). */
+    boolean setupPending;
     final Map<String, Content> content = new LinkedHashMap<String, Content>();
 
     private Instance(String id, File dir) {
@@ -49,6 +53,8 @@ final class Instance {
                 if (m.get("iconUrl") != null) in.iconUrl = Json.str(m.get("iconUrl"));
                 if (m.get("packProjectId") != null) in.packProjectId = Json.str(m.get("packProjectId"));
                 if (m.get("packVersion") != null) in.packVersion = Json.str(m.get("packVersion"));
+                in.recommended = Boolean.TRUE.equals(m.get("recommended"));
+                in.setupPending = Boolean.TRUE.equals(m.get("setupPending"));
                 Map<String, Object> c = Json.obj(m.get("content"));
                 if (c != null) for (Map.Entry<String, Object> e : c.entrySet()) {
                     Map<String, Object> o = Json.obj(e.getValue());
@@ -78,6 +84,8 @@ final class Instance {
         m.put("iconUrl", iconUrl);
         m.put("packProjectId", packProjectId);
         m.put("packVersion", packVersion);
+        m.put("recommended", recommended);
+        m.put("setupPending", setupPending);
         Map<String, Object> c = new LinkedHashMap<String, Object>();
         for (Content x : content.values()) {
             Map<String, Object> o = new LinkedHashMap<String, Object>();

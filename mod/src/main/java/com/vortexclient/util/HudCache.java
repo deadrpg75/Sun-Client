@@ -66,7 +66,8 @@ public final class HudCache {
         wr.pos(0, 0, 0).tex(0, 1).endVertex();
         t.draw();
         GlStateManager.enableAlpha();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.disableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
     }
 
     private static boolean create(int width, int height) {
