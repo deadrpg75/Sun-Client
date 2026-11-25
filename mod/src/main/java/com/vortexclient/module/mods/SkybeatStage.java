@@ -1,0 +1,622 @@
+package com.vortexclient.module.mods;
+
+import com.vortexclient.gui.RenderUtil;
+import com.vortexclient.gui.Text;
+import com.vortexclient.gui.font.TTF;
+import com.vortexclient.util.NowPlaying;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
+import org.lwjgl.opengl.GL11;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+
+/**
+ * The Skybeat player itself: a glass card hanging in the sky at a fixed compass direction, drawn right
+ * after the vanilla sky (so terrain and clouds pass in front of it). Laid out in its own 2D units, then
+ * placed {@link #D} blocks from the camera like the sun, so it sits at "infinity" and never moves as you walk.
+ */
+final class SkybeatStage {
+    static final int NONE = 0, PREV = 1, PLAY = 2, NEXT = 3, BAR = 4;
+
+    private static final float W = 330, H = 120, D = 100;
+    private static final float AX = 14, AY = 14, ART = 92, ART_R = 9;
+    private static final float COL = 152, COL_R = W - 16, COL_W = COL_R - COL;
+    private static final float BAR_Y = 74, CY = 101, CX = COL + COL_W / 2f, GAP = 32;
+    private static final float UNIT = 0.24f;            // blocks per layout unit at 100% size
+    private static final int TEX = 256;
+
+    private final Skybeat mod;
+    private final Minecraft mc = Minecraft.getMinecraft();
+
+    private float dt, time, alpha, hint, discOut = 0.25f, discAngle, discSpeed, barPointer;
+    private final float[] hover = new float[5], pulse = new float[5], eq = new float[4];
+    private int hovered = NONE;
+    private String hintText = "";
+
+    private DynamicTexture texA, texB;
+    private boolean aIsCurrent, hasCur, hasPrev;
+    private float artFade = 1f;
+
+    private String trackKey = "";
+    private String[] cur = {"", "", ""}, prev = {"", "", ""};
+    private float textFade = 1f;
+
+    SkybeatStage(Skybeat mod) { this.mod = mod; }
+
+    void reset() {
+        alpha = 0;
+        hovered = NONE;
+        hint = 0;
+    }
+
+    boolean visible() { return alpha > 0.6f; }
+
+    void pulse(int id) { pulse[id] = 1f; }
+
+    // ------------------------------------------------------------------ album art + palette
+
+    void setArt(BufferedImage src) {
+        int[] px = square(src);
+        float[][] pal = palette(px);
+        mod.usePalette(pal[0], pal[1]);
+        if (texA == null) {
+            texA = new DynamicTexture(TEX, TEX);
+            texB = new DynamicTexture(TEX, TEX);
+        }
+        DynamicTexture next = aIsCurrent ? texB : texA;
+        System.arraycopy(px, 0, next.getTextureData(), 0, px.length);
+        next.updateDynamicTexture();
+        aIsCurrent = !aIsCurrent;
+        hasPrev = hasCur;
+        hasCur = true;
+        artFade = 0f;
+    }
+
+    /** Centre square of the cover, scaled to TEX x TEX in halving steps so it stays clean. */
+    private static int[] square(BufferedImage src) {
+        int s = Math.min(src.getWidth(), src.getHeight());
+        BufferedImage img = src.getSubimage((src.getWidth() - s) / 2, (src.getHeight() - s) / 2, s, s);
+        int size = s;
+        while (true) {
+            int next = Math.max(TEX, size / 2);
+            if (size <= TEX) next = TEX;
+            BufferedImage out = new BufferedImage(next, next, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g.drawImage(img, 0, 0, next, next, null);
+            g.dispose();
+            img = out;
+            size = next;
+            if (size == TEX) break;
+        }
+        int[] px = img.getRGB(0, 0, TEX, TEX, null, 0, TEX);
+        for (int i = 0; i < px.length; i++) px[i] |= 0xFF000000;
+        return px;
+    }
+
+    /** Dominant colourful hue of the cover (and a second, different one if there is one), 0..1 RGB. */
+    private static float[][] palette(int[] px) {
+        int bins = 18;
+        float[] score = new float[bins], wsum = new float[bins];
+        float[][] sum = new float[bins][3];
+        float[] all = new float[3];
+        float[] hsb = new float[3];
+        int n = 0;
+        for (int y = 4; y < TEX; y += 8) {
+            for (int x = 4; x < TEX; x += 8) {
+                int c = px[y * TEX + x];
+                int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+                all[0] += r; all[1] += g; all[2] += b;
+                n++;
+                Color.RGBtoHSB(r, g, b, hsb);
+                if (hsb[1] < 0.2f || hsb[2] < 0.16f) continue;
+                int bin = Math.min(bins - 1, (int) (hsb[0] * bins));
+                float w = (0.25f + hsb[1]) * (0.25f + hsb[2]);
+                score[bin] += w;
+                wsum[bin] += w;
+                sum[bin][0] += r * w; sum[bin][1] += g * w; sum[bin][2] += b * w;
+            }
+        }
+        int best = -1;
+        float bestScore = 0;
+        for (int i = 0; i < bins; i++) {
+            float s = score[i] + 0.5f * (score[(i + bins - 1) % bins] + score[(i + 1) % bins]);
+            if (s > bestScore) { bestScore = s; best = i; }
+        }
+        if (best < 0 || bestScore / n < 0.06f) {          // black-and-white cover: use its overall tone
+            return new float[][]{{all[0] / n / 255f, all[1] / n / 255f, all[2] / n / 255f}, null};
+        }
+        float[] primary = avg(sum[best], wsum[best]);
+        int second = -1;
+        float secondScore = 0;
+        for (int i = 0; i < bins; i++) {
+            int dist = Math.min(Math.abs(i - best), bins - Math.abs(i - best));
+            if (dist >= 3 && score[i] > secondScore) { secondScore = score[i]; second = i; }
+        }
+        float[] secondary = second >= 0 && secondScore > score[best] * 0.25f ? avg(sum[second], wsum[second]) : null;
+        return new float[][]{primary, secondary};
+    }
+
+    private static float[] avg(float[] s, float w) {
+        return new float[]{s[0] / w / 255f, s[1] / w / 255f, s[2] / w / 255f};
+    }
+
+    // ------------------------------------------------------------------ animation
+
+    void frame(float dt) {
+        this.dt = dt;
+        time += dt;
+        NowPlaying.Track t = NowPlaying.track();
+        boolean show = mod.player.on() && mc.theWorld != null && (t != null || NowPlaying.error() != null);
+        alpha = approach(alpha, show ? 1f : 0f, 0.35f);
+        if (t != null) {
+            String key = t.app + ":" + t.id + ":" + t.title;
+            if (!key.equals(trackKey)) {
+                trackKey = key;
+                prev = cur;
+                cur = new String[]{t.title, t.artist, t.album};
+                textFade = prev[0].isEmpty() ? 1f : 0f;
+            }
+        }
+        textFade = Math.min(1f, textFade + dt / 0.7f);
+        artFade = Math.min(1f, artFade + dt / 1.1f);
+
+        boolean playing = t != null && t.playing();
+        discOut = approach(discOut, playing ? 1f : 0.25f, 0.45f);
+        discSpeed = approach(discSpeed, playing ? 1f : 0f, 0.6f);
+        discAngle = (discAngle + discSpeed * dt * 200f) % 360f;     // about 33 rpm
+        for (int i = 0; i < eq.length; i++) {
+            float target = playing
+                    ? 0.22f + 0.78f * Math.abs((float) Math.sin(time * (4.7f + i * 1.9f) + i * 1.3f))
+                            * (0.55f + 0.45f * Math.abs((float) Math.sin(time * 1.1f + i * 2.1f)))
+                    : 0.16f;
+            eq[i] = approach(eq[i], target, 0.07f);
+        }
+        for (int i = 0; i < hover.length; i++) {
+            hover[i] = approach(hover[i], hovered == i ? 1f : 0f, 0.08f);
+            pulse[i] = Math.max(0f, pulse[i] - dt * 3f);
+        }
+        hint = approach(hint, hovered != NONE ? 1f : 0f, 0.1f);
+    }
+
+    private float approach(float cur, float target, float tau) {
+        return cur + (target - cur) * (1f - (float) Math.exp(-dt / tau));
+    }
+
+    // ------------------------------------------------------------------ placement + hit testing
+
+    private float scale() { return UNIT * mod.size.getFloat() / 100f; }
+
+    private float azimuth() {
+        if (mod.position.is("East")) return 90;
+        if (mod.position.is("South")) return 180;
+        if (mod.position.is("West")) return 270;
+        return 0;
+    }
+
+    /** Where a look direction meets the card, in layout units, or null if it points away. */
+    float[] toPanel(Vec3 look) {
+        double phi = Math.toRadians(-azimuth()), e = Math.toRadians(mod.height.getFloat());
+        double sp = Math.sin(phi), cp = Math.cos(phi), se = Math.sin(e), ce = Math.cos(e);
+        double[] xl = {cp, 0, -sp}, yl = {sp * se, ce, cp * se}, zl = {sp * ce, -se, cp * ce};
+        double dz = look.xCoord * zl[0] + look.yCoord * zl[1] + look.zCoord * zl[2];
+        if (dz > -1e-3) return null;
+        double t = -D / dz;
+        double qx = look.xCoord * t, qy = look.yCoord * t, qz = look.zCoord * t;
+        double lx = qx * xl[0] + qy * xl[1] + qz * xl[2], ly = qx * yl[0] + qy * yl[1] + qz * yl[2];
+        float s = scale();
+        return new float[]{(float) (lx / s + W / 2f), (float) (-ly / s + H / 2f)};
+    }
+
+    int hit(float[] p) {
+        if (p == null) return NONE;
+        float x = p[0], y = p[1];
+        if (dist(x, y, CX, CY) <= 14) return PLAY;
+        if (dist(x, y, CX - GAP, CY) <= 12) return PREV;
+        if (dist(x, y, CX + GAP, CY) <= 12) return NEXT;
+        if (x >= COL - 3 && x <= COL_R + 3 && y >= BAR_Y - 6 && y <= BAR_Y + 8) return BAR;
+        return NONE;
+    }
+
+    float barFraction(float[] p) { return p == null ? 0 : Skybeat.clamp((p[0] - COL) / COL_W, 0, 1); }
+
+    private static float dist(float x, float y, float cx, float cy) {
+        return (float) Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+    }
+
+    // ------------------------------------------------------------------ render
+
+    void render(float pt) {
+        if (alpha < 0.004f) return;
+        Entity view = mc.getRenderViewEntity();
+        if (view == null) return;
+        NowPlaying.Track t = NowPlaying.track();
+
+        hovered = NONE;
+        if (t != null && mc.currentScreen == null && mod.skyInView
+                && (mc.objectMouseOver == null || mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.MISS)) {
+            float[] p = toPanel(view.getLook(pt));
+            hovered = hit(p);
+            if (hovered == BAR) barPointer = barFraction(p);
+            if (hovered != NONE) hintText = label(hovered, t);
+        }
+
+        float s = scale();
+        GlStateManager.pushMatrix();
+        GlStateManager.rotate(-azimuth(), 0, 1, 0);
+        GlStateManager.rotate(mod.height.getFloat(), 1, 0, 0);
+        GlStateManager.translate(0, 0, -D);
+        GlStateManager.rotate(180, 1, 0, 0);
+        GlStateManager.scale(s, s, s);
+        GlStateManager.translate(-W / 2f, -H / 2f, 0);
+
+        float zoomWas = TTF.screenZoom;
+        TTF.screenZoom = textZoom(s);
+        GlStateManager.disableFog();
+        GlStateManager.disableLighting();
+        GlStateManager.disableDepth();
+        GlStateManager.depthMask(false);
+        GlStateManager.disableCull();
+        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        try {
+            draw(t);
+        } finally {
+            TTF.screenZoom = zoomWas;
+            GlStateManager.shadeModel(GL11.GL_FLAT);
+            GlStateManager.enableCull();
+            GlStateManager.depthMask(true);
+            GlStateManager.enableDepth();
+            GlStateManager.enableTexture2D();
+            GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+            GlStateManager.disableBlend();
+            GlStateManager.enableAlpha();
+            GlStateManager.alphaFunc(516, 0.1f);
+            GlStateManager.enableFog();
+            GlStateManager.color(1f, 1f, 1f, 1f);
+            GlStateManager.popMatrix();
+        }
+    }
+
+    /** Rasterise the card's text at about the pixel density it lands on screen. */
+    private float textZoom(float s) {
+        float fov = mc.gameSettings.fovSetting;
+        float pxPerUnit = mc.displayHeight / (2f * D * (float) Math.tan(Math.toRadians(fov / 2f))) * s;
+        float z = pxPerUnit / new ScaledResolution(mc).getScaleFactor();
+        return z <= 1.25f ? 1f : z <= 1.75f ? 1.5f : 2f;
+    }
+
+    private String label(int id, NowPlaying.Track t) {
+        boolean seek = mod.arrows.is("Seek 10 s");
+        switch (id) {
+            case PREV: return seek ? "Rewind 10 s" : "Previous";
+            case PLAY: return t.playing() ? "Pause" : "Play";
+            case NEXT: return seek ? "Forward 10 s" : "Next";
+            case BAR: return "Seek to " + clock(barPointer * t.duration);
+            default: return "";
+        }
+    }
+
+    private void draw(NowPlaying.Track t) {
+        float a = alpha;
+        float[] acc = mod.accent;
+        float energy = 0;
+        for (float v : eq) energy += v / eq.length;
+
+        // soft glow in the album colour, breathing a little with the music
+        float glow = (0.75f + 0.5f * energy) * a;
+        for (int i = 6; i >= 1; i--) {
+            float g = i * 2.8f;
+            fillRounded(-g, -g, W + g * 2, H + g * 2, 16 + g, Skybeat.argb(acc, 0.028f * glow * (7 - i) / 6f));
+        }
+        // glass card: tinted, darker toward the bottom, hairline border
+        int top = Skybeat.argb(Skybeat.mix(acc, new float[]{0, 0, 0}, 0.74f), 0.72f * a);
+        int bottom = Skybeat.argb(Skybeat.mix(acc, new float[]{0, 0, 0}, 0.9f), 0.78f * a);
+        fillRounded(0, 0, W, H, 16, top, bottom);
+        strokeRounded(0, 0, W, H, 16, 0.8f, Skybeat.argb(Skybeat.mix(acc, new float[]{1, 1, 1}, 0.5f), 0.28f * a));
+
+        // vinyl sliding out from behind the cover
+        if (mod.vinyl.on()) drawDisc(AX + ART / 2f + discOut * 28f, AY + ART / 2f, ART / 2f - 3f, a);
+
+        // cover art (cross-fades between songs)
+        fillRounded(AX - 1.5f, AY + 2.5f, ART + 3, ART + 3, ART_R + 2, Skybeat.argb(new float[]{0, 0, 0}, 0.35f * a));
+        if (!hasCur) {
+            placeholder(a);
+        } else {
+            DynamicTexture now = aIsCurrent ? texA : texB, before = aIsCurrent ? texB : texA;
+            if (artFade < 1f) {
+                if (hasPrev) art(before, a);
+                else placeholder(a * (1f - artFade));
+            }
+            art(now, a * ease(artFade));
+        }
+        strokeRounded(AX, AY, ART, ART, ART_R, 0.6f, Skybeat.argb(new float[]{1, 1, 1}, 0.1f * a));
+
+        if (t == null) {
+            Text.draw("Allow music control", COL, 30, 13, Text.BOLD, white(a));
+            Text.draw("System Settings → Privacy & Security", COL, 48, 7.5f, Text.MEDIUM, white(0.7f * a));
+            Text.draw("→ Automation → Vortex → Spotify / Music", COL, 59, 7.5f, Text.MEDIUM, white(0.7f * a));
+            return;
+        }
+        boolean playing = t.playing();
+
+        // eyebrow: equaliser + NOW PLAYING / PAUSED, source app on the right
+        int accA = Skybeat.argb(acc, a);
+        for (int i = 0; i < eq.length; i++) {
+            float bh = 1.5f + 6.5f * eq[i];
+            rect(COL + i * 3.1f, 23.2f - bh, 1.9f, bh, accA);
+        }
+        spaced(playing ? "NOW PLAYING" : "PAUSED", COL + 15, 16.6f, 6.2f, Text.BOLD, accA, 0.9f);
+        String app = "Music".equals(t.app) ? "APPLE MUSIC" : t.app.toUpperCase();
+        spacedRight(app, COL_R, 16.6f, 5.6f, Text.SEMIBOLD, white(0.38f * a), 0.8f);
+
+        // title / artist / album, sliding when the song changes
+        float f = ease(textFade);
+        if (f < 1f) textBlock(prev, -f * 6f, a * (1f - f));
+        textBlock(cur, (1f - f) * 6f, a * f);
+
+        // progress
+        double pos = NowPlaying.position();
+        float frac = t.duration > 0 ? (float) (pos / t.duration) : 0;
+        float hb = hover[BAR];
+        float bh = 2.4f + hb * 0.8f;
+        fillRounded(COL, BAR_Y, COL_W, bh, bh / 2f, white(0.16f * a));
+        if (hb > 0.01f && barPointer > frac) fillRounded(COL, BAR_Y, COL_W * barPointer, bh, bh / 2f, white(0.14f * hb * a));
+        fillRounded(COL, BAR_Y, Math.max(bh, COL_W * frac), bh, bh / 2f, accA);
+        disk(COL + COL_W * frac, BAR_Y + bh / 2f, 2.3f + 1.6f * hb, white(a));
+        Text.draw(clock(pos), COL, BAR_Y + 6, 6.3f, Text.MEDIUM, white(0.5f * a));
+        Text.right("-" + clock(Math.max(0, t.duration - pos)), COL_R, BAR_Y + 6, 6.3f, Text.MEDIUM, white(0.5f * a));
+
+        drawControls(playing, a);
+
+        // "Right-click · Pause" under the card while aiming at a control
+        if (hint > 0.01f) {
+            String s = "Right-click  ·  " + hintText;
+            float tw = Text.width(s, 7f, Text.SEMIBOLD), pw = tw + 20, px = W / 2f - pw / 2f, py = H + 10;
+            fillRounded(px, py, pw, 16, 8, Skybeat.argb(new float[]{0, 0, 0}, 0.55f * hint * a));
+            strokeRounded(px, py, pw, 16, 8, 0.6f, Skybeat.argb(acc, 0.45f * hint * a));
+            Text.draw(s, px + 10, py + (16 - Text.height(7f)) / 2f, 7f, Text.SEMIBOLD, white(hint * a));
+        }
+    }
+
+    private void textBlock(String[] s, float dy, float a) {
+        if (a <= 0.01f || s[0].isEmpty()) return;
+        Text.draw(Text.trim(s[0], COL_W, 15, Text.BOLD), COL, 27 + dy, 15, Text.BOLD, white(a));
+        Text.draw(Text.trim(s[1], COL_W, 9.5f, Text.MEDIUM), COL, 46.5f + dy, 9.5f, Text.MEDIUM, white(0.8f * a));
+        Text.draw(Text.trim(s[2], COL_W, 7.2f, Text.REGULAR), COL, 58.5f + dy, 7.2f, Text.REGULAR, white(0.45f * a));
+    }
+
+    private void drawControls(boolean playing, float a) {
+        float[] acc = mod.accent;
+        int ink = Skybeat.argb(Skybeat.mix(acc, new float[]{0, 0, 0}, 0.82f), a);
+
+        // play / pause: white disc, ring when aimed at, a bump when clicked
+        float hp = hover[PLAY], r = 11.5f + 1.3f * hp + 2.2f * pulse[PLAY];
+        if (hp > 0.01f) ring(CX, CY, r + 3.2f, 1f, 0, 360, Skybeat.argb(acc, 0.7f * hp * a));
+        disk(CX, CY, r, white(a));
+        if (playing) {
+            rect(CX - 4.3f, CY - 4.6f, 2.8f, 9.2f, ink);
+            rect(CX + 1.5f, CY - 4.6f, 2.8f, 9.2f, ink);
+        } else {
+            tri(CX - 3f, CY - 5.4f, CX - 3f, CY + 5.4f, CX + 5.8f, CY, ink);
+        }
+
+        boolean seek = mod.arrows.is("Seek 10 s");
+        for (int side = -1; side <= 1; side += 2) {
+            int id = side < 0 ? PREV : NEXT;
+            float x = CX + side * GAP, h = hover[id];
+            if (h > 0.01f || pulse[id] > 0.01f) disk(x, CY, 10.5f + pulse[id] * 2f, white((0.14f * h + 0.25f * pulse[id]) * a));
+            int c = white((0.72f + 0.28f * h) * a);
+            float d = side;                                       // -1 points left, +1 right
+            if (seek) {
+                tri(x - d * 0.5f, CY - 4, x - d * 0.5f, CY + 4, x + d * 5.5f, CY, c);
+                tri(x - d * 6.5f, CY - 4, x - d * 6.5f, CY + 4, x - d * 0.5f, CY, c);
+            } else {
+                tri(x - d * 3.8f, CY - 4.2f, x - d * 3.8f, CY + 4.2f, x + d * 3.4f, CY, c);
+                rect(side > 0 ? x + 3.6f : x - 5.2f, CY - 4.2f, 1.6f, 8.4f, c);
+            }
+        }
+    }
+
+    private void drawDisc(float cx, float cy, float r, float a) {
+        disk(cx, cy, r, Skybeat.argb(new float[]{0.045f, 0.045f, 0.055f}, a));
+        for (float g = r - 3; g > 15; g -= 3.6f) ring(cx, cy, g, 0.45f, 0, 360, white(0.055f * a));
+        ring(cx, cy, r - 0.4f, 0.8f, 0, 360, white(0.09f * a));
+        ring(cx, cy, r * 0.66f, r * 0.42f, discAngle, 32, white(0.05f * a));
+        ring(cx, cy, r * 0.66f, r * 0.42f, discAngle + 180, 32, white(0.05f * a));
+        disk(cx, cy, 13.5f, Skybeat.argb(mod.accent, a));
+        ring(cx, cy, 9f, 0.6f, 0, 360, Skybeat.argb(Skybeat.mix(mod.accent, new float[]{0, 0, 0}, 0.4f), a));
+        disk(cx + 6f * (float) Math.cos(Math.toRadians(discAngle)), cy + 6f * (float) Math.sin(Math.toRadians(discAngle)),
+                1.1f, Skybeat.argb(Skybeat.mix(mod.accent, new float[]{1, 1, 1}, 0.6f), a));
+        disk(cx, cy, 1.8f, Skybeat.argb(new float[]{0.02f, 0.02f, 0.02f}, a));
+    }
+
+    private void placeholder(float a) {
+        if (a <= 0.01f) return;
+        fillRounded(AX, AY, ART, ART, ART_R, Skybeat.argb(Skybeat.mix(mod.accent, new float[]{0, 0, 0}, 0.6f), a));
+        int c = white(0.55f * a);
+        disk(AX + 39, AY + 60, 7.5f, c);
+        rect(AX + 44.8f, AY + 26, 2.2f, 34, c);
+        tri(AX + 47f, AY + 26, AX + 47f, AY + 38, AX + 58f, AY + 32, c);
+    }
+
+    // ------------------------------------------------------------------ primitives (2D, any matrix)
+
+    private static void prim() {
+        GlStateManager.disableTexture2D();
+        GlStateManager.disableAlpha();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+    }
+
+    private static WorldRenderer col(WorldRenderer wr, int c) {
+        return wr.color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF);
+    }
+
+    /** Outline of a rounded rectangle as x,y pairs, clockwise from the top-left corner. */
+    private static float[] path(float x, float y, float w, float h, float r) {
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
+        int seg = 10;
+        float[] p = new float[4 * (seg + 1) * 2];
+        float[][] c = {{x + r, y + r, 180}, {x + w - r, y + r, 270}, {x + w - r, y + h - r, 0}, {x + r, y + h - r, 90}};
+        int k = 0;
+        for (float[] cc : c) {
+            for (int i = 0; i <= seg; i++) {
+                double an = Math.toRadians(cc[2] + 90.0 * i / seg);
+                p[k++] = cc[0] + (float) Math.cos(an) * r;
+                p[k++] = cc[1] + (float) Math.sin(an) * r;
+            }
+        }
+        return p;
+    }
+
+    private static void fillRounded(float x, float y, float w, float h, float r, int c) { fillRounded(x, y, w, h, r, c, c); }
+
+    private static void fillRounded(float x, float y, float w, float h, float r, int top, int bottom) {
+        if (w <= 0 || h <= 0 || ((top | bottom) >>> 24) == 0) return;
+        prim();
+        float[] p = path(x, y, w, h, r);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
+        col(wr.pos(x + w / 2f, y + h / 2f, 0), RenderUtil.lerpColor(top, bottom, 0.5f)).endVertex();
+        for (int i = 0; i <= p.length; i += 2) {
+            int j = i % p.length;
+            col(wr.pos(p[j], p[j + 1], 0), RenderUtil.lerpColor(top, bottom, (p[j + 1] - y) / h)).endVertex();
+        }
+        tess.draw();
+    }
+
+    private static void strokeRounded(float x, float y, float w, float h, float r, float t, int c) {
+        if ((c >>> 24) == 0) return;
+        prim();
+        float[] o = path(x, y, w, h, r), in = path(x + t, y + t, w - 2 * t, h - 2 * t, Math.max(0, r - t));
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_STRIP, DefaultVertexFormats.POSITION_COLOR);
+        for (int i = 0; i <= o.length; i += 2) {
+            int j = i % o.length;
+            col(wr.pos(o[j], o[j + 1], 0), c).endVertex();
+            col(wr.pos(in[j], in[j + 1], 0), c).endVertex();
+        }
+        tess.draw();
+    }
+
+    private static void rect(float x, float y, float w, float h, int c) {
+        if ((c >>> 24) == 0) return;
+        prim();
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        col(wr.pos(x, y + h, 0), c).endVertex();
+        col(wr.pos(x + w, y + h, 0), c).endVertex();
+        col(wr.pos(x + w, y, 0), c).endVertex();
+        col(wr.pos(x, y, 0), c).endVertex();
+        tess.draw();
+    }
+
+    private static void tri(float x1, float y1, float x2, float y2, float x3, float y3, int c) {
+        if ((c >>> 24) == 0) return;
+        prim();
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLES, DefaultVertexFormats.POSITION_COLOR);
+        col(wr.pos(x1, y1, 0), c).endVertex();
+        col(wr.pos(x2, y2, 0), c).endVertex();
+        col(wr.pos(x3, y3, 0), c).endVertex();
+        tess.draw();
+    }
+
+    private static void disk(float cx, float cy, float r, int c) {
+        if ((c >>> 24) == 0) return;
+        prim();
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
+        col(wr.pos(cx, cy, 0), c).endVertex();
+        int seg = 48;
+        for (int i = 0; i <= seg; i++) {
+            double an = Math.PI * 2 * i / seg;
+            col(wr.pos(cx + Math.cos(an) * r, cy + Math.sin(an) * r, 0), c).endVertex();
+        }
+        tess.draw();
+    }
+
+    /** Ring segment centred on radius r, thickness t; angles in degrees, clockwise on screen. */
+    private static void ring(float cx, float cy, float r, float t, float start, float sweep, int c) {
+        if ((c >>> 24) == 0) return;
+        prim();
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_STRIP, DefaultVertexFormats.POSITION_COLOR);
+        int seg = Math.max(8, (int) (Math.abs(sweep) / 6));
+        float ri = r - t / 2f, ro = r + t / 2f;
+        for (int i = 0; i <= seg; i++) {
+            double an = Math.toRadians(start + sweep * i / seg);
+            double co = Math.cos(an), si = Math.sin(an);
+            col(wr.pos(cx + co * ro, cy + si * ro, 0), c).endVertex();
+            col(wr.pos(cx + co * ri, cy + si * ri, 0), c).endVertex();
+        }
+        tess.draw();
+    }
+
+    /** Album art with rounded corners. */
+    private static void art(DynamicTexture tex, float a) {
+        if (a <= 0.01f) return;
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableAlpha();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.bindTexture(tex.getGlTextureId());
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        float[] p = path(AX, AY, ART, ART, ART_R);
+        int ai = Math.round(Skybeat.clamp(a, 0, 1) * 255);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_TEX_COLOR);
+        wr.pos(AX + ART / 2f, AY + ART / 2f, 0).tex(0.5, 0.5).color(255, 255, 255, ai).endVertex();
+        for (int i = 0; i <= p.length; i += 2) {
+            int j = i % p.length;
+            wr.pos(p[j], p[j + 1], 0).tex((p[j] - AX) / ART, (p[j + 1] - AY) / ART).color(255, 255, 255, ai).endVertex();
+        }
+        tess.draw();
+        GlStateManager.disableTexture2D();
+    }
+
+    // ------------------------------------------------------------------ text helpers
+
+    private static void spaced(String s, float x, float y, float size, String weight, int c, float spacing) {
+        for (int i = 0; i < s.length(); i++) {
+            String ch = String.valueOf(s.charAt(i));
+            Text.draw(ch, x, y, size, weight, c);
+            x += Text.width(ch, size, weight) + spacing;
+        }
+    }
+
+    private static void spacedRight(String s, float right, float y, float size, String weight, int c, float spacing) {
+        float w = 0;
+        for (int i = 0; i < s.length(); i++) w += Text.width(String.valueOf(s.charAt(i)), size, weight) + spacing;
+        spaced(s, right - w + spacing, y, size, weight, c, spacing);
+    }
+
+    private static int white(float a) { return (Math.round(Skybeat.clamp(a, 0, 1) * 255) << 24) | 0xFFFFFF; }
+
+    private static float ease(float t) { return t * t * (3f - 2f * t); }
+
+    private static String clock(double seconds) {
+        int s = (int) Math.round(seconds);
+        return (s / 60) + ":" + String.format("%02d", s % 60);
+    }
+}

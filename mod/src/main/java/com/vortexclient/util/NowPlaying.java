@@ -33,6 +33,7 @@ public final class NowPlaying {
     private static Thread poller;
     private static volatile boolean running;
     private static String lastApp = "";
+    private static int users;                         // modules that want polling (Music HUD, Skybeat)
 
     private NowPlaying() {}
 
@@ -62,7 +63,9 @@ public final class NowPlaying {
             "end if\n" +
             "return out";
 
+    /** Starts polling; every call needs a matching {@link #stop()}. */
     public static synchronized void start() {
+        users++;
         if (running || !MacFullscreen.isMac()) return;
         running = true;
         poller = new Thread(new Runnable() {
@@ -78,6 +81,8 @@ public final class NowPlaying {
     }
 
     public static synchronized void stop() {
+        if (users > 0) users--;
+        if (users > 0) return;
         running = false;
         if (poller != null) poller.interrupt();
         poller = null;

@@ -47,6 +47,7 @@ public class ModuleManager {
         add(new com.vortexclient.module.mods.LowFire());
         add(new com.vortexclient.module.mods.TimeChanger());
         add(new com.vortexclient.module.mods.ClearWeather());
+        add(new com.vortexclient.module.mods.Skybeat());
         add(new com.vortexclient.module.mods.ChatTimestamps());
         add(performance = new Performance());
     }

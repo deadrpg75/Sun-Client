@@ -62,6 +62,12 @@ public class ClientEvents {
 
     @SubscribeEvent
     public void onMouse(MouseEvent event) {
+        // Skybeat: right-click on a button of the player in the sky
+        com.vortexclient.module.mods.Skybeat sky = com.vortexclient.module.mods.Skybeat.INSTANCE;
+        if (event.button == 1 && event.buttonstate && sky != null && sky.onRightClick()) {
+            event.setCanceled(true);
+            return;
+        }
         if (event.buttonstate) CpsCounter.click(event.button);
         if (event.dwheel != 0 && VortexClient.modules.zoom.onScroll(event.dwheel)) event.setCanceled(true);
     }
@@ -182,9 +188,16 @@ public class ClientEvents {
         if (event.phase == TickEvent.Phase.START) {
             VortexClient.modules.zoom.update();
             if (time != null) time.beforeFrame();
+            if (com.vortexclient.module.mods.Skybeat.INSTANCE != null) com.vortexclient.module.mods.Skybeat.INSTANCE.frame();
         } else if (time != null) {
             time.afterFrame();
         }
+    }
+
+    /** Skybeat: horizon / distant fog in the album or theme colour. */
+    @SubscribeEvent
+    public void onFogColors(EntityViewRenderEvent.FogColors event) {
+        com.vortexclient.module.mods.Skybeat.fogColor(event);
     }
 
     /** Combo counter and reach display count your hits on living things. */

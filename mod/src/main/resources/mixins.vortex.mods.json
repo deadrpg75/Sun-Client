@@ -7,6 +7,8 @@
   "client": [
     "MixinEntityRendererMods",
     "MixinItemRendererMods",
-    "MixinGuiIngameScoreboard"
+    "MixinGuiIngameScoreboard",
+    "MixinRenderGlobalSky",
+    "MixinWorldSky"
   ]
 }
