@@ -39,20 +39,31 @@ public final class TTF {
 
     private final String weight;
     private final float size;
-    private int builtFor = -1;
+    private final float zoom;
+    private float builtFor = -1;
     private DynamicTexture texture;
     private final Map<Character, float[]> glyphs = new HashMap<Character, float[]>(); // u0 v0 u1 v1 w h advance (px)
     private float ascent, lineHeight, scale;
 
-    private TTF(String weight, float size) {
+    private TTF(String weight, float size, float zoom) {
         this.weight = weight;
         this.size = size;
+        this.zoom = zoom;
     }
 
+    /**
+     * Extra magnification applied by a screen that draws itself under a GL scale (the title screen fits
+     * its layout to the window this way). Glyphs are rasterised for it, so zoomed text stays pixel-sharp.
+     * Screens that set it must put it back to 1.
+     */
+    public static float screenZoom = 1f;
+
     public static TTF get(String weight, float size) {
-        String key = weight + "@" + size;
+        float z = Math.round(screenZoom * 4f) / 4f;
+        if (z < 1f) z = 1f;
+        String key = weight + "@" + size + "x" + z;
         TTF f = CACHE.get(key);
-        if (f == null) CACHE.put(key, f = new TTF(weight, size));
+        if (f == null) CACHE.put(key, f = new TTF(weight, size, z));
         return f;
     }
 
@@ -73,7 +84,7 @@ public final class TTF {
     }
 
     private void ensure() {
-        int sf = new ScaledResolution(Minecraft.getMinecraft()).getScaleFactor();
+        float sf = new ScaledResolution(Minecraft.getMinecraft()).getScaleFactor() * zoom;
         if (sf == builtFor && texture != null) return;
         if (texture != null) texture.deleteGlTexture();
         builtFor = sf;

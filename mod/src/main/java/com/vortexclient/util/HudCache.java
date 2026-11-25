@@ -43,6 +43,7 @@ public final class HudCache {
             GlStateManager.viewport(0, 0, w, h);
             GlStateManager.clearColor(0f, 0f, 0f, 0f);
             GlStateManager.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+            HudState.clean();
             drawHud.run();
             OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previous);
             GlStateManager.viewport(0, 0, dw, dh);
@@ -52,7 +53,8 @@ public final class HudCache {
         GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GlStateManager.enableTexture2D();
         GlStateManager.disableAlpha();
-        GlStateManager.color(1f, 1f, 1f, 1f);
+        // force a real white: the cached colour can be stale (see HudState), which tinted the HUD dark blue
+        HudState.white();
         GlStateManager.bindTexture(tex);
         double sw = sr.getScaledWidth_double(), sh = sr.getScaledHeight_double();
         Tessellator t = Tessellator.getInstance();

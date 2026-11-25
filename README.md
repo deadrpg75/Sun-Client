@@ -66,7 +66,7 @@ Add `--nogui` to skip the window.
 - **Home:** offline username, big Play button. The launcher hides while you play, and if the game crashes it comes back on the Console page.
 - **Mods:**
   - **Install OptiFine** (on Home and each instance): opens OptiFine's official download page for 1.8.9 HD U M5, and as soon as the browser saves the jar to Downloads, the launcher puts it in the instance. If it's already in Downloads, it's installed straight away.
-  - One-click install/remove of **Entity Culling**, **Phosphor** and **PolyPatcher** (from Modrinth)
+  - One-click install/remove of **Entity Culling** and **Phosphor** (from Modrinth). PolyPatcher is left out on purpose: it pulls in OneConfig, which takes over Right Shift.
   - "Open mods folder"
 - **Settings:** memory slider, Java 8 path with auto-detect and an architecture check, hide-while-playing, and buttons to open the game and arm64-natives folders.
 - **Console:** full launcher and game log, with a Copy button.

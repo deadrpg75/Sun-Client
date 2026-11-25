@@ -67,6 +67,7 @@ public abstract class HudModule extends Module {
 
     private void drawInner(ScaledResolution sr, boolean editing) {
         if (getWidth(editing) <= 0) return;
+        com.vortexclient.util.HudState.clean();
         GlStateManager.pushMatrix();
         GlStateManager.translate(screenX(sr, editing), screenY(sr, editing), 0);
         GlStateManager.scale(getScale(), getScale(), 1f);

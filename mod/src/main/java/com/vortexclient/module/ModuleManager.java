@@ -36,6 +36,7 @@ public class ModuleManager {
         add(new ServerHud());
         add(new DayHud());
         add(new PackHud());
+        add(new com.vortexclient.module.hud.ScoreboardHud());
         add(new ToggleSprint());
         add(zoom = new Zoom());
         add(new Fullbright());

@@ -83,6 +83,8 @@ public class VortexMainMenu extends GuiScreen {
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
         if (button != 0) return;
+        mouseX = (int) (mouseX / zoom);
+        mouseY = (int) (mouseY / zoom);
         for (int i = hits.size() - 1; i >= 0; i--) {
             Object[] h = hits.get(i);
             float[] r = (float[]) h[0];
@@ -106,10 +108,44 @@ public class VortexMainMenu extends GuiScreen {
 
     // ------------------------------------------------------------------ layout
 
+    /**
+     * The layout is designed for a screen of about 760 x 430 GUI units. On bigger ones (fullscreen on a
+     * Retina display, or a small GUI scale) the whole composition is scaled up uniformly instead of being
+     * stretched, which used to squeeze the photo and blow up the skin.
+     */
+    private float zoom = 1f;
+
+    private static float fitZoom(int w, int h) {
+        float k = Math.min(w / 760f, h / 430f);
+        return k <= 1f ? 1f : Math.round(k * 4f) / 4f;
+    }
+
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        hits.clear();
+        int realW = width, realH = height;
+        // a world may leave fog, lighting or a tint enabled when it closes; start from clean GL state
+        GlStateManager.disableFog();
+        GlStateManager.disableLighting();
+        GlStateManager.color(1f, 1f, 1f, 1f);
         Theme.backdrop(width, height);
+        zoom = fitZoom(width, height);
+        GlStateManager.pushMatrix();
+        GlStateManager.scale(zoom, zoom, 1f);
+        TTF.screenZoom = zoom;
+        width = (int) (realW / zoom);
+        height = (int) (realH / zoom);
+        try {
+            layout((int) (mouseX / zoom), (int) (mouseY / zoom));
+        } finally {
+            width = realW;
+            height = realH;
+            TTF.screenZoom = 1f;
+            GlStateManager.popMatrix();
+        }
+    }
+
+    private void layout(int mouseX, int mouseY) {
+        hits.clear();
 
         float m = Math.max(12, Math.min(32, width * 0.045f));
         float titleY = m * 0.8f;

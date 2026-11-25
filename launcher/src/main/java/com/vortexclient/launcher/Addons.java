@@ -5,7 +5,7 @@ import java.io.*;
 /** The Vortex mod bundled in the launcher jar, plus OptiFine detection. */
 final class Addons {
     /** Performance mods recommended for 1.8.9 PvP (Modrinth slugs). */
-    static final String[] RECOMMENDED = {"entityculling", "phosphorlegacyforge", "patcher"};
+    static final String[] RECOMMENDED = {"entityculling", "phosphorlegacyforge"};
 
     static final String OPTIFINE_URL = "https://optifine.net/downloads";
     /** The OptiFine build for Forge 1.8.9 PvP. OptiFine can't be redistributed, so the user downloads it from optifine.net. */

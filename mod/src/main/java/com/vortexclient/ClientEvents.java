@@ -44,9 +44,10 @@ public class ClientEvents {
         com.vortexclient.module.mods.Performance perf = com.vortexclient.module.mods.Performance.INSTANCE;
         // cache only in game with no menu open (menus make the music player clickable, which needs live drawing)
         boolean cache = perf != null && perf.isEnabled() && perf.hudCache.on() && mc.currentScreen == null;
+        com.vortexclient.util.HudState.clean();
         if (cache) com.vortexclient.util.HudCache.render(sr, perf.hudRefresh.getInt(), drawHud);
         else drawHud.run();
-        GlStateManager.color(1f, 1f, 1f, 1f);
+        com.vortexclient.util.HudState.clean();
     }
 
     /** Custom crosshair replaces the vanilla one (only where vanilla would draw it). */

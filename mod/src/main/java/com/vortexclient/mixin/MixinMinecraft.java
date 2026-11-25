@@ -45,6 +45,18 @@ public abstract class MixinMinecraft {
     }
 
     /**
+     * While macOS animates a fullscreen switch the frame above isn't cleared or copied to the window, but
+     * Display.update() still swapped buffers, so the window flashed between stale and half-drawn images for
+     * a second or two. During the switch only handle window events (so the new size is still picked up) and
+     * let macOS keep showing the last finished frame.
+     */
+    @Redirect(method = "updateDisplay", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;update()V", remap = false), require = 0)
+    private void vortex$present() {
+        if (MacFullscreen.inTransition()) Display.processMessages();
+        else Display.update();
+    }
+
+    /**
      * On macOS, fullscreen (F11, Video Settings, or saved in options.txt) uses the system's own fullscreen
      * instead of LWJGL's, which leaves a frozen black screen on current macOS. LWJGL keeps thinking it is
      * windowed, so Minecraft's normal resize handling picks up the new size.
