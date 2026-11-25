@@ -22,12 +22,13 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 
 /**
- * The Skybeat player itself: a glass card hanging in the sky at a fixed compass direction, drawn right
- * after the vanilla sky (so terrain and clouds pass in front of it). Laid out in its own 2D units, then
- * placed {@link #D} blocks from the camera like the sun, so it sits at "infinity" and never moves as you walk.
+ * The Skybeat display: cover art with the song, artist, progress bar and buttons beside it, floating in
+ * the sky with no background. Drawn right after the vanilla sky (terrain and clouds pass in front of it),
+ * {@link #D} blocks from the camera like the sun, so it sits at "infinity". Overhead it turns with the
+ * player so it always reads the right way up; it can also be dragged to a fixed spot.
  */
 final class SkybeatStage {
-    static final int NONE = 0, PREV = 1, PLAY = 2, NEXT = 3, BAR = 4;
+    static final int NONE = 0, PREV = 1, PLAY = 2, NEXT = 3, BAR = 4, BODY = 5;
 
     private static final float W = 330, H = 120, D = 100;
     private static final float AX = 14, AY = 14, ART = 92, ART_R = 9;
@@ -40,7 +41,9 @@ final class SkybeatStage {
     private final Minecraft mc = Minecraft.getMinecraft();
 
     private float dt, time, alpha, hint, discOut = 0.25f, discAngle, discSpeed, barPointer;
-    private final float[] hover = new float[5], pulse = new float[5], eq = new float[4];
+    private final float[] hover = new float[6], pulse = new float[6], eq = new float[4];
+    private float curAz, curEl = 90f;          // where the display is now (compass degrees, elevation)
+    private boolean placed, dragging;
     private int hovered = NONE;
     private String hintText = "";
 
@@ -69,7 +72,9 @@ final class SkybeatStage {
     void setArt(BufferedImage src) {
         int[] px = square(src);
         float[][] pal = palette(px);
-        mod.usePalette(pal[0], pal[1]);
+        float[][] others = new float[pal.length - 1][];
+        System.arraycopy(pal, 1, others, 0, others.length);
+        mod.usePalette(pal[0], others);
         if (texA == null) {
             texA = new DynamicTexture(TEX, TEX);
             texB = new DynamicTexture(TEX, TEX);
@@ -106,7 +111,7 @@ final class SkybeatStage {
         return px;
     }
 
-    /** Dominant colourful hue of the cover (and a second, different one if there is one), 0..1 RGB. */
+    /** The cover's dominant colourful hue first, then up to three other distinct hues, 0..1 RGB. */
     private static float[][] palette(int[] px) {
         int bins = 18;
         float[] score = new float[bins], wsum = new float[bins];
@@ -136,17 +141,26 @@ final class SkybeatStage {
             if (s > bestScore) { bestScore = s; best = i; }
         }
         if (best < 0 || bestScore / n < 0.06f) {          // black-and-white cover: use its overall tone
-            return new float[][]{{all[0] / n / 255f, all[1] / n / 255f, all[2] / n / 255f}, null};
+            return new float[][]{{all[0] / n / 255f, all[1] / n / 255f, all[2] / n / 255f}};
         }
-        float[] primary = avg(sum[best], wsum[best]);
-        int second = -1;
-        float secondScore = 0;
-        for (int i = 0; i < bins; i++) {
-            int dist = Math.min(Math.abs(i - best), bins - Math.abs(i - best));
-            if (dist >= 3 && score[i] > secondScore) { secondScore = score[i]; second = i; }
+        // the main colour, then up to three more hues that are clearly different from those already picked
+        java.util.List<float[]> out = new java.util.ArrayList<float[]>();
+        java.util.List<Integer> used = new java.util.ArrayList<Integer>();
+        out.add(avg(sum[best], wsum[best]));
+        used.add(best);
+        while (out.size() < 4) {
+            int pick = -1;
+            float pickScore = score[best] * 0.08f;
+            for (int i = 0; i < bins; i++) {
+                boolean far = true;
+                for (int u : used) if (Math.min(Math.abs(i - u), bins - Math.abs(i - u)) < 2) far = false;
+                if (far && score[i] > pickScore) { pickScore = score[i]; pick = i; }
+            }
+            if (pick < 0) break;
+            out.add(avg(sum[pick], wsum[pick]));
+            used.add(pick);
         }
-        float[] secondary = second >= 0 && secondScore > score[best] * 0.25f ? avg(sum[second], wsum[second]) : null;
-        return new float[][]{primary, secondary};
+        return out.toArray(new float[out.size()][]);
     }
 
     private static float[] avg(float[] s, float w) {
@@ -188,7 +202,48 @@ final class SkybeatStage {
             hover[i] = approach(hover[i], hovered == i ? 1f : 0f, 0.08f);
             pulse[i] = Math.max(0f, pulse[i] - dt * 3f);
         }
-        hint = approach(hint, hovered != NONE ? 1f : 0f, 0.1f);
+        hint = approach(hint, hovered != NONE || dragging ? 1f : 0f, 0.1f);
+        place();
+    }
+
+    /** Moves the display toward where it belongs: overhead (turning with you), its fixed spot, or the crosshair while dragging. */
+    private void place() {
+        Entity view = mc.getRenderViewEntity();
+        if (dragging && (view == null || mc.currentScreen != null || !org.lwjgl.input.Mouse.isButtonDown(1))) endDrag();
+        float az, el, tau;
+        if (dragging) {
+            az = view.rotationYaw + 180f;
+            el = Skybeat.clamp(-view.rotationPitch, 10f, 90f);
+            tau = 0.06f;
+        } else if (mod.position.is("Overhead")) {
+            az = view != null ? view.rotationYaw + 180f : curAz;
+            el = mod.height.getFloat();
+            tau = 0.35f;
+        } else {
+            az = mod.azimuth.getFloat();
+            el = mod.height.getFloat();
+            tau = 0.3f;
+        }
+        if (!placed) {
+            curAz = az;
+            curEl = el;
+            placed = view != null;
+            return;
+        }
+        float k = 1f - (float) Math.exp(-dt / tau);
+        float d = ((az - curAz) % 360f + 540f) % 360f - 180f;         // shortest way round
+        curAz = ((curAz + d * k) % 360f + 360f) % 360f;
+        curEl += (el - curEl) * k;
+    }
+
+    void beginDrag() { dragging = true; }
+
+    /** Ends a drag and saves the new spot. True if a drag was running (the release is then ours too). */
+    boolean endDrag() {
+        if (!dragging) return false;
+        dragging = false;
+        mod.savePosition(curAz, curEl);
+        return true;
     }
 
     private float approach(float cur, float target, float tau) {
@@ -199,16 +254,11 @@ final class SkybeatStage {
 
     private float scale() { return UNIT * mod.size.getFloat() / 100f; }
 
-    private float azimuth() {
-        if (mod.position.is("East")) return 90;
-        if (mod.position.is("South")) return 180;
-        if (mod.position.is("West")) return 270;
-        return 0;
-    }
+    private float azimuth() { return curAz; }
 
     /** Where a look direction meets the card, in layout units, or null if it points away. */
     float[] toPanel(Vec3 look) {
-        double phi = Math.toRadians(-azimuth()), e = Math.toRadians(mod.height.getFloat());
+        double phi = Math.toRadians(-azimuth()), e = Math.toRadians(curEl);
         double sp = Math.sin(phi), cp = Math.cos(phi), se = Math.sin(e), ce = Math.cos(e);
         double[] xl = {cp, 0, -sp}, yl = {sp * se, ce, cp * se}, zl = {sp * ce, -se, cp * ce};
         double dz = look.xCoord * zl[0] + look.yCoord * zl[1] + look.zCoord * zl[2];
@@ -227,6 +277,7 @@ final class SkybeatStage {
         if (dist(x, y, CX - GAP, CY) <= 12) return PREV;
         if (dist(x, y, CX + GAP, CY) <= 12) return NEXT;
         if (x >= COL - 3 && x <= COL_R + 3 && y >= BAR_Y - 6 && y <= BAR_Y + 8) return BAR;
+        if (x >= AX - 6 && x <= COL_R + 6 && y >= AY - 6 && y <= AY + ART + 6) return BODY;
         return NONE;
     }
 
@@ -245,18 +296,23 @@ final class SkybeatStage {
         NowPlaying.Track t = NowPlaying.track();
 
         hovered = NONE;
-        if (t != null && mc.currentScreen == null && mod.skyInView
+        if (!dragging && mc.currentScreen == null && mod.skyInView
                 && (mc.objectMouseOver == null || mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.MISS)) {
             float[] p = toPanel(view.getLook(pt));
             hovered = hit(p);
+            if (t == null && hovered != BODY && hovered != PLAY) hovered = NONE;
             if (hovered == BAR) barPointer = barFraction(p);
             if (hovered != NONE) hintText = label(hovered, t);
+        }
+        if (dragging) {
+            hovered = BODY;
+            hintText = "Release to place";
         }
 
         float s = scale();
         GlStateManager.pushMatrix();
         GlStateManager.rotate(-azimuth(), 0, 1, 0);
-        GlStateManager.rotate(mod.height.getFloat(), 1, 0, 0);
+        GlStateManager.rotate(curEl, 1, 0, 0);
         GlStateManager.translate(0, 0, -D);
         GlStateManager.rotate(180, 1, 0, 0);
         GlStateManager.scale(s, s, s);
@@ -299,6 +355,8 @@ final class SkybeatStage {
 
     private String label(int id, NowPlaying.Track t) {
         boolean seek = mod.arrows.is("Seek 10 s");
+        if (id == BODY) return "Hold to drag";
+        if (t == null) return "Play";
         switch (id) {
             case PREV: return seek ? "Rewind 10 s" : "Previous";
             case PLAY: return t.playing() ? "Pause" : "Play";
@@ -310,27 +368,14 @@ final class SkybeatStage {
 
     private void draw(NowPlaying.Track t) {
         float a = alpha;
-        float[] acc = mod.accent;
-        float energy = 0;
-        for (float v : eq) energy += v / eq.length;
-
-        // soft glow in the album colour, breathing a little with the music
-        float glow = (0.75f + 0.5f * energy) * a;
-        for (int i = 6; i >= 1; i--) {
-            float g = i * 2.8f;
-            fillRounded(-g, -g, W + g * 2, H + g * 2, 16 + g, Skybeat.argb(acc, 0.028f * glow * (7 - i) / 6f));
-        }
-        // glass card: tinted, darker toward the bottom, hairline border
-        int top = Skybeat.argb(Skybeat.mix(acc, new float[]{0, 0, 0}, 0.74f), 0.72f * a);
-        int bottom = Skybeat.argb(Skybeat.mix(acc, new float[]{0, 0, 0}, 0.9f), 0.78f * a);
-        fillRounded(0, 0, W, H, 16, top, bottom);
-        strokeRounded(0, 0, W, H, 16, 0.8f, Skybeat.argb(Skybeat.mix(acc, new float[]{1, 1, 1}, 0.5f), 0.28f * a));
-
-        // vinyl sliding out from behind the cover
+        // vinyl sliding out from behind the cover (optional)
         if (mod.vinyl.on()) drawDisc(AX + ART / 2f + discOut * 28f, AY + ART / 2f, ART / 2f - 3f, a);
 
-        // cover art (cross-fades between songs)
-        fillRounded(AX - 1.5f, AY + 2.5f, ART + 3, ART + 3, ART_R + 2, Skybeat.argb(new float[]{0, 0, 0}, 0.35f * a));
+        // cover art with a soft shadow (cross-fades between songs)
+        for (int i = 3; i >= 1; i--) {
+            float g = i * 1.6f;
+            fillRounded(AX - g + 1, AY - g + 2.5f, ART + g * 2, ART + g * 2, ART_R + g, Skybeat.argb(new float[]{0, 0, 0}, 0.1f * a));
+        }
         if (!hasCur) {
             placeholder(a);
         } else {
@@ -341,12 +386,35 @@ final class SkybeatStage {
             }
             art(now, a * ease(artFade));
         }
-        strokeRounded(AX, AY, ART, ART, ART_R, 0.6f, Skybeat.argb(new float[]{1, 1, 1}, 0.1f * a));
+        strokeRounded(AX, AY, ART, ART, ART_R, 0.6f, Skybeat.argb(new float[]{1, 1, 1}, 0.14f * a));
 
+        // everything beside the cover: a soft drop shadow pass first so it reads on any sky colour
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0.7f, 0.9f, 0);
+        shadow = true;
+        try {
+            content(t, a);
+        } finally {
+            shadow = false;
+            GlStateManager.popMatrix();
+        }
+        content(t, a);
+
+        // "Right-click · Pause" under the display while aiming at it
+        if (hint > 0.01f) {
+            String s = "Right-click  ·  " + hintText;
+            float tw = Text.width(s, 7f, Text.SEMIBOLD), pw = tw + 20, px = W / 2f - pw / 2f, py = AY + ART + 12;
+            fillRounded(px, py, pw, 16, 8, Skybeat.argb(new float[]{0, 0, 0}, 0.5f * hint * a));
+            Text.draw(s, px + 10, py + (16 - Text.height(7f)) / 2f, 7f, Text.SEMIBOLD, white(hint * a));
+        }
+    }
+
+    private void content(NowPlaying.Track t, float a) {
+        float[] acc = mod.accent;
         if (t == null) {
-            Text.draw("Allow music control", COL, 30, 13, Text.BOLD, white(a));
-            Text.draw("System Settings → Privacy & Security", COL, 48, 7.5f, Text.MEDIUM, white(0.7f * a));
-            Text.draw("→ Automation → Vortex → Spotify / Music", COL, 59, 7.5f, Text.MEDIUM, white(0.7f * a));
+            txt("Allow music control", COL, 30, 13, Text.BOLD, white(a));
+            txt("System Settings → Privacy & Security", COL, 48, 7.5f, Text.MEDIUM, white(0.85f * a));
+            txt("→ Automation → Vortex → Spotify / Music", COL, 59, 7.5f, Text.MEDIUM, white(0.85f * a));
             return;
         }
         boolean playing = t.playing();
@@ -359,7 +427,7 @@ final class SkybeatStage {
         }
         spaced(playing ? "NOW PLAYING" : "PAUSED", COL + 15, 16.6f, 6.2f, Text.BOLD, accA, 0.9f);
         String app = "Music".equals(t.app) ? "APPLE MUSIC" : t.app.toUpperCase();
-        spacedRight(app, COL_R, 16.6f, 5.6f, Text.SEMIBOLD, white(0.38f * a), 0.8f);
+        spacedRight(app, COL_R, 16.6f, 5.6f, Text.SEMIBOLD, white(0.6f * a), 0.8f);
 
         // title / artist / album, sliding when the song changes
         float f = ease(textFade);
@@ -371,30 +439,22 @@ final class SkybeatStage {
         float frac = t.duration > 0 ? (float) (pos / t.duration) : 0;
         float hb = hover[BAR];
         float bh = 2.4f + hb * 0.8f;
-        fillRounded(COL, BAR_Y, COL_W, bh, bh / 2f, white(0.16f * a));
-        if (hb > 0.01f && barPointer > frac) fillRounded(COL, BAR_Y, COL_W * barPointer, bh, bh / 2f, white(0.14f * hb * a));
+        fillRounded(COL, BAR_Y, COL_W, bh, bh / 2f, white(0.3f * a));
+        if (hb > 0.01f && barPointer > frac) fillRounded(COL, BAR_Y, COL_W * barPointer, bh, bh / 2f, white(0.25f * hb * a));
         fillRounded(COL, BAR_Y, Math.max(bh, COL_W * frac), bh, bh / 2f, accA);
         disk(COL + COL_W * frac, BAR_Y + bh / 2f, 2.3f + 1.6f * hb, white(a));
-        Text.draw(clock(pos), COL, BAR_Y + 6, 6.3f, Text.MEDIUM, white(0.5f * a));
-        Text.right("-" + clock(Math.max(0, t.duration - pos)), COL_R, BAR_Y + 6, 6.3f, Text.MEDIUM, white(0.5f * a));
+        txt(clock(pos), COL, BAR_Y + 6, 6.3f, Text.MEDIUM, white(0.75f * a));
+        String left = "-" + clock(Math.max(0, t.duration - pos));
+        txt(left, COL_R - Text.width(left, 6.3f, Text.MEDIUM), BAR_Y + 6, 6.3f, Text.MEDIUM, white(0.75f * a));
 
         drawControls(playing, a);
-
-        // "Right-click · Pause" under the card while aiming at a control
-        if (hint > 0.01f) {
-            String s = "Right-click  ·  " + hintText;
-            float tw = Text.width(s, 7f, Text.SEMIBOLD), pw = tw + 20, px = W / 2f - pw / 2f, py = H + 10;
-            fillRounded(px, py, pw, 16, 8, Skybeat.argb(new float[]{0, 0, 0}, 0.55f * hint * a));
-            strokeRounded(px, py, pw, 16, 8, 0.6f, Skybeat.argb(acc, 0.45f * hint * a));
-            Text.draw(s, px + 10, py + (16 - Text.height(7f)) / 2f, 7f, Text.SEMIBOLD, white(hint * a));
-        }
     }
 
     private void textBlock(String[] s, float dy, float a) {
         if (a <= 0.01f || s[0].isEmpty()) return;
-        Text.draw(Text.trim(s[0], COL_W, 15, Text.BOLD), COL, 27 + dy, 15, Text.BOLD, white(a));
-        Text.draw(Text.trim(s[1], COL_W, 9.5f, Text.MEDIUM), COL, 46.5f + dy, 9.5f, Text.MEDIUM, white(0.8f * a));
-        Text.draw(Text.trim(s[2], COL_W, 7.2f, Text.REGULAR), COL, 58.5f + dy, 7.2f, Text.REGULAR, white(0.45f * a));
+        txt(Text.trim(s[0], COL_W, 15, Text.BOLD), COL, 27 + dy, 15, Text.BOLD, white(a));
+        txt(Text.trim(s[1], COL_W, 9.5f, Text.MEDIUM), COL, 46.5f + dy, 9.5f, Text.MEDIUM, white(0.9f * a));
+        txt(Text.trim(s[2], COL_W, 7.2f, Text.REGULAR), COL, 58.5f + dy, 7.2f, Text.REGULAR, white(0.7f * a));
     }
 
     private void drawControls(boolean playing, float a) {
@@ -460,7 +520,19 @@ final class SkybeatStage {
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
     }
 
+    /** While true, everything is drawn as a soft black drop shadow instead of its colour. */
+    private static boolean shadow;
+
+    private static int shade(int c) {
+        return shadow ? (Math.round(((c >>> 24) & 0xFF) * 0.45f) << 24) : c;
+    }
+
+    private static void txt(String s, float x, float y, float size, String weight, int c) {
+        Text.draw(s, x, y, size, weight, shade(c));
+    }
+
     private static WorldRenderer col(WorldRenderer wr, int c) {
+        c = shade(c);
         return wr.color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF);
     }
 
@@ -600,7 +672,7 @@ final class SkybeatStage {
     private static void spaced(String s, float x, float y, float size, String weight, int c, float spacing) {
         for (int i = 0; i < s.length(); i++) {
             String ch = String.valueOf(s.charAt(i));
-            Text.draw(ch, x, y, size, weight, c);
+            txt(ch, x, y, size, weight, c);
             x += Text.width(ch, size, weight) + spacing;
         }
     }

@@ -64,7 +64,7 @@ public class ClientEvents {
     public void onMouse(MouseEvent event) {
         // Skybeat: right-click on a button of the player in the sky
         com.vortexclient.module.mods.Skybeat sky = com.vortexclient.module.mods.Skybeat.INSTANCE;
-        if (event.button == 1 && event.buttonstate && sky != null && sky.onRightClick()) {
+        if (event.button == 1 && sky != null && sky.onRightMouse(event.buttonstate)) {
             event.setCanceled(true);
             return;
         }
