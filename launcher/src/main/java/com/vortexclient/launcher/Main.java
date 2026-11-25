@@ -12,7 +12,7 @@ import java.io.File;
 public final class Main {
     public static void main(String[] args) throws Exception {
         // Must be set before AWT starts: dark native chrome, crisp text, app name in the menu bar.
-        System.setProperty("apple.awt.application.name", "Vortex");
+        System.setProperty("apple.awt.application.name", "Sun Client");
         System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua");
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");

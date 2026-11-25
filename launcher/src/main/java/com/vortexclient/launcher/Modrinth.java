@@ -222,7 +222,7 @@ final class Modrinth {
             Map<String, Object> deps = Json.obj(index.get("dependencies"));
             if (deps != null) {
                 if (deps.containsKey("fabric-loader") || deps.containsKey("quilt-loader") || deps.containsKey("neoforge")) {
-                    throw new IOException(p.title + " needs a different mod loader; Vortex runs Forge 1.8.9.");
+                    throw new IOException(p.title + " needs a different mod loader; Sun Client runs Forge 1.8.9.");
                 }
                 Object mc = deps.get("minecraft");
                 if (mc != null && !GAME_VERSION.equals(mc)) log.line("Note: this pack targets Minecraft " + mc + ".");

@@ -2,7 +2,7 @@ plugins {
     java
 }
 
-version = "0.3.0"
+version = "0.4.0"
 
 evaluationDependsOn(":mod")
 
@@ -25,12 +25,12 @@ val syncDefaultInstance = tasks.register<Exec>("syncDefaultInstance") {
 tasks.processResources {
     dependsOn(modJar, syncDefaultInstance)
     from(modJar) {
-        rename { "vortex-mod.jar" }
+        rename { "sun-client.jar" }
     }
 }
 
 tasks.jar {
-    archiveBaseName.set("vortex-launcher")
+    archiveBaseName.set("sun-client-launcher")
     manifest.attributes["Main-Class"] = "com.vortexclient.launcher.Main"
 }
 

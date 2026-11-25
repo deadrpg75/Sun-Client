@@ -74,3 +74,220 @@ JNIEXPORT jlong JNICALL Java_com_vortexclient_util_MacNative_backingSize(JNIEnv 
     if ([NSThread isMainThread]) work(); else dispatch_sync(dispatch_get_main_queue(), work);
     return r;
 }
+
+// ============================================================================ Afterglow (recording)
+// H.264 through AVAssetWriter (hardware encoder). Two modes: one file (record), or rolling 2-second segments
+// in a folder (shadow rewind) that saveLast() stitches into one file. Frames arrive as BGRA rows bottom-up
+// (glReadPixels), are flipped into a pooled CVPixelBuffer on the caller's thread and appended on a serial queue.
+#import <AVFoundation/AVFoundation.h>
+#import <CoreVideo/CoreVideo.h>
+
+typedef struct {
+    AVAssetWriter *writer;
+    AVAssetWriterInput *input;
+    AVAssetWriterInputPixelBufferAdaptor *adaptor;
+    int64_t firstNs;            // first frame of this writer
+    int64_t lastPts;            // last appended pts (ns, relative)
+} VXWriter;
+
+typedef struct {
+    int w, h, outW, outH, fps, kbps, keepSeconds;
+    BOOL segmented;
+    NSString *path;             // file (record) or folder (segments)
+    VXWriter cur;
+    NSMutableArray *segments;   // NSString paths, oldest first (segmented)
+    NSMutableDictionary *done;  // path -> NSNumber(YES) when finished writing
+    int segIndex;
+    dispatch_queue_t q;
+    BOOL failed;
+} VXRec;
+
+static NSString *vxSegPath(VXRec *r) {
+    return [r->path stringByAppendingPathComponent:[NSString stringWithFormat:@"seg-%06d.mp4", r->segIndex++]];
+}
+
+static BOOL vxOpenWriter(VXRec *r, NSString *file) {
+    [[NSFileManager defaultManager] removeItemAtPath:file error:nil];
+    NSError *err = nil;
+    AVAssetWriter *w = [[AVAssetWriter alloc] initWithURL:[NSURL fileURLWithPath:file] fileType:AVFileTypeMPEG4 error:&err];
+    if (!w) return NO;
+    NSMutableDictionary *settings = [NSMutableDictionary dictionaryWithDictionary:@{
+        AVVideoCodecKey: AVVideoCodecH264, AVVideoWidthKey: @(r->outW), AVVideoHeightKey: @(r->outH),
+        AVVideoCompressionPropertiesKey: @{ AVVideoAverageBitRateKey: @(r->kbps * 1000), AVVideoMaxKeyFrameIntervalKey: @(r->fps),
+            AVVideoExpectedSourceFrameRateKey: @(r->fps), AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel } }];
+    if (r->outW != r->w || r->outH != r->h) settings[AVVideoScalingModeKey] = AVVideoScalingModeResizeAspect;
+    AVAssetWriterInput *in = [[AVAssetWriterInput alloc] initWithMediaType:AVMediaTypeVideo outputSettings:settings];
+    in.expectsMediaDataInRealTime = YES;
+    NSDictionary *attrs = @{ (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+                             (id)kCVPixelBufferWidthKey: @(r->w), (id)kCVPixelBufferHeightKey: @(r->h) };
+    AVAssetWriterInputPixelBufferAdaptor *ad = [[AVAssetWriterInputPixelBufferAdaptor alloc] initWithAssetWriterInput:in sourcePixelBufferAttributes:attrs];
+    if (![w canAddInput:in]) { [ad release]; [in release]; [w release]; return NO; }
+    [w addInput:in];
+    if (![w startWriting]) { [ad release]; [in release]; [w release]; return NO; }
+    [w startSessionAtSourceTime:kCMTimeZero];
+    r->cur.writer = w; r->cur.input = in; r->cur.adaptor = ad; r->cur.firstNs = -1; r->cur.lastPts = -1;
+    return YES;
+}
+
+/** Finishes the current writer; `wait` blocks until the file is complete. Runs on r->q. */
+static void vxCloseWriter(VXRec *r, BOOL wait, NSString *file) {
+    if (!r->cur.writer) return;
+    AVAssetWriter *w = r->cur.writer; AVAssetWriterInput *in = r->cur.input; AVAssetWriterInputPixelBufferAdaptor *ad = r->cur.adaptor;
+    r->cur.writer = nil; r->cur.input = nil; r->cur.adaptor = nil;
+    BOOL empty = r->cur.lastPts < 0;
+    [in markAsFinished];
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    NSMutableDictionary *done = r->done;
+    if (empty) [w cancelWriting];
+    void (^finished)(void) = ^{
+        if (file && done) @synchronized (done) { done[file] = @(!empty); }
+        [ad release]; [in release]; [w release];
+        dispatch_semaphore_signal(sem);
+    };
+    if (empty) finished(); else [w finishWritingWithCompletionHandler:finished];
+    if (wait) dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+    dispatch_release(sem);
+}
+
+static void vxRotate(VXRec *r) {
+    NSString *old = [r->segments lastObject];
+    vxCloseWriter(r, NO, old);
+    // drop segments older than the window
+    int keep = (int) ceil(r->keepSeconds / 2.0) + 2;
+    while ((int) [r->segments count] > keep) {
+        NSString *p = [[r->segments objectAtIndex:0] retain];
+        [r->segments removeObjectAtIndex:0];
+        BOOL fin; @synchronized (r->done) { fin = r->done[p] != nil; [r->done removeObjectForKey:p]; }
+        [[NSFileManager defaultManager] removeItemAtPath:p error:nil];
+        [p release];
+    }
+    NSString *next = vxSegPath(r);
+    [r->segments addObject:next];
+    if (!vxOpenWriter(r, next)) r->failed = YES;
+}
+
+JNIEXPORT jlong JNICALL Java_com_vortexclient_util_MacNative_recOpen(JNIEnv *env, jclass cls, jstring jpath, jboolean segmented,
+        jint w, jint h, jint outW, jint outH, jint fps, jint kbps, jint keepSeconds) {
+    const char *cp = (*env)->GetStringUTFChars(env, jpath, NULL);
+    NSString *path = [[NSString stringWithUTF8String:cp] retain];
+    (*env)->ReleaseStringUTFChars(env, jpath, cp);
+    VXRec *r = calloc(1, sizeof(VXRec));
+    r->w = w; r->h = h; r->outW = outW & ~1; r->outH = outH & ~1; r->fps = fps; r->kbps = kbps; r->keepSeconds = keepSeconds;
+    r->segmented = segmented; r->path = path;
+    r->q = dispatch_queue_create("vortex.afterglow", DISPATCH_QUEUE_SERIAL);
+    BOOL ok;
+    if (segmented) {
+        [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+        [[NSFileManager defaultManager] createDirectoryAtPath:path withIntermediateDirectories:YES attributes:nil error:nil];
+        r->segments = [[NSMutableArray alloc] init];
+        r->done = [[NSMutableDictionary alloc] init];
+        NSString *first = vxSegPath(r);
+        [r->segments addObject:first];
+        ok = vxOpenWriter(r, first);
+    } else {
+        [[NSFileManager defaultManager] createDirectoryAtPath:[path stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
+        ok = vxOpenWriter(r, path);
+    }
+    if (!ok) { dispatch_release(r->q); [path release]; [r->segments release]; [r->done release]; free(r); return 0; }
+    return (jlong) (intptr_t) r;
+}
+
+/** One frame: `pixels` is a direct buffer of h rows of `stride` bytes, bottom row first (glReadPixels). */
+JNIEXPORT jboolean JNICALL Java_com_vortexclient_util_MacNative_recFrame(JNIEnv *env, jclass cls, jlong handle, jobject pixels, jint stride, jlong timeNs) {
+    VXRec *r = (VXRec *) (intptr_t) handle;
+    if (!r || r->failed) return JNI_FALSE;
+    const uint8_t *src = (*env)->GetDirectBufferAddress(env, pixels);
+    if (!src) return JNI_FALSE;
+    __block CVPixelBufferRef pb = NULL;
+    __block BOOL ready = NO;
+    dispatch_sync(r->q, ^{
+        if (r->segmented && r->cur.firstNs >= 0 && timeNs - r->cur.firstNs >= 2000000000LL) vxRotate(r);
+        if (r->cur.writer && r->cur.input.readyForMoreMediaData && r->cur.adaptor.pixelBufferPool) {
+            ready = CVPixelBufferPoolCreatePixelBuffer(NULL, r->cur.adaptor.pixelBufferPool, &pb) == kCVReturnSuccess;
+        }
+    });
+    if (!ready || !pb) return JNI_FALSE;          // encoder busy: drop this frame
+    CVPixelBufferLockBaseAddress(pb, 0);
+    uint8_t *dst = CVPixelBufferGetBaseAddress(pb);
+    size_t dbpr = CVPixelBufferGetBytesPerRow(pb), row = (size_t) r->w * 4;
+    for (int y = 0; y < r->h; y++) memcpy(dst + (size_t) y * dbpr, src + (size_t) (r->h - 1 - y) * stride, row);
+    CVPixelBufferUnlockBaseAddress(pb, 0);
+    dispatch_async(r->q, ^{
+        if (r->cur.writer && r->cur.writer.status == AVAssetWriterStatusWriting) {
+            if (r->cur.firstNs < 0) r->cur.firstNs = timeNs;
+            int64_t pts = timeNs - r->cur.firstNs;
+            if (pts > r->cur.lastPts) {
+                if ([r->cur.adaptor appendPixelBuffer:pb withPresentationTime:CMTimeMake(pts, 1000000000)]) r->cur.lastPts = pts;
+            }
+        } else if (r->cur.writer && r->cur.writer.status == AVAssetWriterStatusFailed) {
+            r->failed = YES;
+        }
+        CVPixelBufferRelease(pb);
+    });
+    return JNI_TRUE;
+}
+
+/** Shadow rewind: writes the last `seconds` into `out` (blocks until done; call off the game thread). */
+JNIEXPORT jboolean JNICALL Java_com_vortexclient_util_MacNative_recSaveLast(JNIEnv *env, jclass cls, jlong handle, jstring jout, jint seconds) {
+    VXRec *r = (VXRec *) (intptr_t) handle;
+    if (!r || !r->segmented) return JNI_FALSE;
+    const char *cp = (*env)->GetStringUTFChars(env, jout, NULL);
+    NSString *out = [NSString stringWithUTF8String:cp];
+    (*env)->ReleaseStringUTFChars(env, jout, cp);
+    __block NSArray *files = nil;
+    dispatch_sync(r->q, ^{
+        NSString *cur = [r->segments lastObject];
+        vxCloseWriter(r, YES, cur);                  // finish the segment being written, then start a new one
+        files = [[NSArray arrayWithArray:r->segments] retain];
+        NSString *next = vxSegPath(r);
+        [r->segments addObject:next];
+        if (!vxOpenWriter(r, next)) r->failed = YES;
+    });
+    // wait for earlier segments still finishing
+    for (int i = 0; i < 50; i++) {
+        BOOL all = YES;
+        @synchronized (r->done) { for (NSString *f in files) if (!r->done[f]) { all = NO; break; } }
+        if (all) break;
+        usleep(100000);
+    }
+    AVMutableComposition *comp = [AVMutableComposition composition];
+    AVMutableCompositionTrack *track = [comp addMutableTrackWithMediaType:AVMediaTypeVideo preferredTrackID:kCMPersistentTrackID_Invalid];
+    CMTime cursor = kCMTimeZero;
+    for (NSString *f in files) {
+        NSNumber *ok; @synchronized (r->done) { ok = r->done[f]; }
+        if (![ok boolValue]) continue;
+        AVURLAsset *a = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:f] options:nil];
+        NSArray *tracks = [a tracksWithMediaType:AVMediaTypeVideo];
+        if ([tracks count] == 0) continue;
+        CMTimeRange range = CMTimeRangeMake(kCMTimeZero, a.duration);
+        if ([track insertTimeRange:range ofTrack:[tracks objectAtIndex:0] atTime:cursor error:nil]) cursor = CMTimeAdd(cursor, a.duration);
+    }
+    [files release];
+    if (CMTimeGetSeconds(cursor) <= 0) return JNI_FALSE;
+    CMTime want = CMTimeMakeWithSeconds(seconds, 600);
+    CMTime start = CMTimeCompare(cursor, want) > 0 ? CMTimeSubtract(cursor, want) : kCMTimeZero;
+    AVAssetExportSession *ex = [[AVAssetExportSession alloc] initWithAsset:comp presetName:AVAssetExportPresetPassthrough];
+    [[NSFileManager defaultManager] createDirectoryAtPath:[out stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
+    [[NSFileManager defaultManager] removeItemAtPath:out error:nil];
+    ex.outputURL = [NSURL fileURLWithPath:out];
+    ex.outputFileType = AVFileTypeMPEG4;
+    ex.timeRange = CMTimeRangeFromTimeToTime(start, cursor);
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    [ex exportAsynchronouslyWithCompletionHandler:^{ dispatch_semaphore_signal(sem); }];
+    dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC));
+    dispatch_release(sem);
+    BOOL ok = ex.status == AVAssetExportSessionStatusCompleted;
+    [ex release];
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+/** Stops: a recording is finished into its file; a shadow buffer's segments are deleted. */
+JNIEXPORT void JNICALL Java_com_vortexclient_util_MacNative_recClose(JNIEnv *env, jclass cls, jlong handle) {
+    VXRec *r = (VXRec *) (intptr_t) handle;
+    if (!r) return;
+    dispatch_sync(r->q, ^{ vxCloseWriter(r, YES, r->segmented ? [r->segments lastObject] : nil); });
+    if (r->segmented) [[NSFileManager defaultManager] removeItemAtPath:r->path error:nil];
+    dispatch_release(r->q);
+    [r->path release]; [r->segments release]; [r->done release];
+    free(r);
+}

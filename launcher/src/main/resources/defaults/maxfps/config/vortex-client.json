@@ -1,6 +1,6 @@
 {
   "theme": "Midnight",
-  "clickSound": "Pop",
+  "clickSound": "Soft",
   "uiVolume": 100,
   "menuMusic": true,
   "skinSource": "Online",
@@ -12,5 +12,13 @@
   "hdMenuText": true,
   "retina": true,
   "lowResWorld": true,
-  "impactView": "fps"
+  "impactView": "fps",
+  "preset": "Max FPS",
+  "crosshairPacksAsked": [
+    "Godbridge Crosshair Overlay#6fe4db6",
+    "!              Bedless Noob 200k [128x]#1dcc513c",
+    "Absolute16#b6a19da7",
+    "!     Moonveil [16x]#d87d625c",
+    "!   Hurtin FPS [EHUFA EDIT]#54183faf"
+  ]
 }

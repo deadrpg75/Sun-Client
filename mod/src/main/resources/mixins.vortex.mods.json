@@ -9,6 +9,9 @@
     "MixinItemRendererMods",
     "MixinGuiIngameScoreboard",
     "MixinRenderGlobalSky",
-    "MixinWorldSky"
+    "MixinWorldSky",
+    "MixinHitColor",
+    "MixinArmorHitColor",
+    "MixinItemPhysics"
   ]
 }

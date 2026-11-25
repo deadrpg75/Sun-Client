@@ -48,7 +48,7 @@ public class VortexMainMenu extends GuiScreen {
     private static boolean photoChecked;
 
     private static final String[] TABS = {"LONER", "ARENA", "SETTINGS", "MODS"};
-    private static final String[] TAB_HINTS = {"Singleplayer worlds", "Servers and multiplayer", "Minecraft and Vortex", "Forge and Vortex mods"};
+    private static final String[] TAB_HINTS = {"Singleplayer worlds", "Servers and multiplayer", "Minecraft and Solar Settings", "Forge mods and Solar Mods"};
 
     private final List<Object[]> hits = new ArrayList<Object[]>();
     private final float[] tabFade = new float[TABS.length];
@@ -127,7 +127,7 @@ public class VortexMainMenu extends GuiScreen {
         GlStateManager.disableFog();
         GlStateManager.disableLighting();
         GlStateManager.color(1f, 1f, 1f, 1f);
-        Theme.backdrop(width, height);
+        Theme.horizon(width, height, true);
         zoom = fitZoom(width, height);
         GlStateManager.pushMatrix();
         GlStateManager.scale(zoom, zoom, 1f);
@@ -170,22 +170,32 @@ public class VortexMainMenu extends GuiScreen {
     }
 
     private void drawTitle(float x, float y, float size, float contentW) {
-        // wide-tracked wordmark, like the reference
-        float cx = x;
-        String word = "VORTEX";
-        if (ClientSettings.get().sharpText) {
-            TTF bold = TTF.bold(size);
-            for (int i = 0; i < word.length(); i++) {
-                String ch = String.valueOf(word.charAt(i));
-                bold.draw(ch, cx, y, Theme.INK);
-                cx += bold.width(ch) + size * 0.16f;
-            }
-        } else {
-            Theme.tracked("§lVORTEX", x, y, size / 9f, 2f, Theme.INK);
-            cx = x + Text.width("VORTEX", size, Text.BOLD) + 12;
+        // Horizon wordmark: the sun mark, then SUN CLIENT in wide-tracked Sora Light, the tagline at the right
+        float mark = size * 0.95f, my = y + (Text.height(size) - mark) / 2f;
+        drawMark(x, my, mark);
+        float cx = x + mark + size * 0.45f;
+        String word = "SUN CLIENT";
+        String face = ClientSettings.get().sharpText ? Text.DISPLAY_LIGHT : Text.BOLD;
+        for (int i = 0; i < word.length(); i++) {
+            String ch = String.valueOf(word.charAt(i));
+            Text.draw(ch, cx, y, size, face, Theme.INK_STRONG);
+            cx += Text.width(ch, size, face) + size * 0.22f;
         }
-        Text.draw("CLIENT  ·  1.8.9", cx + 6, y + Text.height(size) - Text.height(7) - size * 0.2f, 7, Text.SEMIBOLD, Theme.INK_SOFT);
+        String tag = "The Sun always comes before the moon.";
+        float tw = Text.width(tag, 7, Text.MEDIUM);
+        float tx = x + contentW - tw;
+        if (tx > cx + 8) Text.draw(tag, tx, y + Text.height(size) - Text.height(7) - size * 0.18f, 7, Text.MEDIUM, Theme.ACCENT);
+        else Text.draw("1.8.9", cx + 4, y + Text.height(size) - Text.height(7) - size * 0.18f, 7, Text.SEMIBOLD, Theme.INK_SOFT);
+    }
 
+    /** The Sun Client mark: the sun half risen over the horizon, with its reflection. */
+    private static void drawMark(float x, float y, float s) {
+        float cx = x + s / 2f, hy = y + s * 0.6f, r = s * 0.3f;
+        RenderUtil.halfDisc(cx, hy, r, Theme.SUN_B);
+        RenderUtil.halfDisc(cx, hy - r * 0.06f, r * 0.88f, RenderUtil.lerpColor(Theme.SUN_B, Theme.SUN_A, 0.6f));
+        RenderUtil.roundedRect(x + s * 0.06f, hy + s * 0.02f, s * 0.88f, s * 0.08f, s * 0.04f, Theme.INK_STRONG);
+        RenderUtil.roundedRect(x + s * 0.25f, hy + s * 0.17f, s * 0.5f, s * 0.06f, s * 0.03f, Theme.alpha(Theme.INK_STRONG, 0x99));
+        RenderUtil.roundedRect(x + s * 0.37f, hy + s * 0.29f, s * 0.26f, s * 0.055f, s * 0.03f, Theme.alpha(Theme.INK_STRONG, 0x55));
     }
 
     /** The chosen photo in a frame, cropped to fill. */
@@ -371,8 +381,8 @@ public class VortexMainMenu extends GuiScreen {
             float size = 9.5f;
             float lw = trackedWidth(TABS[i], size);
             drawTracked(TABS[i], cx - lw / 2f, y + (h - Text.height(size)) / 2f - 1, size, color);
-            float uw = (lw + 6) * f;
-            if (uw > 1) RenderUtil.roundedRect(cx - uw / 2f, y + h - 5, uw, 1.2f, 0.6f, Theme.ACCENT);
+            float uw = (lw + 16) * f;
+            if (uw > 1) RenderUtil.beam(cx - uw / 2f, y + h - 4.5f, uw, Theme.ACCENT);        // Horizon beam
             if (i > 0) RenderUtil.rect(x + i * tw, y + 7, 0.75f, h - 14, Theme.LINE);
         }
         if (hovered >= 0) {
@@ -384,17 +394,19 @@ public class VortexMainMenu extends GuiScreen {
         }
     }
 
+    private static String tabFace() { return ClientSettings.get().sharpText ? Text.DISPLAY : Text.BOLD; }
+
     private static float trackedWidth(String s, float size) {
         float w = 0;
-        for (int i = 0; i < s.length(); i++) w += Text.width(String.valueOf(s.charAt(i)), size, Text.BOLD) + size * 0.14f;
-        return w - size * 0.14f;
+        for (int i = 0; i < s.length(); i++) w += Text.width(String.valueOf(s.charAt(i)), size, tabFace()) + size * 0.2f;
+        return w - size * 0.2f;
     }
 
     private static void drawTracked(String s, float x, float y, float size, int color) {
         for (int i = 0; i < s.length(); i++) {
             String ch = String.valueOf(s.charAt(i));
-            Text.draw(ch, x, y, size, Text.BOLD, color);
-            x += Text.width(ch, size, Text.BOLD) + size * 0.14f;
+            Text.draw(ch, x, y, size, tabFace(), color);
+            x += Text.width(ch, size, tabFace()) + size * 0.2f;
         }
     }
 

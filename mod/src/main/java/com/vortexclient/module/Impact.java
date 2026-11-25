@@ -36,6 +36,12 @@ public final class Impact {
         mod("clear_weather", Level.GOOD, Level.MID);
         mod("vortex_font", Level.GOOD, Level.GOOD);
         mod("music", Level.GOOD, Level.GOOD);
+        mod("recorder", Level.MID, Level.GOOD);         // Afterglow reads frames back (60 a second while on)
+        mod("hitboxes", Level.GOOD, Level.GOOD);
+        mod("item_physics", Level.GOOD, Level.GOOD);
+        mod("hit_color", Level.GOOD, Level.GOOD);
+        mod("target_crosshair", Level.GOOD, Level.GOOD);
+        mod("hotbar_sorter", Level.GOOD, Level.GOOD);
     }
 
     private static void mod(String id, Level fps, Level quality) { MODULES.put(id, new Level[]{fps, quality}); }
@@ -97,6 +103,7 @@ public final class Impact {
         FORGE.put("ksyxis", new Level[]{Level.GOOD, Level.GOOD});
         FORGE.put("mcmouser", new Level[]{Level.GOOD, Level.GOOD});
         FORGE.put("vortex", new Level[]{Level.GOOD, Level.GOOD});
+        FORGE.put("sunclient", new Level[]{Level.GOOD, Level.GOOD});
     }
 
     /** A Forge mod's effect, or null if Vortex doesn't know it (Minecraft, Forge and FML are left unrated). */

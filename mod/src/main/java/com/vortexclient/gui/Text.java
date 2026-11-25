@@ -15,6 +15,8 @@ import java.util.List;
  */
 public final class Text {
     public static final String REGULAR = "Regular", MEDIUM = "Medium", SEMIBOLD = "SemiBold", BOLD = "Bold";
+    /** Sora, the Horizon display face: titles, the wordmark, menu tabs. */
+    public static final String DISPLAY_LIGHT = "Sora-Light", DISPLAY = "Sora-SemiBold";
 
     private Text() {}
 

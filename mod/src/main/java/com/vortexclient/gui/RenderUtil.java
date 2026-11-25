@@ -26,6 +26,9 @@ public final class RenderUtil {
     private static void begin(int color) {
         GlStateManager.enableBlend();
         GlStateManager.disableTexture2D();
+        // also directly: OptiFine's font code toggles texturing behind GlStateManager's cache, which made the first
+        // box after a text (Keystrokes' W and space bar) draw with the font texture on and come out invisible
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
         GlStateManager.color(((color >> 16) & 0xFF) / 255f, ((color >> 8) & 0xFF) / 255f,
                 (color & 0xFF) / 255f, ((color >>> 24) & 0xFF) / 255f);
@@ -149,6 +152,7 @@ public final class RenderUtil {
     public static void gradient(float x, float y, float w, float h, int top, int bottom) {
         GlStateManager.enableBlend();
         GlStateManager.disableTexture2D();
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
         GlStateManager.disableAlpha();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
         GlStateManager.shadeModel(GL11.GL_SMOOTH); GL11.glShadeModel(GL11.GL_SMOOTH);   // direct too: the cache can be stale (OptiFine)
@@ -212,6 +216,35 @@ public final class RenderUtil {
 
     public static boolean inside(int mx, int my, float x, float y, float w, float h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    /** The top half of a disc (a sun on the horizon), flat edge at cy. */
+    public static void halfDisc(float cx, float cy, float r, int color) {
+        begin(color);
+        GlStateManager.disableCull();
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION);
+        wr.pos(cx, cy, 0).endVertex();
+        for (int i = 0; i <= 24; i++) {
+            double a = Math.PI + Math.PI * i / 24.0;
+            wr.pos(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0).endVertex();
+        }
+        tess.draw();
+        GlStateManager.enableCull();
+        end();
+    }
+
+    /** A Horizon beam: a thin glowing line (fades out at both ends) centred on y. */
+    public static void beam(float x, float y, float w, int color) {
+        int a = (color >>> 24) & 0xFF;
+        for (int i = 3; i >= 1; i--) roundedRect(x + w * 0.04f, y - i * 0.9f, w * 0.92f, i * 1.8f, i * 0.9f, withAlpha(color, 0.10f / i * a / 255f * 3));
+        // brighter centre, fading towards the ends
+        int segs = 24;
+        for (int k = 0; k < segs; k++) {
+            float t0 = k / (float) segs, mid = Math.abs(t0 + 0.5f / segs - 0.5f) * 2;
+            rect(x + w * t0, y - 0.35f, w / segs + 0.2f, 0.7f, withAlpha(color, Math.max(0f, 1f - mid * mid)));
+        }
     }
 
     /** Smooth 0..1 easing used for open/hover animations. */

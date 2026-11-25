@@ -25,9 +25,9 @@ public class VortexClient {
         if (System.getProperty("java.awt.headless") == null) System.setProperty("java.awt.headless", "true");
     }
 
-    public static final String MODID = "vortex";
-    public static final String NAME = "Vortex Client";
-    public static final String VERSION = "0.3.0";
+    public static final String MODID = "sunclient";
+    public static final String NAME = "Sun Client";
+    public static final String VERSION = "0.4.0";
     public static final Logger LOG = LogManager.getLogger(NAME);
 
     public static final KeyBinding OPEN_MENU = new KeyBinding("Open mod menu", Keyboard.KEY_RSHIFT, NAME);
@@ -35,6 +35,9 @@ public class VortexClient {
     public static final KeyBinding MUSIC_PLAY = new KeyBinding("Music: play / pause", Keyboard.KEY_NONE, NAME);
     public static final KeyBinding MUSIC_NEXT = new KeyBinding("Music: next song", Keyboard.KEY_NONE, NAME);
     public static final KeyBinding MUSIC_PREV = new KeyBinding("Music: previous song", Keyboard.KEY_NONE, NAME);
+    public static final KeyBinding AFTERGLOW_RECORD = new KeyBinding("Afterglow: start / stop recording", Keyboard.KEY_F9, NAME);
+    public static final KeyBinding AFTERGLOW_SAVE = new KeyBinding("Afterglow: save the last seconds", Keyboard.KEY_F10, NAME);
+    public static final KeyBinding SORT_HOTBAR = new KeyBinding("Sundial: sort hotbar (inventory open)", Keyboard.KEY_NONE, NAME);
 
     public static ModuleManager modules;
     public static Config config;
@@ -44,6 +47,9 @@ public class VortexClient {
         ClientRegistry.registerKeyBinding(OPEN_MENU);
         ClientRegistry.registerKeyBinding(ZOOM);
         ClientRegistry.registerKeyBinding(MUSIC_PLAY);
+        ClientRegistry.registerKeyBinding(SORT_HOTBAR);
+        ClientRegistry.registerKeyBinding(AFTERGLOW_RECORD);
+        ClientRegistry.registerKeyBinding(AFTERGLOW_SAVE);
         ClientRegistry.registerKeyBinding(MUSIC_NEXT);
         ClientRegistry.registerKeyBinding(MUSIC_PREV);
 

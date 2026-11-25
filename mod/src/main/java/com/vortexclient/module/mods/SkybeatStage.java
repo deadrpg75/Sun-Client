@@ -509,7 +509,7 @@ final class SkybeatStage {
         if (t == null) {
             txt("Allow music control", COL, 30, 13, Text.BOLD, white(a));
             txt("System Settings → Privacy & Security", COL, 48, 7.5f, Text.MEDIUM, white(0.85f * a));
-            txt("→ Automation → Vortex → Spotify / Music", COL, 59, 7.5f, Text.MEDIUM, white(0.85f * a));
+            txt("→ Automation → Sun Client → Spotify / Music", COL, 59, 7.5f, Text.MEDIUM, white(0.85f * a));
             return;
         }
         boolean playing = t.playing();

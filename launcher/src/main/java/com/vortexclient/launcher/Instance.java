@@ -137,7 +137,7 @@ final class Instance {
         File[] files = dir.listFiles();
         if (files != null) for (File f : files) {
             String n = f.getName().toLowerCase(Locale.ROOT);
-            if (!f.isFile() || n.equals("vortex-mod.jar")) continue;
+            if (!f.isFile() || n.equals(Addons.MOD_FILE) || n.equals("vortex-mod.jar")) continue;
             for (String s : suffixes) if (n.endsWith(s)) { out.add(f); break; }
         }
         Collections.sort(out, BY_NAME);

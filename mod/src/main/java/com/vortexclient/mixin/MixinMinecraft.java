@@ -88,6 +88,7 @@ public abstract class MixinMinecraft {
         net.minecraft.client.renderer.GlStateManager.clearColor(0f, 0f, 0f, 1f);
         net.minecraft.client.renderer.GlStateManager.clear(org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT);
         net.minecraft.client.renderer.GlStateManager.colorMask(true, true, true, true);
+        com.vortexclient.util.Afterglow.frame();          // recording / shadow rewind: the finished frame
     }
 
     @Inject(method = "toggleFullscreen", at = @At("HEAD"), cancellable = true)

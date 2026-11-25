@@ -15,6 +15,7 @@ public abstract class Module {
     private final Category category;
     private final List<Setting<?>> settings = new ArrayList<Setting<?>>();
     private boolean enabled;
+    private String fixedId;
 
     protected Module(String name, String description, Category category, boolean enabledByDefault) {
         this.name = name;
@@ -37,7 +38,10 @@ public abstract class Module {
     public Category getCategory() { return category; }
 
     /** Key used in config/vortex.json. */
-    public String getId() { return name.toLowerCase().replaceAll("[^a-z0-9]+", "_"); }
+    public String getId() { return fixedId != null ? fixedId : name.toLowerCase().replaceAll("[^a-z0-9]+", "_"); }
+
+    /** Keeps the config key stable when the display name changes (rebrands). */
+    protected Module withId(String id) { fixedId = id; return this; }
 
     public boolean isEnabled() { return enabled; }
 

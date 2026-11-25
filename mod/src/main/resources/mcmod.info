@@ -1,9 +1,9 @@
 [
   {
-    "modid": "vortex",
-    "name": "Vortex Client",
-    "description": "PvP HUD and performance client for 1.8.9",
-    "version": "0.3.0",
+    "modid": "sunclient",
+    "name": "Sun Client",
+    "description": "The Sun always comes before the moon. PvP HUD, Solar Mods and performance for 1.8.9",
+    "version": "0.4.0",
     "mcversion": "1.8.9",
     "authorList": ["Adit"]
   }

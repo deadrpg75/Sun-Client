@@ -24,10 +24,28 @@ final class SettingsPage extends JPanel {
         Ui.ScrollCol c = new Ui.ScrollCol(0, 40, 64, 56, 64);
         c.add(Ui.natural(Ui.eyebrow("Launcher", Icons.SLIDERS.size(14).tint(Ui.TEXT_2))));
         c.add(Ui.gap(12));
-        c.add(Ui.label("Settings", Ui.BOLD, 44f, Ui.TEXT));
+        c.add(Ui.displayLabel("Settings", Ui.LIGHT_W, 44f, Ui.TEXT));
         c.add(Ui.gap(6));
         c.add(Ui.label("Apply to every instance unless an instance overrides them.", Ui.REGULAR, 15f, Ui.MUTED));
         c.add(Ui.gap(20));
+
+        // Theme: Auto (follows macOS) / Sunrise / Sunset, applied right away
+        final String[] themes = {"Auto", "Sunrise", "Sunset"};
+        final Ui.Button[] chips = new Ui.Button[themes.length];
+        Ui.Row themeRow = new Ui.Row(6);
+        for (int i = 0; i < themes.length; i++) {
+            final String t = themes[i];
+            chips[i] = new Ui.Button(t, null, t.equals(app.settings.theme) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY, 34, new Runnable() {
+                public void run() {
+                    app.settings.theme = t;
+                    app.settings.save();
+                    for (int k = 0; k < themes.length; k++) chips[k].kind = themes[k].equals(t) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY;
+                    app.applyTheme();
+                }
+            });
+            themeRow.add(chips[i]);
+        }
+        c.add(row("Theme", "Sunrise is light and energetic, Sunset calm and dark. Auto follows your Mac's light or dark mode.", themeRow));
 
         final Ui.Field user = new Ui.Field(app.settings.username, "Username", Icons.USER);
         user.setPreferredSize(new Dimension(260, 36));
@@ -109,7 +127,7 @@ final class SettingsPage extends JPanel {
                     })));
         }
 
-        c.add(row("Sync settings between instances", "Video, OptiFine and Vortex settings (HUD, mods, presets) stay the same in every instance. Off: each instance keeps its own.",
+        c.add(row("Sync settings between instances", "Video, OptiFine and Solar settings (HUD, mods, presets) stay the same in every instance. Off: each instance keeps its own.",
                 new Ui.Toggle(app.settings.syncSettings, new Consumer<Boolean>() {
                     public void accept(Boolean on) { app.settings.syncSettings = on; app.settings.save(); }
                 })));
@@ -142,7 +160,7 @@ final class SettingsPage extends JPanel {
                 new Runnable() { public void run() { app.openFolder(app.paths.base); } })));
 
         c.add(Ui.gap(26));
-        c.add(Ui.label("Vortex Launcher " + LauncherWindow.VERSION + "  ·  Minecraft " + Installer.MC_VERSION + " Forge "
+        c.add(Ui.label("Sun Client " + LauncherWindow.VERSION + "  ·  Minecraft " + Installer.MC_VERSION + " Forge "
                 + Installer.FORGE_VERSION.split("-")[1] + "  ·  Inter typeface (SIL OFL)", Ui.REGULAR, 12.5f, Ui.FAINT));
         add(Ui.scroll(c), BorderLayout.CENTER);
     }

@@ -231,7 +231,7 @@ final class Widgets {
             g2.fillRect(0, h - 1, w, 1);
             int s = 38, ix = 12, iy = (h - s) / 2;
             if (vortexMark) {
-                g2.setColor(new Color(0x18181B));
+                g2.setColor(Ui.LIGHT ? Ui.PRIMARY_BG : new Color(0x18181B));
                 g2.fill(Ui.rr(ix, iy, s, s, 8));
                 Ui.paintLogo(g2, ix + 9, iy + 9, 20, Ui.TEXT);
             } else {
@@ -297,7 +297,7 @@ final class Widgets {
                 if (img != null) Ui.drawRounded(g2, img, ix, iy, s, s, 9);
                 else Ui.paintInitial(g2, in.name, ix, iy, s, 9);
             } else {
-                g2.setColor(new Color(0x18181B));
+                g2.setColor(Ui.LIGHT ? Ui.PRIMARY_BG : new Color(0x18181B));
                 g2.fill(Ui.rr(ix, iy, s, s, 9));
                 Ui.paintLogo(g2, ix + 10, iy + 10, 20, Ui.TEXT);
             }

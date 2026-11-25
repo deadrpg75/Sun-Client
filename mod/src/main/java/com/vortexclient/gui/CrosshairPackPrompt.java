@@ -83,7 +83,7 @@ public class CrosshairPackPrompt extends VortexScreen {
         scrollMax = Math.max(0, n * ROW - listH);
         cy = listTop + listH + 10;
 
-        for (String line : Text.wrap("You can keep a copy in your Vortex crosshair library. Saved there, a crosshair:", tw, 7.5f, Text.REGULAR)) {
+        for (String line : Text.wrap("You can keep a copy in your Solar crosshair library. Saved there, a crosshair:", tw, 7.5f, Text.REGULAR)) {
             Text.draw(line, cx, cy, 7.5f, Text.REGULAR, Theme.INK);
             cy += Text.height(7.5f) + 1;
         }

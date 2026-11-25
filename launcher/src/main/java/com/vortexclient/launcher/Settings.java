@@ -15,6 +15,8 @@ final class Settings {
     boolean nativeArm64 = true;
     /** Same video / OptiFine / Vortex settings in every instance (see SettingsSync). */
     boolean syncSettings = true;
+    /** Launcher look: "Auto" (follows macOS light / dark), "Sunrise" or "Sunset". */
+    String theme = "Auto";
 
     private final File file;
 
@@ -35,6 +37,7 @@ final class Settings {
             curseforgeKey = p.getProperty("curseforgeKey", curseforgeKey);
             nativeArm64 = Boolean.parseBoolean(p.getProperty("nativeArm64", String.valueOf(nativeArm64)));
             syncSettings = Boolean.parseBoolean(p.getProperty("syncSettings", String.valueOf(syncSettings)));
+            theme = p.getProperty("theme", theme);
             CurseForge.apiKey = curseforgeKey;
         } catch (Exception ignored) {}
         return this;
@@ -51,11 +54,12 @@ final class Settings {
         p.setProperty("curseforgeKey", curseforgeKey);
         p.setProperty("nativeArm64", String.valueOf(nativeArm64));
         p.setProperty("syncSettings", String.valueOf(syncSettings));
+        p.setProperty("theme", theme);
         CurseForge.apiKey = curseforgeKey;
         try {
             file.getParentFile().mkdirs();
             OutputStream out = new FileOutputStream(file);
-            try { p.store(out, "Vortex Launcher"); } finally { out.close(); }
+            try { p.store(out, "Sun Client launcher"); } finally { out.close(); }
         } catch (IOException ignored) {}
     }
 

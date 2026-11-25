@@ -23,7 +23,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.3.0";
+    static final String VERSION = "0.4.0";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -72,11 +72,11 @@ final class LauncherWindow {
         this.paths = paths;
         this.settings = settings;
         this.instances = instances;
+        Ui.applyTheme(Ui.resolveTheme(settings.theme));
         Ui.Images.cacheDir = paths.cache;
         loadArtwork();
 
-        root = new JPanel(new BorderLayout());
-        root.setBackground(Ui.BG);
+        root = new Sky();
         sidebar = new Sidebar();
         topbar = new Topbar();
         home = new HomePage(this);
@@ -101,12 +101,12 @@ final class LauncherWindow {
         if (instances.get(settings.selectedInstance) != null) settings.selectedInstance = selected().id;
         refresh();
         show("home");
-        log.line("Vortex Launcher " + VERSION + " — data folder: " + paths.base);
+        log.line("Sun Client " + VERSION + " — data folder: " + paths.base);
         if (settings.javaPath.isEmpty()) log.line("No Java 8 found yet. Install Azul Zulu 8 or pick one in Settings.");
     }
 
     private void showFrame() {
-        frame = new JFrame("Vortex");
+        frame = new JFrame("Sun Client");
         JRootPane rp = frame.getRootPane();
         rp.putClientProperty("apple.awt.fullWindowContent", Boolean.TRUE);
         rp.putClientProperty("apple.awt.transparentTitleBar", Boolean.TRUE);
@@ -119,6 +119,11 @@ final class LauncherWindow {
         frame.setSize(Math.min(1320, screen.width - 80), Math.min(840, screen.height - 60));
         frame.setLocationRelativeTo(null);
         setDockIcon();
+        frame.addWindowFocusListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowGainedFocus(java.awt.event.WindowEvent e) {
+                if ("Auto".equals(settings.theme) && !Ui.resolveTheme("Auto").equals(Ui.theme)) applyTheme();
+            }
+        });
         frame.setVisible(true);
         finishDefaultSetup();
     }
@@ -165,12 +170,34 @@ final class LauncherWindow {
         BufferedImage icon = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = Ui.smooth(icon.getGraphics());
         g.scale(size / 512.0, size / 512.0);
-        g.setColor(new Color(0x111113));
-        g.fill(Ui.rr(50, 50, 412, 412, 92));
-        g.setColor(new Color(0x2A2A2E));
+        Shape tile = Ui.rr(50, 50, 412, 412, 92);
+        // a dusk sky: navy to coral, the sun half risen on a glowing horizon (fixed colours, whatever the theme)
+        g.setPaint(new LinearGradientPaint(0, 50, 0, 462, new float[]{0f, 0.5f, 0.7f, 1f},
+                new Color[]{new Color(0x0C1630), new Color(0x2B2A55), new Color(0x8C4366), new Color(0xE9805E)}));
+        g.fill(tile);
+        g.setClip(tile);
+        g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(256, 300), 230, new float[]{0f, 1f},
+                new Color[]{new Color(255, 190, 120, 120), new Color(255, 120, 90, 0)}));
+        g.fillRect(0, 0, 512, 512);
+        g.setColor(new Color(0x120E22));
+        g.fillRect(50, 300, 412, 162);
+        g.setClip(Ui.rr(50, 50, 412, 250, 0));
+        g.setPaint(new GradientPaint(0, 190, new Color(0xFFD27A), 0, 300, new Color(0xFF7A5A)));
+        g.fill(new java.awt.geom.Ellipse2D.Float(146, 190, 220, 220));
+        g.setClip(tile);
+        g.setColor(new Color(255, 190, 150, 70));
+        g.fillRect(50, 292, 412, 16);
+        g.setColor(new Color(0xFFB48A));
+        g.fillRect(50, 298, 412, 5);
+        int[][] refl = {{176, 330, 160}, {206, 356, 100}, {231, 380, 50}};
+        for (int i = 0; i < refl.length; i++) {
+            g.setColor(new Color(255, 150, 110, 150 - i * 40));
+            g.fill(Ui.rr(refl[i][0], refl[i][1], refl[i][2], 7, 3.5));
+        }
+        g.setClip(null);
+        g.setColor(new Color(255, 255, 255, 30));
         g.setStroke(new BasicStroke(4));
         g.draw(Ui.rr(52, 52, 408, 408, 90));
-        Ui.paintLogo(g, 136, 136, 240, Color.WHITE);
         g.dispose();
         return icon;
     }
@@ -209,6 +236,16 @@ final class LauncherWindow {
         home.rebuild();
         instancePage.rebuild();
         browse.refreshTargets();
+    }
+
+    /** Re-reads the theme setting and repaints everything in the new colours. */
+    void applyTheme() {
+        Ui.applyTheme(Ui.resolveTheme(settings.theme));
+        refresh();
+        if (frame != null) {
+            frame.getContentPane().setBackground(Ui.BG);
+            frame.repaint();
+        }
     }
 
     void show(String name) {
@@ -427,25 +464,66 @@ final class LauncherWindow {
         return covers.get(Math.abs(key.hashCode()) % covers.size());
     }
 
-    /** Main area background: the backdrop art, darkened and faded into the page colour. */
-    private final class Backdrop extends JPanel {
-        Backdrop() { super(new BorderLayout()); setBackground(Ui.BG); }
+    /**
+     * The whole window's background, Sun Client's "Horizon": a sky gradient, one glowing horizon line across the
+     * main area with the sun half-risen behind it, and a calmer band below. Sunrise / Sunset colours from Ui.
+     */
+    private final class Sky extends JPanel {
+        Sky() { super(new BorderLayout()); setOpaque(true); }
 
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = Ui.smooth(g);
             int w = getWidth(), h = getHeight();
-            g2.setColor(Ui.BG);
-            g2.fillRect(0, 0, w, h);
-            if (backdrop != null) {
+            float hy = h * 0.66f;                                     // the horizon
+            g2.setPaint(new LinearGradientPaint(0, 0, 0, hy, new float[]{0f, 0.55f, 0.85f, 1f},
+                    new Color[]{Ui.SKY_TOP, Ui.SKY_MID, Ui.SKY_LOW, Ui.SKY_BOTTOM}));
+            g2.fillRect(0, 0, w, (int) Math.ceil(hy) + 1);
+            // below the horizon: the sky's colour, fading into a calm ground
+            g2.setPaint(new LinearGradientPaint(0, hy, 0, h, new float[]{0f, 1f}, new Color[]{Ui.SKY_BOTTOM, Ui.mix(Ui.SKY_TOP, Ui.SKY_BOTTOM, 0.25f)}));
+            g2.fillRect(0, (int) hy, w, h - (int) hy);
+            g2.setColor(Ui.GROUND);
+            g2.fillRect(0, (int) hy, w, h - (int) hy);
+            // the sun: half risen behind the line, with a soft glow
+            int left = SIDEBAR_W, mw = w - left;
+            float r = Math.max(70, Math.min(mw, h) * 0.20f), cx = left + mw * 0.78f;
+            g2.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(cx, hy), r * 2.6f, new float[]{0f, 0.4f, 1f},
+                    new Color[]{Ui.alpha(Ui.SUN_A, 110), Ui.alpha(Ui.SUN_B, 40), Ui.alpha(Ui.SUN_B, 0)}));
+            g2.fill(new java.awt.geom.Ellipse2D.Float(cx - r * 2.6f, hy - r * 2.6f, r * 5.2f, r * 5.2f));
+            Shape clip = g2.getClip();
+            g2.clipRect(0, 0, w, (int) hy);
+            g2.setPaint(new GradientPaint(0, hy - r, Ui.SUN_A, 0, hy, Ui.SUN_B));
+            g2.fill(new java.awt.geom.Ellipse2D.Float(cx - r, hy - r, r * 2, r * 2));
+            g2.setClip(clip);
+            // its reflection, a few fading lines under the horizon
+            for (int i = 1; i <= 4; i++) {
+                float lw = r * 2 * (1 - i * 0.18f), ly = hy + i * 9;
+                g2.setColor(Ui.alpha(Ui.SUN_B, 70 - i * 14));
+                g2.fill(Ui.rr(cx - lw / 2, ly, lw, 2, 1));
+            }
+            // the horizon line across the main area, glowing
+            for (int i = 4; i >= 1; i--) {
+                g2.setColor(Ui.alpha(Ui.HORIZON, 22 / i));
+                g2.fillRect(left, Math.round(hy) - i * 2, mw, i * 4);
+            }
+            g2.setColor(Ui.HORIZON);
+            g2.fillRect(left, Math.round(hy), mw, 1);
+            g2.dispose();
+        }
+    }
+
+    /** Main area: the Horizon sky shows through (see Sky); an optional custom background image fades over it. */
+    private final class Backdrop extends JPanel {
+        Backdrop() { super(new BorderLayout()); setOpaque(false); }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = Ui.smooth(g);
+            int w = getWidth(), h = getHeight();
+            if (backdrop != null && !settings.backgroundImage.isEmpty()) {
                 double s = Math.max(w / (double) backdrop.getWidth(), h / (double) backdrop.getHeight());
                 int iw = (int) (backdrop.getWidth() * s), ih = (int) (backdrop.getHeight() * s);
-                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.30f));
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.22f));   // a hint of the picture over the sky
                 g2.drawImage(backdrop, (w - iw) / 2, (h - ih) / 2, iw, ih, null);
                 g2.setComposite(AlphaComposite.SrcOver);
-                g2.setPaint(new GradientPaint(0, 0, Ui.alpha(Ui.BG, 120), 0, h * 0.75f, Ui.BG));
-                g2.fillRect(0, 0, w, h);
-                g2.setPaint(new GradientPaint(0, 0, Ui.alpha(Ui.BG, 150), w * 0.5f, 0, Ui.alpha(Ui.BG, 0)));
-                g2.fillRect(0, 0, w, h);
             }
             g2.dispose();
         }
@@ -471,9 +549,9 @@ final class LauncherWindow {
                 @Override protected void paintComponent(Graphics g) {
                     Graphics2D g2 = Ui.smooth(g);
                     Ui.paintLogo(g2, 2, 3, 22, Ui.TEXT);
-                    g2.setFont(Ui.font(Ui.SEMIBOLD, 16.5f));
+                    g2.setFont(Ui.display(2, 15.5f));
                     g2.setColor(Ui.TEXT);
-                    Ui.textMid(g2, "Vortex", 34, 14);
+                    Ui.textMid(g2, "Sun Client", 34, 14);
                     g2.setFont(Ui.font(Ui.REGULAR, 12f));
                     g2.setColor(Ui.FAINT);
                     String v = "v" + VERSION;
@@ -639,7 +717,7 @@ final class LauncherWindow {
         }
 
         @Override protected void paintComponent(Graphics g) {
-            g.setColor(Ui.alpha(Ui.BG, 170));
+            g.setColor(Ui.SIDEBAR);                     // glass, like the sidebar
             g.fillRect(0, 0, getWidth(), getHeight());
             g.setColor(Ui.BORDER);
             g.fillRect(0, getHeight() - 1, getWidth(), 1);
