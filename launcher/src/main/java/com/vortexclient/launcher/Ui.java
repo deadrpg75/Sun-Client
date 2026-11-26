@@ -75,7 +75,7 @@ final class Ui {
     static String resolveTheme(String setting) {
         if ("Sunrise".equals(setting) || "Sunset".equals(setting)) return setting;
         try {
-            Process p = new ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
+            Process p = new ProcessBuilder("/usr/bin/defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
             byte[] b = new byte[64];
             int n = p.getInputStream().read(b);
             p.waitFor();
@@ -1177,6 +1177,34 @@ final class Ui {
     }
 
     /** Device pixel scale of the screen the component is on (2 on Retina). */
+    /** An off-screen image for {@code c} at device resolution (w x h logical px), cheap to blit. */
+    static BufferedImage layer(Component c, int w, int h, boolean alpha) {
+        int s = Math.max(1, scale(c));
+        GraphicsConfiguration gc = c.getGraphicsConfiguration();
+        int iw = Math.max(1, w * s), ih = Math.max(1, h * s);
+        BufferedImage img = gc != null ? gc.createCompatibleImage(iw, ih, alpha ? Transparency.TRANSLUCENT : Transparency.OPAQUE)
+                : new BufferedImage(iw, ih, alpha ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_RGB);
+        return img;
+    }
+
+    /** Graphics for a {@link #layer}, scaled so you draw in logical px. */
+    static Graphics2D layerGraphics(BufferedImage img, Component c) {
+        Graphics2D g = smooth(img.getGraphics());
+        int s = Math.max(1, scale(c));
+        g.scale(s, s);
+        return g;
+    }
+
+    /** Draws a layer 1:1 onto device pixels at logical (x, y), snapped to whole device pixels. */
+    static void blit(Graphics2D g2, BufferedImage img, double x, double y) {
+        AffineTransform t = g2.getTransform();
+        double sx = t.getScaleX(), sy = t.getScaleY();
+        double dx = Math.round(t.getTranslateX() + x * sx), dy = Math.round(t.getTranslateY() + y * sy);
+        g2.setTransform(AffineTransform.getTranslateInstance(dx, dy));
+        g2.drawImage(img, 0, 0, null);
+        g2.setTransform(t);
+    }
+
     static int scale(Component c) {
         try {
             GraphicsConfiguration gc = c.getGraphicsConfiguration();

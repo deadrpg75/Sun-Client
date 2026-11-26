@@ -33,6 +33,23 @@ public final class SkinManager {
     private static volatile BufferedImage pending;
     private static volatile Boolean pendingSlim;
     private static volatile boolean fetching;
+    private static volatile long retryAt;
+    private static int tries;
+    private static boolean custom;
+
+    /** The account whose skin you wear now (for your share code). */
+    public static String wearing() { return "Online".equals(ClientSettings.get().skinSource) ? skinName() : ""; }
+
+    /** True once a real skin (online or file) is loaded, not the Steve / Alex default. */
+    public static boolean hasCustom() { update(); return custom; }
+
+    /** Whose skin to show: the launcher's "Skin from" account (-Dsun.skin), else your username. */
+    private static String skinName() {
+        String locker = ClientSettings.get().skinName;
+        if (locker != null && locker.matches("[A-Za-z0-9_]{3,16}")) return locker;
+        String n = System.getProperty("sun.skin", "").trim();
+        return n.matches("[A-Za-z0-9_]{3,16}") ? n : Minecraft.getMinecraft().getSession().getUsername();
+    }
 
     private SkinManager() {}
 
@@ -45,7 +62,7 @@ public final class SkinManager {
 
     private static void update() {
         Minecraft mc = Minecraft.getMinecraft();
-        String name = mc.getSession().getUsername();
+        String name = skinName();
         String source = ClientSettings.get().skinSource;
         String key = source + ":" + name;
 
@@ -54,8 +71,19 @@ public final class SkinManager {
             pending = null;
             use(img, pendingSlim != null && pendingSlim);
         }
-        if (key.equals(loadedFor)) return;
+        if (key.equals(loadedFor)) {
+            // the lookup failed (offline, or Mojang unreachable): try again now and then
+            if ("Online".equals(source) && retryAt > 0 && System.currentTimeMillis() > retryAt && !fetching && tries < 12) {
+                retryAt = 0;
+                fetch(name, new File(ClientSettings.dir(), "skins/" + name.toLowerCase() + ".png"),
+                        new File(ClientSettings.dir(), "skins/" + name.toLowerCase() + ".slim"));
+            }
+            return;
+        }
         loadedFor = key;
+        custom = false;
+        tries = 0;
+        retryAt = 0;
 
         UUID offline = EntityPlayer.getOfflineUUID(name);
         skin = DefaultPlayerSkin.getDefaultSkin(offline);
@@ -85,6 +113,7 @@ public final class SkinManager {
         DynamicTexture tex = new DynamicTexture(img);
         skin = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("vortex_skin", tex);
         slim = thin;
+        custom = true;
     }
 
     private static void fetch(final String name, final File cache, final File slimMark) {
@@ -92,7 +121,9 @@ public final class SkinManager {
         Thread t = new Thread(new Runnable() {
             public void run() {
                 try {
-                    JsonObject profile = json("https://api.mojang.com/users/profiles/minecraft/" + name);
+                    tries++;
+                    JsonObject profile = json("https://api.minecraftservices.com/minecraft/profile/lookup/name/" + name);
+                    if (profile == null) profile = json("https://api.mojang.com/users/profiles/minecraft/" + name);
                     if (profile == null) return; // no such account: keep the default skin
                     String id = profile.get("id").getAsString();
                     JsonObject session = json("https://sessionserver.mojang.com/session/minecraft/profile/" + id);
@@ -110,7 +141,8 @@ public final class SkinManager {
                     pendingSlim = thin;
                     pending = img;
                 } catch (Exception e) {
-                    VortexClient.LOG.info("Skin lookup for {} failed: {}", name, e.toString());
+                    VortexClient.LOG.info("Skin lookup for {} failed (try {}): {}", name, tries, e.toString());
+                    retryAt = System.currentTimeMillis() + 20000L * tries;
                 } finally {
                     fetching = false;
                 }

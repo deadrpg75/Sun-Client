@@ -17,7 +17,19 @@ final class Modrinth {
     enum Kind {
         MOD("mod", "Mods", "mods", "forge"),
         MODPACK("modpack", "Modpacks", null, "forge"),
-        RESOURCEPACK("resourcepack", "Resource Packs", "resourcepacks", "minecraft");
+        RESOURCEPACK("resourcepack", "Resource Packs", "resourcepacks", "minecraft"),
+        SHADER("shader", "Shaders", "shaderpacks", "optifine"),          // OptiFine loads shaderpacks/ on 1.8.9
+        WORLD("world", "Maps", "saves", null),                           // CurseForge "Worlds"; Modrinth has none
+        DATAPACK("datapack", "Data Packs", "datapacks", null);           // Minecraft 1.13+ only
+
+        /** Why this kind can't be browsed on a source, or null if it can. */
+        String unavailable(boolean curseforge) {
+            if (this == DATAPACK) return "Data packs were added in Minecraft 1.13, so 1.8.9 can't load them. Use mods or resource packs instead.";
+            if (this == WORLD && !curseforge) return "Modrinth doesn't host maps. Switch Source to CurseForge to find 1.8.9 maps.";
+            return null;
+        }
+
+        boolean forgeOnly() { return this == MOD || this == MODPACK; }
 
         final String id, label, folder, loader;
         Kind(String id, String label, String folder, String loader) {
@@ -63,8 +75,9 @@ final class Modrinth {
     // ------------------------------------------------------------------ search
 
     static Page search(String query, Kind kind, String sort, int offset, int limit) throws IOException {
+        if (kind.unavailable(false) != null) throw new IOException(kind.unavailable(false));
         String facets = "[[\"project_type:" + kind.id + "\"],[\"versions:" + GAME_VERSION + "\"]"
-                + (kind == Kind.RESOURCEPACK ? "" : ",[\"categories:forge\"]") + "]";
+                + (kind.forgeOnly() ? ",[\"categories:forge\"]" : "") + "]";
         String url = API + "/search?limit=" + limit + "&offset=" + offset
                 + "&index=" + enc(sort) + "&facets=" + enc(facets)
                 + (query == null || query.trim().isEmpty() ? "" : "&query=" + enc(query.trim()));
@@ -108,8 +121,10 @@ final class Modrinth {
     /** Newest version of a project that supports 1.8.9 (and Forge, for mods and modpacks). */
     static Map<String, Object> latestVersion(String projectId, Kind kind) throws IOException {
         String url = API + "/project/" + enc(projectId) + "/version?game_versions=" + enc("[\"" + GAME_VERSION + "\"]");
-        if (kind != Kind.RESOURCEPACK) url += "&loaders=" + enc("[\"" + kind.loader + "\"]");
+        String base = url;
+        if (kind.forgeOnly() || kind == Kind.SHADER) url += "&loaders=" + enc("[\"" + kind.loader + "\"]");
         List<Object> versions = Json.arr(Json.parse(Http.getString(url)));
+        if (versions.isEmpty() && kind == Kind.SHADER) versions = Json.arr(Json.parse(Http.getString(base)));   // Iris-format packs often work in OptiFine too
         if (versions.isEmpty()) {
             throw new IOException("No " + (kind == Kind.RESOURCEPACK ? "" : "Forge ") + GAME_VERSION + " version on Modrinth");
         }

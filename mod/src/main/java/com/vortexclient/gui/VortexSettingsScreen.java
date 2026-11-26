@@ -43,11 +43,9 @@ public class VortexSettingsScreen extends VortexScreen {
                 public void pick(String v) { s.titlePhoto = v; VortexMainMenu.reloadPhoto(); } }); }
             public float width() { return chipsWidth(ClientSettings.PHOTOS); }
         });
-        y = row(x, y, colW, "Show my skin", "Your player model next to the photo.", toggleControl("showSkin", s.showSkin, new Runnable() {
+        y = row(x, y, colW, "Show my skin", "Your character standing in the lobby.", toggleControl("showSkin", s.showSkin, new Runnable() {
             public void run() { s.showSkin = !s.showSkin; } }));
-        y = row(x, y, colW, "Turn the model", "Slowly rotates the player model.", toggleControl("spin", s.spinSkin, new Runnable() {
-            public void run() { s.spinSkin = !s.spinSkin; } }));
-        y = row(x, y, colW, "Skin", "Online looks your name up on Mojang. Custom file: skin.png in config/vortex.", new Control() {
+        y = row(x, y, colW, "Skin", "Also in the lobby's Solarium tab. Online looks the account up on Mojang; Custom file: skin.png in config/vortex.", new Control() {
             public void draw(float rx, float ry, float rw) { chips("skin", ClientSettings.SKIN_SOURCES, s.skinSource, rx, ry, new Pick() {
                 public void pick(String v) { s.skinSource = v; SkinManager.reload(); } }); }
             public float width() { return chipsWidth(ClientSettings.SKIN_SOURCES); }

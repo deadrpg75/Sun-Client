@@ -169,6 +169,53 @@ public final class RenderUtil {
         end();
     }
 
+    /** Left-to-right gradient. */
+    public static void hGradient(float x, float y, float w, float h, int left, int right) {
+        GlStateManager.enableBlend();
+        GlStateManager.disableTexture2D();
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GlStateManager.disableAlpha();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.shadeModel(GL11.GL_SMOOTH); GL11.glShadeModel(GL11.GL_SMOOTH);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        color(wr.pos(x, y + h, 0), left).endVertex();
+        color(wr.pos(x + w, y + h, 0), right).endVertex();
+        color(wr.pos(x + w, y, 0), right).endVertex();
+        color(wr.pos(x, y, 0), left).endVertex();
+        tess.draw();
+        GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.enableAlpha();
+        end();
+    }
+
+    /** A piece of a ring between radii r0 and r1, from angle a0 to a1 (degrees, 0 = right, clockwise on screen). */
+    public static void ringSegment(float cx, float cy, float r0, float r1, float a0, float a1, int inner, int outer) {
+        GlStateManager.enableBlend();
+        GlStateManager.disableTexture2D();
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GlStateManager.disableAlpha();
+        GlStateManager.disableCull();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.shadeModel(GL11.GL_SMOOTH); GL11.glShadeModel(GL11.GL_SMOOTH);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLE_STRIP, DefaultVertexFormats.POSITION_COLOR);
+        int steps = Math.max(6, (int) (Math.abs(a1 - a0) / 3));
+        for (int i = 0; i <= steps; i++) {
+            double a = Math.toRadians(a0 + (a1 - a0) * i / steps);
+            float c = (float) Math.cos(a), sn = (float) Math.sin(a);
+            color(wr.pos(cx + c * r1, cy + sn * r1, 0), outer).endVertex();
+            color(wr.pos(cx + c * r0, cy + sn * r0, 0), inner).endVertex();
+        }
+        tess.draw();
+        GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.enableAlpha();
+        GlStateManager.enableCull();
+        end();
+    }
+
     private static WorldRenderer color(WorldRenderer wr, int c) {
         return wr.color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF);
     }

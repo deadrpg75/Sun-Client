@@ -5,6 +5,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.*;
+import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.InputStream;
@@ -32,7 +33,15 @@ final class LauncherWindow {
     JFrame frame;
 
     final JPanel root;
-    private final Sidebar sidebar;
+    final SidebarPanel sidebar;
+    final InstancesPage instancesPage;
+    /** Focus mode: 0 = everything shown, 1 = only PLAY (F toggles). */
+    Anim.Value focus;
+    long focusAt;
+    ThemePill pill;
+    Tour tour;
+    NewInstanceDialog dialog;
+    private Sprite sprite;
     private final Topbar topbar;
     private final CardLayout cards = new CardLayout();
     private final JPanel pages = new JPanel(cards);
@@ -77,7 +86,9 @@ final class LauncherWindow {
         loadArtwork();
 
         root = new Sky();
-        sidebar = new Sidebar();
+        focus = new Anim.Value(0, root);
+        sidebar = new SidebarPanel(this);
+        instancesPage = new InstancesPage(this);
         topbar = new Topbar();
         home = new HomePage(this);
         browse = new BrowsePage(this);
@@ -87,16 +98,27 @@ final class LauncherWindow {
 
         pages.setOpaque(false);
         pages.add(home, "home");
-        pages.add(browse, "browse");
-        pages.add(instancePage, "instance");
-        pages.add(settingsPage, "settings");
-        pages.add(consolePage, "console");
+        pages.add(inset(instancesPage), "instances");
+        pages.add(inset(browse), "browse");
+        pages.add(inset(instancePage), "instance");
+        pages.add(inset(settingsPage), "settings");
+        pages.add(inset(consolePage), "console");
 
+        // the sidebar floats over the content (Home's scene runs under it), so focus mode only repaints, never re-lays out
         JPanel main = new Backdrop();
-        main.add(topbar, BorderLayout.NORTH);
         main.add(pages, BorderLayout.CENTER);
-        root.add(sidebar, BorderLayout.WEST);
-        root.add(main, BorderLayout.CENTER);
+        root.setLayout(new LayoutManager() {
+            public void addLayoutComponent(String n, Component c) {}
+            public void removeLayoutComponent(Component c) {}
+            public Dimension preferredLayoutSize(Container p) { return new Dimension(1320, 840); }
+            public Dimension minimumLayoutSize(Container p) { return new Dimension(800, 500); }
+            public void layoutContainer(Container p) {
+                sidebar.setBounds(0, 0, SidebarPanel.W, p.getHeight());
+                p.getComponent(1).setBounds(0, 0, p.getWidth(), p.getHeight());
+            }
+        });
+        root.add(sidebar);                   // index 0 paints on top
+        root.add(main);
 
         if (instances.get(settings.selectedInstance) != null) settings.selectedInstance = selected().id;
         refresh();
@@ -119,17 +141,60 @@ final class LauncherWindow {
         frame.setSize(Math.min(1320, screen.width - 80), Math.min(840, screen.height - 60));
         frame.setLocationRelativeTo(null);
         setDockIcon();
-        frame.addWindowFocusListener(new java.awt.event.WindowAdapter() {
-            @Override public void windowGainedFocus(java.awt.event.WindowEvent e) {
-                if ("Auto".equals(settings.theme) && !Ui.resolveTheme("Auto").equals(Ui.theme)) applyTheme();
+        // the Sunrise | Sunset switch, bottom right on every page
+        pill = new ThemePill(t -> {
+            settings.theme = t;
+            settings.save();
+            settingsPage.syncTheme();
+            switchTheme(t);
+            if (tour != null) tour.event("theme");
+        });
+        pill.fade = () -> 1 - focus.get();
+        final JLayeredPane lp = frame.getLayeredPane();
+        lp.add(pill, Integer.valueOf(JLayeredPane.PALETTE_LAYER));
+        Runnable place = () -> {
+            pill.setLocation(lp.getWidth() - ThemePill.W - 22, lp.getHeight() - ThemePill.H - 20);
+            pill.setVisible(settings.themeSwitch);
+            if (tour != null) tour.relayout();
+        };
+        frame.addComponentListener(new ComponentAdapter() { @Override public void componentResized(ComponentEvent e) { place.run(); } });
+        placePill = place;
+        // F: focus mode (not while typing), Esc: leave it
+        JRootPane keys = frame.getRootPane();
+        keys.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F, 0), "sun-focus");
+        keys.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "sun-unfocus");
+        keys.getActionMap().put("sun-focus", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) {
+                if (KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof javax.swing.text.JTextComponent) return;
+                toggleFocus();
             }
         });
+        keys.getActionMap().put("sun-unfocus", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) { if (focus.target() > 0.5f) toggleFocus(); }
+        });
+        // Auto theme: follow macOS light / dark while the launcher is open
+        Thread watch = new Thread(() -> {
+            while (true) {
+                try { Thread.sleep(2500); } catch (InterruptedException ex) { return; }
+                if (!"Auto".equals(settings.theme)) continue;
+                final String want = Ui.resolveTheme("Auto");
+                if (!want.equals(Ui.theme)) SwingUtilities.invokeLater(() -> { if ("Auto".equals(settings.theme)) switchTheme(want); });
+            }
+        }, "sun-theme-watch");
+        watch.setDaemon(true);
+        watch.start();
         frame.setVisible(true);
+        place.run();
         finishDefaultSetup();
+        tour = new Tour(this);
+        String shots = System.getProperty("sun.shots");
+        if (shots != null) { Shots.run(this, new File(shots)); return; }
+        if (Boolean.getBoolean("sun.perf")) { Shots.perf(this); return; }
+        if (!settings.tourDone) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
     }
 
     /** Installs the mods of the default "Max FPS" instance (first start), in the background. */
-    private void finishDefaultSetup() {
+    void finishDefaultSetup() {
         for (final Instance in : instances.all()) {
             if (!in.setupPending) continue;
             setStatus("Setting up " + in.name + " for max FPS…", Ui.MUTED);
@@ -231,27 +296,82 @@ final class LauncherWindow {
 
     /** Rebuilds everything that shows instance data. */
     void refresh() {
-        sidebar.rebuild();
+        sidebar.repaint();
         topbar.refresh();
         home.rebuild();
+        instancesPage.rebuild();
         instancePage.rebuild();
         browse.refreshTargets();
     }
 
-    /** Re-reads the theme setting and repaints everything in the new colours. */
-    void applyTheme() {
-        Ui.applyTheme(Ui.resolveTheme(settings.theme));
+    /** Re-reads the theme setting (Settings → Theme) and switches with the reveal animation. */
+    void applyTheme() { switchTheme(Ui.resolveTheme(settings.theme)); }
+
+    /** Switches to Sunrise or Sunset: the new look spreads out in a circle from the switch. */
+    void switchTheme(String theme) {
+        if (theme.equals(Ui.theme)) { if (pill != null) pill.sync(); return; }
+        final Rectangle all = new Rectangle(0, 0, root.getWidth(), root.getHeight());
+        final BufferedImage before = frame != null && frame.isShowing() && all.width > 0 ? snapshotArea(all) : null;
+        Ui.applyTheme(theme);
         refresh();
-        if (frame != null) {
-            frame.getContentPane().setBackground(Ui.BG);
-            frame.repaint();
-        }
+        if (pill != null) pill.sync();
+        if (frame != null) frame.getContentPane().setBackground(Ui.BG);
+        root.repaint();
+        if (before == null) return;
+        root.validate();
+        // the new look, rendered once; each frame fills a growing circle with it (one textured fill, no clip masks)
+        final BufferedImage after = snapshotArea(all);
+        Point o = pill != null && pill.isVisible()
+                ? SwingUtilities.convertPoint(pill, pill.getWidth() / 2, pill.getHeight() / 2, root)
+                : new Point(root.getWidth() / 2, root.getHeight() / 2);
+        final Overlay ov = new Overlay(root, all);
+        final long[] start = {0};
+        final double maxR = Math.hypot(Math.max(o.x, root.getWidth() - o.x), Math.max(o.y, root.getHeight() - o.y));
+        final Point origin = o;
+        ov.painter = g2 -> {
+            long now = System.currentTimeMillis();
+            if (start[0] == 0) start[0] = now;
+            float t = Anim.inOutCubic((now - start[0]) / 650f);
+            double r = maxR * t;
+            Ui.blit(g2, before, 0, 0);
+            AffineTransform keep = g2.getTransform();
+            double sc = keep.getScaleX();
+            g2.setTransform(AffineTransform.getTranslateInstance(Math.round(keep.getTranslateX()), Math.round(keep.getTranslateY())));
+            g2.setPaint(new TexturePaint(after, new Rectangle2D.Double(0, 0, after.getWidth(), after.getHeight())));
+            g2.fill(new Ellipse2D.Double((origin.x - r) * sc, (origin.y - r) * sc, r * 2 * sc, r * 2 * sc));
+            g2.setTransform(keep);
+            g2.setColor(Ui.alpha(Ui.ACCENT, (int) (120 * (1 - t))));
+            g2.setStroke(new BasicStroke(2f));
+            g2.draw(new Ellipse2D.Double(origin.x - r, origin.y - r, r * 2, r * 2));
+        };
+        ov.run(680);
     }
 
     void show(String name) {
+        final String prev = page;
+        boolean animate = frame != null && frame.isShowing() && !prev.equals(name);
+        final Rectangle area = new Rectangle(SidebarPanel.W, 0, Math.max(1, root.getWidth() - SidebarPanel.W), root.getHeight());
+        final BufferedImage before = animate ? snapshotArea(area) : null;
         page = name;
         cards.show(pages, name);
         sidebar.highlight();
+        if (name.equals("instances")) instancesPage.rebuild();
+        if (tour != null) tour.event("page:" + name);
+        if (before != null) {
+            root.validate();
+            final BufferedImage after = snapshotArea(area);
+            final Overlay ov = new Overlay(root, area);
+            final long[] start = {0};
+            ov.painter = g2 -> {
+                long now = System.currentTimeMillis();
+                if (start[0] == 0) start[0] = now;                 // the clock starts on the first frame shown
+                float t = Anim.outCubic((now - start[0]) / 280f);
+                Ui.blit(g2, before, 0, 0);
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, t));
+                Ui.blit(g2, after, 0, (1 - t) * 16);
+            };
+            ov.run(300);
+        }
         if (name.equals("instance")) instancePage.rebuild();
         if (name.equals("browse")) browse.ensureLoaded();
     }
@@ -365,12 +485,146 @@ final class LauncherWindow {
     }
 
     void createInstance() {
-        String name = Dialogs.prompt(frame, "New instance", "Each instance has its own mods, resource packs, worlds and settings.",
-                "Instance " + (instances.all().size() + 1), "Create");
-        if (name == null) return;
-        Instance in = instances.create(name);
-        openInstance(in);
-        log.line("Created instance " + in.name + ".");
+        if (frame == null) return;
+        new NewInstanceDialog(this).open();
+    }
+
+    // ------------------------------------------------------------------ focus mode, instance picker, overlays
+
+    void toggleFocus() {
+        boolean on = focus.target() < 0.5f;
+        if (on && !page.equals("home")) show("home");
+        focus.to(on ? 1 : 0, 620);
+        focusAt = System.currentTimeMillis();
+        final long until = focusAt + 680;
+        Anim.run(now -> { if (pill != null) pill.repaint(); return now < until; });     // focus (a Value on root) repaints the rest
+        if (tour != null) tour.event(on ? "focus:on" : "focus:off");
+    }
+
+    /** The list under Home's instance chip: switch instance, make one, or manage them. */
+    void showInstancePicker(Component c, Rectangle r) {
+        JPopupMenu menu = Ui.popup();
+        for (final Instance in : instances.all()) {
+            JMenuItem it = new JMenuItem((in.id.equals(settings.selectedInstance) ? "●  " : "     ") + in.name + (in.recommended ? "   ·   Recommended" : ""));
+            it.addActionListener(e -> { select(in); if (tour != null) tour.event("picked"); });
+            menu.add(it);
+        }
+        menu.addSeparator();
+        JMenuItem make = new JMenuItem("New instance…");
+        make.addActionListener(e -> createInstance());
+        menu.add(make);
+        JMenuItem manage = new JMenuItem("Manage instances");
+        manage.addActionListener(e -> show("instances"));
+        menu.add(manage);
+        if (tour != null) tour.event("picker");
+        menu.show(c, r.x, r.y + r.height + 6);
+    }
+
+    Runnable placePill;
+
+    /** Shows or hides the switch (Settings → Sunrise / Sunset switch). */
+    void updatePill() { if (placePill != null) placePill.run(); }
+
+    Sprite guideSprite() {
+        if (sprite == null) {
+            sprite = Sprite.load();
+            sprite.refresh(paths.cache, () -> { if (tour != null) tour.repaint(); });
+        }
+        return sprite;
+    }
+
+    /** Where something is, for the tour (in root coordinates), or null. */
+    Rectangle target(String id) {
+        Rectangle r = null;
+        Component from = null;
+        if (id.startsWith("dialog:")) {
+            if (dialog == null || !dialog.isShowing()) return null;
+            r = dialog.part(id.substring(7)); from = dialog;
+            if (r == null) return null;
+            return SwingUtilities.convertRectangle(from, r, frame.getLayeredPane());
+        }
+        if (id.startsWith("nav:")) { r = sidebar.regions.get(id.substring(4)); from = sidebar; }
+        else if (id.equals("pill") && pill != null && pill.isVisible()) { r = new Rectangle(0, 0, pill.getWidth(), pill.getHeight()); from = pill; }
+        else if (id.equals("newInstance") && instancesPage.newCard != null && instancesPage.newCard.isShowing()) {
+            r = new Rectangle(0, 0, instancesPage.newCard.getWidth(), instancesPage.newCard.getHeight()); from = instancesPage.newCard;
+        } else if (id.startsWith("settings:")) {
+            JComponent row = settingsPage.anchor(id.substring(9));
+            if (row != null && row.isShowing()) { r = new Rectangle(0, 0, row.getWidth(), row.getHeight()); from = row; }
+        } else if (id.equals("browseTabs")) {
+            JComponent t = browse.tabsComponent();
+            if (t != null && t.isShowing()) { r = new Rectangle(0, 0, t.getWidth(), t.getHeight()); from = t; }
+        } else { r = home.target(id); from = home.hero; }
+        if (r == null || from == null || !from.isShowing()) return null;
+        return SwingUtilities.convertRectangle(from, r, frame.getLayeredPane());
+    }
+
+    /** A page right of the sidebar. */
+    private static JComponent inset(JComponent page) {
+        JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(0, SidebarPanel.W, 0, 0));
+        p.add(page, BorderLayout.CENTER);
+        return p;
+    }
+
+    /** What the window shows in {@code area} (root coordinates), background included. */
+    private BufferedImage snapshotArea(Rectangle area) {
+        int s = Math.max(1, Ui.scale(root));
+        BufferedImage img = Ui.layer(root, area.width, area.height, false);
+        Graphics2D g = img.createGraphics();
+        g.scale(s, s);
+        g.translate(-area.x, -area.y);
+        g.setClip(area);
+        root.paint(g);
+        g.dispose();
+        return img;
+    }
+
+    static BufferedImage snapshot(JComponent c) {
+        int s = Math.max(1, Ui.scale(c));
+        BufferedImage img = new BufferedImage(Math.max(1, c.getWidth() * s), Math.max(1, c.getHeight() * s), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.scale(s, s);
+        c.paint(g);
+        g.dispose();
+        return img;
+    }
+
+    /** A short-lived layer over one component, for transitions. */
+    final class Overlay extends JComponent {
+        java.util.function.Consumer<Graphics2D> painter;
+        private final JComponent over;
+
+        private final Rectangle area;
+
+        Overlay(JComponent over) { this(over, null); }
+
+        Overlay(JComponent over, Rectangle area) { this.over = over; this.area = area; }
+
+        void run(final int ms) {
+            JLayeredPane lp = frame.getLayeredPane();
+            setBounds(area != null ? SwingUtilities.convertRectangle(over, area, lp)
+                    : SwingUtilities.convertRectangle(over.getParent(), over.getBounds(), lp));
+            lp.add(this, Integer.valueOf(JLayeredPane.PALETTE_LAYER - 1));
+            final long[] end = {0};
+            Anim.run(now -> {
+                repaint();
+                if (end[0] == 0) { end[0] = now + ms; return true; }
+                if (now < end[0]) return true;
+                Container p = getParent();
+                if (p != null) { p.remove(this); p.repaint(); }
+                return false;
+            });
+        }
+
+        @Override public boolean contains(int x, int y) { return false; }     // never blocks the mouse
+
+        @Override protected void paintComponent(Graphics g) {
+            if (painter == null) return;
+            Graphics2D g2 = Ui.smooth(g);
+            painter.accept(g2);
+            g2.dispose();
+        }
     }
 
     void openFolder(File f) {
@@ -469,11 +723,28 @@ final class LauncherWindow {
      * main area with the sun half-risen behind it, and a calmer band below. Sunrise / Sunset colours from Ui.
      */
     private final class Sky extends JPanel {
+        private BufferedImage cache;
+        private String cacheKey = "";
+
         Sky() { super(new BorderLayout()); setOpaque(true); }
 
+        /** The sky only changes with size and theme, so it is painted once into a layer and blitted. */
         @Override protected void paintComponent(Graphics g) {
-            Graphics2D g2 = Ui.smooth(g);
             int w = getWidth(), h = getHeight();
+            String key = w + "x" + h + Ui.theme + Ui.scale(this);
+            if (!key.equals(cacheKey) || cache == null) {
+                cache = Ui.layer(this, w, h, false);
+                Graphics2D cg = Ui.layerGraphics(cache, this);
+                paintSky(cg, w, h);
+                cg.dispose();
+                cacheKey = key;
+            }
+            Graphics2D g2 = (Graphics2D) g.create();
+            Ui.blit(g2, cache, 0, 0);
+            g2.dispose();
+        }
+
+        private void paintSky(Graphics2D g2, int w, int h) {
             float hy = h * 0.66f;                                     // the horizon
             g2.setPaint(new LinearGradientPaint(0, 0, 0, hy, new float[]{0f, 0.55f, 0.85f, 1f},
                     new Color[]{Ui.SKY_TOP, Ui.SKY_MID, Ui.SKY_LOW, Ui.SKY_BOTTOM}));
@@ -530,152 +801,6 @@ final class LauncherWindow {
     }
 
     // ------------------------------------------------------------------ sidebar
-
-    private final class Sidebar extends JPanel {
-        private final Ui.ScrollCol top = new Ui.ScrollCol(0, unifiedTitleBar() ? 46 : 20, 14, 12, 14);
-        private final Map<String, Ui.NavItem> nav = new LinkedHashMap<String, Ui.NavItem>();
-        private final Map<String, Ui.NavItem> instanceItems = new LinkedHashMap<String, Ui.NavItem>();
-        private final Ui.Col instanceList = new Ui.Col(2);
-        private final JLabel name = Ui.label("", Ui.MEDIUM, 14f, Ui.TEXT);
-        private final Ui.Avatar avatar = new Ui.Avatar("", 34);
-        private final Ui.Field search;
-
-        Sidebar() {
-            super(new BorderLayout());
-            setOpaque(false);
-            setPreferredSize(new Dimension(SIDEBAR_W, 600));
-
-            JComponent logo = new JComponent() {
-                @Override protected void paintComponent(Graphics g) {
-                    Graphics2D g2 = Ui.smooth(g);
-                    Ui.paintLogo(g2, 2, 3, 22, Ui.TEXT);
-                    g2.setFont(Ui.display(2, 15.5f));
-                    g2.setColor(Ui.TEXT);
-                    Ui.textMid(g2, "Sun Client", 34, 14);
-                    g2.setFont(Ui.font(Ui.REGULAR, 12f));
-                    g2.setColor(Ui.FAINT);
-                    String v = "v" + VERSION;
-                    Ui.textMid(g2, v, getWidth() - 4 - g2.getFontMetrics().stringWidth(v), 14.5f);
-                    g2.dispose();
-                }
-            };
-            logo.setPreferredSize(new Dimension(200, 28));
-            makeDraggable(logo);
-            top.add(logo);
-            top.add(Ui.gap(18));
-
-            search = new Ui.Field("", "Search mods…", Icons.SEARCH);
-            search.addActionListener(new ActionListener() {
-                public void actionPerformed(ActionEvent e) {
-                    browse.searchFor(search.getText());
-                    search.setText("");
-                    LauncherWindow.this.show("browse");
-                }
-            });
-            top.add(search);
-            top.add(Ui.gap(22));
-            top.add(Ui.caption("Navigate"));
-            top.add(Ui.gap(6));
-            navItem("home", "Home", Icons.HOME);
-            navItem("browse", "Browse", Icons.COMPASS);
-            navItem("settings", "Settings", Icons.SLIDERS);
-            navItem("console", "Console", Icons.TERMINAL);
-            top.add(Ui.gap(22));
-            top.add(Ui.caption("Instances"));
-            top.add(Ui.gap(6));
-            top.add(instanceList);
-            top.add(Ui.gap(4));
-            Ui.Row add = new Ui.Row(0);
-            add.add(Ui.flex(new Ui.Link("New instance", Icons.PLUS.size(15), 13.5f, new Runnable() {
-                public void run() { createInstance(); }
-            })));
-            add.setBorder(new EmptyBorder(0, 10, 0, 6));
-            JLabel arrow = new JLabel(Icons.ARROW_RIGHT.size(15).tint(Ui.FAINT));
-            add.add(arrow);
-            top.add(add);
-
-            JScrollPane sc = Ui.scroll(top);
-            add(sc, BorderLayout.CENTER);
-
-            Ui.Col bottom = new Ui.Col(2, 8, 18, 0, 14);
-            bottom.add(Ui.natural(new Ui.Link("Open instance folder", Icons.FOLDER.size(14), 12.5f, new Runnable() {
-                public void run() { openFolder(selected().dir); }
-            })));
-            bottom.add(Ui.natural(new Ui.Link("Install OptiFine", Icons.EXTERNAL.size(14), 12.5f, new Runnable() {
-                public void run() { installOptifine(selected()); }
-            })));
-            bottom.add(Ui.natural(new Ui.Link("Modrinth.com", Icons.EXTERNAL.size(14), 12.5f, new Runnable() {
-                public void run() { browseUrl("https://modrinth.com/mods?v=1.8.9&g=categories:forge"); }
-            })));
-            bottom.add(Ui.gap(10));
-
-            JComponent profile = new Ui.Hover() {
-                {
-                    setLayout(new BorderLayout());
-                    action = new Runnable() { public void run() { LauncherWindow.this.show("settings"); } };
-                }
-                @Override protected void paintComponent(Graphics g) {
-                    Graphics2D g2 = Ui.smooth(g);
-                    g2.setColor(Ui.BORDER);
-                    g2.fillRect(0, 0, getWidth(), 1);
-                    if (hover) { g2.setColor(Ui.alpha(Color.WHITE, 5)); g2.fillRect(0, 1, getWidth(), getHeight()); }
-                    g2.dispose();
-                }
-            };
-            Ui.Row pr = new Ui.Row(12);
-            pr.setBorder(new EmptyBorder(14, 18, 14, 14));
-            pr.add(avatar);
-            Ui.Col who = new Ui.Col(1);
-            who.add(name);
-            who.add(Ui.label("Offline account", Ui.MEDIUM, 12f, Ui.GOLD));
-            pr.add(Ui.flex(who));
-            profile.add(pr);
-            JPanel south = new JPanel(new BorderLayout());
-            south.setOpaque(false);
-            south.add(bottom, BorderLayout.NORTH);
-            south.add(profile, BorderLayout.SOUTH);
-            add(south, BorderLayout.SOUTH);
-        }
-
-        private void navItem(final String key, String text, Icons.Glyph icon) {
-            Ui.NavItem item = new Ui.NavItem(text, icon, new Runnable() { public void run() { LauncherWindow.this.show(key); } });
-            nav.put(key, item);
-            top.add(item);
-            top.add(Ui.gap(2));
-        }
-
-        void rebuild() {
-            instanceList.removeAll();
-            instanceItems.clear();
-            for (final Instance in : instances.all()) {
-                Ui.NavItem item = new Ui.NavItem(in.name, Icons.BOX, new Runnable() { public void run() { openInstance(in); } });
-                item.trailing = String.valueOf(in.modCount());
-                if (in.id.equals(settings.selectedInstance)) item.dot = Ui.ACCENT;
-                instanceItems.put(in.id, item);
-                instanceList.add(item);
-            }
-            name.setText(settings.username);
-            avatar.name = settings.username;
-            avatar.repaint();
-            highlight();
-            revalidate();
-            repaint();
-        }
-
-        void highlight() {
-            for (Map.Entry<String, Ui.NavItem> e : nav.entrySet()) e.getValue().setSelected(e.getKey().equals(page));
-            for (Map.Entry<String, Ui.NavItem> e : instanceItems.entrySet()) {
-                e.getValue().setSelected(page.equals("instance") && e.getKey().equals(settings.selectedInstance));
-            }
-        }
-
-        @Override protected void paintComponent(Graphics g) {
-            g.setColor(Ui.SIDEBAR);
-            g.fillRect(0, 0, getWidth(), getHeight());
-            g.setColor(Ui.BORDER);
-            g.fillRect(getWidth() - 1, 0, 1, getHeight());
-        }
-    }
 
     // ------------------------------------------------------------------ top bar
 

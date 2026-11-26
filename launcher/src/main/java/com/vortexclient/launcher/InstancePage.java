@@ -18,6 +18,19 @@ final class InstancePage extends JPanel {
     private final Ui.ScrollCol content = new Ui.ScrollCol(0, 40, 64, 56, 64);
     private final List<Ui.Button> playButtons = new ArrayList<Ui.Button>();
     private int tab;
+    private boolean curse;
+    /** What each content tab holds (Settings has none). */
+    private static final Modrinth.Kind[] KINDS = {Modrinth.Kind.MOD, Modrinth.Kind.RESOURCEPACK, Modrinth.Kind.SHADER, Modrinth.Kind.WORLD, Modrinth.Kind.DATAPACK, null};
+
+    private File folder(Instance in) {
+        switch (tab) {
+            case 0: return in.mods();
+            case 1: return in.resourcePacks();
+            case 2: return in.shaderPacks();
+            case 3: return in.saves();
+            default: return in.dir;
+        }
+    }
 
     InstancePage(LauncherWindow app) {
         super(new BorderLayout());
@@ -57,24 +70,34 @@ final class InstancePage extends JPanel {
         play.setPreferredSize(new Dimension(130, 38));
         playButtons.add(play);
         actions.add(play);
-        actions.add(new Ui.Button("Add from Modrinth", Icons.COMPASS.size(15), Ui.Button.SECONDARY, 38, new Runnable() {
-            public void run() {
-                app.browse.browseFor(in, tab == 1 ? Modrinth.Kind.RESOURCEPACK : Modrinth.Kind.MOD);
-                app.show("browse");
-            }
+        if (tab < KINDS.length && KINDS[tab] != null && KINDS[tab].unavailable(curse) == null) {
+            final Modrinth.Kind kind = KINDS[tab];
+            actions.add(new Ui.Button("Add from " + (curse ? "CurseForge" : "Modrinth"), Icons.COMPASS.size(15), Ui.Button.SECONDARY, 38, new Runnable() {
+                public void run() {
+                    app.browse.browseFor(in, kind, curse);
+                    app.show("browse");
+                }
+            }));
+        }
+        // Modrinth / CurseForge: where "Add from" looks
+        actions.add(new Segmented(new String[]{"Modrinth", "CurseForge"}, curse ? 1 : 0, new IntConsumer() {
+            public void accept(int i) { curse = i == 1; javax.swing.Timer t = new javax.swing.Timer(260, e -> rebuild()); t.setRepeats(false); t.start(); }
         }));
-        actions.add(new Ui.Button("Add file", Icons.PLUS.size(15), Ui.Button.SECONDARY, 38, new Runnable() { public void run() { addFile(in); } }));
-        actions.add(new Ui.Button("Open folder", Icons.FOLDER.size(15), Ui.Button.GHOST, 38, new Runnable() { public void run() { app.openFolder(in.dir); } }));
+        if (tab <= 2) actions.add(new Ui.Button("Add file", Icons.PLUS.size(15), Ui.Button.SECONDARY, 38, new Runnable() { public void run() { addFile(in); } }));
+        actions.add(new Ui.Button("Open folder", Icons.FOLDER.size(15), Ui.Button.GHOST, 38, new Runnable() { public void run() { app.openFolder(folder(in)); } }));
         content.add(Ui.natural(actions));
         refreshPlay();
         content.add(Ui.gap(30));
 
-        content.add(new Ui.Tabs(new String[]{"Mods", "Resource Packs", "Settings"}, tab, new IntConsumer() {
+        content.add(new Ui.Tabs(new String[]{"Mods", "Resource Packs", "Shaders", "Maps", "Data Packs", "Settings"}, tab, new IntConsumer() {
             public void accept(int i) { tab = i; rebuild(); }
         }));
         content.add(Ui.gap(8));
         if (tab == 0) mods(in);
         else if (tab == 1) packs(in);
+        else if (tab == 2) shaders(in);
+        else if (tab == 3) maps(in);
+        else if (tab == 4) content.add(Widgets.empty(Modrinth.Kind.DATAPACK.unavailable(curse)));
         else settings(in);
         content.revalidate();
         content.repaint();
@@ -111,6 +134,22 @@ final class InstancePage extends JPanel {
         else content.add(Widgets.empty("Turn packs on in game under Options → Resource Packs. Switching one off here hides it from that list."));
     }
 
+    private void shaders(Instance in) {
+        List<File> files = in.shaderFiles();
+        for (File f : files) content.add(fileRow(in, f, "shader"));
+        if (Addons.optifine(in.mods()) == null)
+            content.add(Widgets.empty("Shaders need OptiFine on 1.8.9. Install it from the Mods tab, then pick a pack in game: Options → Video Settings → Shaders."));
+        else if (files.isEmpty()) content.add(Widgets.empty("No shader packs yet. Find one on Modrinth or CurseForge, or add a .zip."));
+        else content.add(Widgets.empty("Pick one in game: Options → Video Settings → Shaders. Shaders cost a lot of FPS."));
+    }
+
+    private void maps(Instance in) {
+        List<File> worlds = in.worlds();
+        for (File f : worlds) content.add(fileRow(in, f, "map"));
+        if (worlds.isEmpty()) content.add(Widgets.empty(curse ? "No maps or worlds yet. Add one from CurseForge, or a world folder in Open folder."
+                : "No maps or worlds yet. Modrinth has no maps: switch to CurseForge above to find 1.8.9 maps."));
+    }
+
     private JComponent fileRow(final Instance in, final File f, String what) {
         Instance.Content c = in.byFile(in.relative(f));
         String name = f.getName();
@@ -144,14 +183,14 @@ final class InstancePage extends JPanel {
     }
 
     private void addFile(Instance in) {
-        FileDialog fd = new FileDialog(app.frame, tab == 1 ? "Add resource pack (.zip)" : "Add mod (.jar)", FileDialog.LOAD);
+        FileDialog fd = new FileDialog(app.frame, tab == 1 ? "Add resource pack (.zip)" : tab == 2 ? "Add shader pack (.zip)" : "Add mod (.jar)", FileDialog.LOAD);
         fd.setMultipleMode(true);
         fd.setVisible(true);
         File[] chosen = fd.getFiles();
         if (chosen == null) return;
         for (File f : chosen) {
             String n = f.getName().toLowerCase();
-            File dir = n.endsWith(".zip") ? in.resourcePacks() : n.endsWith(".jar") ? in.mods() : null;
+            File dir = n.endsWith(".zip") ? (tab == 2 ? in.shaderPacks() : in.resourcePacks()) : n.endsWith(".jar") ? in.mods() : null;
             if (dir == null) { app.log.line("Skipped " + f.getName() + ": only .jar mods and .zip resource packs."); continue; }
             try {
                 dir.mkdirs();

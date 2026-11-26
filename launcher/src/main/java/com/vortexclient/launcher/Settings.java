@@ -17,6 +17,12 @@ final class Settings {
     boolean syncSettings = true;
     /** Launcher look: "Auto" (follows macOS light / dark), "Sunrise" or "Sunset". */
     String theme = "Auto";
+    /** Show the Sunrise | Sunset switch in the corner. */
+    boolean themeSwitch = true;
+    /** The guided tour ran (or was skipped). */
+    boolean tourDone;
+    /** Show this account's skin in game (offline names often have none); "" = your username's. */
+    String skinName = "";
 
     private final File file;
 
@@ -38,6 +44,9 @@ final class Settings {
             nativeArm64 = Boolean.parseBoolean(p.getProperty("nativeArm64", String.valueOf(nativeArm64)));
             syncSettings = Boolean.parseBoolean(p.getProperty("syncSettings", String.valueOf(syncSettings)));
             theme = p.getProperty("theme", theme);
+            themeSwitch = Boolean.parseBoolean(p.getProperty("themeSwitch", String.valueOf(themeSwitch)));
+            skinName = p.getProperty("skinName", skinName);
+            tourDone = Boolean.parseBoolean(p.getProperty("tourDone", String.valueOf(tourDone)));
             CurseForge.apiKey = curseforgeKey;
         } catch (Exception ignored) {}
         return this;
@@ -55,6 +64,9 @@ final class Settings {
         p.setProperty("nativeArm64", String.valueOf(nativeArm64));
         p.setProperty("syncSettings", String.valueOf(syncSettings));
         p.setProperty("theme", theme);
+        p.setProperty("themeSwitch", String.valueOf(themeSwitch));
+        p.setProperty("tourDone", String.valueOf(tourDone));
+        p.setProperty("skinName", skinName);
         CurseForge.apiKey = curseforgeKey;
         try {
             file.getParentFile().mkdirs();

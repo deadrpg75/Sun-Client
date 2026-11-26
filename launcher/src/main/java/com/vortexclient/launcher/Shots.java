@@ -1,0 +1,113 @@
+package com.vortexclient.launcher;
+
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+
+/** Design check with the real window: {@code -Dsun.shots=<dir>} walks through the new UI and saves 2x PNGs, then quits. */
+final class Shots {
+    private Shots() {}
+
+    /** -Dsun.perf=true: plays the animations and prints how many frames arrived late. */
+    static void perf(final LauncherWindow app) {
+        Thread t = new Thread(() -> {
+            try {
+                pause(2500);
+                String[][] runs = {{"focus"}, {"pages"}, {"theme"}, {"idle"}, {"dialog"}, {"tour"}};
+                for (String[] r : runs) {
+                    on(() -> { Anim.frames = 0; Anim.late = 0; Anim.worstNs = 0; });
+                    long t0 = System.nanoTime();
+                    switch (r[0]) {
+                        case "focus": for (int i = 0; i < 4; i++) { on(app::toggleFocus); pause(900); } break;
+                        case "pages": for (String p : new String[]{"instances", "browse", "settings", "console", "home", "settings", "home"}) { on(() -> app.show(p)); pause(500); } break;
+                        case "theme": for (String th : new String[]{"Sunrise", "Sunset", "Sunrise", "Sunset"}) { on(() -> app.switchTheme(th)); pause(1000); } break;
+                        case "idle": pause(3000); break;
+                        case "tour": on(() -> app.tour.start()); pause(3000); on(() -> app.tour.jump(3)); pause(1500); on(() -> app.tour.jump(6)); pause(1500); on(() -> app.tour.stop()); pause(500); break;
+                        case "dialog": on(app::createInstance); pause(800); on(() -> app.dialog.choose(1)); pause(800); on(() -> app.dialog.close()); pause(600); break;
+                    }
+                    long ms = (System.nanoTime() - t0) / 1_000_000;
+                    System.out.println(String.format("PERF %-7s %5d ms  frames=%4d  late(>1.5x)=%3d  worst=%.1f ms  target=%.1f ms",
+                            r[0], ms, Anim.frames, Anim.late, Anim.worstNs / 1e6, Anim.PERIOD / 1e6));
+                }
+            } catch (Exception e) { e.printStackTrace(); }
+            System.exit(0);
+        }, "perf");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    static void run(final LauncherWindow app, final File dir) {
+        Thread t = new Thread(() -> {
+            try {
+                dir.mkdirs();
+                for (String theme : new String[]{"Sunset", "Sunrise"}) {
+                    on(() -> { app.settings.theme = theme; app.switchTheme(theme); app.show("home"); });
+                    pause(1600);
+                    shot(app, dir, theme + "-01-home");
+                    on(app::toggleFocus);
+                    pause(1000);
+                    shot(app, dir, theme + "-02-focus");
+                    on(app::toggleFocus);
+                    pause(900);
+                    on(() -> app.show("instances"));
+                    pause(900);
+                    shot(app, dir, theme + "-03-instances");
+                    on(app::createInstance);
+                    pause(1000);
+                    shot(app, dir, theme + "-04-new");
+                    on(() -> app.dialog.choose(1));
+                    pause(1000);
+                    shot(app, dir, theme + "-05-presets");
+                    on(() -> app.dialog.close());
+                    pause(500);
+                    on(() -> app.show("settings"));
+                    pause(900);
+                    shot(app, dir, theme + "-06-settings");
+                    on(() -> app.show("browse"));
+                    pause(2500);
+                    shot(app, dir, theme + "-07-browse");
+                    on(() -> app.show("instance"));
+                    pause(900);
+                    shot(app, dir, theme + "-08-instance");
+                    on(() -> app.show("home"));
+                    pause(700);
+                }
+                on(() -> app.tour.start());
+                pause(3200);
+                shot(app, dir, "tour-01-welcome");
+                int[] stops = {1, 3, 4, 8, 9, 14, 15};
+                for (int s : stops) {
+                    final int k = s;
+                    if (s == 8) { on(() -> app.show("instances")); pause(500); on(app::createInstance); pause(700); }
+                    if (s == 9) { on(() -> app.dialog.choose(1)); pause(600); }
+                    on(() -> app.tour.jump(k));
+                    pause(2600);
+                    shot(app, dir, "tour-" + String.format("%02d", k + 1));
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            System.exit(0);
+        }, "shots");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static void on(Runnable r) throws Exception { SwingUtilities.invokeAndWait(r); }
+
+    private static void pause(long ms) throws InterruptedException { Thread.sleep(ms); }
+
+    private static void shot(final LauncherWindow app, final File dir, final String name) throws Exception {
+        on(() -> {
+            JRootPane rp = app.frame.getRootPane();
+            BufferedImage img = new BufferedImage(rp.getWidth() * 2, rp.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = img.createGraphics();
+            g.scale(2, 2);
+            rp.paint(g);
+            g.dispose();
+            try { ImageIO.write(img, "png", new File(dir, name + ".png")); } catch (Exception e) { throw new RuntimeException(e); }
+        });
+    }
+}

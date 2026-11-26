@@ -49,11 +49,84 @@ public final class AutoShot {
             case 19: return new net.minecraft.client.gui.GuiScreenResourcePacks(menu);
             case 20: return new ModMenuScreen(menu, com.vortexclient.VortexClient.modules.crosshair);
             case 21: return new ModMenuScreen(menu);
+            case 22: com.vortexclient.config.ClientSettings.get().theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); return new VortexMainMenu();
+            case 23: com.vortexclient.config.ClientSettings.get().cherryView = 1; return new VortexMainMenu();
+            case 24: return new com.vortexclient.gui.EmoteWheel();
+            case 25: return com.vortexclient.gui.HubScreen.settings(menu);
+            case 26: com.vortexclient.config.ClientSettings.get().theme = "Sunrise"; com.vortexclient.gui.Theme.apply("Sunrise");
+                com.vortexclient.config.ClientSettings.get().cherryView = 0; return new VortexMainMenu();
+            case 27: com.vortexclient.config.ClientSettings.get().cherryView = 2; return new VortexMainMenu();
+            case 28: return new com.vortexclient.gui.EmoteWheel();
+            case 29: return com.vortexclient.gui.HubScreen.settings(menu);
+            case 30: lobbySetup(); return new VortexMainMenu();
+            case 31: cs().pose = "bed"; return new VortexMainMenu();
+            case 32: cs().pose = "log"; cs().party.get(0).pose = "hello"; cs().party.get(1).pose = "sit"; return new VortexMainMenu();
+            case 33: cs().pose = "think"; return new VortexMainMenu().show(1, 0, false);
+            case 34: return new VortexMainMenu().show(1, 1, false);
+            case 35: return new VortexMainMenu().show(2, 0, false);
+            case 36: return new VortexMainMenu().show(3, 0, false);
+            case 37: return new VortexMainMenu().show(4, 0, false);
+            case 38: return new VortexMainMenu().show(0, 0, true);
+            case 39: cs().pose = "stand"; cs().spawnStyle = "water"; VortexMainMenu.testSpawnT = 0.98f; return new VortexMainMenu();
+            case 40: cs().spawnStyle = "respawn"; cs().pose = "stand"; VortexMainMenu.testSpawnT = 1.5f; return new VortexMainMenu();
+            case 41: VortexMainMenu.testSpawnT = 3.2f; return new VortexMainMenu();
+            case 42: cs().spawnStyle = "ufo"; VortexMainMenu.testSpawnT = 1.9f; return new VortexMainMenu();
+            case 43: VortexMainMenu.testSpawnT = -1; cs().spawnStyle = "none"; cs().theme = "Sunrise"; com.vortexclient.gui.Theme.apply("Sunrise");
+                cs().cherryView = 1; return new VortexMainMenu();
+            case 45: return new VortexMainMenu().show(2, 0, false).scrollPass(9999);
+            case 44: cs().cherryView = 2; cs().theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); return new VortexMainMenu().show(1, 3, false);
             default: return null;
         }
     }
 
+    private static com.vortexclient.config.ClientSettings cs() { return com.vortexclient.config.ClientSettings.get(); }
+
+    /** Lobby design check: two friends in your party, a cape, no spawn-in. */
+    private static void lobbySetup() {
+        com.vortexclient.config.ClientSettings s = cs();
+        s.party.clear();
+        s.friends.clear();
+        com.vortexclient.config.ClientSettings.Member a = new com.vortexclient.config.ClientSettings.Member("gay_af_");
+        a.pose = "think"; a.cape = "blossom"; a.leader = true;
+        com.vortexclient.config.ClientSettings.Member b = new com.vortexclient.config.ClientSettings.Member("Notch");
+        b.pose = "stand"; b.cape = "dusk";
+        s.party.add(a); s.party.add(b);
+        s.friends.add(a); s.friends.add(b);
+        s.cape = "dawn"; s.pose = "stand"; s.spawnStyle = "none";
+        s.theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); s.cherryView = 0;
+    }
+
     private int worldPhase = -1, worldFrames;
+    private long emoteAt;
+    private int emoteStep;
+
+    /** Emote wheel + each emote in front view, one screenshot each. True when done. */
+    private boolean emoteTest() {
+        long now = System.currentTimeMillis();
+        if (emoteAt == 0) { emoteAt = now + 1500; mc.thePlayer.rotationPitch = 0; return false; }
+        if (now < emoteAt) return false;
+        com.vortexclient.emote.Emote[] all = com.vortexclient.emote.Emote.values();
+        if (emoteStep == 0) {
+            com.vortexclient.gui.EmoteWheel w = new com.vortexclient.gui.EmoteWheel();
+            w.testHover = 4;
+            mc.displayGuiScreen(w);
+            emoteAt = now + 1600;
+        } else if (emoteStep == 1) {
+            ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-emote-wheel.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            mc.displayGuiScreen(null);
+            mc.gameSettings.hideGUI = true;
+            mc.ingameGUI.getChatGUI().clearChatMessages();
+            com.vortexclient.emote.Emotes.play(all[0]);
+            emoteAt = now + 900;
+        } else if (emoteStep - 2 < all.length) {
+            int i = emoteStep - 2;
+            ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-emote-" + all[i].name().toLowerCase() + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            if (i + 1 < all.length) { com.vortexclient.emote.Emotes.play(all[i + 1]); emoteAt = now + 900; }
+            else { com.vortexclient.emote.Emotes.stop(); mc.gameSettings.hideGUI = false; emoteStep++; return true; }
+        } else return true;
+        emoteStep++;
+        return false;
+    }
     private boolean inWorldTest, savedPause = true;
     private final java.util.Map<com.vortexclient.module.Module, Boolean> savedStates = new java.util.LinkedHashMap<com.vortexclient.module.Module, Boolean>();
 
@@ -110,11 +183,22 @@ public final class AutoShot {
             if (worldFrames > 60) { mc.thePlayer.rotationYaw = 0; mc.thePlayer.rotationPitch = 15; }
             if (worldFrames >= 150 && worldFrames % 6 == 0) mc.thePlayer.sendChatMessage("/effect @e[type=Zombie] 6 1 0");   // instant health hurts undead
         }
+        if (Boolean.getBoolean("vortex.autoshot.items") && worldPhase == 0) {
+            // Gravity close-up: blocks and flat items resting on the ground right in front, seen from above
+            if (worldFrames == 40) {
+                for (com.vortexclient.module.Module m : mm.all()) if (m.getId().equals("item_physics")) { savedStates.put(m, m.isEnabled()); m.setEnabled(true); }
+                for (String c : new String[]{"/summon Item ~0.3 ~0.5 ~1.6 {Item:{id:wool,Count:1,Damage:14}}", "/summon Item ~-0.5 ~0.5 ~1.8 {Item:{id:diamond_sword,Count:1}}",
+                        "/summon Item ~0.9 ~0.5 ~2.2 {Item:{id:stone,Count:20}}", "/summon Item ~-1 ~0.5 ~2.4 {Item:{id:apple,Count:5}}", "/summon Item ~0 ~0.5 ~2.6 {Item:{id:chest,Count:1}}"})
+                    mc.thePlayer.sendChatMessage(c);
+            }
+            if (worldFrames > 40) { mc.thePlayer.rotationYaw = 0; mc.thePlayer.rotationPitch = 58; mc.gameSettings.hideGUI = true; mc.ingameGUI.getChatGUI().clearChatMessages(); }
+        }
         if (worldFrames == 60) {   // a server-style sidebar scoreboard, like a duels lobby
             for (String c : new String[]{"/scoreboard objectives add duels dummy DUELS", "/scoreboard objectives setdisplay sidebar duels",
                     "/scoreboard players set Wins duels 12", "/scoreboard players set Losses duels 5", "/scoreboard players set Streak duels 6",
                     "/scoreboard players set www.example.org duels 0"}) mc.thePlayer.sendChatMessage(c);
         }
+        if (Boolean.getBoolean("vortex.autoshot.emotes") && worldPhase == 0 && worldFrames >= 60 && !emoteTest()) return;
         if (++worldFrames < 200 + Integer.getInteger("vortex.autoshot.holdFrames", 0)) return;
         if (worldPhase == 0) {
             if (Boolean.getBoolean("vortex.autoshot.newMods") && Afterglow.recording()) { Afterglow.toggleRecording(); Afterglow.saveShadow(); }
@@ -131,7 +215,6 @@ public final class AutoShot {
             for (java.util.Map.Entry<com.vortexclient.module.Module, Boolean> e : savedStates.entrySet()) e.getKey().setEnabled(e.getValue());
             for (com.vortexclient.module.HudModule h : mm.hud()) if (h.getName().equals("Music")) { h.setEnabled(false); ((com.vortexclient.module.hud.MusicHud) h).showIdle.set(false); }
             com.vortexclient.VortexClient.config.save(mm);
-            com.vortexclient.config.ClientSettings.get().theme = "Mist";
             com.vortexclient.config.ClientSettings.get().cherryView = 0;
             mc.shutdown();
         }
