@@ -252,6 +252,12 @@ public class VortexMainMenu extends GuiScreen {
         GlStateManager.disableLighting();
         GlStateManager.color(1f, 1f, 1f, 1f);
         int realW = width, realH = height;
+        // what the locker was hovering last frame is tried on now
+        hoverPose = nextPose; hoverCape = nextCape; hoverEmote = nextEmote;
+        if (nextSpawn != hoverSpawn) { hoverSpawn = nextSpawn; if (hoverSpawn != null) spawnAt = now + 120; }
+        String key = nextPose + "|" + nextCape + "|" + nextEmote;
+        if (!key.equals(hoverKey)) { hoverKey = key; hoverSince = now; }
+        nextPose = null; nextCape = null; nextEmote = null; nextSpawn = null;
 
         // ---- the world: photo, 3D stage, light
         drawScene(width, height);
@@ -260,7 +266,7 @@ public class VortexMainMenu extends GuiScreen {
         stage.setCameraX(camX);
         List<Stage.Actor> actors = actors(mouseX, mouseY);
         float spawnT = testSpawnT >= 0 ? testSpawnT : (now - spawnAt) / 1000f;
-        stage.render(actors, Looks.spawn(), Math.max(0, spawnT), dt);
+        stage.render(actors, shownSpawn(), Math.max(0, spawnT), dt);
         grade(width, height);
 
         zoom = fitZoom(width, height);
@@ -306,11 +312,13 @@ public class VortexMainMenu extends GuiScreen {
         ClientSettings s = ClientSettings.get();
         List<Stage.Actor> list = new ArrayList<Stage.Actor>();
         Stage.Actor me = new Stage.Actor();
-        Looks.Spawn spawn = Looks.spawn();
+        Looks.Spawn spawn = shownSpawn();
         float spawnT = testSpawnT >= 0 ? testSpawnT : (System.currentTimeMillis() - spawnAt) / 1000f;
-        me.pose = spawn != Looks.Spawn.NONE && spawnT < spawn.length ? Looks.Pose.STAND : Looks.pose();
+        Looks.Pose pose = hoverPose != null ? hoverPose : Looks.pose();
+        me.pose = spawn != Looks.Spawn.NONE && spawnT < spawn.length ? Looks.Pose.STAND : pose;
         if (spawn.block && me.pose.block) me.pose = Looks.Pose.STAND;
-        me.cape = s.cape;
+        me.cape = hoverCape != null ? hoverCape : s.cape;
+        if (hoverEmote != null) { me.emote = hoverEmote; me.emoteT = (System.currentTimeMillis() - hoverSince) / 1000f; }
         float[] head = stage.project(0, 1.6f, 0, width, height);
         if (head != null && me.pose != Looks.Pose.BED) {
             me.headYaw = Math.max(-28, Math.min(28, (mouseX - head[0]) / (width * 0.02f)));
@@ -446,7 +454,7 @@ public class VortexMainMenu extends GuiScreen {
     private void tags(List<Stage.Actor> actors, int realW, int realH) {
         ClientSettings s = ClientSettings.get();
         float spawnT = testSpawnT >= 0 ? testSpawnT : (System.currentTimeMillis() - spawnAt) / 1000f;
-        boolean spawning = Looks.spawn() != Looks.Spawn.NONE && spawnT < Looks.spawn().length;
+        boolean spawning = shownSpawn() != Looks.Spawn.NONE && spawnT < shownSpawn().length;
         for (int i = 0; i < actors.size(); i++) {
             Stage.Actor a = actors.get(i);
             if (i == 0 && spawning) continue;
@@ -599,18 +607,65 @@ public class VortexMainMenu extends GuiScreen {
 
     // ------------------------------------------------------------------ SOLARIUM (locker)
 
-    private static final String[] LOCKER_CATS = {"Skin", "Poses", "Spawn-ins", "Capes", "Emotes"};
+    private static final String[] LOCKER_CATS = {"Skin", "Poses", "Spawn-ins", "Capes", "Emotes", "Themes"};
+    private Looks.Pose hoverPose, nextPose;
+    private String hoverCape, nextCape, hoverKey = "";
+    private Emote hoverEmote, nextEmote;
+    private Looks.Spawn hoverSpawn, nextSpawn;
+    private long hoverSince;
+
+    private Looks.Spawn shownSpawn() { return hoverSpawn != null ? hoverSpawn : Looks.spawn(); }
+
+    /** One locker tile: a dark stage with a live preview drawn by {@code art}, the name, a ring when selected. */
+    private boolean tile(String key, float x, float y, float w, float h, String title, String sub, boolean selected, String disabled, Runnable art, Runnable action) {
+        boolean ok = disabled == null;
+        boolean over = hit(x, y, w, h, ok ? action : new Runnable() { public void run() { say(disabledReason); } });
+        if (over && !ok) disabledReason = disabled;
+        float f = fade(key, over || selected);
+        float lift = over ? 1.5f : 0;
+        float py = y - lift, ph = h - 24;
+        RenderUtil.roundedRect(x, py + 1.5f, w, h, 8, 0x30000000);
+        RenderUtil.roundedRect(x, py, w, h, 8, RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x12), Theme.alpha(Theme.ACCENT, 0x26), f));
+        // preview stage: a soft spotlight on a little floor
+        RenderUtil.gradient(x + 3, py + 3, w - 6, ph, Theme.alpha(Theme.SUN_A, Theme.LIGHT ? 0x40 : 0x30), Theme.alpha(Theme.SUN_B, 0x10));
+        RenderUtil.cornerMasks(x + 3, py + 3, w - 6, ph, 6, RenderUtil.lerpColor(Theme.LIGHT ? 0xFFF3EEE8 : 0xFF1A2040, Theme.LIGHT ? 0xFFF3E4D8 : 0xFF2A2640, f));
+        RenderUtil.roundedRect(x + w / 2f - 16, py + ph - 4, 32, 3.5f, 1.75f, 0x26000000);
+        if (art != null) { GlStateManager.pushMatrix(); art.run(); GlStateManager.popMatrix(); GlStateManager.color(1, 1, 1, 1); }
+        if (!ok) RenderUtil.roundedRect(x + 3, py + 3, w - 6, ph, 6, Theme.LIGHT ? 0x90FFFFFF : 0x90101420);
+        Text.draw(Text.trim(title, w - 12, 7.5f, Text.SEMIBOLD), x + 7, py + ph + 6, 7.5f, Text.SEMIBOLD, ok ? Theme.INK_STRONG : Theme.INK_FAINT);
+        if (sub != null) Text.draw(Text.trim(ok ? sub : disabled, w - 12, 5.8f, Text.MEDIUM), x + 7, py + ph + 15, 5.8f, Text.MEDIUM, ok ? Theme.INK_SOFT : Theme.DANGER);
+        if (selected) {
+            RenderUtil.outline(x, py, w, h, 1.3f, Theme.ACCENT);
+            RenderUtil.circle(x + w - 10, py + 10, 5.5f, Theme.ACCENT);
+            Icons.check(x + w - 10, py + 10, 0xFFFFFFFF);
+        }
+        return over && ok;
+    }
+
+    private String disabledReason = "";
+
+    private void itemIcon(net.minecraft.item.Item item, float x, float y, float scale) {
+        if (item == null) return;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y, 200);
+        GlStateManager.scale(scale, scale, 1);
+        net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+        itemRender.renderItemAndEffectIntoGUI(new net.minecraft.item.ItemStack(item), 0, 0);
+        net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
+        GlStateManager.popMatrix();
+        GlStateManager.disableDepth();
+    }
 
     private void locker() {
         final ClientSettings s = ClientSettings.get();
-        float x = 16, y = 40, w = Math.min(330, width * 0.46f), h = height - y - 16;
+        float x = 16, y = 40, w = Math.min(372, width * 0.5f), h = height - y - 16;
         float[] c = panel(x, y, w, h, "SOLARIUM", "Your locker");
+        Text.right("Hover to try it on", x + w - 14, y + 26, 6.5f, Text.MEDIUM, Theme.INK_SOFT);
         float cx = c[0], cy = c[1], cw = c[2];
-        // category chips
         float bx = cx;
         for (int i = 0; i < LOCKER_CATS.length; i++) {
             final int idx = i;
-            float tw = Text.width(LOCKER_CATS[i], 7, Text.SEMIBOLD) + 16;
+            float tw = Text.width(LOCKER_CATS[i], 7, Text.SEMIBOLD) + 14;
             boolean over = hit(bx, cy, tw, 15, new Runnable() { public void run() { lockerCat = idx; } });
             float f = fade("cat" + i, over);
             boolean on = lockerCat == i;
@@ -619,26 +674,43 @@ public class VortexMainMenu extends GuiScreen {
             bx += tw + 4;
         }
         cy += 24;
-        float gw = (cw - 6) / 2f, gh = 40;
+        final int cols = 3;
+        final float gap = 6, tw = (cw - gap * (cols - 1)) / cols, th = Math.min(96, Math.max(78, (y + h - cy - 40) / 2.2f));
+        final long now = System.currentTimeMillis();
+        final float t = (now % 3600000L) / 1000f;
         switch (lockerCat) {
             case 0: {   // skin
-                boolean own = "Online".equals(s.skinSource) && s.skinName.isEmpty();
-                card("sk0", cx, cy, gw, gh, "Your account", "The skin of " + mc.getSession().getUsername() + ", if it's a Minecraft account.", own, null, 0,
-                        new Runnable() { public void run() { wearAccount(""); skinField.text = ""; } });
-                card("sk1", cx + gw + 6, cy, gw, gh, "Classic", "Steve or Alex.", "Default".equals(s.skinSource), null, 0,
-                        new Runnable() { public void run() { s.skinSource = "Default"; s.save(); SkinManager.reload(); } });
-                cy += gh + 6;
-                card("sk2", cx, cy, cw, gh, "Custom file", "Pick any 64 x 64 skin PNG from your Mac.", "Custom file".equals(s.skinSource), null, 0,
-                        new Runnable() { public void run() { chooseSkinFile(); } });
-                cy += gh + 10;
-                Text.draw("Wear another account's skin", cx, cy, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-                cy += 12;
-                skinField.place(cx, cy, cw - 58, 18);
+                final String me = mc.getSession().getUsername();
+                String[][] opts = {{"own", "Your account", me}, {"classic", "Classic", "Steve or Alex"}, {"file", "Custom file", "A PNG from your Mac"}};
+                for (int i = 0; i < 3; i++) {
+                    final int k = i;
+                    final float tx = cx + i * (tw + gap), ty = cy;
+                    boolean sel = i == 0 ? "Online".equals(s.skinSource) && s.skinName.isEmpty() : i == 1 ? "Default".equals(s.skinSource) : "Custom file".equals(s.skinSource);
+                    tile("sk" + i, tx, ty, tw, th, opts[i][1], opts[i][2], sel, null, new Runnable() { public void run() {
+                        if (k == 2 && !"Custom file".equals(s.skinSource)) { RenderUtil.roundedRect(tx + tw / 2f - 12, ty + 18, 24, 24, 6, Theme.alpha(Theme.INK, 0x20)); Icons.plus(tx + tw / 2f, ty + 30, Theme.INK); return; }
+                        PlayerPreview.drawLook(tx + tw / 2f, ty + th - 30, th - 38, -18, Looks.Pose.STAND, null, null, 0, k == 0 ? me : k == 1 ? "Steve" : null);
+                    } }, new Runnable() { public void run() {
+                        if (k == 0) { wearAccount(""); skinField.text = ""; }
+                        else if (k == 1) { s.skinSource = "Default"; s.save(); SkinManager.reload(); }
+                        else chooseSkinFile();
+                    } });
+                }
+                float fy = cy + th + 12;
+                Text.draw("Wear another account's skin", cx, fy, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+                fy += 12;
+                final String typed = skinField.text.trim();
+                if (typed.matches("[A-Za-z0-9_]{3,16}")) {          // live preview of the typed account
+                    float px = cx + cw - 40;
+                    RenderUtil.roundedRect(px, fy - 14, 40, 54, 7, Theme.alpha(Theme.INK, 0x10));
+                    PlayerPreview.drawLook(px + 20, fy + 36, 46, -18, Looks.Pose.STAND, null, null, 0, typed);
+                }
+                skinField.place(cx, fy, cw - 106, 18);
                 skinField.draw();
-                button("wear", "Wear", cx + cw - 52, cy, 52, 18, true, true, new Runnable() { public void run() { wearAccount(skinField.text); } });
-                cy += 28;
-                List<String> note = Text.wrap("Only Sun Client players see your Sun Client skin: friends who add your Sun code see it on you in game.", cw, 6.5f, Text.REGULAR);
-                for (String l : note) { Text.draw(l, cx, cy, 6.5f, Text.REGULAR, Theme.INK_SOFT); cy += 8.5f; }
+                button("wear", "Wear", cx + cw - 100, fy, 52, 18, true, true, new Runnable() { public void run() { wearAccount(skinField.text); } });
+                fy += 30;
+                for (String l : Text.wrap("Only Sun Client players see your Sun Client skin: friends who add your Sun code see it on you in game.", cw - 50, 6.5f, Text.REGULAR)) {
+                    Text.draw(l, cx, fy, 6.5f, Text.REGULAR, Theme.INK_SOFT); fy += 8.5f;
+                }
                 break;
             }
             case 1: {   // poses
@@ -646,41 +718,89 @@ public class VortexMainMenu extends GuiScreen {
                 Looks.Pose[] all = Looks.Pose.values();
                 for (int i = 0; i < all.length; i++) {
                     final Looks.Pose p = all[i];
-                    String why = p.block && sp.block ? "Needs a block, and your spawn-in uses one too." : null;
-                    card("pose" + i, cx + (i % 2) * (gw + 6), cy + (i / 2) * (gh + 6), gw, gh, p.title + (p.block ? "  ·  block" : ""), p.about,
-                            Looks.pose() == p, why, 0, new Runnable() { public void run() { s.pose = p.id; s.save(); } });
+                    final float tx = cx + (i % cols) * (tw + gap), ty = cy + (i / cols) * (th + gap);
+                    String why = p.block && sp.block ? "Your spawn-in uses a block" : null;
+                    boolean over = tile("pose" + i, tx, ty, tw, th, p.title, p.block ? "With a block" : "Player only", Looks.pose() == p, why, new Runnable() { public void run() {
+                        if (p == Looks.Pose.BED) itemIcon(net.minecraft.init.Items.bed, tx + tw / 2f - 16, ty + th - 58, 2f);
+                        else PlayerPreview.drawLook(tx + tw / 2f, ty + th - 30, th - 40, -20, p, null, null, 0, null);
+                        if (p == Looks.Pose.LOG) itemIcon(net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.log), tx + tw / 2f - 8, ty + th - 42, 1f);
+                    } }, new Runnable() { public void run() { s.pose = p.id; s.save(); } });
+                    if (over) nextPose = p;
                 }
                 break;
             }
             case 2: {   // spawn-ins
                 Looks.Pose po = Looks.pose();
                 Looks.Spawn[] all = Looks.Spawn.values();
+                final net.minecraft.item.Item[] icons = {net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.grass), net.minecraft.init.Items.water_bucket,
+                        net.minecraft.init.Items.bed, net.minecraft.init.Items.ender_eye};
                 for (int i = 0; i < all.length; i++) {
                     final Looks.Spawn p = all[i];
-                    String why = p.block && po.block ? "Uses a block: pick a player-only pose first." : null;
-                    card("spawn" + i, cx, cy + i * (gh + 6), cw, gh, p.title + (p.block ? "  ·  block" : ""), p.about, Looks.spawn() == p, why, 0,
-                            new Runnable() { public void run() { s.spawnStyle = p.id; s.save(); spawnAt = System.currentTimeMillis() + 150; } });
+                    final int k = i;
+                    final float tx = cx + (i % cols) * (tw + gap), ty = cy + (i / cols) * (th + gap);
+                    String why = p.block && po.block ? "Pick a player-only pose first" : null;
+                    boolean over = tile("spawn" + i, tx, ty, tw, th, p.title, p.block ? "With a block  ·  hover to watch" : "Hover to watch", Looks.spawn() == p, why, new Runnable() { public void run() {
+                        float bob = (float) Math.sin(t * 2 + k) * 2;
+                        itemIcon(icons[k], tx + tw / 2f - 16, ty + (th - 24) / 2f - 16 + bob, 2f);
+                    } }, new Runnable() { public void run() { s.spawnStyle = p.id; s.save(); spawnAt = System.currentTimeMillis() + 150; } });
+                    if (over && p != Looks.Spawn.NONE) nextSpawn = p;
                 }
-                button("replay", "Watch it again", cx, cy + all.length * (gh + 6) + 2, 90, 16, false, Looks.spawn() != Looks.Spawn.NONE,
-                        new Runnable() { public void run() { spawnAt = System.currentTimeMillis() + 150; } });
                 break;
             }
-            case 3: {   // capes
+            case 3: {   // capes (seen from behind)
+                int n = 0;
                 for (int i = 0; i < Looks.CAPES.length; i++) {
                     final String[] cp = Looks.CAPES[i];
-                    if (cp[0].equals("wings") && !s.unlocked.contains("wings")) continue;   // won in Flappy Blocks
-                    int sw = cp[2].isEmpty() ? 0 : 0xFF000000 | Integer.parseInt(cp[3], 16);
-                    card("cape" + i, cx + (i % 2) * (gw + 6), cy + (i / 2) * (gh + 6), gw, gh, cp[1], i == 0 ? "Nothing on your back." : "A Sun Client cape.",
-                            cp[0].equals(s.cape), null, sw, new Runnable() { public void run() { s.cape = cp[0]; s.save(); } });
+                    if (cp[0].equals("wings") && !s.unlocked.contains("wings")) continue;
+                    final float tx = cx + (n % cols) * (tw + gap), ty = cy + (n / cols) * (th + gap);
+                    n++;
+                    boolean over = tile("cape" + i, tx, ty, tw, th, cp[1], i == 0 ? "Nothing on your back" : cp[0].equals("wings") ? "Won in Flappy Blocks" : "Sun Client cape",
+                            cp[0].equals(s.cape), null, new Runnable() { public void run() {
+                        PlayerPreview.drawLook(tx + tw / 2f, ty + th - 30, th - 40, 160 + (float) Math.sin(t * 0.8f) * 18, Looks.Pose.STAND, cp[0], null, 0, null);
+                    } }, new Runnable() { public void run() { s.cape = cp[0]; s.save(); } });
+                    if (over) nextCape = cp[0];
                 }
                 break;
             }
-            default: {  // emotes
+            case 4: {   // emotes, playing
                 Emote[] all = Emote.values();
                 for (int i = 0; i < all.length; i++) {
                     final Emote e = all[i];
-                    card("emote" + i, cx + (i % 2) * (gw + 6), cy + (i / 2) * (gh + 6), gw, gh, e.title, e.line + "  ·  hold B in game",
-                            preview == e, null, 0, new Runnable() { public void run() { preview = e; emoteAt = System.currentTimeMillis(); previewOnce = false; } });
+                    final float tx = cx + (i % cols) * (tw + gap), ty = cy + (i / cols) * (th + gap);
+                    final float et = ((now + i * 600L) % (long) (e.length * 1000 + 500)) / 1000f;
+                    boolean over = tile("emote" + i, tx, ty, tw, th, e.title, e.line + "  ·  hold B", false, null, new Runnable() { public void run() {
+                        PlayerPreview.drawLook(tx + tw / 2f, ty + th - 30, th - 40, -18, Looks.Pose.STAND, null, e, Math.min(et, e.length), null);
+                    } }, new Runnable() { public void run() { playEmote(e); } });
+                    if (over) nextEmote = e;
+                }
+                break;
+            }
+            default: {  // themes and their styles: a little view of the scene in that style
+                String[][] sets = {Theme.SUNRISE_STYLES, Theme.SUNSET_STYLES};
+                int n = 0;
+                for (int k = 0; k < 2; k++) {
+                    final String theme = k == 0 ? "Sunrise" : "Sunset";
+                    for (final String st : sets[k]) {
+                        final float tw4 = (cw - gap * 3) / 4, tx = cx + (n % 4) * (tw4 + gap), ty = cy + (n / 4) * (th * 0.8f + gap);
+                        n++;
+                        final int[] pv = Theme.preview(theme, st);
+                        boolean sel = theme.equals(Theme.name) && st.equals(k == 0 ? s.sunriseStyle : s.sunsetStyle);
+                        tile("theme" + theme + st, tx, ty, tw4, th * 0.8f, st, theme, sel, null, new Runnable() { public void run() {
+                            float ph = th * 0.8f - 30;
+                            Scenery.draw(new ResourceLocation("vortex", "textures/gui/" + (theme.equals("Sunrise") ? "cherry_1" : "cherry_5") + ".jpg"),
+                                    Scenery.W, Scenery.H, tx + 3, ty + 3, tw4 - 6, ph, 0.5f);
+                            RenderUtil.gradient(tx + 3, ty + 3, tw4 - 6, ph, Theme.alpha(pv[3], 0x50), Theme.alpha(pv[4], 0x60));
+                            RenderUtil.cornerMasks(tx + 3, ty + 3, tw4 - 6, ph, 6, Theme.LIGHT ? 0xFFF3EEE8 : 0xFF1A2040);
+                            RenderUtil.halfDisc(tx + tw4 - 18, ty + ph - 2, 8, pv[2]);
+                            RenderUtil.halfDisc(tx + tw4 - 18, ty + ph - 2.4f, 6.5f, pv[1]);
+                            RenderUtil.roundedRect(tx + 9, ty + ph - 8, 22, 4, 2, pv[0]);
+                        } }, new Runnable() { public void run() {
+                            if (theme.equals("Sunrise")) s.sunriseStyle = st; else s.sunsetStyle = st;
+                            s.theme = theme;
+                            s.save();
+                            Theme.apply(theme);
+                        } });
+                    }
                 }
                 break;
             }

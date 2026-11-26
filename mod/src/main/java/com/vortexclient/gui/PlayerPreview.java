@@ -93,4 +93,77 @@ public final class PlayerPreview {
         ModelBase.copyModelAngles(p.bipedBody, p.bipedBodyWear);
         ModelBase.copyModelAngles(p.bipedHead, p.bipedHeadwear);
     }
+
+    private static com.vortexclient.gui.lobby.Wings wings;
+
+    /**
+     * A small "look" preview for the locker: your skin (or another account's) in a lobby pose, wearing a cape or
+     * the wings, optionally doing an emote. Seated poses sit on an invisible ledge; yaw 180 shows the back (capes).
+     */
+    public static void drawLook(float cx, float feetY, float height, float yaw, com.vortexclient.gui.lobby.Looks.Pose pose,
+                                String cape, Emote emote, float t, String skin) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (wide == null) { wide = new ModelPlayer(0f, false); slim = new ModelPlayer(0f, true); }
+        com.vortexclient.util.Skins.Entry other = skin == null ? null : com.vortexclient.util.Skins.get(skin);
+        boolean thin = other == null ? SkinManager.slim() : other.slim;
+        ModelPlayer m = thin ? slim : wide;
+        com.vortexclient.gui.lobby.Stage.Actor a = new com.vortexclient.gui.lobby.Stage.Actor();
+        a.pose = pose == com.vortexclient.gui.lobby.Looks.Pose.BED ? com.vortexclient.gui.lobby.Looks.Pose.STAND : pose;
+        a.emote = emote;
+        a.emoteT = t;
+        com.vortexclient.gui.lobby.Stage.pose(m, a, (System.currentTimeMillis() % 3600000L) / 1000f);
+        net.minecraft.util.ResourceLocation tex = other == null ? SkinManager.skin() : other.texture;
+        float scale = height / 2.0f;
+        boolean seated = pose == com.vortexclient.gui.lobby.Looks.Pose.SIT || pose == com.vortexclient.gui.lobby.Looks.Pose.LOG;
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
+        GlStateManager.depthFunc(515);
+        GlStateManager.clear(256);
+        GlStateManager.enableColorMaterial();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(cx, feetY + (seated ? scale * 0.6f : 0), 150);
+        GlStateManager.scale(-scale, scale, scale);
+        GlStateManager.rotate(180, 0, 0, 1);
+        GlStateManager.rotate(135, 0, 1, 0);
+        RenderHelper.enableStandardItemLighting();
+        GlStateManager.rotate(-135, 0, 1, 0);
+        GlStateManager.rotate(-8, 1, 0, 0);
+        GlStateManager.rotate(180 + yaw, 0, 1, 0);
+        GlStateManager.scale(-1, -1, 1);
+        GlStateManager.translate(0, -1.501f, 0);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        GlStateManager.enableAlpha();
+        GlStateManager.disableCull();
+        mc.getTextureManager().bindTexture(tex);
+        float s = 0.0625f;
+        for (ModelRenderer part : new ModelRenderer[]{m.bipedHead, m.bipedBody, m.bipedRightArm, m.bipedLeftArm,
+                m.bipedRightLeg, m.bipedLeftLeg, m.bipedHeadwear, m.bipedBodyWear, m.bipedRightArmwear,
+                m.bipedLeftArmwear, m.bipedRightLegwear, m.bipedLeftLegwear}) part.render(s);
+        if ("wings".equals(cape)) {
+            if (wings == null) wings = new com.vortexclient.gui.lobby.Wings();
+            wings.render(s, 0.35f + 0.25f * (float) Math.sin(((System.currentTimeMillis() % 3600000L) / 1000f) * 2), 0);
+        } else {
+            net.minecraft.util.ResourceLocation c = cape == null ? null : com.vortexclient.gui.lobby.Capes.texture(cape);
+            if (c != null) {
+                mc.getTextureManager().bindTexture(c);
+                GlStateManager.pushMatrix();
+                GlStateManager.translate(0, 0, 0.125f);
+                GlStateManager.rotate(seated ? 40 : 8, 1, 0, 0);
+                GlStateManager.rotate(180, 0, 1, 0);
+                m.renderCape(s);
+                GlStateManager.popMatrix();
+            }
+        }
+        GlStateManager.enableCull();
+        GlStateManager.popMatrix();
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.disableRescaleNormal();
+        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GlStateManager.disableTexture2D();
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlStateManager.disableDepth();
+        GlStateManager.enableTexture2D();
+    }
 }

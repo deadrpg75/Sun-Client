@@ -7,7 +7,9 @@ import com.vortexclient.module.setting.ModeSetting;
 /** Shows a fixed time of day on your screen only (the server's time is unchanged). */
 public class TimeChanger extends Module {
     public static TimeChanger INSTANCE;
-    public final ModeSetting time = add(new ModeSetting("Time", "Day", "Sunrise", "Noon", "Sunset", "Night", "Midnight"));
+    public final ModeSetting time = add(new ModeSetting("Time", "Day", "Sunrise", "Noon", "Sunset", "Night", "Midnight", "Exact"));
+    /** "Exact": hour of the day on a 24-hour clock (6 = sunrise, 12 = noon, 18 = sunset, 0 = midnight). */
+    public final com.vortexclient.module.setting.NumberSetting exact = add(new com.vortexclient.module.setting.NumberSetting("Exact time (hour, with Time: Exact)", 12, 0, 24, 0.25, " h"));
     private long saved = -1;
 
     public TimeChanger() {
@@ -17,6 +19,7 @@ public class TimeChanger extends Module {
     }
 
     private long target() {
+        if (time.is("Exact")) return ((long) (exact.get().doubleValue() * 1000) + 18000) % 24000;   // tick 0 = 6:00
         if (time.is("Sunrise")) return 23000;
         if (time.is("Noon")) return 6000;
         if (time.is("Sunset")) return 12500;

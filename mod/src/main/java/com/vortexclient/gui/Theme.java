@@ -89,6 +89,41 @@ public final class Theme {
             SKY_MID = 0xFF1F2550; SKY_LOW = 0xFF6B3A63; SUN_A = 0xFFFFC58A; SUN_B = 0xFFFF7A5A; HORIZON = 0xBEFFAA82;
             DANGER = 0xFFFF7A7A;
         }
+        try { applyStyle(theme); } catch (Throwable ignored) {}
+    }
+
+    /** Sub-themes: a style for each of Sunrise and Sunset (accent, sun and sky colours). */
+    public static final String[] SUNRISE_STYLES = {"Classic", "Blossom", "Meadow", "Lagoon"};
+    public static final String[] SUNSET_STYLES = {"Classic", "Ember", "Aurora", "Midnight"};
+
+    /** {accent, sunA, sunB, skyMid, skyLow, bgTop, bgBottom} per style; 0 = keep. */
+    private static int[] style(String theme, String st) {
+        if ("Sunrise".equals(theme)) {
+            if ("Blossom".equals(st)) return new int[]{0xFFE8608F, 0xFFFFC2D6, 0xFFF07AA0, 0xFFFBEAF0, 0xFFFFDCE8, 0xFFF5E8FF, 0xFFFFD6E4};
+            if ("Meadow".equals(st)) return new int[]{0xFF3FA05A, 0xFFE8F59A, 0xFF9AD06A, 0xFFEFF6E4, 0xFFE2F0CC, 0xFFE4F4FF, 0xFFD8EEC4};
+            if ("Lagoon".equals(st)) return new int[]{0xFF1E9FB8, 0xFFB8F0F0, 0xFF4CC8D8, 0xFFE6F6F8, 0xFFCDEFF2, 0xFFDDF0FF, 0xFFC6ECF0};
+        } else {
+            if ("Ember".equals(st)) return new int[]{0xFFFF5A3C, 0xFFFFB070, 0xFFE8402A, 0xFF3A1A2A, 0xFF7A2A2A, 0xFF140A18, 0xFFC8402A};
+            if ("Aurora".equals(st)) return new int[]{0xFF5CE0B0, 0xFFA8FFD8, 0xFF7A6BFF, 0xFF16304A, 0xFF2A5A6A, 0xFF08142A, 0xFF3AA08A};
+            if ("Midnight".equals(st)) return new int[]{0xFF8AA8FF, 0xFFE8ECFF, 0xFF9AA8D8, 0xFF141C3A, 0xFF22305A, 0xFF060A18, 0xFF2A3A6A};
+        }
+        return null;
+    }
+
+    private static void applyStyle(String theme) {
+        com.vortexclient.config.ClientSettings s = com.vortexclient.config.ClientSettings.get();
+        int[] v = style(theme, "Sunrise".equals(theme) ? s.sunriseStyle : s.sunsetStyle);
+        if (v == null) return;
+        ACCENT = v[0]; SUN_A = v[1]; SUN_B = v[2]; SKY_MID = v[3]; SKY_LOW = v[4]; BG_TOP = v[5]; BG_BOTTOM = v[6];
+        HORIZON = alpha(v[2], 0xB4);
+    }
+
+    /** The accent / sun colours of a style, for previews: {accent, sunA, sunB, bgTop, bgBottom}. */
+    public static int[] preview(String theme, String st) {
+        int[] v = style(theme, st);
+        if (v != null) return new int[]{v[0], v[1], v[2], v[5], v[6]};
+        return "Sunrise".equals(theme) ? new int[]{0xFFF08A24, 0xFFFFCF6B, 0xFFFF9A4D, 0xFFE9F2FF, 0xFFFFE2C8}
+                : new int[]{0xFFFF9E6B, 0xFFFFC58A, 0xFFFF7A5A, 0xFF0C1630, 0xFFE07558};
     }
 
     public static void applySaved() { apply(ClientSettings.get().theme); }

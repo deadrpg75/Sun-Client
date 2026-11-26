@@ -73,6 +73,12 @@ public final class AutoShot {
             case 42: cs().spawnStyle = "ufo"; VortexMainMenu.testSpawnT = 1.9f; return new VortexMainMenu();
             case 43: VortexMainMenu.testSpawnT = -1; cs().spawnStyle = "none"; cs().theme = "Sunrise"; com.vortexclient.gui.Theme.apply("Sunrise");
                 cs().cherryView = 1; return new VortexMainMenu();
+            case 46: return new VortexMainMenu().show(1, 2, false);
+            case 47: return new VortexMainMenu().show(1, 4, false);
+            case 48: return new VortexMainMenu().show(1, 5, false);
+            case 49: cs().pose = "hello"; return new VortexMainMenu().show(1, 1, false);
+            case 50: return new GuiSelectWorld(menu);
+            case 51: return new GuiMultiplayer(menu);
             case 45: return new VortexMainMenu().show(2, 0, false).scrollPass(9999);
             case 44: cs().cherryView = 2; cs().theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); return new VortexMainMenu().show(1, 3, false);
             default: return null;
