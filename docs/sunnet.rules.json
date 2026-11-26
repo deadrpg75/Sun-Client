@@ -1,0 +1,34 @@
+{
+  "rules": {
+    "names": {
+      ".read": "auth != null",
+      "$name": { ".write": "auth != null && (!data.exists() || data.val() === auth.uid) && (!newData.exists() || newData.val() === auth.uid)" }
+    },
+    "profiles": {
+      ".read": "auth != null",
+      "$uid": { ".write": "auth != null && auth.uid === $uid" }
+    },
+    "presence": {
+      ".read": "auth != null",
+      "$uid": { ".write": "auth != null && auth.uid === $uid" }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "requests": { "$from": { ".write": "auth != null && auth.uid === $from" } },
+        "friends": { "$other": { ".write": "auth != null && (auth.uid === $other && (data.exists() || root.child('users').child($other).child('requests').child($uid).exists() || root.child('users').child($uid).child('requests').child($other).exists()))" } },
+        "invites": { "$party": { ".write": "auth != null && (root.child('parties').child($party).child('members').child(auth.uid).exists() || newData.child('from').val() === auth.uid)" } }
+      }
+    },
+    "parties": {
+      "$id": {
+        ".read": "auth != null && (data.child('members').child(auth.uid).exists() || root.child('users').child(auth.uid).child('invites').child($id).exists())",
+        ".write": "auth != null && (!data.exists() || data.child('leader').val() === auth.uid)",
+        "members": {
+          "$uid": { ".write": "auth != null && (auth.uid === $uid || data.parent().parent().child('leader').val() === auth.uid)" }
+        }
+      }
+    }
+  }
+}

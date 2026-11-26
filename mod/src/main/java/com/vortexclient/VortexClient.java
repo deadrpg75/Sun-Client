@@ -66,6 +66,7 @@ public class VortexClient {
 
         for (net.minecraft.client.renderer.entity.RenderPlayer rp : Minecraft.getMinecraft().getRenderManager().getSkinMap().values())
             rp.addLayer(new com.vortexclient.gui.lobby.LayerWings(rp));
+        startSunNet();
         ClientEvents events = new ClientEvents();
         MinecraftForge.EVENT_BUS.register(events);
         // On 1.8.9 tick/input events may live on the FML bus; registering twice is ignored if they are the same bus.
@@ -87,5 +88,54 @@ public class VortexClient {
         String label = System.getProperty("vortex.label", "").replace('_', ' ');
         Display.setTitle(NAME + " " + VERSION + " | 1.8.9" + (label.isEmpty() ? "" : " | " + label));
         LOG.info("{} {} loaded with {} modules", NAME, VERSION, modules.all().size());
+    }
+
+    /**
+     * SunNet in game: the launcher's signed-in session (shared data folder, -Dsun.data). While you play, the game
+     * keeps your status (in game, which server), shows party invites, and publishes your Minecraft name and look.
+     */
+    private static void startSunNet() {
+        try {
+            String data = System.getProperty("sun.data");
+            final File dir = data != null ? new File(data) : new File(Minecraft.getMinecraft().mcDataDir, "../..").getCanonicalFile();
+            final com.vortexclient.net.SunNet net = com.vortexclient.net.SunNet.get(dir);
+            if (!net.configured() || !net.signedIn()) return;
+            net.setInGame(true, "");
+            net.beatNow();
+            net.setNotifier(new com.vortexclient.net.SunNet.Notifier() {
+                public void notify(final String title, final String body) {
+                    final Minecraft mc = Minecraft.getMinecraft();
+                    mc.addScheduledTask(new Runnable() { public void run() {
+                        if (mc.thePlayer != null) mc.thePlayer.addChatMessage(new net.minecraft.util.ChatComponentText(
+                                "\u00a76\u2600 Sun Client \u00a7f" + body + " \u00a77(open the lobby's Friends tab or the launcher to join)"));
+                    } });
+                    try { new ProcessBuilder("/usr/bin/osascript", "-e", "display notification \"" + body.replace("\"", "'") + "\" with title \"Sun Client\" subtitle \"" + title.replace("\"", "'") + "\" sound name \"Glass\"").start(); }
+                    catch (Exception ignored) {}
+                }
+            });
+            Thread t = new Thread(new Runnable() {
+                String lastServer = "", lastLook = "";
+                public void run() {
+                    while (true) {
+                        try {
+                            Minecraft mc = Minecraft.getMinecraft();
+                            net.minecraft.client.multiplayer.ServerData sd = mc.getCurrentServerData();
+                            String server = mc.theWorld == null ? "" : sd != null ? sd.serverIP : mc.isSingleplayer() ? "singleplayer" : "";
+                            if (!server.equals(lastServer)) { lastServer = server; net.setInGame(true, server); net.beatNow(); }
+                            com.vortexclient.config.ClientSettings s = com.vortexclient.config.ClientSettings.get();
+                            String skin = com.vortexclient.util.SkinManager.wearing();
+                            String look = mc.getSession().getUsername() + "|" + skin + "|" + s.cape + "|" + s.pose;
+                            if (!look.equals(lastLook) && net.live()) { lastLook = look; net.publish(mc.getSession().getUsername(), skin, s.cape, s.pose); }
+                        } catch (Exception ignored) {}
+                        try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+                    }
+                }
+            }, "sunnet-game");
+            t.setDaemon(true);
+            t.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() { public void run() { net.setInGame(false, ""); } }));
+        } catch (Exception e) {
+            LOG.warn("SunNet unavailable: {}", e.toString());
+        }
     }
 }

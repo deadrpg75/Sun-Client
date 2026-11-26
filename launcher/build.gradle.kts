@@ -4,6 +4,9 @@ plugins {
 
 version = "0.4.0"
 
+// SunNet (accounts, status, friends, parties) is shared with the mod: one copy of the source in net/src
+sourceSets.main { java.srcDir(rootProject.file("net/src")) }
+
 evaluationDependsOn(":mod")
 
 tasks.withType(JavaCompile::class) {

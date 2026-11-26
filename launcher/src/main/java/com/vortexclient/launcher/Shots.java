@@ -42,6 +42,16 @@ final class Shots {
         Thread t = new Thread(() -> {
             try {
                 dir.mkdirs();
+                if (Boolean.getBoolean("sun.shots.friends")) {
+                    for (String theme : new String[]{"Sunset", "Sunrise"}) {
+                        on(() -> { app.settings.theme = theme; app.switchTheme(theme); app.show("friends"); });
+                        pause(3500);
+                        on(() -> app.friendsPage.rebuild());
+                        pause(800);
+                        shot(app, dir, "friends-" + theme);
+                    }
+                    System.exit(0);
+                }
                 for (String theme : new String[]{"Sunset", "Sunrise"}) {
                     on(() -> { app.settings.theme = theme; app.switchTheme(theme); app.show("home"); });
                     pause(1600);
