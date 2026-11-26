@@ -14,7 +14,7 @@ import java.util.Map;
  */
 final class SidebarPanel extends JComponent {
     static final int W = 232;
-    static final String[][] PAGES = {{"home", "Home"}, {"instances", "Instances"}, {"browse", "Browse"}, {"settings", "Settings"}, {"console", "Console"}};
+    static final String[][] PAGES = {{"home", "Home"}, {"instances", "Instances"}, {"browse", "Browse"}, {"friends", "Friends"}, {"settings", "Settings"}, {"console", "Console"}};
     private static final int ROW_Y = 172, ROW_H = 40, ROW_GAP = 4;
 
     private final LauncherWindow app;
@@ -33,7 +33,7 @@ final class SidebarPanel extends JComponent {
             @Override public void mouseExited(MouseEvent e) { hoverAt(""); }
             @Override public void mouseReleased(MouseEvent e) {
                 String id = at(e.getPoint());
-                if (id.equals("profile")) SidebarPanel.this.app.show("settings");
+                if (id.equals("profile")) SidebarPanel.this.app.show("friends");
                 else if (!id.isEmpty()) SidebarPanel.this.app.show(id);
             }
         };
@@ -49,6 +49,8 @@ final class SidebarPanel extends JComponent {
     }
 
     void rebuild() { repaint(); }
+
+    { }
 
     private static final int LIGHT_R = (int) (W * 0.9f);
     private java.awt.image.BufferedImage baseImg, lightImg;
@@ -192,12 +194,21 @@ final class SidebarPanel extends JComponent {
         g2.setColor(new Color(255, 255, 255, (int) (30 * ph)));
         g2.fill(Ui.rr(14, pyy + 12, w - 28, 46, 12));
         face(g2, x, pyy + 19, 32);
+        com.vortexclient.net.SunNet net = app.net;
+        boolean signed = net != null && net.signedIn() && !net.sunName().isEmpty();
+        String shown = signed ? net.sunName() : app.settings.username;
         g2.setFont(Ui.font(Ui.SEMIBOLD, 14f));
         g2.setColor(white);
-        g2.drawString(Ui.ellipsize(app.settings.username, g2.getFontMetrics(), w - x - 80), x + 44, pyy + 33);
+        g2.drawString(Ui.ellipsize(shown, g2.getFontMetrics(), w - x - 80), x + 44, pyy + 33);
         g2.setFont(Ui.font(Ui.REGULAR, 11.5f));
         g2.setColor(soft);
-        g2.drawString("Offline account  ·  Edit", x + 44, pyy + 50);
+        if (signed) {
+            String st = net.status();
+            g2.setColor(FriendsPage.dot(st));
+            g2.fill(new Ellipse2D.Float(x + 44, pyy + 42, 7, 7));
+            g2.setColor(soft);
+            g2.drawString(("dnd".equals(st) ? "Do not disturb" : "idle".equals(st) ? "Idle" : "offline".equals(st) ? "Appears offline" : "Online") + "  ·  Friends", x + 55, pyy + 50);
+        } else g2.drawString(net != null && net.configured() ? "Sign in  ·  Friends" : "Offline account", x + 44, pyy + 50);
         regions.put("profile", new Rectangle(14, pyy + 12, w - 28, 46));
         g2.setFont(Ui.font(Ui.SEMIBOLD, 9.5f));
         g2.setColor(faint);
@@ -227,7 +238,8 @@ final class SidebarPanel extends JComponent {
     private void face(Graphics2D g2, float x, float y, float s) {
         g2.setColor(new Color(255, 255, 255, 70));
         g2.fill(new RoundRectangle2D.Float(x, y, s, s, 12, 12));
-        String n = app.settings.username == null || app.settings.username.isEmpty() ? "?" : app.settings.username.substring(0, 1).toUpperCase();
+        String who = app.net != null && app.net.signedIn() && !app.net.sunName().isEmpty() ? app.net.sunName() : app.settings.username;
+        String n = who == null || who.isEmpty() ? "?" : who.substring(0, 1).toUpperCase();
         g2.setFont(Ui.display(2, s * 0.5f));
         g2.setColor(Color.WHITE);
         FontMetrics fm = g2.getFontMetrics();

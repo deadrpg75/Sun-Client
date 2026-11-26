@@ -39,6 +39,7 @@ final class GameLauncher {
         cmd.add("-Dfml.ignoreInvalidMinecraftCertificates=true");
         cmd.add("-Dfml.ignorePatchDiscrepancies=true");
         cmd.add("-Dminecraft.launcher.brand=vortex");
+        cmd.add("-Dsun.data=" + paths.base.getAbsolutePath());          // SunNet session + config for the game
         if (s.skinName != null && GameLauncher.VALID_NAME.matcher(s.skinName).matches()) cmd.add("-Dsun.skin=" + s.skinName);
         if (install.loggingArgument != null) cmd.add(install.loggingArgument);
 

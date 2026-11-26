@@ -42,6 +42,7 @@ loom {
 
 // Mixin in dev needs resources and classes in the same directory.
 sourceSets.main {
+    java.srcDir(rootProject.file("net/src"))
     output.setResourcesDir(sourceSets.main.flatMap { it.java.classesDirectory })
 }
 

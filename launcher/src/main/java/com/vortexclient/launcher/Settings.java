@@ -23,6 +23,8 @@ final class Settings {
     boolean tourDone;
     /** Show this account's skin in game (offline names often have none); "" = your username's. */
     String skinName = "";
+    /** The first notification (which makes macOS ask for permission) was sent. */
+    boolean notificationsAsked;
 
     private final File file;
 
@@ -46,6 +48,7 @@ final class Settings {
             theme = p.getProperty("theme", theme);
             themeSwitch = Boolean.parseBoolean(p.getProperty("themeSwitch", String.valueOf(themeSwitch)));
             skinName = p.getProperty("skinName", skinName);
+            notificationsAsked = Boolean.parseBoolean(p.getProperty("notificationsAsked", "false"));
             tourDone = Boolean.parseBoolean(p.getProperty("tourDone", String.valueOf(tourDone)));
             CurseForge.apiKey = curseforgeKey;
         } catch (Exception ignored) {}
@@ -67,6 +70,7 @@ final class Settings {
         p.setProperty("themeSwitch", String.valueOf(themeSwitch));
         p.setProperty("tourDone", String.valueOf(tourDone));
         p.setProperty("skinName", skinName);
+        p.setProperty("notificationsAsked", String.valueOf(notificationsAsked));
         CurseForge.apiKey = curseforgeKey;
         try {
             file.getParentFile().mkdirs();

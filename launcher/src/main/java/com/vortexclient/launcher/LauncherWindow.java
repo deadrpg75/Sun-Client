@@ -28,6 +28,9 @@ final class LauncherWindow {
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
+    /** SunNet: Sun Client account, status, friends and parties (null-safe: works signed out or unconfigured). */
+    com.vortexclient.net.SunNet net;
+    FriendsPage friendsPage;
     final Settings settings;
     final Instances instances;
     JFrame frame;
@@ -95,6 +98,10 @@ final class LauncherWindow {
         instancePage = new InstancePage(this);
         settingsPage = new SettingsPage(this);
         consolePage = new ConsolePage(this);
+        net = com.vortexclient.net.SunNet.get(paths.base);
+        net.setNotifier((title, body) -> notifyMac(title, body));
+        friendsPage = new FriendsPage(this);
+        net.addListener(() -> SwingUtilities.invokeLater(() -> { if (sidebar != null) sidebar.repaint(); }));
 
         pages.setOpaque(false);
         pages.add(home, "home");
@@ -103,6 +110,7 @@ final class LauncherWindow {
         pages.add(inset(instancePage), "instance");
         pages.add(inset(settingsPage), "settings");
         pages.add(inset(consolePage), "console");
+        pages.add(inset(friendsPage), "friends");
 
         // the sidebar floats over the content (Home's scene runs under it), so focus mode only repaints, never re-lays out
         JPanel main = new Backdrop();
@@ -432,6 +440,7 @@ final class LauncherWindow {
                                 public void run() {
                                     launching = false;
                                     running = true;
+                                    if (net != null) net.quietHeartbeat(true);          // the game keeps your status now
                                     setStatus("Playing " + instance.name, Ui.ACCENT);
                                     refreshPlayButtons();
                                     if (settings.hideWhilePlaying && frame != null) frame.setVisible(false);
@@ -447,6 +456,7 @@ final class LauncherWindow {
                     public void run() {
                         launching = false;
                         running = false;
+                        if (net != null) { net.quietHeartbeat(false); net.setInGame(false, ""); net.beatNow(); }
                         refreshPlayButtons();
                         if (frame != null) { frame.setVisible(true); frame.toFront(); }
                         if (exit == 0) setStatus("Thanks for playing.", Ui.MUTED);
@@ -625,6 +635,26 @@ final class LauncherWindow {
             painter.accept(g2);
             g2.dispose();
         }
+    }
+
+    void openUrl(String url) {
+        try { Desktop.getDesktop().browse(new URI(url)); }
+        catch (Exception e) { try { new ProcessBuilder("/usr/bin/open", url).start(); } catch (Exception ignored) { log.line("Could not open " + url); } }
+    }
+
+    /** A macOS notification (Notification Center). The first one makes macOS ask whether Sun Client may notify. */
+    void notifyMac(String title, String body) {
+        String esc = body.replace("\\", "").replace("\"", "'"), t = title.replace("\"", "'");
+        try { new ProcessBuilder("/usr/bin/osascript", "-e", "display notification \"" + esc + "\" with title \"Sun Client\" subtitle \"" + t + "\" sound name \"Glass\"").start(); }
+        catch (Exception ignored) {}
+    }
+
+    /** After the first sign-in: a hello notification, so macOS asks for permission right away. */
+    void notificationsReady() {
+        if (settings.notificationsAsked) return;
+        settings.notificationsAsked = true;
+        settings.save();
+        notifyMac("Notifications are on", "You'll be told here when someone invites you to their party.");
     }
 
     void openFolder(File f) {
