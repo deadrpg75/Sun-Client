@@ -642,7 +642,7 @@ public final class Stage {
         boolean thin = e == null ? com.vortexclient.util.SkinManager.slim() : e.slim;
         if (wide == null) { wide = new ModelPlayer(0f, false); slim = new ModelPlayer(0f, true); }
         ModelPlayer m = thin ? slim : wide;
-        float t = System.currentTimeMillis() / 1000f;
+        float t = (System.currentTimeMillis() % 3600000L) / 1000f;
         pose(m, a, t);
 
         float[] l = light();
@@ -745,7 +745,7 @@ public final class Stage {
     }
 
     /** Model angles for a pose (and an emote on top), reset every frame. */
-    private static void pose(ModelPlayer p, Actor a, float t) {
+    public static void pose(ModelPlayer p, Actor a, float t) {
         boolean thin = p.bipedRightArm.rotationPointY == 2.5f || p.bipedRightArmwear.rotationPointY == 2.5f;
         for (ModelRenderer r : new ModelRenderer[]{p.bipedHead, p.bipedBody, p.bipedRightArm, p.bipedLeftArm, p.bipedRightLeg, p.bipedLeftLeg}) {
             r.rotateAngleX = r.rotateAngleY = r.rotateAngleZ = 0;
@@ -768,8 +768,8 @@ public final class Stage {
                 p.bipedHead.rotateAngleX += 0.18f; p.bipedHead.rotateAngleZ = 0.08f;
                 break;
             case HELLO: {
-                float c = t % 6f;                    // a wave every few seconds
-                float w = c < 1.6f ? (float) Math.sin(c / 1.6f * Math.PI) : 0;
+                float c = t % 3.6f;                  // waves, rests a moment, waves again
+                float w = c < 2.4f ? (float) Math.min(1, Math.sin(c / 2.4f * Math.PI) * 1.6f) : 0;
                 p.bipedRightArm.rotateAngleZ = 0.08f + w * (2.4f + 0.35f * (float) Math.sin(t * 11));
                 break;
             }

@@ -36,6 +36,16 @@ public class VortexSettingsScreen extends VortexScreen {
 
         y = section("Theme", "Sunrise is light and energetic, Sunset calm. Auto follows your Mac's light or dark mode.", x, y);
         y = themes(x, y, colW) + 14;
+        y = row(x, y, colW, "Sunrise style", "A colour style for Sunrise (also in the lobby's Solarium).", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("srs", Theme.SUNRISE_STYLES, s.sunriseStyle, rx, ry, new Pick() {
+                public void pick(String v) { s.sunriseStyle = v; Theme.applySaved(); } }); }
+            public float width() { return chipsWidth(Theme.SUNRISE_STYLES); }
+        });
+        y = row(x, y, colW, "Sunset style", "A colour style for Sunset.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("sss", Theme.SUNSET_STYLES, s.sunsetStyle, rx, ry, new Pick() {
+                public void pick(String v) { s.sunsetStyle = v; Theme.applySaved(); } }); }
+            public float width() { return chipsWidth(Theme.SUNSET_STYLES); }
+        });
 
         y = section("Title screen", null, x, y);
         y = row(x, y, colW, "Photo", "\"Custom file\" uses title.png in config/vortex.", new Control() {

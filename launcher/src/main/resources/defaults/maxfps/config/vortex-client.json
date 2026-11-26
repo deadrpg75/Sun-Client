@@ -1,5 +1,5 @@
 {
-  "theme": "Sunrise",
+  "theme": "Sunset",
   "clickSound": "Soft",
   "uiVolume": 100,
   "menuMusic": true,
@@ -25,7 +25,7 @@
   "best": {
     "flappy_2": 9,
     "sprint": 484,
-    "flappy_3": 4
+    "flappy_3": 5
   },
   "youLead": true,
   "titlePhoto": "Cherry Grove",

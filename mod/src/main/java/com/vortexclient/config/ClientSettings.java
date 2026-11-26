@@ -25,6 +25,8 @@ public final class ClientSettings {
     public static final String[] PHOTOS = {"Cherry Grove", "Lakeside", "Custom file", "Game panorama"};
 
     public String theme = "Auto";
+    /** Sub-theme for each theme (see Theme.SUNRISE_STYLES / SUNSET_STYLES). */
+    public String sunriseStyle = "Classic", sunsetStyle = "Classic";
     public String clickSound = "Classic";
     public int uiVolume = 100;            // percent
     public boolean menuMusic = true;

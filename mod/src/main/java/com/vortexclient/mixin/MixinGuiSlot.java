@@ -24,8 +24,20 @@ public abstract class MixinGuiSlot {
     @Inject(method = "overlayBackground", at = @At("HEAD"), cancellable = true)
     private void vortex$overlay(int startY, int endY, int startAlpha, int endAlpha, CallbackInfo ci) {
         ci.cancel();
-        RenderUtil.rect(left, startY, width, endY - startY, Theme.LIGHT ? Theme.SURFACE_LO : Theme.BG_BOTTOM);
-        RenderUtil.rect(left, startY == 0 ? endY - 0.5f : startY, width, 0.5f, Theme.LINE);
+        // the Cherry Grove scene of the theme shows through, under a frosted tint, fading softly into the list
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc);
+        int sw = sr.getScaledWidth(), sh = sr.getScaledHeight();
+        RenderUtil.scissor(left, startY, width, endY - startY);
+        try { com.vortexclient.gui.Scenery.draw(0, 0, sw, sh, 0.55f); } catch (Throwable ignored) {}
+        RenderUtil.endScissor();
+        boolean header = startY == 0;
+        int glass = Theme.LIGHT ? Theme.alpha(0xFFFFFF, 0x8C) : Theme.alpha(Theme.BG_TOP, 0xA8);
+        RenderUtil.rect(left, startY, width, endY - startY, glass);
+        float fade = 8;
+        if (header) RenderUtil.gradient(left, endY, width, fade, Theme.alpha(0x000000, Theme.LIGHT ? 0x18 : 0x40), 0x00000000);
+        else RenderUtil.gradient(left, startY - fade, width, fade, 0x00000000, Theme.alpha(0x000000, Theme.LIGHT ? 0x18 : 0x40));
+        RenderUtil.rect(left, header ? endY - 0.5f : startY, width, 0.5f, Theme.alpha(0xFFFFFF, Theme.LIGHT ? 0x90 : 0x30));
     }
 
     @Inject(method = "drawContainerBackground", at = @At("HEAD"), cancellable = true, remap = false)

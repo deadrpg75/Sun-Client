@@ -38,7 +38,7 @@ public final class Petals {
 
     /** The canopy along the top edge (w x h GUI units). */
     public void drawCanopy(float w, float h) {
-        float t = System.currentTimeMillis() / 1000f;
+        float t = (System.currentTimeMillis() % 3600000L) / 1000f;
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
