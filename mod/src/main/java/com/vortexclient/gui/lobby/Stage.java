@@ -68,6 +68,7 @@ public final class Stage {
     private final List<float[]> particles = new ArrayList<float[]>();   // x, y, z, vx, vy, vz, age, life, kind
     private final Random rnd = new Random(7);
     private ModelPlayer wide, slim;
+    private Wings wingModel;
 
     public void setCameraX(float x) { camX = x; }
 
@@ -693,6 +694,11 @@ public final class Stage {
                     : net.minecraft.init.Items.bucket), null, net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType.THIRD_PERSON);
             GlStateManager.popMatrix();
             GlStateManager.color(l[0], l[1], l[2], a.alpha);
+        }
+        if ("wings".equals(a.cape) && a.pose != Looks.Pose.BED) {
+            if (wingModel == null) wingModel = new Wings();
+            wingModel.render(s, a.dy > 0.2f ? 0.9f : 0.1f, 0);
+            mc.getTextureManager().bindTexture(tex);
         }
         ResourceLocation cape = Capes.texture(a.cape);
         if (cape != null && a.pose != Looks.Pose.BED) {

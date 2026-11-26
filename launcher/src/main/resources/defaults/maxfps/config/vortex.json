@@ -42,9 +42,24 @@
   "potion_effects": {
     "enabled": true,
     "scale": 1.0,
-    "show_icons": true,
+    "style": "Cards",
+    "sort_by": "Time left",
+    "potion_colour_names": true,
+    "show_level": true,
+    "blink_when_ending": true,
+    "time_bar": true,
     "x": 0.0,
     "y": 0.4134199
+  },
+  "inventory_hud": {
+    "enabled": false,
+    "scale": 1.0,
+    "show": "Always on",
+    "background": "Dark",
+    "include_hotbar": false,
+    "hide_when_empty": true,
+    "x": 0.5,
+    "y": 0.02
   },
   "ping": {
     "enabled": true,
@@ -310,7 +325,7 @@
   },
   "skybeat": {
     "enabled": false,
-    "sky_colours": "Album cover",
+    "sky_colours": "Sunset",
     "sky_style": "Nebula",
     "sky_motion": true,
     "custom_hue": 265.0,
@@ -329,6 +344,20 @@
   "chat_timestamps": {
     "enabled": true,
     "format": "14:05"
+  },
+  "chat_tweaks": {
+    "enabled": true,
+    "copy_button": true,
+    "delete_button": true,
+    "stack_repeated_messages": true,
+    "chat_history": "500 lines"
+  },
+  "auto_gg": {
+    "enabled": true,
+    "message": "gg",
+    "delay": 1.0,
+    "also_say_wp_": false,
+    "hypixel_send_to_all_chat": true
   },
   "fps_boost": {
     "enabled": true,

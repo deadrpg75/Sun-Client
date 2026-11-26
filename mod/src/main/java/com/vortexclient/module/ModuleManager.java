@@ -58,6 +58,7 @@ public class ModuleManager {
         add(new com.vortexclient.module.mods.ChatTimestamps());
         add(new com.vortexclient.module.mods.ChatTweaks());
         add(new com.vortexclient.module.mods.AutoGG());
+        add(new com.vortexclient.module.mods.TntCountdown());
         add(performance = new Performance());
     }
 

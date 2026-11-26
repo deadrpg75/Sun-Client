@@ -668,6 +668,7 @@ public class VortexMainMenu extends GuiScreen {
             case 3: {   // capes
                 for (int i = 0; i < Looks.CAPES.length; i++) {
                     final String[] cp = Looks.CAPES[i];
+                    if (cp[0].equals("wings") && !s.unlocked.contains("wings")) continue;   // won in Flappy Blocks
                     int sw = cp[2].isEmpty() ? 0 : 0xFF000000 | Integer.parseInt(cp[3], 16);
                     card("cape" + i, cx + (i % 2) * (gw + 6), cy + (i / 2) * (gh + 6), gw, gh, cp[1], i == 0 ? "Nothing on your back." : "A Sun Client cape.",
                             cp[0].equals(s.cape), null, sw, new Runnable() { public void run() { s.cape = cp[0]; s.save(); } });

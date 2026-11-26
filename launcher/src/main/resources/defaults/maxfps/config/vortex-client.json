@@ -1,5 +1,5 @@
 {
-  "theme": "Sunset",
+  "theme": "Sunrise",
   "clickSound": "Soft",
   "uiVolume": 100,
   "menuMusic": true,
@@ -7,14 +7,29 @@
   "showSkin": true,
   "spinSkin": true,
   "skinName": "",
-  "pose": "hello",
-  "spawnStyle": "respawn",
-  "cape": "none",
+  "pose": "stand",
+  "spawnStyle": "ufo",
+  "cape": "dawn",
   "party": [],
-  "friends": [],
+  "friends": [
+    {
+      "name": "gay_af_",
+      "skin": "gay_af_",
+      "pose": "stand",
+      "cape": "none",
+      "leader": false,
+      "added": 1795676220775
+    }
+  ],
+  "unlocked": [],
+  "best": {
+    "flappy_2": 9,
+    "sprint": 484,
+    "flappy_3": 4
+  },
   "youLead": true,
   "titlePhoto": "Cherry Grove",
-  "cherryView": 0,
+  "cherryView": 1,
   "sharpText": true,
   "hdMenuText": true,
   "retina": true,

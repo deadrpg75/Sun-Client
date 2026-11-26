@@ -10,7 +10,7 @@ bobView:false
 anaglyph3d:false
 maxFps:260
 fboEnable:false
-difficulty:2
+difficulty:0
 fancyGraphics:false
 ao:0
 renderClouds:false
@@ -93,7 +93,9 @@ key_Open mod menu:54
 key_Zoom:0
 key_Music: play / pause:0
 key_Sundial: sort hotbar (inventory open):0
+key_Inventory HUD: show / hide:23
 key_Emote wheel (hold):48
+key_Minigames:34
 key_Afterglow: start / stop recording:67
 key_Afterglow: save the last seconds:68
 key_Music: next song:0
