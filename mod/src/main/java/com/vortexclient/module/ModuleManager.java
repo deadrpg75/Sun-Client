@@ -24,6 +24,7 @@ public class ModuleManager {
         add(new KeystrokesHud());
         add(new ArmorHud());
         add(new PotionHud());
+        add(new InventoryHud());
         add(new PingHud());
         add(new CoordinatesHud());
         add(new ClockHud());
@@ -55,6 +56,8 @@ public class ModuleManager {
         add(new com.vortexclient.module.mods.ClearWeather());
         add(new com.vortexclient.module.mods.Skybeat());
         add(new com.vortexclient.module.mods.ChatTimestamps());
+        add(new com.vortexclient.module.mods.ChatTweaks());
+        add(new com.vortexclient.module.mods.AutoGG());
         add(performance = new Performance());
     }
 

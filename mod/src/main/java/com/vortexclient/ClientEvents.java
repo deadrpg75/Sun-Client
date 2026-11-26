@@ -121,6 +121,8 @@ public class ClientEvents {
             mc.displayGuiScreen(new com.vortexclient.gui.EmoteWheel());
             return;
         }
+        if (key == VortexClient.INVENTORY_HUD.getKeyCode() && !Keyboard.isRepeatEvent()
+                && com.vortexclient.module.hud.InventoryHud.INSTANCE != null) com.vortexclient.module.hud.InventoryHud.INSTANCE.onKey();
         if (key == VortexClient.MUSIC_PLAY.getKeyCode()) com.vortexclient.util.NowPlaying.togglePlay();
         else if (key == VortexClient.MUSIC_NEXT.getKeyCode()) com.vortexclient.util.NowPlaying.next();
         else if (key == VortexClient.MUSIC_PREV.getKeyCode()) com.vortexclient.util.NowPlaying.previous();
@@ -171,6 +173,16 @@ public class ClientEvents {
                     event.setCanceled(true);
                     return;
                 }
+            }
+        }
+        // Chat Tweaks: copy / delete buttons next to chat lines
+        if (event.gui instanceof net.minecraft.client.gui.GuiChat && org.lwjgl.input.Mouse.getEventButton() == 0
+                && org.lwjgl.input.Mouse.getEventButtonState() && com.vortexclient.module.mods.ChatTweaks.INSTANCE != null) {
+            int mx = com.vortexclient.util.Retina.px(org.lwjgl.input.Mouse.getEventX()) * event.gui.width / mc.displayWidth;
+            int my = event.gui.height - com.vortexclient.util.Retina.px(org.lwjgl.input.Mouse.getEventY()) * event.gui.height / mc.displayHeight - 1;
+            if (com.vortexclient.module.mods.ChatTweaks.INSTANCE.click((net.minecraft.client.gui.GuiChat) event.gui, mx, my)) {
+                event.setCanceled(true);
+                return;
             }
         }
         // Sundial's "Sort" button above your inventory
@@ -280,6 +292,8 @@ public class ClientEvents {
             packCrosshairButtons((net.minecraft.client.gui.GuiScreenResourcePacks) event.gui, event.mouseX, event.mouseY);
         if (event.gui instanceof net.minecraft.client.gui.inventory.GuiInventory)
             sundialButton((net.minecraft.client.gui.inventory.GuiInventory) event.gui, event.mouseX, event.mouseY);
+        if (event.gui instanceof net.minecraft.client.gui.GuiChat && com.vortexclient.module.mods.ChatTweaks.INSTANCE != null)
+            com.vortexclient.module.mods.ChatTweaks.INSTANCE.drawOverlay((net.minecraft.client.gui.GuiChat) event.gui, event.mouseX, event.mouseY);
         menuScope(event.gui, false);
         if (event.gui instanceof GuiIngameMenu) {
             for (HudModule m : VortexClient.modules.hud()) {
@@ -405,8 +419,14 @@ public class ClientEvents {
 
     @SubscribeEvent
     public void onChat(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
+        if (event.type != 2 && event.message != null && com.vortexclient.module.mods.AutoGG.INSTANCE != null)
+            com.vortexclient.module.mods.AutoGG.INSTANCE.onChat(event.message.getFormattedText());
+        if (event.type == 2 || event.message == null) return;
+        net.minecraft.util.IChatComponent original = event.message;
         com.vortexclient.module.mods.ChatTimestamps t = com.vortexclient.module.mods.ChatTimestamps.INSTANCE;
-        if (t != null && t.isEnabled() && event.type != 2 && event.message != null) event.message = t.stamp(event.message);
+        if (t != null && t.isEnabled()) event.message = t.stamp(event.message);
+        com.vortexclient.module.mods.ChatTweaks tweaks = com.vortexclient.module.mods.ChatTweaks.INSTANCE;
+        if (tweaks != null) event.message = tweaks.onChat(original, event.message);
     }
 
     @SubscribeEvent
