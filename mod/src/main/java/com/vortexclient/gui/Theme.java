@@ -29,22 +29,48 @@ public final class Theme {
 
     static { apply("Auto"); }
 
-    private static Boolean macDark;
+    private static volatile Boolean macDark;
+    private static volatile boolean autoChanged;
+    private static Thread watcher;
 
-    /** macOS Dark mode (read once; "Auto" uses it). */
+    /** macOS Dark mode ("Auto" uses it). Re-read every 3 s in the background, so Auto follows the Mac live. */
     private static boolean macDark() {
-        if (macDark == null) {
-            try {
-                Process p = new ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
-                byte[] b = new byte[64];
-                int n = p.getInputStream().read(b);
-                p.waitFor();
-                macDark = n > 0 && new String(b, 0, n).trim().equalsIgnoreCase("Dark");
-            } catch (Exception e) {
-                macDark = true;
-            }
+        if (macDark == null) macDark = readMacDark();
+        if (watcher == null) {
+            watcher = new Thread(new Runnable() {
+                public void run() {
+                    while (true) {
+                        try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
+                        boolean now = readMacDark();
+                        if (macDark != null && now != macDark) { macDark = now; autoChanged = true; }
+                    }
+                }
+            }, "sun-theme-watch");
+            watcher.setDaemon(true);
+            watcher.start();
         }
         return macDark;
+    }
+
+    private static boolean readMacDark() {
+        try {
+            Process p = new ProcessBuilder("/usr/bin/defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
+            byte[] b = new byte[64];
+            int n = p.getInputStream().read(b);
+            p.waitFor();
+            return n > 0 && new String(b, 0, n).trim().equalsIgnoreCase("Dark");
+        } catch (Exception e) {
+            return macDark == null || macDark;
+        }
+    }
+
+    /** Client tick: re-applies Auto when macOS switched between light and dark. */
+    public static void pollAuto() {
+        if (!autoChanged) return;
+        autoChanged = false;
+        String t = ClientSettings.get().theme;
+        if (!"Sunrise".equals(t) && !"Sunset".equals(t) && !"Mist".equals(t) && !"Dune".equals(t)
+                && !"Midnight".equals(t) && !"Ember".equals(t)) apply(t);
     }
 
     public static void apply(String theme) {
@@ -88,6 +114,13 @@ public final class Theme {
      * title screen) the sun half risen behind it.
      */
     public static void horizon(int w, int h, boolean sun) {
+        // the Cherry Grove scene of the theme, under a wash of the theme's colours so text stays readable
+        try {
+            Scenery.draw(0, 0, w, h, 0.55f);
+            RenderUtil.gradient(0, 0, w, h, alpha(BG_TOP, LIGHT ? 0xC8 : 0xB4), alpha(LIGHT ? SURFACE_LO : BG_TOP, LIGHT ? 0xE0 : 0xD8));
+            RenderUtil.beam(0, h * 0.72f, w, alpha(HORIZON, 0x50));
+            return;
+        } catch (Throwable ignored) {}
         float hy = h * 0.72f;
         RenderUtil.gradient(0, 0, w, hy * 0.55f, BG_TOP, SKY_MID);
         RenderUtil.gradient(0, hy * 0.55f, w, hy * 0.45f + 0.5f, SKY_MID, LIGHT ? SKY_LOW : BG_BOTTOM);

@@ -16,12 +16,16 @@ final class SettingsPage extends JPanel {
     private final LauncherWindow app;
     private final Ui.Field java;
     private final JLabel javaInfo = Ui.label(" ", Ui.REGULAR, 12.5f, Ui.MUTED);
+    private Ui.Button[] themeChips;
+    private final java.util.Map<String, JComponent> anchors = new java.util.HashMap<String, JComponent>();
+    private Ui.ScrollCol col;
 
     SettingsPage(final LauncherWindow app) {
         super(new BorderLayout());
         this.app = app;
         setOpaque(false);
         Ui.ScrollCol c = new Ui.ScrollCol(0, 40, 64, 56, 64);
+        col = c;
         c.add(Ui.natural(Ui.eyebrow("Launcher", Icons.SLIDERS.size(14).tint(Ui.TEXT_2))));
         c.add(Ui.gap(12));
         c.add(Ui.displayLabel("Settings", Ui.LIGHT_W, 44f, Ui.TEXT));
@@ -29,23 +33,35 @@ final class SettingsPage extends JPanel {
         c.add(Ui.label("Apply to every instance unless an instance overrides them.", Ui.REGULAR, 15f, Ui.MUTED));
         c.add(Ui.gap(20));
 
-        // Theme: Auto (follows macOS) / Sunrise / Sunset, applied right away
+        // Theme: Auto (follows macOS) / always Sunrise / always Sunset, applied right away
         final String[] themes = {"Auto", "Sunrise", "Sunset"};
-        final Ui.Button[] chips = new Ui.Button[themes.length];
+        final String[] names = {"Auto (system)", "Always Sunrise", "Always Sunset"};
+        themeChips = new Ui.Button[themes.length];
         Ui.Row themeRow = new Ui.Row(6);
         for (int i = 0; i < themes.length; i++) {
             final String t = themes[i];
-            chips[i] = new Ui.Button(t, null, t.equals(app.settings.theme) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY, 34, new Runnable() {
+            themeChips[i] = new Ui.Button(names[i], null, t.equals(app.settings.theme) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY, 34, new Runnable() {
                 public void run() {
                     app.settings.theme = t;
                     app.settings.save();
-                    for (int k = 0; k < themes.length; k++) chips[k].kind = themes[k].equals(t) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY;
+                    syncTheme();
                     app.applyTheme();
+                    if (app.tour != null) app.tour.event("themeMode");
                 }
             });
-            themeRow.add(chips[i]);
+            themeRow.add(themeChips[i]);
         }
-        c.add(row("Theme", "Sunrise is light and energetic, Sunset calm and dark. Auto follows your Mac's light or dark mode.", themeRow));
+        JComponent themeR = row("Theme", "Sunrise is light and energetic, Sunset calm and dark. Auto follows your Mac's light or dark mode, even while the launcher is open.", themeRow);
+        anchors.put("theme", themeR);
+        c.add(themeR);
+        JComponent pillR = row("Sunrise / Sunset switch", "The rounded switch in the bottom-right corner. Hide it if you'd rather pick here.",
+                new Ui.Toggle(app.settings.themeSwitch, new Consumer<Boolean>() {
+                    public void accept(Boolean on) { app.settings.themeSwitch = on; app.settings.save(); app.updatePill(); }
+                }));
+        anchors.put("switch", pillR);
+        c.add(pillR);
+        c.add(row("Guided tour", "Walk through the launcher again with your guide.", new Ui.Button("Take the tour", null, Ui.Button.SECONDARY, 34,
+                new Runnable() { public void run() { if (app.tour != null) app.tour.start(); } })));
 
         final Ui.Field user = new Ui.Field(app.settings.username, "Username", Icons.USER);
         user.setPreferredSize(new Dimension(260, 36));
@@ -73,7 +89,22 @@ final class SettingsPage extends JPanel {
         });
         user.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { saveUser.run(); app.refresh(); } });
         user.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { saveUser.run(); } });
-        c.add(row("Username", "Offline account name used in game.", user));
+        JComponent userR = row("Username", "Offline account name used in game. Your skin and name tag follow it.", user);
+        anchors.put("username", userR);
+        c.add(userR);
+
+        final Ui.Field skinFrom = new Ui.Field(app.settings.skinName, "Same as username", Icons.USER);
+        skinFrom.setPreferredSize(new Dimension(260, 36));
+        skinFrom.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            void typed() {
+                String n = skinFrom.getText().trim();
+                if (n.isEmpty() || GameLauncher.VALID_NAME.matcher(n).matches()) { app.settings.skinName = n; app.settings.save(); }
+            }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+        });
+        c.add(row("Skin from", "Offline names usually have no skin. Type any Minecraft account to wear its skin in Sun Client (only you see it).", skinFrom));
 
         final Ui.Field cfKey = new Ui.Field(app.settings.curseforgeKey, "Paste your CurseForge API key", null);
         cfKey.setPreferredSize(new Dimension(360, 36));
@@ -115,7 +146,9 @@ final class SettingsPage extends JPanel {
             public void accept(int i) { app.settings.memoryMb = MEMORY[i]; app.settings.save(); }
         });
         mem.setPreferredSize(new Dimension(200, 36));
-        c.add(row("Memory", "Default RAM for instances. 3–4 GB is plenty for PvP.", mem));
+        JComponent memR = row("Memory", "Default RAM for instances. 3–4 GB is plenty for PvP; more only helps big modpacks.", mem);
+        anchors.put("memory", memR);
+        c.add(memR);
 
         if (Platform.isAppleSilicon()) {
             String arm = Platform.findJava8Arm64();
@@ -163,6 +196,19 @@ final class SettingsPage extends JPanel {
         c.add(Ui.label("Sun Client " + LauncherWindow.VERSION + "  ·  Minecraft " + Installer.MC_VERSION + " Forge "
                 + Installer.FORGE_VERSION.split("-")[1] + "  ·  Inter typeface (SIL OFL)", Ui.REGULAR, 12.5f, Ui.FAINT));
         add(Ui.scroll(c), BorderLayout.CENTER);
+    }
+
+    /** Highlights the chip of the current theme setting. */
+    void syncTheme() {
+        String[] themes = {"Auto", "Sunrise", "Sunset"};
+        for (int k = 0; k < themes.length; k++) { themeChips[k].kind = themes[k].equals(app.settings.theme) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY; themeChips[k].repaint(); }
+    }
+
+    /** A settings row by name (for the tour); scrolls it into view. */
+    JComponent anchor(String id) {
+        JComponent r = anchors.get(id);
+        if (r != null && r.isShowing()) r.scrollRectToVisible(new Rectangle(0, -40, r.getWidth(), r.getHeight() + 80));
+        return r;
     }
 
     /** Label + description on the left, a control on the right, hairline below. */

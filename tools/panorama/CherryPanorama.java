@@ -27,10 +27,14 @@ public class CherryPanorama {
                   double fog, int fogColor, double camYaw, double exposure) {}
 
     static final Preset[] PRESETS = {
-            new Preset("cherry_1", 1201, 22, -38, 0x6FA8E8, 0xF4DCD2, 0xFFE9D2, 0.0021, 0xEAD9DA, 4, 1.05),
-            new Preset("cherry_2", 77, 52, -20, 0x4F93E6, 0xCFE3F5, 0xFFF8EC, 0.0016, 0xD4E3F1, -6, 1.0),
-            new Preset("cherry_3", 4242, 7, 35, 0x6A79C9, 0xFFB48A, 0xFFC08A, 0.0026, 0xF0BFAE, 10, 1.08),
-            new Preset("cherry_4", 9001, 13, -60, 0xA9C2E6, 0xF7E6EA, 0xFFEFE2, 0.0032, 0xEDE2E8, -2, 1.1),
+            new Preset("cherry_1", 1201, 22, -38, 0x6FA8E8, 0xF4DCD2, 0xFFE9D2, 0.000525, 0xEAD9DA, 4, 1.05),
+            new Preset("cherry_2", 77, 52, -20, 0x4F93E6, 0xCFE3F5, 0xFFF8EC, 0.0004, 0xD4E3F1, -6, 1.0),
+            new Preset("cherry_3", 4242, 7, 35, 0x6A79C9, 0xFFB48A, 0xFFC08A, 0.00065, 0xF0BFAE, 10, 1.08),
+            new Preset("cherry_4", 9001, 13, -60, 0xA9C2E6, 0xF7E6EA, 0xFFEFE2, 0.0008, 0xEDE2E8, -2, 1.1),
+            // Sunset theme: golden hour, dusk and blue hour (low or no sun, deep sky, darker exposure)
+            new Preset("cherry_5", 4242, 3, 30, 0x3B3F8F, 0xFF8A55, 0xFF9A5A, 0.0006, 0xC97A6E, 10, 0.82),
+            new Preset("cherry_6", 1201, 2, -35, 0x1E2A6E, 0xF08A5A, 0xFFB07A, 0.0006, 0x7A5A80, 4, 0.74),
+            new Preset("cherry_7", 9001, 1, -60, 0x0E1438, 0x5A4A8E, 0x8A7AB8, 0.0007, 0x3A3A6A, -2, 0.58),
     };
 
     // ------------------------------------------------------------------ world

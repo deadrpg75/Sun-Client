@@ -37,6 +37,8 @@ public class VortexClient {
     public static final KeyBinding MUSIC_PREV = new KeyBinding("Music: previous song", Keyboard.KEY_NONE, NAME);
     public static final KeyBinding AFTERGLOW_RECORD = new KeyBinding("Afterglow: start / stop recording", Keyboard.KEY_F9, NAME);
     public static final KeyBinding AFTERGLOW_SAVE = new KeyBinding("Afterglow: save the last seconds", Keyboard.KEY_F10, NAME);
+    public static final KeyBinding MINIGAMES = new KeyBinding("Minigames", Keyboard.KEY_G, NAME);
+    public static final KeyBinding EMOTES = new KeyBinding("Emote wheel (hold)", Keyboard.KEY_B, NAME);
     public static final KeyBinding SORT_HOTBAR = new KeyBinding("Sundial: sort hotbar (inventory open)", Keyboard.KEY_NONE, NAME);
 
     public static ModuleManager modules;
@@ -48,6 +50,8 @@ public class VortexClient {
         ClientRegistry.registerKeyBinding(ZOOM);
         ClientRegistry.registerKeyBinding(MUSIC_PLAY);
         ClientRegistry.registerKeyBinding(SORT_HOTBAR);
+        ClientRegistry.registerKeyBinding(EMOTES);
+        ClientRegistry.registerKeyBinding(MINIGAMES);
         ClientRegistry.registerKeyBinding(AFTERGLOW_RECORD);
         ClientRegistry.registerKeyBinding(AFTERGLOW_SAVE);
         ClientRegistry.registerKeyBinding(MUSIC_NEXT);

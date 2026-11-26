@@ -22,6 +22,7 @@ final class BrowsePage extends JPanel {
     private final JLabel count = Ui.label(" ", Ui.REGULAR, 12.5f, Ui.MUTED);
     private final Ui.Field query;
     private final Ui.Select sort, target;
+    private Ui.Select source;
     private final Ui.Button more;
     private final Ui.Tabs tabs;
     private final JScrollPane scroll;
@@ -44,7 +45,7 @@ final class BrowsePage extends JPanel {
         content.add(Ui.gap(12));
         content.add(Ui.displayLabel("Browse", Ui.LIGHT_W, 44f, Ui.TEXT));
         content.add(Ui.gap(6));
-        content.add(Ui.label("Mods, modpacks and resource packs from Modrinth and CurseForge that run on 1.8.9 Forge, installed into the instance you pick.",
+        content.add(Ui.label("Mods, modpacks, resource packs, shaders and maps from Modrinth and CurseForge that run on 1.8.9, installed into the instance you pick.",
                 Ui.REGULAR, 15f, Ui.MUTED));
         content.add(Ui.gap(26));
 
@@ -70,7 +71,7 @@ final class BrowsePage extends JPanel {
             public void changedUpdate(DocumentEvent e) { debounce.restart(); }
         });
         bar.add(Ui.flex(query));
-        final Ui.Select source = new Ui.Select("Source", new String[]{"Modrinth", "CurseForge"}, 0, null);
+        source = new Ui.Select("Source", new String[]{"Modrinth", "CurseForge"}, 0, null);
         source.onSelect = new IntConsumer() {
             public void accept(int i) {
                 curse = i == 1;
@@ -130,9 +131,23 @@ final class BrowsePage extends JPanel {
         for (Widgets.ProjectRow r : rows) r.update();
     }
 
+    /** "Add from Modrinth / CurseForge" on an instance page: that kind, from that source, into that instance. */
+    JComponent tabsComponent() { return tabs; }
+
+    void browseFor(Instance in, Modrinth.Kind k, boolean curseforge) {
+        if (curse != curseforge) {
+            curse = curseforge;
+            source.selected = curseforge ? 1 : 0;
+            source.repaint();
+            loaded = false;
+        }
+        browseFor(in, k);
+        if (!loaded) search(true);
+    }
+
     /** Used by "Add from Modrinth" on an instance page. */
     void browseFor(Instance in, Modrinth.Kind k) {
-        targetId = in.id;
+        if (in != null) targetId = in.id;
         refreshTargets();
         if (k != kind) {
             kind = k;

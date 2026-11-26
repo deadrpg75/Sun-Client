@@ -56,12 +56,17 @@ final class Instances {
      * competitive video settings). Its mods are installed in the background by LauncherWindow.finishDefaultSetup.
      */
     synchronized Instance createDefault() {
+        return fromTemplate(null, null);
+    }
+
+    /** A new instance from the Max FPS template, optionally reshaped by a Solar preset. */
+    synchronized Instance fromTemplate(SolarPresets.Preset preset, String customName) {
         String name = "Max FPS";
         try {
             Map<String, Object> meta = Json.obj(Json.parse(resource("instance.json")));
             if (meta != null && meta.get("name") != null) name = Json.str(meta.get("name"));
         } catch (Exception ignored) {}
-        Instance in = create(name);
+        Instance in = create(customName != null && !customName.trim().isEmpty() ? customName : name);
         for (String rel : TEMPLATE) {
             try {
                 String data = resource(rel);
@@ -72,7 +77,11 @@ final class Instances {
                 try { w.write(data); } finally { w.close(); }
             } catch (IOException ignored) {}
         }
-        in.recommended = true;
+        if (preset != null) {
+            preset.apply(in.dir);
+            in.preset = preset.name;
+            in.ownSettings = true;
+        } else in.recommended = true;
         in.setupPending = true;
         in.save();
         return in;

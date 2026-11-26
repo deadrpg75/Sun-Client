@@ -30,7 +30,31 @@ public final class ClientSettings {
     public boolean menuMusic = true;
     public String skinSource = "Online";
     public boolean showSkin = true;
+    /** Kept so older files still load; the turning model was removed. */
     public boolean spinSkin = false;
+    /** Online skin: whose ("" = your username). Set in the Solarium (locker). */
+    public String skinName = "";
+    /** Lobby look (see gui.lobby.Looks): pose, spawn-in style, cape. */
+    public String pose = "stand", spawnStyle = "none", cape = "none";
+    /** Party (up to 3 others) and friends, added by share code or username. Prototype: kept on this computer. */
+    public java.util.List<Member> party = new java.util.ArrayList<Member>();
+    public java.util.List<Member> friends = new java.util.ArrayList<Member>();
+    /** Cosmetics won in minigames (e.g. "wings"), and best minigame scores. */
+    public java.util.List<String> unlocked = new java.util.ArrayList<String>();
+    public java.util.Map<String, Integer> best = new java.util.HashMap<String, Integer>();
+    /** You lead the party (others can be promoted too). */
+    public boolean youLead = true;
+
+    /** Someone in your party or friends list, as their share code described them. */
+    public static final class Member {
+        public String name = "", skin = "", pose = "stand", cape = "none";
+        public boolean leader;
+        public long added;
+
+        public Member() {}
+
+        public Member(String name) { this.name = name; this.skin = name; this.added = System.currentTimeMillis(); }
+    }
     public String titlePhoto = "Cherry Grove";
     public int cherryView = 0;            // which of the cherry grove renders is showing
     public boolean sharpText = true;      // Inter in Vortex menus; off = Minecraft's pixel font
@@ -87,6 +111,15 @@ public final class ClientSettings {
         skinSource = pick(skinSource, SKIN_SOURCES);
         titlePhoto = pick(titlePhoto, PHOTOS);
         uiVolume = Math.max(0, Math.min(100, uiVolume));
+        if (party == null) party = new java.util.ArrayList<Member>();
+        if (unlocked == null) unlocked = new java.util.ArrayList<String>();
+        if (best == null) best = new java.util.HashMap<String, Integer>();
+        if (friends == null) friends = new java.util.ArrayList<Member>();
+        if (skinName == null) skinName = "";
+        if (pose == null) pose = "stand";
+        if (spawnStyle == null) spawnStyle = "none";
+        if (cape == null) cape = "none";
+        while (party.size() > 3) party.remove(party.size() - 1);
         return this;
     }
 

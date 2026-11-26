@@ -113,6 +113,14 @@ public class ClientEvents {
             mc.displayGuiScreen(new ModMenuScreen(null));
         }
         if (key == Keyboard.KEY_NONE) return;
+        if (key == VortexClient.MINIGAMES.getKeyCode() && !Keyboard.isRepeatEvent()) {
+            mc.displayGuiScreen(new com.vortexclient.minigame.MinigamesScreen(null));
+            return;
+        }
+        if (key == VortexClient.EMOTES.getKeyCode() && mc.thePlayer != null && !Keyboard.isRepeatEvent()) {
+            mc.displayGuiScreen(new com.vortexclient.gui.EmoteWheel());
+            return;
+        }
         if (key == VortexClient.MUSIC_PLAY.getKeyCode()) com.vortexclient.util.NowPlaying.togglePlay();
         else if (key == VortexClient.MUSIC_NEXT.getKeyCode()) com.vortexclient.util.NowPlaying.next();
         else if (key == VortexClient.MUSIC_PREV.getKeyCode()) com.vortexclient.util.NowPlaying.previous();
@@ -341,6 +349,9 @@ public class ClientEvents {
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
+        com.vortexclient.gui.Theme.pollAuto();
+        com.vortexclient.emote.Emotes.tick();
+        com.vortexclient.emote.EmoteSync.tick();
         // a resource pack brought its own crosshair: offer it on a calm screen (never during play)
         java.util.List<com.vortexclient.util.PackCrosshair.Found> pack = com.vortexclient.util.PackCrosshair.pending();
         if (pack != null && !com.vortexclient.util.AutoShot.enabled() && !com.vortexclient.util.Bench.enabled()

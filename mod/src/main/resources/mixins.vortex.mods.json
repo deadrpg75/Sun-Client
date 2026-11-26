@@ -12,6 +12,11 @@
     "MixinWorldSky",
     "MixinHitColor",
     "MixinArmorHitColor",
-    "MixinItemPhysics"
+    "MixinItemPhysics",
+    "MixinModelBipedEmote",
+    "MixinPlayerSkin",
+    "MixinEmoteCamera",
+    "MixinEntityAngles",
+    "MixinPlayerLayers"
   ]
 }

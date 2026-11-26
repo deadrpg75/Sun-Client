@@ -51,7 +51,10 @@ public class HubScreen extends VortexScreen {
                         new Runnable() { public void run() { self[0].mc.displayGuiScreen(new ForgeModsScreen(self[0])); } }),
                 new Option("Solar Mods", "HUD, presets, Afterglow, Halo, Sundial, Solar Flare and Solar HUD.",
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.vortex(cx, cy, 4, c); } },
-                        new Runnable() { public void run() { self[0].mc.displayGuiScreen(new ModMenuScreen(self[0])); } }));
+                        new Runnable() { public void run() { self[0].mc.displayGuiScreen(new ModMenuScreen(self[0])); } }),
+                new Option("Minigames", "Flappy Blocks (win the Elytra Wings) and Solar Sprint. Hotkey G.",
+                        new Icon() { public void draw(float cx, float cy, int c) { Icons.blocks(cx, cy, c); } },
+                        new Runnable() { public void run() { self[0].mc.displayGuiScreen(new com.vortexclient.minigame.MinigamesScreen(self[0])); } }));
         return self[0];
     }
 

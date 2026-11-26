@@ -26,6 +26,10 @@ final class Instance {
     boolean recommended;
     /** Its mods still have to be installed (done in the background once the launcher window is up). */
     boolean setupPending;
+    /** Keeps its own video / Solar settings instead of the shared ones (Solar presets). */
+    boolean ownSettings;
+    /** The Solar preset it was made from ("" = none). */
+    String preset = "";
     final Map<String, Content> content = new LinkedHashMap<String, Content>();
 
     private Instance(String id, File dir) {
@@ -50,6 +54,8 @@ final class Instance {
                 in.lastPlayed = Json.num(m.get("lastPlayed"));
                 in.includeVortex = !Boolean.FALSE.equals(m.get("includeVortex"));
                 in.memoryMb = (int) Json.num(m.get("memoryMb"));
+                in.ownSettings = Boolean.TRUE.equals(m.get("ownSettings"));
+                if (m.get("preset") != null) in.preset = Json.str(m.get("preset"));
                 if (m.get("iconUrl") != null) in.iconUrl = Json.str(m.get("iconUrl"));
                 if (m.get("packProjectId") != null) in.packProjectId = Json.str(m.get("packProjectId"));
                 if (m.get("packVersion") != null) in.packVersion = Json.str(m.get("packVersion"));
@@ -81,6 +87,8 @@ final class Instance {
         m.put("lastPlayed", lastPlayed);
         m.put("includeVortex", includeVortex);
         m.put("memoryMb", memoryMb);
+        m.put("ownSettings", ownSettings);
+        m.put("preset", preset);
         m.put("iconUrl", iconUrl);
         m.put("packProjectId", packProjectId);
         m.put("packVersion", packVersion);
@@ -123,6 +131,27 @@ final class Instance {
 
     /** Jar files in mods/, enabled ones and ones renamed to *.jar.disabled, minus the bundled Vortex mod. */
     List<File> modFiles() { return list(mods(), new String[]{".jar", ".jar.disabled"}); }
+
+    File shaderPacks() { return new File(dir, "shaderpacks"); }
+    File saves() { return new File(dir, "saves"); }
+
+    /** OptiFine shader packs: .zip files and folders in shaderpacks/. */
+    List<File> shaderFiles() {
+        List<File> out = list(shaderPacks(), new String[]{".zip", ".zip.disabled"});
+        File[] dirs = shaderPacks().listFiles();
+        if (dirs != null) for (File d : dirs) if (d.isDirectory() && !d.getName().startsWith(".")) out.add(d);
+        Collections.sort(out, BY_NAME);
+        return out;
+    }
+
+    /** Worlds / maps: folders in saves/ with a level.dat. */
+    List<File> worlds() {
+        List<File> out = new ArrayList<File>();
+        File[] dirs = saves().listFiles();
+        if (dirs != null) for (File d : dirs) if (d.isDirectory() && new File(d, "level.dat").isFile()) out.add(d);
+        Collections.sort(out, BY_NAME);
+        return out;
+    }
 
     List<File> resourcePackFiles() {
         List<File> out = list(resourcePacks(), new String[]{".zip", ".zip.disabled"});

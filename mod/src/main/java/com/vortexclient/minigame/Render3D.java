@@ -1,0 +1,171 @@
+package com.vortexclient.minigame;
+
+import com.vortexclient.gui.lobby.Wings;
+import com.vortexclient.util.SkinManager;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.ModelBase;
+import net.minecraft.client.model.ModelPlayer;
+import net.minecraft.client.model.ModelRenderer;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.util.glu.Project;
+
+/** A tiny 3D toolkit for the minigames: a perspective camera, real Minecraft blocks and your player model. */
+final class Render3D {
+    private Render3D() {}
+
+    private static final Minecraft mc = Minecraft.getMinecraft();
+    private static ModelPlayer wide, slim;
+    private static Wings wings;
+
+    /** Perspective camera at (x, y, z) looking along -z, turned by yaw (around Y) and pitch (down = positive). */
+    static void begin(float fov, float x, float y, float z, float yaw, float pitch) {
+        GlStateManager.matrixMode(GL11.GL_PROJECTION);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        Project.gluPerspective(fov, mc.displayWidth / (float) Math.max(1, mc.displayHeight), 0.05f, 200f);
+        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        GlStateManager.rotate(pitch, 1, 0, 0);
+        GlStateManager.rotate(yaw, 0, 1, 0);
+        GlStateManager.translate(-x, -y, -z);
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
+        GlStateManager.depthFunc(515);
+        GlStateManager.clear(GL11.GL_DEPTH_BUFFER_BIT);
+        GlStateManager.disableLighting();
+        GlStateManager.disableFog();
+        GlStateManager.enableCull();
+        GlStateManager.enableAlpha();
+        GlStateManager.alphaFunc(516, 0.1f);
+        GlStateManager.disableBlend();
+        GlStateManager.color(1, 1, 1, 1);
+    }
+
+    static void end() {
+        GlStateManager.matrixMode(GL11.GL_PROJECTION);
+        GlStateManager.popMatrix();
+        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+        GlStateManager.popMatrix();
+        GlStateManager.disableDepth();
+        GlStateManager.enableBlend();
+        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.enableTexture2D();
+    }
+
+    /** One block with its corner at (x, y, z), scaled by s. */
+    static void block(IBlockState state, float x, float y, float z, float brightness) {
+        mc.getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y, z);
+        mc.getBlockRendererDispatcher().renderBlockBrightness(state, brightness);
+        GlStateManager.popMatrix();
+    }
+
+    /** A flat horizontal quad with a block texture repeated (for long tracks and sky). */
+    static void plane(String sprite, float x0, float z0, float x1, float z1, float y, float repeat, int shade) {
+        mc.getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
+        TextureAtlasSprite s = mc.getTextureMapBlocks().getAtlasSprite(sprite);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+        int nx = Math.max(1, Math.round(Math.abs(x1 - x0) / repeat)), nz = Math.max(1, Math.round(Math.abs(z1 - z0) / repeat));
+        float sx = (x1 - x0) / nx, sz = (z1 - z0) / nz;
+        for (int i = 0; i < nx; i++) for (int k = 0; k < nz; k++) {
+            float a = x0 + i * sx, b = z0 + k * sz;
+            wr.pos(a, y, b + sz).tex(s.getMinU(), s.getMaxV()).color(shade, shade, shade, 255).endVertex();
+            wr.pos(a + sx, y, b + sz).tex(s.getMaxU(), s.getMaxV()).color(shade, shade, shade, 255).endVertex();
+            wr.pos(a + sx, y, b).tex(s.getMaxU(), s.getMinV()).color(shade, shade, shade, 255).endVertex();
+            wr.pos(a, y, b).tex(s.getMinU(), s.getMinV()).color(shade, shade, shade, 255).endVertex();
+        }
+        tess.draw();
+    }
+
+    /**
+     * Your player model, feet at (x, y, z), facing yaw (0 = toward +z). {@code bodyPitch} tips the whole body
+     * forward (flying). {@code run} is the walk-cycle phase (radians, -1 = still); {@code slide} 0..1 crouches low;
+     * {@code wingsSpread} &lt; 0 = no wings.
+     */
+    static void player(float x, float y, float z, float yaw, float bodyPitch, float run, float slide, float wingsSpread, float flap) {
+        if (wide == null) { wide = new ModelPlayer(0f, false); slim = new ModelPlayer(0f, true); wings = new Wings(); }
+        ModelPlayer m = SkinManager.slim() ? slim : wide;
+        for (ModelRenderer r : new ModelRenderer[]{m.bipedHead, m.bipedBody, m.bipedRightArm, m.bipedLeftArm, m.bipedRightLeg, m.bipedLeftLeg}) {
+            r.rotateAngleX = r.rotateAngleY = r.rotateAngleZ = 0;
+        }
+        boolean thin = m == slim;
+        m.bipedHead.setRotationPoint(0, 0, 0);
+        m.bipedBody.setRotationPoint(0, 0, 0);
+        m.bipedRightArm.setRotationPoint(-5, thin ? 2.5f : 2, 0);
+        m.bipedLeftArm.setRotationPoint(5, thin ? 2.5f : 2, 0);
+        m.bipedRightLeg.setRotationPoint(-1.9f, 12, 0);
+        m.bipedLeftLeg.setRotationPoint(1.9f, 12, 0);
+        if (run >= 0) {
+            float s = (float) Math.sin(run), amp = 1.1f;
+            m.bipedRightArm.rotateAngleX = s * amp * 0.8f;
+            m.bipedLeftArm.rotateAngleX = -s * amp * 0.8f;
+            m.bipedRightLeg.rotateAngleX = -s * amp;
+            m.bipedLeftLeg.rotateAngleX = s * amp;
+        }
+        if (bodyPitch > 30) {                          // gliding: arms back along the body, legs together
+            m.bipedRightArm.rotateAngleZ = 0.35f; m.bipedLeftArm.rotateAngleZ = -0.35f;
+            m.bipedRightArm.rotateAngleX = 0.2f; m.bipedLeftArm.rotateAngleX = 0.2f;
+            m.bipedHead.rotateAngleX = -1.1f;          // look ahead while flying face down
+        }
+        if (slide > 0) {                                // sliding under bars: sitting back, legs forward
+            m.bipedRightLeg.rotateAngleX = -1.4f * slide; m.bipedLeftLeg.rotateAngleX = -1.3f * slide;
+            m.bipedRightArm.rotateAngleX = -0.6f * slide; m.bipedLeftArm.rotateAngleX = -0.6f * slide;
+        }
+        ModelBase.copyModelAngles(m.bipedRightArm, m.bipedRightArmwear);
+        ModelBase.copyModelAngles(m.bipedLeftArm, m.bipedLeftArmwear);
+        ModelBase.copyModelAngles(m.bipedRightLeg, m.bipedRightLegwear);
+        ModelBase.copyModelAngles(m.bipedLeftLeg, m.bipedLeftLegwear);
+        ModelBase.copyModelAngles(m.bipedBody, m.bipedBodyWear);
+        ModelBase.copyModelAngles(m.bipedHead, m.bipedHeadwear);
+
+        RenderHelper.enableStandardItemLighting();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y, z);
+        GlStateManager.rotate(180 - yaw, 0, 1, 0);
+        if (slide > 0) GlStateManager.translate(0, -0.55f * slide, 0);
+        if (bodyPitch != 0) {
+            GlStateManager.translate(0, 0.9f, 0);
+            GlStateManager.rotate(bodyPitch, 1, 0, 0);
+            GlStateManager.translate(0, -0.9f, 0);
+        }
+        GlStateManager.enableRescaleNormal();
+        GlStateManager.scale(-1, -1, 1);
+        GlStateManager.scale(0.9375f, 0.9375f, 0.9375f);
+        GlStateManager.translate(0, -1.501f, 0);
+        GlStateManager.enableAlpha();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.disableCull();
+        mc.getTextureManager().bindTexture(SkinManager.skin());
+        float sc = 0.0625f;
+        for (ModelRenderer part : new ModelRenderer[]{m.bipedHead, m.bipedBody, m.bipedRightArm, m.bipedLeftArm,
+                m.bipedRightLeg, m.bipedLeftLeg, m.bipedHeadwear, m.bipedBodyWear, m.bipedRightArmwear,
+                m.bipedLeftArmwear, m.bipedRightLegwear, m.bipedLeftLegwear}) {
+            part.render(sc);
+        }
+        if (wingsSpread >= 0) wings.render(sc, wingsSpread, flap);
+        GlStateManager.enableCull();
+        GlStateManager.popMatrix();
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.disableRescaleNormal();
+        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GlStateManager.disableTexture2D();
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1, 1, 1, 1);
+    }
+}

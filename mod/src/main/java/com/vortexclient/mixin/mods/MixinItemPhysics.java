@@ -36,8 +36,9 @@ public abstract class MixinItemPhysics {
 
         if (resting || !mod.tumble.on()) {
             if (block) {
-                // the GROUND transform lifts a block model by 3/16 and scales it to 1/4: its bottom sits 1/16 up
-                GlStateManager.translate((float) x, (float) y - 0.0625f * (groundScale / 0.25f) + 0.001f, (float) z);
+                // doRender halves a block and centres it on this point: vanilla lifts it by 0.25 x the GROUND scale
+                // (plus its bob), which puts the bottom exactly on the ground. Same lift, no bob.
+                GlStateManager.translate((float) x, (float) y + 0.25f * groundScale + 0.002f, (float) z);
                 GlStateManager.rotate(yaw, 0f, 1f, 0f);
             } else {
                 GlStateManager.translate((float) x, (float) y + 0.02f, (float) z);
@@ -46,7 +47,7 @@ public abstract class MixinItemPhysics {
             }
         } else {
             float spin = (item.getAge() + pt) * 14f * mod.tumbleSpeed.getFloat() / 100f;
-            GlStateManager.translate((float) x, (float) y + 0.15f, (float) z);
+            GlStateManager.translate((float) x, (float) y + (block ? 0.25f * groundScale : 0.15f) + 0.05f, (float) z);
             GlStateManager.rotate(yaw, 0f, 1f, 0f);
             GlStateManager.rotate(spin % 360f, 1f, 0f, 0.35f);
         }

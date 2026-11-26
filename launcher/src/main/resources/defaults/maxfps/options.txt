@@ -10,11 +10,11 @@ bobView:false
 anaglyph3d:false
 maxFps:260
 fboEnable:false
-difficulty:0
+difficulty:2
 fancyGraphics:false
 ao:0
 renderClouds:false
-resourcePacks:["!   §4Hurtin §fFPS §8[EHUFA EDIT].zip","Godbridge Crosshair Overlay.zip"]
+resourcePacks:["Godbridge Crosshair Overlay.zip"]
 incompatibleResourcePacks:[]
 chatVisibility:0
 chatColors:true
@@ -22,7 +22,7 @@ chatLinks:true
 chatLinksPrompt:true
 chatOpacity:1.0
 snooperEnabled:true
-fullscreen:true
+fullscreen:false
 enableVsync:false
 useVbo:true
 hideServerAddress:false
@@ -92,6 +92,10 @@ key_of.key.zoom:46
 key_Open mod menu:54
 key_Zoom:0
 key_Music: play / pause:0
+key_Sundial: sort hotbar (inventory open):0
+key_Emote wheel (hold):48
+key_Afterglow: start / stop recording:67
+key_Afterglow: save the last seconds:68
 key_Music: next song:0
 key_Music: previous song:0
 key_key.entityculling.toggle:-1

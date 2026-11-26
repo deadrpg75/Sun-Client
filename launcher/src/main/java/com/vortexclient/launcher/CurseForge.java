@@ -24,7 +24,14 @@ final class CurseForge {
     static boolean ready() { return apiKey != null && apiKey.trim().length() > 10; }
 
     private static int classId(Modrinth.Kind k) {
-        return k == Modrinth.Kind.MOD ? 6 : k == Modrinth.Kind.MODPACK ? 4471 : 12;
+        switch (k) {
+            case MOD: return 6;
+            case MODPACK: return 4471;
+            case SHADER: return 6552;
+            case WORLD: return 17;
+            case DATAPACK: return 6945;
+            default: return 12;
+        }
     }
 
     private static Object get(String path) throws IOException {
@@ -44,8 +51,9 @@ final class CurseForge {
     private static String cfId(String id) { return id.startsWith("cf:") ? id.substring(3) : id; }
 
     static Modrinth.Page search(String query, Modrinth.Kind kind, String sortField, int offset, int limit) throws IOException {
+        if (kind.unavailable(true) != null) throw new IOException(kind.unavailable(true));
         String path = "/mods/search?gameId=" + GAME + "&classId=" + classId(kind) + "&gameVersion=" + Modrinth.GAME_VERSION
-                + (kind == Modrinth.Kind.RESOURCEPACK ? "" : "&modLoaderType=" + LOADER_FORGE)
+                + (kind.forgeOnly() ? "&modLoaderType=" + LOADER_FORGE : "")
                 + "&sortField=" + sortField + "&sortOrder=desc&index=" + offset + "&pageSize=" + Math.min(50, limit)
                 + (query == null || query.trim().isEmpty() ? "" : "&searchFilter=" + Modrinth.enc(query.trim()));
         Map<String, Object> res = Json.obj(get(path));
@@ -78,7 +86,7 @@ final class CurseForge {
     /** Newest 1.8.9 (Forge) file, preferring releases. */
     private static Map<String, Object> latestFile(String id, Modrinth.Kind kind) throws IOException {
         String path = "/mods/" + cfId(id) + "/files?gameVersion=" + Modrinth.GAME_VERSION + "&pageSize=50"
-                + (kind == Modrinth.Kind.RESOURCEPACK ? "" : "&modLoaderType=" + LOADER_FORGE);
+                + (kind.forgeOnly() ? "&modLoaderType=" + LOADER_FORGE : "");
         List<Object> files = Json.arr(Json.obj(get(path)).get("data"));
         if (files.isEmpty()) throw new IOException("No " + Modrinth.GAME_VERSION + " file on CurseForge");
         Map<String, Object> best = null;
@@ -118,6 +126,12 @@ final class CurseForge {
         File dest = new File(new File(instance.dir, p.kind.folder), filename);
         log.line("Downloading " + filename + " into " + instance.name + "…");
         Http.download(downloadUrl(file, p.title), dest, sha1(file));
+        if (p.kind == Modrinth.Kind.WORLD) {                  // a map: unpack the .zip into saves/<map>/
+            File world = Worlds.unpack(dest, new File(instance.dir, "saves"), p.title);
+            dest.delete();
+            filename = world.getName();
+            log.line("Unpacked the map into saves/" + filename + ".");
+        }
         synchronized (instance) {
             Instance.Content old = instance.content.get(p.id);
             String rel = p.kind.folder + "/" + filename;

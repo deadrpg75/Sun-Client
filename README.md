@@ -65,15 +65,23 @@ Add `--nogui` to skip the window.
 ---
 
 ## Launcher
-- **Home:** offline username, big Play button. The launcher hides while you play, and if the game crashes it comes back on the Console page.
-- **Mods:**
-  - **Install OptiFine** (on Home and each instance): opens OptiFine's official download page for 1.8.9 HD U M5, and as soon as the browser saves the jar to Downloads, the launcher puts it in the instance. If it's already in Downloads, it's installed straight away.
-  - One-click install/remove of **Entity Culling** and **Phosphor** (from Modrinth). PolyPatcher is left out on purpose: it pulls in OneConfig, which takes over Right Shift.
-  - "Open mods folder"
-- **Settings:** memory slider, Java 8 path with auto-detect and an architecture check, hide-while-playing, and buttons to open the game and arm64-natives folders.
+- **Home:** just a photo, a greeting and a big **PLAY** pill, with your instance under it (click to switch or make one). **F** (or the eye, top right) hides everything except PLAY; F or Esc brings it back.
+- **Sidebar:** numbered pages (Home, Instances, Browse, Settings, Console) on a warm gradient, with your profile at the bottom.
+- **Sunrise | Sunset switch:** bottom right on every page. The new theme spreads out in a circle from the switch. Settings → Theme picks Auto (follows macOS live), Always Sunrise or Always Sunset, and can hide the switch.
+- **Guided tour:** on first start a little guide (a Minecraft skin) walks to each feature, points at it and lets you try it: switch instance, flip the theme, focus mode, make an instance, presets, memory, username, theme mode, Browse. Settings → Take the tour runs it again.
+- **New instance:** pick a **Solar preset** (Max FPS, Bedwars, Duels, Cinematic, Clean, each with Solar mods already set up and its own settings), a **Modrinth** or **CurseForge modpack**, or an empty instance; then name and memory.
+- **Instances:** cards for every instance. Each instance page has tabs for Mods, Resource Packs, Shaders, Maps and Data Packs, with a Modrinth | CurseForge switch for "Add from".
+  - **Install OptiFine**: opens OptiFine's official download page for 1.8.9 HD U M5, and as soon as the browser saves the jar to Downloads, the launcher puts it in the instance.
+  - Shaders go to `shaderpacks/` (they need OptiFine). Maps come from CurseForge (Modrinth has none) and are unpacked into `saves/`. Data packs only exist from Minecraft 1.13, so that tab explains why it is empty.
+- **Browse:** mods, modpacks, resource packs, shaders, maps and data packs from Modrinth or CurseForge (API key in Settings), filtered to 1.8.9.
+- **Settings:** theme, username, CurseForge key, Java 8 with auto-detect, memory, native Apple Silicon, settings sync, hide while playing.
 - **Console:** full launcher and game log, with a Copy button.
 
 ## In game
+- **Lobby:** you stand in a little 3D world in front of the Cherry Grove scene of your theme, with your party beside you and blossoms falling. Tabs: Horizon (play), Solarium (skin, poses like sitting on a log or sleeping in a bed, spawn-in styles, capes, emotes), Solstice Pass, Sunmarket, Constellations (friends) and Solar Settings.
+- **Party up (prototype):** the + next to you adds a friend by Sun code or Minecraft name (up to 4 players); promote others to leader. Sun codes also let friends see each other's Sun Client skin and cape in game.
+- **Emote wheel:** hold **B**, point at Wave, Clap, Bow, Cheer or Groove and let go (or press 1-5). From first person the camera glides out and round to your front (third-person views stay as they are); move the mouse to watch from any side. Moving stops it. Only you see it.
+- **Your skin in game:** offline accounts normally show as Steve; Sun Client shows your skin on your own player. Launcher Settings → Skin from picks whose skin to wear.
 - **Title screen** (from the reference design): the VORTEX wordmark, a cherry-grove photo (four views; the ↻ button on the photo switches between them; or the lakeside photo, your own `config/vortex/title.png`, or the game panorama) with your skin as a 3D model beside it, and four tabs:
   - **LONER**: singleplayer worlds
   - **ARENA**: servers and multiplayer
@@ -122,7 +130,11 @@ mod/src/main/java/com/vortexclient/
   gui/                       ModMenuScreen, HudEditorScreen, VortexMainMenu, FlatButton, RenderUtil
   config/Config              config/vortex.json
 launcher/src/main/java/com/vortexclient/launcher/
-  LauncherWindow, Ui         custom-painted launcher UI
+  LauncherWindow, Ui         custom-painted launcher UI (Anim: 60 fps animation clock)
+  HomePage, SidebarPanel     minimal home with focus mode, gradient sidebar
+  ThemePill, Segmented       Sunrise | Sunset switch, sliding segmented switch
+  Tour, Sprite               guided tour with the walking skin guide
+  NewInstanceDialog, SolarPresets   new-instance flow and Solar presets
   Addons                     bundled mod, OptiFine detection, Modrinth installs
   Installer, GameLauncher    downloads, natives, offline launch
   Platform, Http, Json       Java detection, Mach-O check, downloads, JSON

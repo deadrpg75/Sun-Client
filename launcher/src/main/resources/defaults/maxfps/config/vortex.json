@@ -215,10 +215,68 @@
     "thickness": 2.0,
     "pixel_art_scale": 1.0,
     "art": "32:00000000000000000000000000000000000000000000000000000000000000000000000000078000001ce0000030300000201000006318007fc78ff87fc78ff8006318000020100000303000001ce000000780000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    "colour_on_target": false,
-    "target_colour": "#FFFF4D4D",
-    "targets": "Players",
     "library": "[{\"style\":\"Pixel art\",\"color\":-1.0,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":1.0,\"art\":\"32:0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000078000000fc000001ce000003870000070380000e01c0000c00c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"name\":\"Godbridge Crosshair Overlay\"},{\"style\":\"Pixel art\",\"color\":-1.0,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":3.0,\"art\":\"16:00000000000001000100010000001d7000000100010001000000000000000000\",\"name\":\"Absolute16\"},{\"style\":\"Pixel art\",\"color\":-1,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":1.0,\"art\":\"32:00000000000000000000000000000000000000000000000000000000000000000000000000078000001ce0000030300000201000006318007fc78ff87fc78ff8006318000020100000303000001ce000000780000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"name\":\"!   Hurtin FPS [EHUFA EDIT]\"}]"
+  },
+  "target_crosshair": {
+    "enabled": false,
+    "targets": "Players",
+    "change_colour": true,
+    "colour": "#FFFF453A",
+    "opacity": 100.0,
+    "size": 100.0,
+    "shape": "Same"
+  },
+  "hit_color": {
+    "enabled": true,
+    "colour": "#FFFF6FB5",
+    "opacity": 80.0,
+    "tint_armour_too": true
+  },
+  "hitboxes": {
+    "enabled": false,
+    "eye_height_line": true,
+    "eye_line_colour": "#FFFF453A",
+    "look_direction": true,
+    "look_direction_colour": "#FF5AC8FA",
+    "your_own_third_person_": false,
+    "players": true,
+    "players_colour": "#FFFFFFFF",
+    "players_line_width": 2.0,
+    "mobs": true,
+    "mobs_colour": "#FFFFFFFF",
+    "mobs_line_width": 2.0,
+    "projectiles": true,
+    "projectiles_colour": "#FFFFFFFF",
+    "projectiles_line_width": 2.0,
+    "armour_stands": false,
+    "armour_stands_colour": "#FFFFFFFF",
+    "armour_stands_line_width": 2.0,
+    "dropped_items": false,
+    "dropped_items_colour": "#FFFFFFFF",
+    "dropped_items_line_width": 2.0,
+    "other": false,
+    "other_colour": "#FFFFFFFF",
+    "other_line_width": 2.0
+  },
+  "item_physics": {
+    "enabled": true,
+    "tumble_while_falling": true,
+    "tumble_speed": 100.0,
+    "random_direction_on_the_ground": true
+  },
+  "hotbar_sorter": {
+    "enabled": true,
+    "layout": "[{\"category\":\"Sword\",\"priority\":1,\"items\":[]},{\"category\":\"Shears\",\"priority\":1,\"items\":[\"shears\",\"bow\"]},{\"category\":\"Healing\",\"priority\":2,\"items\":[\"golden_apple\",\"tnt\"]},{\"category\":\"Blocks\",\"priority\":1,\"items\":[]},{\"category\":\"Pickaxe\",\"priority\":1,\"items\":[]},{\"category\":\"Axe\",\"priority\":1,\"items\":[]},{\"category\":\"Utility\",\"priority\":1,\"items\":[\"fire_charge\",\"wool\"]},{\"category\":\"Potions\",\"priority\":1,\"items\":[]},{\"category\":\"Water bucket\",\"priority\":1,\"items\":[]}]",
+    "delay_between_moves": 80.0,
+    "sort_when_you_open_your_inventory": true
+  },
+  "recorder": {
+    "enabled": false,
+    "shadow_rewind_keep_the_last_seconds_": true,
+    "rewind_length": 30.0,
+    "frame_rate": "60 fps",
+    "quality": "High",
+    "resolution": "1080p"
   },
   "vortex_font": {
     "enabled": true,
@@ -244,8 +302,8 @@
     "lower_by": 30.0
   },
   "time_changer": {
-    "enabled": true,
-    "time": "Day"
+    "enabled": false,
+    "time": "Sunset"
   },
   "clear_weather": {
     "enabled": true
