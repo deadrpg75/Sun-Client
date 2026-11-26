@@ -64,6 +64,8 @@ public class VortexClient {
         config = new Config(new File(Minecraft.getMinecraft().mcDataDir, "config/vortex.json"));
         config.load(modules);
 
+        for (net.minecraft.client.renderer.entity.RenderPlayer rp : Minecraft.getMinecraft().getRenderManager().getSkinMap().values())
+            rp.addLayer(new com.vortexclient.gui.lobby.LayerWings(rp));
         ClientEvents events = new ClientEvents();
         MinecraftForge.EVENT_BUS.register(events);
         // On 1.8.9 tick/input events may live on the FML bus; registering twice is ignored if they are the same bus.
