@@ -17,6 +17,8 @@
     "MixinPlayerSkin",
     "MixinEmoteCamera",
     "MixinEntityAngles",
-    "MixinPlayerLayers"
+    "MixinPlayerLayers",
+    "MixinGuiNewChat",
+    "AccessorGuiNewChat"
   ]
 }
