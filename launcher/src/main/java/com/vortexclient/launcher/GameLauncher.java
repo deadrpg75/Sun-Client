@@ -68,10 +68,113 @@ final class GameLauncher {
         return cmd;
     }
 
+    /**
+     * Modern versions (1.21.x + Fabric): the version JSON's own argument templates, with the placeholders filled in.
+     * JVM flags favour smooth frame times on Java 21: G1 with short pauses, no explicit GC, pre-sized young gen.
+     */
+    static List<String> modernCommand(Paths paths, ModernInstaller.Result r, String java, Settings s, Instance instance) {
+        int memory = instance.memoryMb > 0 ? instance.memoryMb : s.memoryMb;
+        java.util.Map<String, String> vars = new java.util.HashMap<String, String>();
+        StringBuilder cp = new StringBuilder();
+        for (File f : r.classpath) {
+            if (cp.length() > 0) cp.append(File.pathSeparator);
+            cp.append(f.getAbsolutePath());
+        }
+        vars.put("classpath", cp.toString());
+        vars.put("natives_directory", r.natives.getAbsolutePath());
+        vars.put("launcher_name", "sunclient");
+        vars.put("launcher_version", LauncherWindow.VERSION);
+        vars.put("auth_player_name", s.username);
+        vars.put("version_name", r.versionName);
+        vars.put("game_directory", instance.dir.getAbsolutePath());
+        vars.put("assets_root", paths.assets.getAbsolutePath());
+        vars.put("assets_index_name", r.assetIndex);
+        vars.put("auth_uuid", offlineUuid(s.username));
+        vars.put("auth_access_token", "0");
+        vars.put("clientid", "0");
+        vars.put("auth_xuid", "0");
+        vars.put("user_type", "legacy");
+        vars.put("version_type", "release");
+        vars.put("user_properties", "{}");
+
+        List<String> cmd = new ArrayList<String>();
+        cmd.add(java);
+        cmd.add("-Xms" + Math.min(memory, 2048) + "M");
+        cmd.add("-Xmx" + memory + "M");
+        cmd.add("-XX:+UseG1GC");
+        cmd.add("-XX:+ParallelRefProcEnabled");
+        cmd.add("-XX:MaxGCPauseMillis=40");
+        cmd.add("-XX:+UnlockExperimentalVMOptions");
+        cmd.add("-XX:G1NewSizePercent=30");
+        cmd.add("-XX:G1MaxNewSizePercent=40");
+        cmd.add("-XX:G1HeapRegionSize=8M");
+        cmd.add("-XX:G1ReservePercent=20");
+        cmd.add("-XX:G1MixedGCCountTarget=4");
+        cmd.add("-XX:InitiatingHeapOccupancyPercent=15");
+        cmd.add("-XX:SurvivorRatio=32");
+        cmd.add("-XX:+PerfDisableSharedMem");
+        cmd.add("-XX:+DisableExplicitGC");
+        cmd.add("-XX:+AlwaysActAsServerClassMachine");
+        if (Platform.isMac()) cmd.add("-Xdock:name=Sun Client");
+        cmd.add("-Dsun.data=" + paths.base.getAbsolutePath());
+        if (s.skinName != null && VALID_NAME.matcher(s.skinName).matches()) cmd.add("-Dsun.skin=" + s.skinName);
+        for (String a : r.jvmArgs) cmd.add(fill(a, vars));
+        // no Mojang log config here: it only makes the log XML for Mojang's launcher; 1.21's own log4j is patched
+        // the version JSON ends its JVM args with -cp ${classpath}; the main class follows them
+        cmd.add(r.mainClass);
+        for (String a : r.gameArgs) cmd.add(fill(a, vars));
+        return cmd;
+    }
+
+    private static String fill(String template, java.util.Map<String, String> vars) {
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        while (i < template.length()) {
+            int a = template.indexOf("${", i);
+            if (a < 0) { out.append(template.substring(i)); break; }
+            int b = template.indexOf('}', a);
+            if (b < 0) { out.append(template.substring(i)); break; }
+            out.append(template, i, a);
+            String v = vars.get(template.substring(a + 2, b));
+            out.append(v != null ? v : "");
+            i = b + 1;
+        }
+        return out.toString();
+    }
+
+    /**
+     * Installs whatever the instance's version needs and starts it: Forge 1.8.9 on Java 8, or Fabric on the
+     * modern version's Java (found or downloaded by Runtimes). Returns the game's exit code.
+     */
+    static int launch(Paths paths, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
+        GameVersion v = instance.game();
+        Addons.installBundledMod(instance, log);
+        if (!v.modern()) {
+            Platform.JavaInfo info = Platform.inspect(s.runtimeJava());
+            log.line("Using " + info);
+            if (!info.isJava8()) throw new IllegalStateException("Forge 1.8.9 needs Java 8, this is Java " + info.version);
+            Installer.Result result = new Installer(paths, log).install(info);
+            return run(paths, result, s, instance, log, onStarted);
+        }
+        String java = Runtimes.java(paths, v.java, log);
+        Platform.JavaInfo info = Platform.inspect(java);
+        log.line("Using " + info);
+        ModernInstaller.Result r = new ModernInstaller(paths, v, log).install(info.isArm64());
+        return runModern(paths, r, java, s, instance, log, onStarted);
+    }
+
+    /** Starts a modern (Fabric) instance. */
+    static int runModern(Paths paths, ModernInstaller.Result r, String java, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
+        return start(paths, modernCommand(paths, r, java, s, instance), s, instance, log, onStarted);
+    }
+
     /** Starts the game and streams its output to {@code log}. Returns the exit code. */
     static int run(Paths paths, Installer.Result install, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
+        return start(paths, command(paths, install, s, instance), s, instance, log, onStarted);
+    }
+
+    private static int start(Paths paths, List<String> cmd, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
         if (s.syncSettings && !instance.ownSettings) SettingsSync.pull(paths, instance, log);
-        List<String> cmd = command(paths, install, s, instance);
         instance.lastPlayed = System.currentTimeMillis();
         instance.save();
         log.line("Launching " + instance.name + " as " + s.username + " (offline)…");

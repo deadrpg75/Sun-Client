@@ -27,6 +27,16 @@ final class Addons {
         return null;
     }
 
+    /** Iris (shaders on 1.21.11) in the folder, enabled or not, or null. */
+    static File iris(File modsDir) {
+        File[] files = modsDir.listFiles();
+        if (files != null) for (File f : files) {
+            String n = f.getName().toLowerCase();
+            if (n.startsWith("iris") && (n.endsWith(".jar") || n.endsWith(".jar.disabled"))) return f;
+        }
+        return null;
+    }
+
     /** The newest finished OptiFine 1.8.9 jar in ~/Downloads, or null. */
     static File downloadedOptifine() {
         File[] files = new File(System.getProperty("user.home"), "Downloads").listFiles();
@@ -83,7 +93,8 @@ final class Addons {
             if (target.delete()) log.line("Sun Client mod switched off for " + instance.name + ".");
             return;
         }
-        InputStream in = Addons.class.getResourceAsStream("/" + MOD_FILE);
+        // each Minecraft version has its own Sun Client build (Forge 1.8.9 / Fabric 1.21.11); in mods/ it's always sun-client.jar
+        InputStream in = Addons.class.getResourceAsStream("/" + instance.game().modResource);
         if (in == null) {
             log.line("Launcher was built without a bundled mod; using whatever is in the mods folder.");
             return;

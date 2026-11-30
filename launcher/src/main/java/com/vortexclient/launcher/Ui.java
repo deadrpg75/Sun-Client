@@ -404,6 +404,30 @@ final class Ui {
     /** Small grey section heading, like "Navigate". */
     static JLabel caption(String text) { return label(text, MEDIUM, 12f, MUTED); }
 
+    /** An eyebrow whose text is asked for on every paint (for text that follows state, like the picked version). */
+    static final class Dynamic extends JComponent {
+        private final java.util.function.Supplier<String> text;
+        private final Icon icon;
+
+        Dynamic(java.util.function.Supplier<String> text, Icon icon) {
+            this.text = text;
+            this.icon = icon;
+            setPreferredSize(new Dimension(520, 18));
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = smooth(g);
+            int x = 0;
+            if (icon != null) { icon.paintIcon(this, g2, 0, (getHeight() - icon.getIconHeight()) / 2); x = icon.getIconWidth() + 8; }
+            Map<java.awt.font.TextAttribute, Object> attrs = new HashMap<java.awt.font.TextAttribute, Object>();
+            attrs.put(java.awt.font.TextAttribute.TRACKING, 0.08f);
+            g2.setFont(font(SEMIBOLD, 11.5f).deriveFont(attrs));
+            g2.setColor(TEXT_2);
+            textMid(g2, text.get().toUpperCase(Locale.ROOT), x, getHeight() / 2f);
+            g2.dispose();
+        }
+    }
+
     /** Tiny upper-case, letter-spaced label, like "← BACK TO COMPETITION". */
     static JComponent eyebrow(final String text, final Icon icon) {
         JComponent c = new JComponent() {

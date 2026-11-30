@@ -233,7 +233,7 @@ final class Installer {
         }
     }
 
-    private String downloadAssets(Map<String, Object> version) throws Exception {
+    String downloadAssets(Map<String, Object> version) throws Exception {
         Map<String, Object> idx = Json.obj(version.get("assetIndex"));
         String id = Json.str(idx.get("id"));
         File indexFile = new File(paths.assets, "indexes/" + id + ".json");
@@ -264,7 +264,7 @@ final class Installer {
         return id;
     }
 
-    private String downloadLoggingConfig(Map<String, Object> version) throws IOException {
+    String downloadLoggingConfig(Map<String, Object> version) throws IOException {
         Map<String, Object> logging = Json.obj(version.get("logging"));
         if (logging == null) return null;
         Map<String, Object> client = Json.obj(logging.get("client"));

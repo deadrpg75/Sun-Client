@@ -29,6 +29,7 @@ public final class Main {
         Settings settings = new Settings(paths).load();
 
         boolean gui = true;
+        String[] newInstance = null;
         File previewDir = null;
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
@@ -40,6 +41,9 @@ public final class Main {
             else if (a.equals("--rosetta")) settings.nativeArm64 = false;
             else if (a.equals("--native")) settings.nativeArm64 = true;
             else if (a.equals("--preview") && i + 1 < args.length) previewDir = new File(args[++i]);
+            else if (a.equals("--new-instance") && i + 3 < args.length) {      // --new-instance <version> <preset|Empty> <name>
+                newInstance = new String[]{args[++i], args[++i], args[++i]};
+            }
         }
         if (settings.javaPath == null || settings.javaPath.isEmpty() || !new File(settings.javaPath).canExecute()) {
             String found = Platform.findJava8();
@@ -47,6 +51,28 @@ public final class Main {
         }
 
         Instances instances = new Instances(paths);
+        for (int i = 0; i < args.length; i++) if (args[i].equals("--install") && i + 1 < args.length) {   // --install slug,slug [--instance id]
+            Instance target = instances.get(settings.selectedInstance);
+            for (String slug : args[i + 1].split(",")) {
+                try { Modrinth.install(Modrinth.project(slug.trim()), target, line -> System.out.println(line)); }
+                catch (Exception e) { System.out.println("Couldn't install " + slug + ": " + e.getMessage()); }
+            }
+            System.exit(0);
+        }
+        if (newInstance != null) {
+            GameVersion v = GameVersion.of(newInstance[0]);
+            SolarPresets.Preset p = SolarPresets.byName(v.id, newInstance[1]);
+            Instance in = "Empty".equals(newInstance[1]) ? instances.create(newInstance[2], v)
+                    : instances.fromTemplate(v, p == null || "Max FPS".equals(p.name) ? null : p, newInstance[2]);
+            if ("Empty".equals(newInstance[1]) && v.modern()) { in.preset = "Empty"; in.setupPending = true; in.save(); }
+            System.out.println("Created instance " + in.id + " (" + v.id + ", " + newInstance[1] + ")");
+            if (gui) { settings.selectedInstance = in.id; settings.gameVersion = v.id; }
+            else { settings.selectedInstance = in.id; }
+            for (String a : args) if (a.equals("--no-launch")) {
+                if (in.setupPending) Instances.setup(in, line -> System.out.println(line));
+                System.exit(0);
+            }
+        }
         if (previewDir != null) {
             LauncherWindow.renderPreview(paths, settings, instances, previewDir);
             System.exit(0);
@@ -64,15 +90,11 @@ public final class Main {
             public void line(String s) { System.out.println(s); }
         };
         try {
-            String problem = validate(settings);
+            String problem = validate(settings, instance);
             if (problem != null) { log.line(problem); return 1; }
-            Platform.JavaInfo java = Platform.inspect(settings.runtimeJava());
-            log.line("Using " + java);
-            if (!java.isJava8()) { log.line("Forge 1.8.9 needs Java 8, found " + java.version); return 1; }
             settings.save();
-            Addons.installBundledMod(instance, log);
-            Installer.Result install = new Installer(paths, log).install(java);
-            return GameLauncher.run(paths, install, settings, instance, log, null);
+            if (instance.setupPending) Instances.setup(instance, log);
+            return GameLauncher.launch(paths, settings, instance, log, null);
         } catch (Exception e) {
             log.line("Error: " + e.getMessage());
             e.printStackTrace();
@@ -80,9 +102,12 @@ public final class Main {
         }
     }
 
-    static String validate(Settings s) {
+    static String validate(Settings s) { return validate(s, null); }
+
+    static String validate(Settings s, Instance in) {
         if (!GameLauncher.VALID_NAME.matcher(s.username).matches())
             return "Username must be 3-16 characters: letters, numbers and _";
+        if (in != null && in.modern()) return null;          // modern versions find or download their own Java
         if (s.javaPath == null || s.javaPath.isEmpty() || !new File(s.javaPath).canExecute())
             return "No Java 8 found. Install an arm64 Java 8 (e.g. Azul Zulu 8 for macOS ARM) or pass --java.";
         return null;

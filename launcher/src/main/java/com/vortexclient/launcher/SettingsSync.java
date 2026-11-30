@@ -10,16 +10,23 @@ import java.io.*;
  */
 final class SettingsSync {
     static final String[] FILES = {"options.txt", "optionsof.txt", "config/vortex.json", "config/vortex-client.json"};
+    /** 1.21.11: vanilla options, Sun Client and the performance mods' settings. */
+    static final String[] MODERN_FILES = {"options.txt", "config/sunclient.json", "config/sodium-options.json",
+            "config/sodium-extra-options.json", "config/iris.properties", "config/dynamic_fps.json"};
+
+    static String[] files(Instance in) { return in.modern() ? MODERN_FILES : FILES; }
 
     private SettingsSync() {}
 
     static File dir(Paths paths) { return new File(paths.base, "shared-settings"); }
+    /** Each Minecraft version has its own shared copy (their options.txt files aren't compatible). */
+    static File dir(Paths paths, Instance in) { return in.modern() ? new File(paths.base, "shared-settings-" + in.version) : dir(paths); }
 
     /** Before launch: shared copy -> instance (only files that exist in the shared copy). */
     static void pull(Paths paths, Instance in, Installer.Log log) {
         int n = 0;
-        for (String rel : FILES) {
-            File from = new File(dir(paths), rel);
+        for (String rel : files(in)) {
+            File from = new File(dir(paths, in), rel);
             if (from.isFile() && copy(from, new File(in.dir, rel))) n++;
         }
         if (n > 0) log.line("Synced settings into " + in.name + " (" + n + " files)");
@@ -27,9 +34,9 @@ final class SettingsSync {
 
     /** After the game closes: instance -> shared copy. */
     static void push(Paths paths, Instance in) {
-        for (String rel : FILES) {
+        for (String rel : files(in)) {
             File from = new File(in.dir, rel);
-            if (from.isFile()) copy(from, new File(dir(paths), rel));
+            if (from.isFile()) copy(from, new File(dir(paths, in), rel));
         }
     }
 

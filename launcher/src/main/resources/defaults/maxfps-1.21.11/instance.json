@@ -1,0 +1,31 @@
+{
+  "name": "Max FPS",
+  "version": "1.21.11",
+  "mods": [
+    {"projectId": "P7dR8mSH", "slug": "fabric-api", "title": "Fabric API"},
+    {"projectId": "AANobbMI", "slug": "sodium", "title": "Sodium"},
+    {"projectId": "gvQqBUqZ", "slug": "lithium", "title": "Lithium"},
+    {"projectId": "uXXizFIs", "slug": "ferrite-core", "title": "FerriteCore"},
+    {"projectId": "5ZwdcRci", "slug": "immediatelyfast", "title": "ImmediatelyFast"},
+    {"projectId": "NNAgCjsB", "slug": "entityculling", "title": "Entity Culling"},
+    {"projectId": "9s6osm5g", "slug": "cloth-config", "title": "Cloth Config"},
+    {"projectId": "51shyZVL", "slug": "moreculling", "title": "More Culling"},
+    {"projectId": "LQ3K71Q1", "slug": "dynamic-fps", "title": "Dynamic FPS"},
+    {"projectId": "g96Z4WVZ", "slug": "badoptimizations", "title": "BadOptimizations"},
+    {"projectId": "fQEb0iXm", "slug": "krypton", "title": "Krypton"},
+    {"projectId": "Ps1zyz6x", "slug": "scalablelux", "title": "ScalableLux"},
+    {"projectId": "PtjYWJkn", "slug": "sodium-extra", "title": "Sodium Extra"},
+    {"projectId": "Bh37bMuy", "slug": "reeses-sodium-options", "title": "Reese's Sodium Options"},
+    {"projectId": "1eAoo2KR", "slug": "yacl", "title": "YetAnotherConfigLib"},
+    {"projectId": "QwxR6Gcd", "slug": "debugify", "title": "Debugify"},
+    {"projectId": "x1hIzbuY", "slug": "fastquit", "title": "FastQuit"},
+    {"projectId": "vSEH1ERy", "slug": "threadtweak", "title": "ThreadTweak"},
+    {"projectId": "mOgUt4GM", "slug": "modmenu", "title": "Mod Menu"},
+    {"projectId": "EsAfCjCV", "slug": "appleskin", "title": "AppleSkin"},
+    {"projectId": "aC3cM3Vq", "slug": "mouse-tweaks", "title": "Mouse Tweaks"},
+    {"projectId": "qQyHxfxd", "slug": "no-chat-reports", "title": "No Chat Reports"},
+    {"projectId": "HfLFMeJe", "slug": "complete-shield-fixes", "title": "Shield Fixes"},
+    {"projectId": "YL57xq9U", "slug": "iris", "title": "Iris Shaders", "only": "shaders"},
+    {"projectId": "HVnmMxH1", "slug": "complementary-reimagined", "title": "Complementary Reimagined", "only": "shaderpack"}
+  ]
+}

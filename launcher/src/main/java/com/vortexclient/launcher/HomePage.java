@@ -51,6 +51,28 @@ final class HomePage extends JPanel {
         private int lastDx = Integer.MIN_VALUE, lastDy;
 
         /** Photo, colour wash and the legibility gradients, rendered once per size and theme. */
+        private BufferedImage glassImg;
+        private String glassKey = "";
+
+        /**
+         * The photo behind the sidebar, frosted: the left {@code w} logical px of the scene, blurred, at device
+         * resolution (for the liquid-glass sidebar). Null until Home has painted once.
+         */
+        BufferedImage glass(int w, int h) {
+            if (bgLayer == null) return null;
+            String key = bgKey + "|" + w + "x" + h;
+            if (key.equals(glassKey)) return glassImg;
+            int s = Math.max(1, Ui.scale(this));
+            int cw = Math.min(bgLayer.getWidth(), w * s), ch = Math.min(bgLayer.getHeight(), h * s);
+            BufferedImage crop = new BufferedImage(cw, ch, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = crop.createGraphics();
+            g.drawImage(bgLayer, -DRIFT * s, 0, null);
+            g.dispose();
+            glassImg = Ui.Images.blur(crop, 5);
+            glassKey = key;
+            return glassImg;
+        }
+
         private BufferedImage backdrop(int w, int h) {
             String key = w + "x" + h + ":" + Ui.theme + ":" + Ui.scale(this) + ":" + app.settings.backgroundImage;
             if (key.equals(bgKey) && bgLayer != null) return bgLayer;
@@ -95,6 +117,7 @@ final class HomePage extends JPanel {
             int s = Math.max(1, Ui.scale(this));
             int dx = (int) Math.round(Math.sin(t * Math.PI * 2) * DRIFT * s), dy = (int) Math.round(Math.cos(t * Math.PI * 2) * DRIFT * 0.5 * s);
             if (dx != lastDx || dy != lastDy) { lastDx = dx; lastDy = dy; repaint(); return; }
+            if (app.focus.get() > 0.01f) { repaint(); return; }       // the screensaver pans
             Rectangle p = regions.get("play");                 // PLAY's glow breathes
             if (p != null) repaint(p.x - 70, p.y - 60, p.width + 140, p.height + 130);
             Rectangle st = regions.get("status");
@@ -113,6 +136,7 @@ final class HomePage extends JPanel {
                     if ("play".equals(id)) app.play();
                     else if ("chip".equals(id)) app.showInstancePicker(Hero.this, regions.get("chip"));
                     else if ("focus".equals(id)) app.toggleFocus();
+                    else if (id != null && id.startsWith("ver:")) app.selectVersion(GameVersion.of(id.substring(4)));
                     else if (id == null && app.focus.target() > 0.5f) app.toggleFocus();   // click the empty scene to come back
                 }
             };
@@ -126,6 +150,10 @@ final class HomePage extends JPanel {
         }
 
         private String at(Point p) {
+            for (GameVersion v : GameVersion.ALL) {
+                Rectangle r = regions.get("ver:" + v.id);
+                if (r != null && r.contains(p) && app.focus.get() < 0.5f) return "ver:" + v.id;
+            }
             for (String id : new String[]{"play", "chip", "focus"}) {
                 Rectangle r = regions.get(id);
                 if (r != null && r.contains(p)) {
@@ -144,6 +172,7 @@ final class HomePage extends JPanel {
             playHover.to("play".equals(id) ? 1 : 0, 220);
             chipHover.to("chip".equals(id) ? 1 : 0, 180);
             focusHover.to("focus".equals(id) ? 1 : 0, 180);
+            repaint();
             setCursor(Cursor.getPredefinedCursor(id.isEmpty() ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
         }
 
@@ -172,7 +201,7 @@ final class HomePage extends JPanel {
             g2.setColor(Ui.SKY_TOP);
             g2.fillRect(0, 0, w, h);
             if (bg != null) Ui.blit(g2, bg, -DRIFT + Math.sin(t * Math.PI * 2) * DRIFT, -DRIFT * 0.5 + Math.cos(t * Math.PI * 2) * DRIFT * 0.5);
-            if (focus > 0) { g2.setColor(new Color(0, 0, 0, (int) (60 * focus))); g2.fillRect(0, 0, w, h); }
+            if (focus > 0) screensaver(g2, w, h, focus, now);
             // everything else is laid out in the part right of the sidebar (all of it in focus mode)
             float ox = SidebarPanel.W * (1 - focus);
             g2.translate(ox, 0);
@@ -227,6 +256,44 @@ final class HomePage extends JPanel {
             float cy = h * 0.5f;
             alpha(g2, show * Anim.outCubic(in * 1.3f - 0.1f));
             float up = (1 - Anim.outCubic(in)) * 24;
+
+            // ---- the game version, first and big: each has its own instances
+            {
+                GameVersion cur = app.version();
+                int n = GameVersion.ALL.length, segW = 188, segH = 48, gap = 6;
+                int total = n * segW + (n - 1) * gap + 12;
+                float vx = w / 2f - total / 2f, vy = cy - 214 + up;
+                g2.setColor(new Color(0, 0, 0, 78));
+                g2.fill(Ui.rr(vx, vy, total, segH + 12, (segH + 12) / 2f));
+                g2.setColor(new Color(255, 255, 255, 40));
+                g2.draw(Ui.rr(vx + 0.5, vy + 0.5, total - 1, segH + 11, (segH + 11) / 2f));
+                for (int i = 0; i < n; i++) {
+                    GameVersion v = GameVersion.ALL[i];
+                    boolean on = v == cur, hov = ("ver:" + v.id).equals(over);
+                    float qx = vx + 6 + i * (segW + gap), sy2 = vy + 6;
+                    if (on) {
+                        g2.setPaint(new GradientPaint(qx, sy2, new Color(0xFFE29E), qx, sy2 + segH, new Color(0xFFB54D)));
+                        g2.fill(Ui.rr(qx, sy2, segW, segH, segH / 2f));
+                    } else if (hov) {
+                        g2.setColor(new Color(255, 255, 255, 34));
+                        g2.fill(Ui.rr(qx, sy2, segW, segH, segH / 2f));
+                    }
+                    Color ink = on ? new Color(0x241708) : white;
+                    g2.setFont(Ui.display(1, 19f));
+                    FontMetrics vf = g2.getFontMetrics();
+                    String sub2 = v.title + "  ·  " + v.loader;
+                    Font sf = Ui.font(Ui.MEDIUM, 11f);
+                    int sw2 = g2.getFontMetrics(sf).stringWidth(sub2);
+                    int idw = vf.stringWidth(v.id);
+                    float tx = qx + segW / 2f - Math.max(idw, sw2) / 2f;
+                    g2.setColor(ink);
+                    g2.drawString(v.id, tx, sy2 + 23);
+                    g2.setFont(sf);
+                    g2.setColor(on ? new Color(0x6B4A1E) : soft);
+                    g2.drawString(sub2, tx, sy2 + 39);
+                    put("ver:" + v.id, new Rectangle((int) qx, (int) sy2, segW, segH));
+                }
+            }
             g2.setFont(Ui.font(Ui.SEMIBOLD, 11f));
             g2.setColor(gold);
             String eb = "WELCOME TO SUN CLIENT";
@@ -246,7 +313,7 @@ final class HomePage extends JPanel {
 
             // ---- PLAY (always visible; in focus mode it moves to the exact centre)
             g2.setComposite(base);
-            alpha(g2, Anim.clamp(in * 1.6f - 0.3f));
+            alpha(g2, Anim.clamp(in * 1.6f - 0.3f) * (1 - focus));          // the screensaver hides PLAY too
             float ph = 58, pw = 236, hv = playHover.get(), pr = press.get();
             float py = (cy + 8) * (1 - focus) + (h / 2f - ph / 2f) * focus - hv * 2 + pr * 1.5f + up * 0.6f;
             float px = w / 2f - pw / 2f;
@@ -297,7 +364,7 @@ final class HomePage extends JPanel {
             alpha(g2, show * Anim.clamp(in * 1.6f - 0.45f));
             Instance sel = app.selected();
             if (sel != null) {
-                String chip = sel.name + "   ·   Forge " + Installer.MC_VERSION;
+                String chip = sel.name + "   ·   " + sel.game().label();
                 g2.setFont(Ui.font(Ui.MEDIUM, 13f));
                 fm = g2.getFontMetrics();
                 float ch = chipHover.get();
@@ -317,7 +384,7 @@ final class HomePage extends JPanel {
                     g2.setColor(gold);
                     g2.drawString(rec, w / 2f - fm.stringWidth(rec) / 2f, cyy + 52);
                 }
-                if (Addons.optifine(sel.mods()) == null) {
+                if (!sel.modern() && Addons.optifine(sel.mods()) == null) {
                     g2.setFont(Ui.font(Ui.MEDIUM, 11.5f));
                     fm = g2.getFontMetrics();
                     String of = "Tip: add OptiFine for the biggest FPS boost (Instances → Mods)";
@@ -337,7 +404,9 @@ final class HomePage extends JPanel {
             drawTracked(g2, "SOLAR MODS  ·  BUILT IN", m, by, 0.18f);
             g2.setFont(Ui.font(Ui.REGULAR, 13.5f));
             g2.setColor(white);
-            g2.drawString("Afterglow, Halo, Sundial, Gravity and 30 more. Right Shift in game.", m, by + 20);
+            g2.drawString(app.version().modern()
+                    ? "Low Shield, Low Fire, Small Totem, Sunburn, kits for sword, axe, mace and crystal. Right Shift in game."
+                    : "Afterglow, Halo, Sundial, Gravity and 30 more. Right Shift in game.", m, by + 20);
             g2.setFont(Ui.font(Ui.MEDIUM, 11.5f));
             fm = g2.getFontMetrics();
             String hint = "F  ·  focus";
@@ -351,12 +420,102 @@ final class HomePage extends JPanel {
                 alpha(g2, back);
                 g2.setFont(Ui.font(Ui.MEDIUM, 12.5f));
                 fm = g2.getFontMetrics();
-                String s = "Press F or click anywhere to bring everything back";
+                String s = "Press F, Esc or click anywhere to wake";
                 g2.setColor(soft);
                 g2.drawString(s, w / 2f - fm.stringWidth(s) / 2f, h - 46);
                 repaint();
             }
             g2.dispose();
+        }
+
+        // ------------------------------------------------------------------ screensaver (F)
+
+        private final java.util.List<String> panoKeys = new java.util.ArrayList<String>();
+        private final Map<String, BufferedImage> panoLayers = new HashMap<String, BufferedImage>();
+        private final Map<String, BufferedImage> panoSources = new HashMap<String, BufferedImage>();
+        private long panoListAt;
+
+        /** Built-in panorama of the theme, then every image in the panoramas folder. */
+        private java.util.List<String> panoramas() {
+            long now = System.currentTimeMillis();
+            if (now - panoListAt > 5000 || panoKeys.isEmpty()) {
+                panoListAt = now;
+                panoKeys.clear();
+                panoKeys.add("Sunrise".equals(Ui.theme) ? "res:/art/pano_sunrise.jpg" : "res:/art/pano_sunset.jpg");
+                java.io.File[] fs = app.panoramaDir().listFiles();
+                if (fs != null) {
+                    java.util.Arrays.sort(fs);
+                    for (java.io.File f : fs) {
+                        String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+                        if (n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png")) panoKeys.add("file:" + f.getAbsolutePath());
+                    }
+                }
+            }
+            return panoKeys;
+        }
+
+        private BufferedImage source(String key) {
+            if (panoSources.containsKey(key)) return panoSources.get(key);
+            BufferedImage img = null;
+            try {
+                if (key.startsWith("res:")) { try (InputStream in = HomePage.class.getResourceAsStream(key.substring(4))) { img = in == null ? null : ImageIO.read(in); } }
+                else img = ImageIO.read(new java.io.File(key.substring(5)));
+            } catch (Exception ignored) {}
+            panoSources.put(key, img);
+            return img;
+        }
+
+        /** The panorama scaled to fill the height (device resolution), at least 30% wider than the window so it can pan. */
+        private BufferedImage panoLayer(String key, int w, int h) {
+            String k = key + "|" + w + "x" + h + "|" + Ui.scale(this);
+            BufferedImage l = panoLayers.get(k);
+            if (l != null) return l;
+            BufferedImage src = source(key);
+            if (src == null) return null;
+            double sc = Math.max(h / (double) src.getHeight(), w * 1.3 / src.getWidth());
+            int lw = (int) Math.ceil(src.getWidth() * sc), lh = (int) Math.ceil(src.getHeight() * sc);
+            l = Ui.layer(this, lw, lh, false);
+            Graphics2D g = Ui.layerGraphics(l, this);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.drawImage(src, 0, 0, lw, lh, null);
+            g.dispose();
+            if (panoLayers.size() > 6) panoLayers.clear();
+            panoLayers.put(k, l);
+            return l;
+        }
+
+        /** Slowly pans across the panorama, back and forth; every 45 s it crossfades to the next one. */
+        private void screensaver(Graphics2D g2, int w, int h, float focus, long now) {
+            java.util.List<String> list = panoramas();
+            long t = now - app.focusAt;
+            int idx = (int) ((t / 45000) % list.size()), next = (idx + 1) % list.size();
+            float fadeNext = list.size() > 1 ? Anim.clamp(((t % 45000) - 43000) / 2000f) : 0;
+            Composite keep = g2.getComposite();
+            drawPano(g2, list.get(idx), w, h, t, focus);
+            if (fadeNext > 0) drawPano(g2, list.get(next), w, h, t, focus * fadeNext);
+            g2.setComposite(keep);
+            // a quiet clock, bottom left
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Anim.clamp(focus * 1.2f - 0.2f) * 0.9f));
+            String time = new java.text.SimpleDateFormat("h:mm").format(new java.util.Date(now));
+            String date = new java.text.SimpleDateFormat("EEEE, d MMMM").format(new java.util.Date(now));
+            g2.setFont(Ui.display(0, 64f));
+            g2.setColor(new Color(255, 255, 255, 230));
+            g2.drawString(time, 56, h - 84);
+            g2.setFont(Ui.font(Ui.MEDIUM, 15f));
+            g2.drawString(date, 60, h - 54);
+            g2.setComposite(keep);
+        }
+
+        private void drawPano(Graphics2D g2, String key, int w, int h, long t, float alpha) {
+            BufferedImage l = panoLayer(key, w, h);
+            if (l == null) return;
+            int s = Math.max(1, Ui.scale(this));
+            double lw = l.getWidth() / (double) s, range = Math.max(0, lw - w);
+            double period = Math.max(60000, range * 120);           // about 8 px per second
+            double ph = (t % (long) period) / period, k = ph < 0.5 ? ph * 2 : 2 - ph * 2;
+            k = k * k * (3 - 2 * k);                                 // ease at the ends
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Anim.clamp(alpha)));
+            Ui.blit(g2, l, -range * k, (h - l.getHeight() / (double) s) / 2);
         }
 
         /** Records a clickable area (painting is shifted right of the sidebar by {@code offset}). */

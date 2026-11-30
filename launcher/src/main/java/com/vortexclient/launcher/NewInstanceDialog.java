@@ -24,6 +24,10 @@ final class NewInstanceDialog extends JComponent {
 
     private int step;                 // 0 = how, 1 = preset, 2 = empty
     private int presetIndex = 0;
+    /** The Minecraft version the new instance is for (starts as the launcher's picked version). */
+    private GameVersion version;
+
+    private java.util.List<SolarPresets.Preset> presets() { return SolarPresets.list(version == null ? GameVersion.LEGACY : version); }
     private int memory = 0;
     private Ui.Field name;
 
@@ -44,6 +48,7 @@ final class NewInstanceDialog extends JComponent {
     }
 
     void open() {
+        version = app.version();
         JLayeredPane lp = app.frame.getLayeredPane();
         setBounds(0, 0, lp.getWidth(), lp.getHeight());
         frost = frosted(app.frame.getRootPane());
@@ -99,24 +104,29 @@ final class NewInstanceDialog extends JComponent {
     }
 
     private void buildHow() {
-        content.add(tag(new Title("New instance", "How do you want to start? You can change everything later."), "title"));
+        content.add(tag(new Title("New instance", "For Minecraft " + version.id + " (" + version.loader + "). You can change everything later."), "title"));
+        int vsel = 0;
+        String[] names = new String[GameVersion.ALL.length];
+        for (int i = 0; i < names.length; i++) { names[i] = GameVersion.ALL[i].id; if (GameVersion.ALL[i] == version) vsel = i; }
+        content.add(tag(new Segmented(names, vsel, i -> { version = GameVersion.ALL[i]; presetIndex = 0; showStep(0); }), "version"));
         content.add(tag(new Choice(Icons.SPARK, "Solar preset", "Ready in seconds. Solar mods already set up for how you play.",
                 "Recommended", new Color(0xFFB347), new Color(0xFF5E7E), () -> showStep(1)), "preset"));
-        content.add(tag(new Choice(Icons.COMPASS, "Modrinth modpack", "Pick a 1.8.9 Forge modpack. It becomes its own instance.",
+        content.add(tag(new Choice(Icons.COMPASS, "Modrinth modpack", "Pick a " + version.label() + " modpack. It becomes its own instance.",
                 null, new Color(0x34C759), new Color(0x1BA48A), () -> modpack(false)), "modrinth"));
         content.add(tag(new Choice(Icons.LAYERS, "CurseForge modpack", "The CurseForge catalogue (needs your free API key in Settings).",
                 null, new Color(0xFF7A3D), new Color(0xE0433A), () -> modpack(true)), "curseforge"));
-        content.add(tag(new Choice(Icons.BOX, "Empty instance", "Just Forge and Solar. Add mods, packs and shaders yourself.",
+        content.add(tag(new Choice(Icons.BOX, "Empty instance", "Just " + version.loader + " and Solar. Add mods, packs and shaders yourself.",
                 null, new Color(0x7A8BA8), new Color(0x4A5670), () -> showStep(2)), "empty"));
     }
 
     private void buildDetails(boolean preset) {
         content.add(tag(new Ui.Button("Back", Icons.ARROW_LEFT.size(13), Ui.Button.GHOST, 30, () -> showStep(0)), "back"));
         content.add(tag(new Title(preset ? "Pick a preset" : "Empty instance",
-                preset ? "Each one starts from Max FPS and sets up Solar mods for a style of play."
-                        : "Forge " + Installer.MC_VERSION + " with Solar mods built in. Nothing else, until you add it."), "title"));
+                preset ? (version.modern() ? "Each one starts from Max FPS (Sodium and friends) and sets up Solar mods and a HUD for a kit."
+                        : "Each one starts from Max FPS and sets up Solar mods for a style of play.")
+                        : version.label() + " with Solar mods built in" + (version.modern() ? " and Fabric API." : ".") + " Nothing else, until you add it."), "title"));
         if (preset) {
-            for (int i = 0; i < SolarPresets.ALL.size(); i++) content.add(tag(new PresetCard(i), "card" + i));
+            for (int i = 0; i < presets().size(); i++) content.add(tag(new PresetCard(i), "card" + i));
             content.add(tag(new About(), "about"));
         }
         name = new Ui.Field(defaultName(), "Name", null);
@@ -132,7 +142,7 @@ final class NewInstanceDialog extends JComponent {
     }
 
     private String defaultName() {
-        String base = step == 1 ? SolarPresets.ALL.get(presetIndex).name : "My instance";
+        String base = step == 1 ? presets().get(presetIndex).name : "My instance";
         String n = base;
         for (int k = 2; taken(n); k++) n = base + " " + k;
         return n;
@@ -145,6 +155,7 @@ final class NewInstanceDialog extends JComponent {
 
     private void modpack(boolean curseforge) {
         close();
+        if (version != app.version()) app.selectVersion(version);
         app.browse.browseFor(null, Modrinth.Kind.MODPACK, curseforge);
         app.show("browse");
         app.setStatus("Pick a modpack. Installing one makes a new instance.", Ui.MUTED);
@@ -155,11 +166,17 @@ final class NewInstanceDialog extends JComponent {
         if (n.isEmpty()) n = defaultName();
         Instance in;
         if (step == 1) {
-            SolarPresets.Preset p = SolarPresets.ALL.get(presetIndex);
-            in = "Max FPS".equals(p.name) ? app.instances.fromTemplate(null, n) : app.instances.fromTemplate(p, n);
+            SolarPresets.Preset p = presets().get(presetIndex);
+            in = "Max FPS".equals(p.name) ? app.instances.fromTemplate(version, null, n) : app.instances.fromTemplate(version, p, n);
             in.recommended = false;
             if ("Max FPS".equals(p.name)) in.preset = p.name;
-        } else in = app.instances.create(n);
+        } else {
+            in = app.instances.create(n, version);
+            if (version.modern()) {                              // empty modern instances still need Fabric API
+                in.setupPending = true;
+                in.preset = "Empty";
+            }
+        }
         in.memoryMb = memory;
         in.save();
         app.log.line("Created instance " + in.name + (in.preset.isEmpty() ? "" : " from the " + in.preset + " preset") + ".");
@@ -177,7 +194,8 @@ final class NewInstanceDialog extends JComponent {
     @Override public void doLayout() {
         Container p = getParent();
         if (p != null && (getWidth() != p.getWidth() || getHeight() != p.getHeight())) setBounds(0, 0, p.getWidth(), p.getHeight());
-        int cw = Math.min(860, getWidth() - 80), ch = Math.min(step == 1 ? 560 : step == 2 ? 400 : 530, getHeight() - 60);
+        int cw = Math.min(step == 1 && presets().size() > 5 ? 940 : 860, getWidth() - 80);
+        int ch = Math.min(step == 1 ? (presets().size() > 5 ? 640 : 560) : step == 2 ? 400 : 530, getHeight() - 60);
         card.setBounds((getWidth() - cw) / 2, (getHeight() - ch) / 2, cw, ch);
         content.setBounds(0, 0, cw, ch);
         int pad = 40, x = pad, w = cw - pad * 2, y = pad;
@@ -188,6 +206,11 @@ final class NewInstanceDialog extends JComponent {
         if (step != 0) y += 22;
         Component title = find("title");
         title.setBounds(x, y, w, 64);
+        Component vs = find("version");
+        if (step == 0 && vs instanceof Segmented) {
+            Dimension d = vs.getPreferredSize();
+            vs.setBounds(x + w - d.width, y + 4, d.width, d.height);
+        }
         y += 84;
         if (step == 0) {
             int tw = (w - 16) / 2, th = (ch - y - pad - 16) / 2;
@@ -196,9 +219,10 @@ final class NewInstanceDialog extends JComponent {
             return;
         }
         if (step == 1) {
-            int n = SolarPresets.ALL.size(), gap = 12, pw = (w - gap * (n - 1)) / n, ph = 196;
-            for (int i = 0; i < n; i++) find("card" + i).setBounds(x + i * (pw + gap), y, pw, ph);
-            y += ph + 16;
+            int n = presets().size(), gap = 12, cols = n <= 5 ? n : (n + 1) / 2, rows = (n + cols - 1) / cols;
+            int pw = (w - gap * (cols - 1)) / cols, ph = rows == 1 ? 196 : 132;
+            for (int i = 0; i < n; i++) find("card" + i).setBounds(x + (i % cols) * (pw + gap), y + (i / cols) * (ph + gap), pw, ph);
+            y += rows * ph + (rows - 1) * gap + 16;
             find("about").setBounds(x, y, w, 58);
             y += 74;
         }
@@ -431,7 +455,7 @@ final class NewInstanceDialog extends JComponent {
 
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = Ui.smooth(g);
-            SolarPresets.Preset p = SolarPresets.ALL.get(index);
+            SolarPresets.Preset p = presets().get(index);
             int w = getWidth(), h = getHeight();
             float s = sel.get(), l = lift.get();
             g2.translate(0, 6 - 6 * Math.max(s, l * 0.6f));
@@ -456,11 +480,14 @@ final class NewInstanceDialog extends JComponent {
             g2.drawString(Ui.ellipsize(p.tagline, g2.getFontMetrics(), w - 24), 14, 48);
             // ratings
             g2.setFont(Ui.font(Ui.MEDIUM, 11f));
-            dots(g2, "FPS", p.fps, top + 22, w);
-            dots(g2, "Looks", p.looks, top + 42, w);
-            g2.setFont(Ui.font(Ui.REGULAR, 11f));
-            g2.setColor(Ui.MUTED);
-            g2.drawString(Ui.ellipsize(p.highlights[0] + " · " + p.highlights[1], g2.getFontMetrics(), w - 24), 14, h - 20);
+            boolean compact = h < 160;
+            dots(g2, "FPS", p.fps, top + (compact ? 17 : 22), w);
+            dots(g2, "Looks", p.looks, top + (compact ? 33 : 42), w);
+            if (!compact) {
+                g2.setFont(Ui.font(Ui.REGULAR, 11f));
+                g2.setColor(Ui.MUTED);
+                g2.drawString(Ui.ellipsize(p.highlights[0] + " · " + p.highlights[1], g2.getFontMetrics(), w - 24), 14, h - 20);
+            }
             // selection ring
             if (s > 0.01f) {
                 g2.setStroke(new BasicStroke(2.2f));
@@ -496,7 +523,7 @@ final class NewInstanceDialog extends JComponent {
     private final class About extends JComponent {
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = Ui.smooth(g);
-            SolarPresets.Preset p = SolarPresets.ALL.get(presetIndex);
+            SolarPresets.Preset p = presets().get(presetIndex);
             g2.setFont(Ui.font(Ui.REGULAR, 13.5f));
             g2.setColor(Ui.TEXT_2);
             g2.drawString(Ui.ellipsize(p.about, g2.getFontMetrics(), getWidth()), 0, 16);

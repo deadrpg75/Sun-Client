@@ -57,6 +57,7 @@ public class CherryPanorama {
     double camX, camY, camZ;
     double[] fwd, right, up;
     double fovScale;
+    static final double PANO_HFOV = Double.parseDouble(System.getProperty("pano.hfov", "0"));
 
     CherryPanorama(Preset p, File jar) throws Exception {
         this.p = p;
@@ -502,9 +503,21 @@ public class CherryPanorama {
                         for (int sy = 0; sy < ss; sy++)
                             for (int sx = 0; sx < ss; sx++) {
                                 double px = (x + (sx + 0.5) / ss) / w * 2 - 1, py = 1 - (row + (sy + 0.5) / ss) / h * 2;
-                                double u = px * fovScale, v = py * fovScale * h / w;
-                                double[] d = norm(new double[]{fwd[0] + right[0] * u + up[0] * v, fwd[1] + right[1] * u + up[1] * v,
-                                        fwd[2] + right[2] * u + up[2] * v});
+                                double[] d;
+                                if (PANO_HFOV > 0) {
+                                    // cylindrical panorama (-Dpano.hfov=degrees): same vertical view as the 16:9 shots
+                                    // turn around the world's up axis (level horizon), tilt each ray by the camera's pitch
+                                    double th = px * Math.toRadians(PANO_HFOV) / 2;
+                                    double phi = Math.asin(fwd[1]) + Math.atan(py * fovScale * 0.5625);
+                                    double fl = Math.hypot(fwd[0], fwd[2]), fx = fwd[0] / fl, fz = fwd[2] / fl;
+                                    double hx = fx * Math.cos(th) - fz * Math.sin(th) * -1, hz = fz * Math.cos(th) + fx * Math.sin(th) * -1;
+                                    if (right[0] * (hx - fx) + right[2] * (hz - fz) < 0 == th > 0) { hx = fx * Math.cos(th) - fz * Math.sin(th); hz = fz * Math.cos(th) + fx * Math.sin(th); }
+                                    d = norm(new double[]{hx * Math.cos(phi), Math.sin(phi), hz * Math.cos(phi)});
+                                } else {
+                                    double u = px * fovScale, v = py * fovScale * h / w;
+                                    d = norm(new double[]{fwd[0] + right[0] * u + up[0] * v, fwd[1] + right[1] * u + up[1] * v,
+                                            fwd[2] + right[2] * u + up[2] * v});
+                                }
                                 double[] c = radiance(camX, camY, camZ, d);
                                 for (int i = 0; i < 3; i++) acc[i] += c[i];
                             }

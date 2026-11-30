@@ -60,6 +60,12 @@ final class SettingsPage extends JPanel {
                 }));
         anchors.put("switch", pillR);
         c.add(pillR);
+        Ui.Row pano = new Ui.Row(8);
+        pano.add(new Ui.Button("Add panorama…", Icons.PLUS.size(13), Ui.Button.SECONDARY, 34, () -> app.addPanorama()));
+        pano.add(new Ui.Button("Open folder", Icons.FOLDER.size(13), Ui.Button.GHOST, 34, () -> app.openFolder(app.panoramaDir())));
+        c.add(row("Screensaver panoramas", "Press F on Home for the screensaver: it pans across Cherry Grove, then your own panoramas (wide JPG or PNG), one after another.", pano));
+        c.add(row("Keep display awake", "While the screensaver runs, stop the Mac's display from sleeping.", new Ui.Toggle("yes".equals(app.settings.caffeinate),
+                on -> { app.settings.caffeinate = on ? "yes" : "no"; app.settings.save(); })));
         c.add(row("Guided tour", "Walk through the launcher again with your guide.", new Ui.Button("Take the tour", null, Ui.Button.SECONDARY, 34,
                 new Runnable() { public void run() { if (app.tour != null) app.tour.start(); } })));
 
@@ -194,7 +200,8 @@ final class SettingsPage extends JPanel {
 
         c.add(Ui.gap(26));
         c.add(Ui.label("Sun Client " + LauncherWindow.VERSION + "  ·  Minecraft " + Installer.MC_VERSION + " Forge "
-                + Installer.FORGE_VERSION.split("-")[1] + "  ·  Inter typeface (SIL OFL)", Ui.REGULAR, 12.5f, Ui.FAINT));
+                + Installer.FORGE_VERSION.split("-")[1] + "  ·  Minecraft " + GameVersion.MODERN.id + " Fabric (Java " + GameVersion.MODERN.java
+                + ", found or downloaded automatically)  ·  Inter and Sora typefaces (SIL OFL)", Ui.REGULAR, 12.5f, Ui.FAINT));
         add(Ui.scroll(c), BorderLayout.CENTER);
     }
 

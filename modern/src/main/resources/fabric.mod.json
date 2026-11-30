@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "sunclient",
+  "version": "${version}",
+  "name": "Sun Client",
+  "description": "The Sun always comes before the moon.",
+  "authors": ["Sun Client"],
+  "license": "All rights reserved",
+  "icon": "assets/sunclient/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["com.sunclient.SunClient"] },
+  "mixins": ["sunclient.mixins.json"],
+  "depends": { "fabricloader": ">=0.17.0", "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*" }
+}

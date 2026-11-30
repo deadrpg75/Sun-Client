@@ -105,7 +105,7 @@
     "y": 0.6996753
   },
   "combo_counter": {
-    "enabled": false,
+    "enabled": true,
     "scale": 1.0,
     "background": true,
     "brackets": false,
@@ -116,7 +116,7 @@
     "y": 0.3
   },
   "reach_display": {
-    "enabled": false,
+    "enabled": true,
     "scale": 1.0,
     "background": true,
     "brackets": false,
@@ -182,8 +182,8 @@
     "brackets": false,
     "text_shadow": true,
     "text_color": "#FFFFFFFF",
-    "x": 0.005,
-    "y": 0.66
+    "x": 0.005442177,
+    "y": 0.6601732
   },
   "scoreboard": {
     "enabled": true,
@@ -216,7 +216,7 @@
     "scroll_to_adjust": true
   },
   "fullbright": {
-    "enabled": false
+    "enabled": true
   },
   "crosshair": {
     "enabled": false,
@@ -233,7 +233,7 @@
     "library": "[{\"style\":\"Pixel art\",\"color\":-1.0,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":1.0,\"art\":\"32:0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000078000000fc000001ce000003870000070380000e01c0000c00c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"name\":\"Godbridge Crosshair Overlay\"},{\"style\":\"Pixel art\",\"color\":-1.0,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":3.0,\"art\":\"16:00000000000001000100010000001d7000000100010001000000000000000000\",\"name\":\"Absolute16\"},{\"style\":\"Pixel art\",\"color\":-1,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":1.0,\"art\":\"32:00000000000000000000000000000000000000000000000000000000000000000000000000078000001ce0000030300000201000006318007fc78ff87fc78ff8006318000020100000303000001ce000000780000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"name\":\"!   Hurtin FPS [EHUFA EDIT]\"}]"
   },
   "target_crosshair": {
-    "enabled": false,
+    "enabled": true,
     "targets": "Players",
     "change_colour": true,
     "colour": "#FFFF453A",
@@ -248,7 +248,7 @@
     "tint_armour_too": true
   },
   "hitboxes": {
-    "enabled": false,
+    "enabled": true,
     "eye_height_line": true,
     "eye_line_colour": "#FFFF453A",
     "look_direction": true,
@@ -281,7 +281,7 @@
   },
   "hotbar_sorter": {
     "enabled": true,
-    "layout": "[{\"category\":\"Sword\",\"priority\":1,\"items\":[]},{\"category\":\"Shears\",\"priority\":1,\"items\":[\"shears\",\"bow\"]},{\"category\":\"Healing\",\"priority\":2,\"items\":[\"golden_apple\",\"tnt\"]},{\"category\":\"Blocks\",\"priority\":1,\"items\":[]},{\"category\":\"Pickaxe\",\"priority\":1,\"items\":[]},{\"category\":\"Axe\",\"priority\":1,\"items\":[]},{\"category\":\"Utility\",\"priority\":1,\"items\":[\"fire_charge\",\"wool\"]},{\"category\":\"Potions\",\"priority\":1,\"items\":[]},{\"category\":\"Water bucket\",\"priority\":1,\"items\":[]}]",
+    "layout": "[{\"category\":\"Sword\",\"priority\":1,\"items\":[]},{\"category\":\"Shears\",\"priority\":1,\"items\":[\"shears\",\"bow\"]},{\"category\":\"Healing\",\"priority\":2,\"items\":[\"golden_apple\",\"tnt\"]},{\"category\":\"Blocks\",\"priority\":1,\"items\":[]},{\"category\":\"Pickaxe\",\"priority\":1,\"items\":[]},{\"category\":\"Axe\",\"priority\":1,\"items\":[]},{\"category\":\"Utility\",\"priority\":1,\"items\":[\"fire_charge\"]},{\"category\":\"Potions\",\"priority\":1,\"items\":[]},{\"category\":\"Water bucket\",\"priority\":1,\"items\":[]}]",
     "delay_between_moves": 80.0,
     "sort_when_you_open_your_inventory": true
   },
@@ -317,15 +317,16 @@
     "lower_by": 30.0
   },
   "time_changer": {
-    "enabled": false,
-    "time": "Sunset"
+    "enabled": true,
+    "time": "Night",
+    "exact_time_hour_with_time_exact_": 12.25
   },
   "clear_weather": {
     "enabled": true
   },
   "skybeat": {
     "enabled": false,
-    "sky_colours": "Sunset",
+    "sky_colours": "Album cover",
     "sky_style": "Nebula",
     "sky_motion": true,
     "custom_hue": 265.0,
@@ -335,8 +336,8 @@
     "tint_clouds": true,
     "sky_player": true,
     "position": "Fixed",
-    "direction": 357.0,
-    "elevation": 10.0,
+    "direction": 2.0,
+    "elevation": 78.0,
     "size": 100.0,
     "arrow_buttons": "Skip track",
     "vinyl_disc": false
@@ -358,6 +359,11 @@
     "delay": 1.0,
     "also_say_wp_": false,
     "hypixel_send_to_all_chat": true
+  },
+  "tnt_countdown": {
+    "enabled": true,
+    "background": true,
+    "show_through_blocks": false
   },
   "fps_boost": {
     "enabled": true,

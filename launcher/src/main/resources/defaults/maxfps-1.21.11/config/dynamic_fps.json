@@ -1,0 +1,13 @@
+{
+    "enabled": true,
+    "uncap_menu_frame_rate": false,
+    "idle": { "timeout": 300, "condition": "vanilla" },
+    "battery_tracker": { "enabled": false, "switch_states": false },
+    "states": {
+        "hovered": { "frame_rate_target": 60, "enable_vsync": "false", "volume_multipliers": {}, "graphics_state": "default", "show_toasts": true, "run_garbage_collector": false },
+        "unfocused": { "frame_rate_target": 15, "enable_vsync": "false", "volume_multipliers": { "master": 0.25 }, "graphics_state": "default", "show_toasts": false, "run_garbage_collector": false },
+        "invisible": { "frame_rate_target": 0, "enable_vsync": "false", "volume_multipliers": { "master": 0.0 }, "graphics_state": "default", "show_toasts": false, "run_garbage_collector": false },
+        "abandoned": { "frame_rate_target": 10, "enable_vsync": "false", "volume_multipliers": {}, "graphics_state": "default", "show_toasts": false, "run_garbage_collector": false }
+    },
+    "download_natives": false
+}

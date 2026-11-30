@@ -1,5 +1,7 @@
 {
   "theme": "Sunset",
+  "sunriseStyle": "Classic",
+  "sunsetStyle": "Classic",
   "clickSound": "Soft",
   "uiVolume": 100,
   "menuMusic": true,
@@ -8,7 +10,7 @@
   "spinSkin": true,
   "skinName": "",
   "pose": "stand",
-  "spawnStyle": "ufo",
+  "spawnStyle": "respawn",
   "cape": "dawn",
   "party": [],
   "friends": [
@@ -41,6 +43,8 @@
     "!              Bedless Noob 200k [128x]#1dcc513c",
     "Absolute16#b6a19da7",
     "!     Moonveil [16x]#d87d625c",
-    "!   Hurtin FPS [EHUFA EDIT]#54183faf"
+    "!   Hurtin FPS [EHUFA EDIT]#54183faf",
+    "!  aquari#d94cef8e",
+    "! Sky Blue#882927de"
   ]
 }

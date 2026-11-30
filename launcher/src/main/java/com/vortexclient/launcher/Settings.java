@@ -25,6 +25,12 @@ final class Settings {
     String skinName = "";
     /** The first notification (which makes macOS ask for permission) was sent. */
     boolean notificationsAsked;
+    /** Screensaver keeps the display awake: "ask" (first time), "yes" or "no". */
+    String caffeinate = "ask";
+    /** The Minecraft version picked in the launcher (GameVersion id); "" = the selected instance's. */
+    String gameVersion = "";
+    /** Last selected instance per version (version id -> instance id). */
+    final java.util.Map<String, String> selectedFor = new java.util.HashMap<String, String>();
 
     private final File file;
 
@@ -48,6 +54,12 @@ final class Settings {
             theme = p.getProperty("theme", theme);
             themeSwitch = Boolean.parseBoolean(p.getProperty("themeSwitch", String.valueOf(themeSwitch)));
             skinName = p.getProperty("skinName", skinName);
+            caffeinate = p.getProperty("caffeinate", caffeinate);
+            gameVersion = p.getProperty("gameVersion", gameVersion);
+            for (GameVersion v : GameVersion.ALL) {
+                String id = p.getProperty("selected." + v.id);
+                if (id != null) selectedFor.put(v.id, id);
+            }
             notificationsAsked = Boolean.parseBoolean(p.getProperty("notificationsAsked", "false"));
             tourDone = Boolean.parseBoolean(p.getProperty("tourDone", String.valueOf(tourDone)));
             CurseForge.apiKey = curseforgeKey;
@@ -71,6 +83,9 @@ final class Settings {
         p.setProperty("tourDone", String.valueOf(tourDone));
         p.setProperty("skinName", skinName);
         p.setProperty("notificationsAsked", String.valueOf(notificationsAsked));
+        p.setProperty("caffeinate", caffeinate);
+        p.setProperty("gameVersion", gameVersion);
+        for (java.util.Map.Entry<String, String> e : selectedFor.entrySet()) p.setProperty("selected." + e.getKey(), e.getValue());
         CurseForge.apiKey = curseforgeKey;
         try {
             file.getParentFile().mkdirs();

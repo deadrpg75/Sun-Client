@@ -1,0 +1,109 @@
+package com.sunclient.module;
+
+import com.google.gson.JsonObject;
+import com.sunclient.config.ClientSettings;
+import com.sunclient.gui.Draw;
+import com.sunclient.gui.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+
+/**
+ * A movable HUD element. Its place is x / y as a fraction of the screen and ax / ay, the point of the element
+ * that sits there (0 = left / top, 1 = right / bottom), so it stays put in its corner on any window size.
+ */
+public abstract class HudModule extends Module {
+    public double x, y, ax, ay;
+    /** Extra offset in GUI units (kits stack elements with it so they never overlap on short windows). */
+    public int ox, oy;
+    public final Setting.Num scale;
+
+    protected HudModule(String id, String name, String description, boolean defaultOn, double x, double y, double ax, double ay) {
+        super(id, name, description, Category.HUD, defaultOn);
+        this.x = x; this.y = y; this.ax = ax; this.ay = ay;
+        scale = add(new Setting.Num("Scale", 1.0, 0.5, 2.5, 0.05));
+    }
+
+    /** Size in GUI units before scaling. */
+    public abstract int width();
+    public abstract int height();
+    /** Draws at (0, 0); {@code preview} = in the HUD editor (show sample values when there's nothing to show). */
+    public abstract void render(GuiGraphics g, boolean preview);
+    /** Hidden in game right now (e.g. no potions); the editor still shows it. */
+    public boolean empty() { return false; }
+
+    public int[] rect(int sw, int sh) {
+        float s = scale.f();
+        int w = Math.round(width() * s), h = Math.round(height() * s);
+        int px = (int) Math.round(x * sw - ax * w) + ox, py = (int) Math.round(y * sh - ay * h) + oy;
+        px = Math.max(0, Math.min(sw - w, px));
+        py = Math.max(0, Math.min(sh - h, py));
+        return new int[]{px, py, w, h};
+    }
+
+    public final void draw(GuiGraphics g, int sw, int sh, boolean preview) {
+        if (!preview && empty()) return;
+        int[] r = rect(sw, sh);
+        float s = scale.f();
+        g.pose().pushMatrix();
+        g.pose().translate(r[0], r[1]);
+        if (s != 1f) g.pose().scale(s, s);
+        render(g, preview);
+        g.pose().popMatrix();
+    }
+
+    /** Moves the element so its top-left is at (px, py), picking the anchor from the third of the screen it is in. */
+    public void moveTo(int px, int py, int sw, int sh) {
+        float s = scale.f();
+        int w = Math.round(width() * s), h = Math.round(height() * s);
+        double cx = (px + w / 2.0) / sw, cy = (py + h / 2.0) / sh;
+        ax = cx < 1 / 3.0 ? 0 : cx > 2 / 3.0 ? 1 : 0.5;
+        ay = cy < 1 / 3.0 ? 0 : cy > 2 / 3.0 ? 1 : 0.5;
+        x = (px + ax * w) / sw;
+        y = (py + ay * h) / sh;
+        ox = oy = 0;
+        com.sunclient.config.Config.dirty();
+    }
+
+    @Override public JsonObject save() {
+        JsonObject o = super.save();
+        o.addProperty("x", round(x)); o.addProperty("y", round(y));
+        o.addProperty("ax", ax); o.addProperty("ay", ay);
+        o.addProperty("ox", ox); o.addProperty("oy", oy);
+        return o;
+    }
+
+    @Override public void load(JsonObject o) {
+        super.load(o);
+        if (o == null) return;
+        if (o.has("x")) x = o.get("x").getAsDouble();
+        if (o.has("y")) y = o.get("y").getAsDouble();
+        if (o.has("ax")) ax = o.get("ax").getAsDouble();
+        if (o.has("ay")) ay = o.get("ay").getAsDouble();
+        ox = o.has("ox") ? o.get("ox").getAsInt() : 0;
+        oy = o.has("oy") ? o.get("oy").getAsInt() : 0;
+    }
+
+    private static double round(double v) { return Math.round(v * 10000) / 10000.0; }
+
+    // ------------------------------------------------------------------ shared drawing
+
+    protected static Minecraft mc() { return Minecraft.getInstance(); }
+
+    /** HUD text in the chosen HUD font (Minecraft's or Inter). */
+    public static Component text(String s) {
+        return ClientSettings.get().hudInter() ? Text.ui(s) : Component.literal(s);
+    }
+
+    public static int textWidth(String s) { return Text.font().width(text(s)); }
+
+    public static void drawText(GuiGraphics g, String s, int x, int y, int color, boolean shadow) {
+        g.drawString(Text.font(), text(s), x, y, color, shadow && !ClientSettings.get().hudInter());
+    }
+
+    /** The background box every boxed HUD element uses. */
+    public static void box(GuiGraphics g, int w, int h, int color) {
+        int r = ClientSettings.get().hudRound();
+        if (r <= 0) g.fill(0, 0, w, h, color); else Draw.round(g, 0, 0, w, h, r, color);
+    }
+}

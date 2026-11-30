@@ -9,7 +9,7 @@ import java.io.File;
  *   cache/                                               Modrinth icons and modpack files
  */
 final class Paths {
-    final File base, libraries, versions, assets, natives, nativesArm64, instances, cache;
+    final File base, libraries, versions, assets, natives, nativesArm64, instances, cache, runtimes;
     private final File legacyBase;
 
     Paths() {
@@ -29,12 +29,13 @@ final class Paths {
         nativesArm64 = new File(base, "natives-arm64");
         instances = new File(base, "instances");
         cache = new File(base, "cache");
+        runtimes = new File(base, "runtimes");
     }
 
     /** Creates the folders, first moving the data of the old "Vertex" launcher (v0.2) over if there is any. */
     void create() {
         if (!base.exists() && legacyBase.isDirectory()) legacyBase.renameTo(base);
-        for (File f : new File[]{base, libraries, versions, assets, natives, nativesArm64, instances, cache}) f.mkdirs();
+        for (File f : new File[]{base, libraries, versions, assets, natives, nativesArm64, instances, cache, runtimes}) f.mkdirs();
     }
 
     File clientJar() { return new File(versions, Installer.MC_VERSION + "/" + Installer.MC_VERSION + ".jar"); }

@@ -133,10 +133,25 @@ final class SidebarPanel extends JComponent {
         g2.translate(-W * (1 - Anim.outCubic(vis)) * 0.6, 0);           // slides out to the left in focus mode
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Anim.clamp(vis * 1.2f - 0.1f)));
         boolean sunrise = "Sunrise".equals(Ui.theme);
-        Ui.blit(g2, base(h), 0, 0);
+        // liquid glass: the scene behind, frosted, tinted, with a bright rim and a soft sheen
+        java.awt.image.BufferedImage glass = app.home != null && app.home.hero != null ? app.home.hero.glass(W, h) : null;
+        if (glass != null) {
+            Ui.blit(g2, glass, 0, 0);
+            g2.setColor(sunrise ? new Color(255, 236, 225, 70) : new Color(18, 14, 40, 120));
+            g2.fillRect(0, 0, w, h);
+            g2.setPaint(new LinearGradientPaint(0, 0, w, h * 0.6f, new float[]{0f, 0.35f, 1f},
+                    new Color[]{new Color(255, 255, 255, 46), new Color(255, 255, 255, 8), new Color(255, 255, 255, 0)}));
+            g2.fillRect(0, 0, w, h);
+            g2.setPaint(new GradientPaint(0, h * 0.7f, new Color(0, 0, 0, 0), 0, h, new Color(0, 0, 0, sunrise ? 30 : 60)));
+            g2.fillRect(0, 0, w, h);
+            g2.setColor(new Color(255, 255, 255, 70));      // rim light on the edge
+            g2.fillRect(w - 1, 0, 1, h);
+            g2.setColor(new Color(255, 255, 255, 25));
+            g2.fillRect(w - 2, 0, 1, h);
+        } else Ui.blit(g2, base(h), 0, 0);
         // a soft light drifting slowly through the gradient (a pre-rendered sprite, moved by whole pixels)
         Point lp = lightPos(h);
-        Ui.blit(g2, light(), lp.x / (double) Math.max(1, Ui.scale(this)) - LIGHT_R, lp.y / (double) Math.max(1, Ui.scale(this)) - LIGHT_R);
+        if (glass == null) Ui.blit(g2, light(), lp.x / (double) Math.max(1, Ui.scale(this)) - LIGHT_R, lp.y / (double) Math.max(1, Ui.scale(this)) - LIGHT_R);
         g2.setColor(new Color(255, 255, 255, 34));
         g2.fillRect(w - 1, 0, 1, h);
         regions.clear();

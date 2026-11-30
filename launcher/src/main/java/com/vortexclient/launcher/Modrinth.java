@@ -7,12 +7,12 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Modrinth's public API (https://docs.modrinth.com/api/), limited to what runs on this launcher:
- * Forge mods and modpacks for Minecraft 1.8.9, and 1.8.9 resource packs.
+ * Modrinth's public API (https://docs.modrinth.com/api/), limited to what runs on an instance's version:
+ * Forge mods for 1.8.9 (OptiFine shaders), Fabric mods for 1.21.11 (Iris shaders, data packs), and resource packs.
  */
 final class Modrinth {
     private static final String API = "https://api.modrinth.com/v2";
-    static final String GAME_VERSION = Installer.MC_VERSION;
+    static final String GAME_VERSION = GameVersion.LEGACY.id;
 
     enum Kind {
         MOD("mod", "Mods", "mods", "forge"),
@@ -23,10 +23,19 @@ final class Modrinth {
         DATAPACK("datapack", "Data Packs", "datapacks", null);           // Minecraft 1.13+ only
 
         /** Why this kind can't be browsed on a source, or null if it can. */
-        String unavailable(boolean curseforge) {
-            if (this == DATAPACK) return "Data packs were added in Minecraft 1.13, so 1.8.9 can't load them. Use mods or resource packs instead.";
-            if (this == WORLD && !curseforge) return "Modrinth doesn't host maps. Switch Source to CurseForge to find 1.8.9 maps.";
+        String unavailable(boolean curseforge) { return unavailable(curseforge, GameVersion.LEGACY); }
+
+        String unavailable(boolean curseforge, GameVersion v) {
+            if (this == DATAPACK && !v.modern()) return "Data packs were added in Minecraft 1.13, so 1.8.9 can't load them. Use mods or resource packs instead.";
+            if (this == WORLD && !curseforge) return "Modrinth doesn't host maps. Switch Source to CurseForge to find " + v.id + " maps.";
             return null;
+        }
+
+        /** Modrinth loader category for this kind on a version: forge / fabric for mods, optifine / iris for shaders. */
+        String loader(GameVersion v) {
+            if (this == MOD || this == MODPACK) return v.loaderKey;
+            if (this == SHADER) return v.modern() ? "iris" : "optifine";
+            return loader;
         }
 
         boolean forgeOnly() { return this == MOD || this == MODPACK; }
@@ -74,10 +83,11 @@ final class Modrinth {
 
     // ------------------------------------------------------------------ search
 
-    static Page search(String query, Kind kind, String sort, int offset, int limit) throws IOException {
-        if (kind.unavailable(false) != null) throw new IOException(kind.unavailable(false));
-        String facets = "[[\"project_type:" + kind.id + "\"],[\"versions:" + GAME_VERSION + "\"]"
-                + (kind.forgeOnly() ? ",[\"categories:forge\"]" : "") + "]";
+    static Page search(String query, Kind kind, String sort, int offset, int limit, GameVersion v) throws IOException {
+        if (kind.unavailable(false, v) != null) throw new IOException(kind.unavailable(false, v));
+        String facets = "[[\"project_type:" + kind.id + "\"],[\"versions:" + v.id + "\"]"
+                + (kind.forgeOnly() ? ",[\"categories:" + v.loaderKey + "\"]" : "")
+                + (kind == Kind.MOD && v.modern() ? ",[\"client_side:required\",\"client_side:optional\"]" : "") + "]";
         String url = API + "/search?limit=" + limit + "&offset=" + offset
                 + "&index=" + enc(sort) + "&facets=" + enc(facets)
                 + (query == null || query.trim().isEmpty() ? "" : "&query=" + enc(query.trim()));
@@ -118,20 +128,20 @@ final class Modrinth {
         return p;
     }
 
-    /** Newest version of a project that supports 1.8.9 (and Forge, for mods and modpacks). */
-    static Map<String, Object> latestVersion(String projectId, Kind kind) throws IOException {
-        String url = API + "/project/" + enc(projectId) + "/version?game_versions=" + enc("[\"" + GAME_VERSION + "\"]");
+    /** Newest version of a project that supports the version (and its loader, for mods and modpacks). */
+    static Map<String, Object> latestVersion(String projectId, Kind kind, GameVersion v) throws IOException {
+        String url = API + "/project/" + enc(projectId) + "/version?game_versions=" + enc("[\"" + v.id + "\"]");
         String base = url;
-        if (kind.forgeOnly() || kind == Kind.SHADER) url += "&loaders=" + enc("[\"" + kind.loader + "\"]");
+        if (kind.forgeOnly() || kind == Kind.SHADER) url += "&loaders=" + enc("[\"" + kind.loader(v) + "\"]");
         List<Object> versions = Json.arr(Json.parse(Http.getString(url)));
         if (versions.isEmpty() && kind == Kind.SHADER) versions = Json.arr(Json.parse(Http.getString(base)));   // Iris-format packs often work in OptiFine too
         if (versions.isEmpty()) {
-            throw new IOException("No " + (kind == Kind.RESOURCEPACK ? "" : "Forge ") + GAME_VERSION + " version on Modrinth");
+            throw new IOException("No " + (kind == Kind.RESOURCEPACK || kind == Kind.SHADER ? "" : v.loader + " ") + v.id + " version on Modrinth");
         }
         // Prefer a release over betas/alphas when one exists.
         for (Object o : versions) {
-            Map<String, Object> v = Json.obj(o);
-            if ("release".equals(v.get("version_type"))) return v;
+            Map<String, Object> ver = Json.obj(o);
+            if ("release".equals(ver.get("version_type"))) return ver;
         }
         return Json.obj(versions.get(0));
     }
@@ -157,7 +167,7 @@ final class Modrinth {
     private static void install(Project p, Instance instance, Installer.Log log, Set<String> seen) throws IOException {
         if (!seen.add(p.id)) return;
         log.line("Looking up " + p.title + " on Modrinth…");
-        Map<String, Object> version = latestVersion(p.id, p.kind);
+        Map<String, Object> version = latestVersion(p.id, p.kind, instance.game());
         Map<String, Object> file = primaryFile(version);
         String filename = new File(Json.str(file.get("filename"))).getName();
         File dir = new File(instance.dir, p.kind.folder);
@@ -219,9 +229,9 @@ final class Modrinth {
     // ------------------------------------------------------------------ modpacks (.mrpack)
 
     /** Downloads a modpack and unpacks it into a brand-new instance. */
-    static Instance installModpack(Project p, Instances instances, Paths paths, Installer.Log log) throws IOException {
+    static Instance installModpack(Project p, Instances instances, Paths paths, Installer.Log log, GameVersion v) throws IOException {
         log.line("Looking up modpack " + p.title + "…");
-        Map<String, Object> version = latestVersion(p.id, Kind.MODPACK);
+        Map<String, Object> version = latestVersion(p.id, Kind.MODPACK, v);
         Map<String, Object> file = primaryFile(version);
         String filename = new File(Json.str(file.get("filename"))).getName();
         File pack = new File(paths.cache, "modpacks/" + filename);
@@ -236,15 +246,17 @@ final class Modrinth {
             Map<String, Object> index = Json.obj(Json.parse(readAll(zip.getInputStream(indexEntry))));
             Map<String, Object> deps = Json.obj(index.get("dependencies"));
             if (deps != null) {
-                if (deps.containsKey("fabric-loader") || deps.containsKey("quilt-loader") || deps.containsKey("neoforge")) {
-                    throw new IOException(p.title + " needs a different mod loader; Sun Client runs Forge 1.8.9.");
+                boolean fabric = deps.containsKey("fabric-loader");
+                if (deps.containsKey("quilt-loader") || deps.containsKey("neoforge") || (fabric != v.modern()) || (deps.containsKey("forge") && v.modern())) {
+                    throw new IOException(p.title + " needs a different mod loader; Sun Client runs " + v.label() + ".");
                 }
                 Object mc = deps.get("minecraft");
-                if (mc != null && !GAME_VERSION.equals(mc)) log.line("Note: this pack targets Minecraft " + mc + ".");
+                if (mc != null && !v.id.equals(mc)) log.line("Note: this pack targets Minecraft " + mc + ".");
             }
 
             String name = index.get("name") != null ? Json.str(index.get("name")) : p.title;
             Instance instance = instances.create(name);
+            instance.version = v.id;
             instance.iconUrl = p.iconUrl == null ? "" : p.iconUrl;
             instance.packProjectId = p.id;
             instance.packVersion = Json.str(version.get("version_number"));
