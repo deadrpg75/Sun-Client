@@ -21,6 +21,9 @@ public final class Bench {
     private static final boolean CROWD = Boolean.getBoolean("vortex.bench.crowd");
 
     /** "Forward with some elements in sight": houses, trees, walls, water and a few armored players in front. */
+    /** -Dvortex.bench.fullscreen=N: in the bench world, switch fullscreen N times (3 s apart) and quit. */
+    private static final int FS_TEST = Integer.getInteger("vortex.bench.fullscreen", 0);
+    private int toggles;
     private static final boolean SCENE = Boolean.getBoolean("vortex.bench.scene");
 
     private void buildScene() {
@@ -98,6 +101,15 @@ public final class Bench {
             phaseStart = now;
             if (CROWD) spawnCrowd();
             if (SCENE) buildScene();
+            return;
+        }
+        if (phase == 1 && FS_TEST > 0) {                             // fullscreen stress test: toggle, then quit
+            if (now - phaseStart > 3000) {
+                phaseStart = now;
+                if (toggles++ >= FS_TEST) { VortexClient.LOG.info("FSTEST done, {} toggles", FS_TEST); mc.shutdown(); return; }
+                VortexClient.LOG.info("FSTEST toggle {}", toggles);
+                mc.toggleFullscreen();
+            }
             return;
         }
         if (phase == 1) {                                            // warm up: let chunks build
