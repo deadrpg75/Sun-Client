@@ -14,7 +14,7 @@ difficulty:1
 fancyGraphics:false
 ao:0
 renderClouds:false
-resourcePacks:["high_on_sugar_3.zip","eism-s-smooth-font-1-8-9.zip","Godbridge Crosshair Overlay.zip"]
+resourcePacks:["eism-s-smooth-font-1-8-9.zip","Godbridge Crosshair Overlay.zip"]
 incompatibleResourcePacks:[]
 chatVisibility:0
 chatColors:true

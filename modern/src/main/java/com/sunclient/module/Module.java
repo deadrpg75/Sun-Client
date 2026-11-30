@@ -15,7 +15,8 @@ public abstract class Module {
         Category(String l) { label = l; }
     }
 
-    public final String id, name, description;
+    public final String id;
+    public String name, description;
     public final Category category;
     protected boolean enabled;
     public final boolean defaultOn;
@@ -35,6 +36,19 @@ public abstract class Module {
     protected <S extends Setting<?>> S add(S s) { settings.add(s); return s; }
 
     public boolean on() { return enabled; }
+
+    /** Sets the name and description shown in Solar Mods (1.8.9's wording). */
+    @SuppressWarnings("unchecked")
+    public <M extends Module> M named(String n, String d) { name = n; description = d; return (M) this; }
+
+    // 1.8.9 names, used by the Solar menus (com.sunclient.ui)
+    public String getId() { return id; }
+    public String getName() { return name; }
+    public String getDescription() { return description; }
+    public boolean isEnabled() { return enabled; }
+    public java.util.List<Setting<?>> getSettings() { return settings; }
+    /** The Solar Mods tab: HUD, Mods or Performance (the 1.8.9 categories). */
+    public String tab() { return category == Category.HUD ? "HUD" : "Mods"; }
 
     public void setEnabled(boolean on) {
         if (on == enabled) return;

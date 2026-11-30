@@ -16,11 +16,16 @@ public abstract class HudModule extends Module {
     public double x, y, ax, ay;
     /** Extra offset in GUI units (kits stack elements with it so they never overlap on short windows). */
     public int ox, oy;
+    private final double x0, y0, ax0, ay0;
+
+    public void resetPosition() { x = x0; y = y0; ax = ax0; ay = ay0; ox = oy = 0; scale.set(1.0); com.sunclient.config.Config.dirty(); }
+    public float getScale() { return scale.f(); }
     public final Setting.Num scale;
 
     protected HudModule(String id, String name, String description, boolean defaultOn, double x, double y, double ax, double ay) {
         super(id, name, description, Category.HUD, defaultOn);
         this.x = x; this.y = y; this.ax = ax; this.ay = ay;
+        this.x0 = x; this.y0 = y; this.ax0 = ax; this.ay0 = ay;
         scale = add(new Setting.Num("Scale", 1.0, 0.5, 2.5, 0.05));
     }
 
@@ -39,6 +44,19 @@ public abstract class HudModule extends Module {
         px = Math.max(0, Math.min(sw - w, px));
         py = Math.max(0, Math.min(sh - h, py));
         return new int[]{px, py, w, h};
+    }
+
+    // 1.8.9 names for the HUD editor (com.sunclient.ui.HudEditorScreen); positions in the current GUI size
+    private static int sw() { return Minecraft.getInstance().getWindow().getGuiScaledWidth(); }
+    private static int sh() { return Minecraft.getInstance().getWindow().getGuiScaledHeight(); }
+    public int getWidth(boolean editing) { return width(); }
+    public int screenX(Object sr, boolean editing) { return rect(sw(), sh())[0]; }
+    public int screenY(Object sr, boolean editing) { return rect(sw(), sh())[1]; }
+    public int scaledWidth(boolean editing) { return rect(sw(), sh())[2]; }
+    public int scaledHeight(boolean editing) { return rect(sw(), sh())[3]; }
+    public void draw(Object sr, boolean editing) {
+        GuiGraphics g = com.sunclient.ui.RenderUtil.G;
+        if (g != null) draw(g, sw(), sh(), editing);
     }
 
     public final void draw(GuiGraphics g, int sw, int sh, boolean preview) {

@@ -38,6 +38,18 @@ public final class Crosshair extends Module {
         return h != null && h.getType() == HitResult.Type.ENTITY && h instanceof EntityHitResult;
     }
 
+    /** Draws the crosshair centred on (gx, gy) in GUI units (the Solar Mods preview). */
+    public void preview(GuiGraphics g, float gx, float gy) {
+        int gs = Draw.scale();
+        float unit = scaleWithGui.on() ? 1f : 1f / gs;
+        int cx = Math.round(gx / unit), cy = Math.round(gy / unit);
+        g.pose().pushMatrix();
+        g.pose().scale(unit, unit);
+        if (outline.on()) shape(g, cx, cy, size.i(), gap.i(), thickness.i(), outlineColor.argb(), 1);
+        shape(g, cx, cy, size.i(), gap.i(), thickness.i(), color.argb(), 0);
+        g.pose().popMatrix();
+    }
+
     /** Draws at the screen centre; returns false to let the vanilla crosshair draw instead (e.g. in F5). */
     public boolean draw(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();

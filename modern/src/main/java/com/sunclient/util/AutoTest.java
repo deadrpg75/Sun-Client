@@ -1,8 +1,7 @@
 package com.sunclient.util;
 
 import com.sunclient.SunClient;
-import com.sunclient.gui.HudEditorScreen;
-import com.sunclient.gui.ModsScreen;
+import com.sunclient.ui.*;
 import com.sunclient.mixin.CreateWorldScreenAccess;
 import com.sunclient.module.Presets;
 import net.minecraft.client.Minecraft;
@@ -36,7 +35,27 @@ public final class AutoTest {
     private static final List<Integer> samples = new ArrayList<>();
     private static final StringBuilder report = new StringBuilder();
     private static final String WORLD = "Sun Client Bench";
-    private static int kitIndex;
+    private static int kitIndex, screenIndex;
+    private static final String[] SCREEN_NAMES = {"02_solarium", "03_pass", "04_market", "05_friends", "06_settings_hub",
+            "07_solar_settings", "08_mods_hub", "09_solar_mods", "10_mod_settings", "11_hud_editor", "12_fabric_mods", "13_options"};
+
+    private static net.minecraft.client.gui.screens.Screen screen(int i) {
+        SunLobby lobby = new SunLobby();
+        switch (i) {
+            case 0: return lobby.show(1);
+            case 1: return lobby.show(2);
+            case 2: return lobby.show(3);
+            case 3: return lobby.show(4);
+            case 4: return HubScreen.settings(lobby);
+            case 5: return new VortexSettingsScreen(lobby);
+            case 6: return HubScreen.mods(lobby);
+            case 7: return new ModMenuScreen(lobby);
+            case 8: return new ModMenuScreen(lobby, com.sunclient.module.Modules.KEYSTROKES);
+            case 9: return new HudEditorScreen(lobby);
+            case 10: return new FabricModsScreen(lobby);
+            default: return new net.minecraft.client.gui.screens.options.OptionsScreen(lobby, Minecraft.getInstance().options);
+        }
+    }
 
     public static void started(Minecraft mc) {
         if (!ON) return;
@@ -62,27 +81,24 @@ public final class AutoTest {
     public static void tick(Minecraft mc) {
         if (!ON) return;
         switch (step) {
-            case 0: // wait for the title screen (first starts show the accessibility screen before it)
-                if (!(mc.screen instanceof TitleScreen) && mc.getOverlay() == null && mc.screen != null && wait > 40) {
+            case 0: { // the lobby (first starts show the accessibility screen before it)
+                boolean lobby = mc.screen instanceof SunLobby || mc.screen instanceof TitleScreen;
+                if (!lobby && mc.getOverlay() == null && mc.screen != null && wait > 40) {
                     mc.options.onboardAccessibility = false;
                     mc.options.save();
                     mc.setScreen(new TitleScreen());
                 }
-                if (mc.screen instanceof TitleScreen) { if (after(60)) { shot(mc, "01_title"); step++; } }
+                if (lobby) { if (after(60)) { shot(mc, "01_lobby"); step++; } }
                 else if (mc.getOverlay() == null) wait++;
                 break;
-            case 1:
-                if (after(5)) { mc.setScreen(new ModsScreen(mc.screen)); step++; }
+            }
+            case 1: { // every menu, one screenshot each
+                if (!after(screenIndex == 0 ? 2 : 25)) break;
+                if (screenIndex > 0) shot(mc, SCREEN_NAMES[screenIndex - 1]);
+                if (screenIndex >= SCREEN_NAMES.length) { step = 5; break; }
+                mc.setScreen(screen(screenIndex++));
                 break;
-            case 2:
-                if (after(25)) { shot(mc, "02_mods"); step++; }
-                break;
-            case 3:
-                if (after(5)) { mc.setScreen(new HudEditorScreen(new TitleScreen())); step++; }
-                break;
-            case 4:
-                if (after(25)) { shot(mc, "03_hud_editor_title"); step++; }
-                break;
+            }
             case 5: // into a world: the bench world if it exists, else a new one
                 if (!after(5)) break;
                 if (mc.getLevelSource().levelExists(WORLD)) {
@@ -116,13 +132,16 @@ public final class AutoTest {
                 if (after(20)) { shot(mc, "04_world_hud"); step++; }
                 break;
             case 10:
-                if (after(2)) { mc.setScreen(new ModsScreen(null)); step++; }
+                if (after(2)) { mc.setScreen(new ModMenuScreen(null)); step++; }
                 break;
             case 11:
                 if (after(20)) { shot(mc, "05_mods_world"); mc.setScreen(new HudEditorScreen(null)); step++; }
                 break;
             case 12:
-                if (after(20)) { shot(mc, "06_hud_editor"); mc.setScreen(null); step++; kitIndex = 0; }
+                if (after(20)) { shot(mc, "06_hud_editor"); mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30; }
+                break;
+            case 30:
+                if (after(20)) { shot(mc, "08_pause"); mc.setScreen(null); step = 13; kitIndex = 0; }
                 break;
             case 13: // every kit's HUD
                 if (!"false".equals(System.getProperty("sunclient.autotest.kits")) && kitIndex < Presets.ALL.size()) {

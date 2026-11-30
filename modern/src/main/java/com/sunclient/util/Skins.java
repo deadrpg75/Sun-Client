@@ -18,7 +18,12 @@ public final class Skins {
     private static volatile Supplier<PlayerSkin> mine;
     private static boolean started;
 
+    /** Looks the skin up again (Solar Settings → Skin). "Default" uses the default skin for your name. */
+    public static void reload() { started = false; mine = null; }
+
     public static PlayerSkin mine() {
+        if ("Default".equals(com.sunclient.config.ClientSettings.get().skinSource))
+            return DefaultPlayerSkin.get(Minecraft.getInstance().getGameProfile());
         Minecraft mc = Minecraft.getInstance();
         if (!started) {
             started = true;
@@ -36,6 +41,36 @@ public final class Skins {
         }
         Supplier<PlayerSkin> s = mine;
         return s != null ? s.get() : DefaultPlayerSkin.get(mc.getGameProfile());
+    }
+
+    private static final java.util.Map<String, Supplier<PlayerSkin>> OTHERS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Anyone's skin by Minecraft name (looked up once in the background; the default skin until then). */
+    public static PlayerSkin of(String name) {
+        Minecraft mc = Minecraft.getInstance();
+        if (name == null || name.isEmpty()) return mine();
+        Supplier<PlayerSkin> s = OTHERS.get(name);
+        if (s == null) {
+            OTHERS.put(name, () -> DefaultPlayerSkin.get(java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes())));
+            Thread t = new Thread(() -> {
+                try {
+                    mc.services().profileResolver().fetchByName(name)
+                            .ifPresent(profile -> mc.execute(() -> OTHERS.put(name, mc.getSkinManager().createLookup(profile, false))));
+                } catch (Throwable ignored) {}
+            }, "Sun Client skin " + name);
+            t.setDaemon(true);
+            t.start();
+            s = OTHERS.get(name);
+        }
+        return s.get();
+    }
+
+    /** Wears another account's skin ("" = your own). */
+    public static void wear(String name) {
+        if (name == null || name.isEmpty()) System.clearProperty("sun.skin"); else System.setProperty("sun.skin", name);
+        com.sunclient.config.ClientSettings.get().skinSource = "Online";
+        com.sunclient.config.ClientSettings.get().persist();
+        reload();
     }
 
     /** The borrowed skin once it has loaded, else null (then the game's own skin is used). */

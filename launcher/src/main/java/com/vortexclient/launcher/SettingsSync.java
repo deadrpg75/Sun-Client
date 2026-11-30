@@ -40,6 +40,22 @@ final class SettingsSync {
         }
     }
 
+    /**
+     * Copies Minecraft settings (options.txt: video, controls, key binds, sound) plus Solar and mod settings from one
+     * instance to another of the same version. With sync on, the shared copy is updated too (it's what Play uses).
+     */
+    static int copySettings(Paths paths, Settings s, Instance from, Instance to) {
+        int n = 0;
+        if (from == to || !from.version.equals(to.version)) return 0;
+        for (String rel : files(from)) {
+            File f = new File(from.dir, rel);
+            if (!f.isFile()) continue;
+            if (copy(f, new File(to.dir, rel))) n++;
+            if (s.syncSettings && !to.ownSettings) copy(f, new File(dir(paths, to), rel));
+        }
+        return n;
+    }
+
     private static boolean copy(File from, File to) {
         try {
             to.getParentFile().mkdirs();

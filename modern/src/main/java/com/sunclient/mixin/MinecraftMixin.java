@@ -1,7 +1,7 @@
 package com.sunclient.mixin;
 
 import com.sunclient.config.ClientSettings;
-import com.sunclient.gui.SunTitleScreen;
+import com.sunclient.ui.SunLobby;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class MinecraftMixin {
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
     private Screen sun$title(Screen screen) {
-        if (screen instanceof TitleScreen && !(screen instanceof SunTitleScreen) && ClientSettings.get().titleScreen) return new SunTitleScreen();
+        if (screen instanceof TitleScreen && ClientSettings.get().titleScreen) return new SunLobby();
         return screen;
     }
 }

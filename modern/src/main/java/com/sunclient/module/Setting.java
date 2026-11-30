@@ -23,6 +23,8 @@ public abstract class Setting<T> {
     }
 
     public T get() { return value; }
+    public String getName() { return name; }
+    public String getId() { return key; }
 
     public void set(T v) {
         if (v == null || v.equals(value)) return;
@@ -60,6 +62,8 @@ public abstract class Setting<T> {
         }
         public Num suffix(String s) { suffix = s; return this; }
         public float f() { return value.floatValue(); }
+        public double fraction() { return max == min ? 0 : (value - min) / (max - min); }
+        public void setFraction(double f) { set(min + Math.max(0, Math.min(1, f)) * (max - min)); }
         public int i() { return (int) Math.round(value); }
         @Override public void set(Double v) {
             double c = Math.max(min, Math.min(max, v));

@@ -3,9 +3,9 @@ package com.sunclient;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.sunclient.config.ClientSettings;
 import com.sunclient.config.Config;
-import com.sunclient.gui.HudEditorScreen;
-import com.sunclient.gui.ModsScreen;
-import com.sunclient.gui.Theme;
+import com.sunclient.ui.HudEditorScreen;
+import com.sunclient.ui.ModMenuScreen;
+import com.sunclient.ui.Theme;
 import com.sunclient.hud.HudRenderer;
 import com.sunclient.module.Module;
 import com.sunclient.module.Modules;
@@ -41,8 +41,9 @@ public final class SunClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Modules.init();
+        if (System.getProperty("java.awt.headless") == null) System.setProperty("java.awt.headless", "true");
         Config.load();
-        Theme.refresh();
+        Theme.applySaved();
 
         MENU = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
         ZOOM = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY));
@@ -69,7 +70,7 @@ public final class SunClient implements ClientModInitializer {
             if (!(screen instanceof PauseScreen)) return;
             int bw = 98, y = h / 4 + 8 + 24 * 5 + 4;
             net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(Button.builder(Component.literal("☀ Solar Mods"),
-                    b -> mc.setScreen(new ModsScreen(screen))).bounds(w / 2 - 102, Math.min(y, h - 26), bw, 20).build());
+                    b -> mc.setScreen(new ModMenuScreen(screen))).bounds(w / 2 - 102, Math.min(y, h - 26), bw, 20).build());
             net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(Button.builder(Component.literal("Edit HUD"),
                     b -> mc.setScreen(new HudEditorScreen(screen))).bounds(w / 2 + 4, Math.min(y, h - 26), bw, 20).build());
         });
@@ -77,8 +78,8 @@ public final class SunClient implements ClientModInitializer {
     }
 
     private static void tick(Minecraft mc) {
-        Theme.refresh();
-        while (MENU.consumeClick()) if (mc.screen == null) mc.setScreen(new ModsScreen(null));
+        Theme.pollAuto();
+        while (MENU.consumeClick()) if (mc.screen == null) mc.setScreen(new ModMenuScreen(null));
         while (HUD_EDITOR.consumeClick()) if (mc.screen == null) mc.setScreen(new HudEditorScreen(null));
         if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();
         Config.tick();
