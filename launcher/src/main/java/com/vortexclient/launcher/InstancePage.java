@@ -219,6 +219,45 @@ final class InstancePage extends JPanel {
 
     // ------------------------------------------------------------------ settings
 
+    /** "Copy settings to / from": Minecraft options, key binds and Solar settings between instances of one version. */
+    private void copyRows(final Instance in) {
+        final java.util.List<Instance> others = new java.util.ArrayList<Instance>();
+        for (Instance o : app.instances.of(in.game())) if (o != in) others.add(o);
+        if (others.isEmpty()) return;
+        final String[] toNames = new String[others.size() + 1];
+        toNames[0] = "All other " + in.version + " instances";
+        for (int i = 0; i < others.size(); i++) toNames[i + 1] = others.get(i).name;
+        final int[] to = {0}, from = {0};
+        Ui.Select toSel = new Ui.Select(null, toNames, 0, i -> to[0] = i);
+        toSel.setPreferredSize(new Dimension(240, 36));
+        Ui.Row r1 = new Ui.Row(8);
+        r1.add(toSel);
+        r1.add(new Ui.Button("Copy", Icons.ARROW_RIGHT.size(13), Ui.Button.SECONDARY, 34, () -> {
+            java.util.List<Instance> targets = to[0] == 0 ? others : java.util.Collections.singletonList(others.get(to[0] - 1));
+            String who = to[0] == 0 ? targets.size() + " instances" : targets.get(0).name;
+            if (!Dialogs.confirm(app.frame, "Copy settings to " + who + "?", "Video, controls, key binds, sound and Solar settings from "
+                    + in.name + " replace theirs. Worlds, mods and packs stay as they are.", "Copy")) return;
+            int files = 0;
+            for (Instance t : targets) files += SettingsSync.copySettings(app.paths, app.settings, in, t);
+            app.setStatus("Copied " + in.name + "'s settings to " + who + " (" + files + " files)", Ui.ACCENT);
+        }));
+        content.add(SettingsPage.row("Copy settings to", "Share this instance's Minecraft and Solar settings with other " + in.version + " instances.", r1));
+        String[] fromNames = new String[others.size()];
+        for (int i = 0; i < others.size(); i++) fromNames[i] = others.get(i).name;
+        Ui.Select fromSel = new Ui.Select(null, fromNames, 0, i -> from[0] = i);
+        fromSel.setPreferredSize(new Dimension(240, 36));
+        Ui.Row r2 = new Ui.Row(8);
+        r2.add(fromSel);
+        r2.add(new Ui.Button("Copy here", Icons.ARROW_LEFT.size(13), Ui.Button.SECONDARY, 34, () -> {
+            Instance src = others.get(from[0]);
+            if (!Dialogs.confirm(app.frame, "Use " + src.name + "'s settings?", "Video, controls, key binds, sound and Solar settings from "
+                    + src.name + " replace " + in.name + "'s.", "Copy")) return;
+            int files = SettingsSync.copySettings(app.paths, app.settings, src, in);
+            app.setStatus("Copied " + src.name + "'s settings into " + in.name + " (" + files + " files)", Ui.ACCENT);
+        }));
+        content.add(SettingsPage.row("Copy settings from", "Take another " + in.version + " instance's settings.", r2));
+    }
+
     private void settings(final Instance in) {
         content.add(Ui.gap(10));
         final Ui.Field name = new Ui.Field(in.name, "Instance name", null);
@@ -244,6 +283,8 @@ final class InstancePage extends JPanel {
         });
         mem.setPreferredSize(new Dimension(200, 36));
         content.add(SettingsPage.row("Memory", "RAM for this instance. Big modpacks may want more.", mem));
+
+        copyRows(in);
 
         content.add(SettingsPage.row("Folder", in.dir.getAbsolutePath(), new Ui.Button("Open", Icons.FOLDER.size(15), Ui.Button.SECONDARY, 34,
                 new Runnable() { public void run() { app.openFolder(in.dir); } })));

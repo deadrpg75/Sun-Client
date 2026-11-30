@@ -15,13 +15,18 @@
     "MinecraftMixin",
     "MouseHandlerMixin",
     "WindowMixin",
+    "gui.AbstractButtonMixin",
+    "gui.AbstractSliderButtonMixin",
+    "gui.GuiTextRenderStateMixin",
+    "gui.ScreenThemeMixin",
     "render.GameRendererMixin",
     "render.ItemInHandRendererMixin",
     "render.LevelRendererMixin",
     "render.LightTextureMixin",
     "render.LivingEntityRendererMixin",
     "render.OverlayTextureMixin",
-    "render.ScreenEffectRendererMixin"
+    "render.ScreenEffectRendererMixin",
+    "render.TntRendererMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

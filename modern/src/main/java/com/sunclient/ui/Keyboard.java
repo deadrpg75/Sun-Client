@@ -1,0 +1,20 @@
+package com.sunclient.ui;
+
+import org.lwjgl.glfw.GLFW;
+
+/** 1.8.9 key names for the ported screens (GLFW key codes on 1.21.11). */
+public final class Keyboard {
+    private Keyboard() {}
+    public static final int KEY_ESCAPE = GLFW.GLFW_KEY_ESCAPE, KEY_BACK = GLFW.GLFW_KEY_BACKSPACE, KEY_RETURN = GLFW.GLFW_KEY_ENTER,
+            KEY_DELETE = GLFW.GLFW_KEY_DELETE, KEY_R = GLFW.GLFW_KEY_R, KEY_TAB = GLFW.GLFW_KEY_TAB, KEY_LEFT = GLFW.GLFW_KEY_LEFT,
+            KEY_RIGHT = GLFW.GLFW_KEY_RIGHT, KEY_UP = GLFW.GLFW_KEY_UP, KEY_DOWN = GLFW.GLFW_KEY_DOWN, KEY_V = GLFW.GLFW_KEY_V;
+
+    public static boolean isKeyDown(int key) {
+        return GLFW.glfwGetKey(net.minecraft.client.Minecraft.getInstance().getWindow().handle(), key) == GLFW.GLFW_PRESS;
+    }
+
+    public static boolean ctrl() {
+        return isKeyDown(GLFW.GLFW_KEY_LEFT_CONTROL) || isKeyDown(GLFW.GLFW_KEY_RIGHT_CONTROL)
+                || isKeyDown(GLFW.GLFW_KEY_LEFT_SUPER) || isKeyDown(GLFW.GLFW_KEY_RIGHT_SUPER);
+    }
+}

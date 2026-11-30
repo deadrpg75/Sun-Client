@@ -34,10 +34,10 @@ public abstract class ChatComponentMixin {
     @ModifyVariable(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
             at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private Component sun$decorate(Component c) {
-        if (!Modules.CHAT.on()) return c;
+        if (!Modules.CHAT.on() && !Modules.TIMESTAMPS.on()) return c;
         String text = c.getString();
         Component out = c;
-        if (Modules.CHAT.stack.on()) {
+        if (Modules.CHAT.on() && Modules.CHAT.stack.on()) {
             if (text.equals(sun$lastText) && !allMessages.isEmpty()) {
                 sun$repeats++;
                 allMessages.remove(0);
@@ -48,8 +48,9 @@ public abstract class ChatComponentMixin {
             }
             sun$lastText = text;
         }
-        if (Modules.CHAT.timestamps.on()) {
-            String t = LocalTime.now().format(DateTimeFormatter.ofPattern(Modules.CHAT.seconds.on() ? "HH:mm:ss" : "HH:mm"));
+        if (Modules.TIMESTAMPS.on()) {
+            boolean twelve = Modules.TIMESTAMPS.twelve.on(), sec = Modules.TIMESTAMPS.seconds.on();
+            String t = LocalTime.now().format(DateTimeFormatter.ofPattern((twelve ? "h:mm" : "HH:mm") + (sec ? ":ss" : "") + (twelve ? " a" : ""), java.util.Locale.ENGLISH));
             MutableComponent stamp = Component.literal("[" + t + "] ").withStyle(ChatFormatting.DARK_GRAY);
             out = stamp.append(out);
         }

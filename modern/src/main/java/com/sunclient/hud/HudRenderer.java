@@ -1,6 +1,6 @@
 package com.sunclient.hud;
 
-import com.sunclient.gui.HudEditorScreen;
+import com.sunclient.ui.HudEditorScreen;
 import com.sunclient.module.HudModule;
 import com.sunclient.module.Modules;
 import net.minecraft.client.DeltaTracker;
@@ -21,6 +21,7 @@ public final class HudRenderer {
         if (mc.screen instanceof HudEditorScreen) return;           // the editor draws them itself
         if (mc.getDebugOverlay().showDebugScreen()) return;
         if (huds == null) huds = Modules.huds();
+        com.sunclient.ui.RenderUtil.G = g;
         int sw = g.guiWidth(), sh = g.guiHeight();
         for (int i = 0, n = huds.size(); i < n; i++) {
             HudModule m = huds.get(i);

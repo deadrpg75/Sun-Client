@@ -117,8 +117,6 @@ public final class Mods {
 
     /** Chat timestamps, longer history, stacked repeats. */
     public static final class ChatTweaks extends Module {
-        public final Setting.Bool timestamps = add(new Setting.Bool("Timestamps", true));
-        public final Setting.Bool seconds = add(new Setting.Bool("Seconds", false));
         public final Setting.Bool stack = add(new Setting.Bool("Stack repeated messages", true));
         public final Setting.Num history = add(new Setting.Num("History", 500, 100, 2000, 50).suffix(" lines"));
         public ChatTweaks() { super("chat", "Chat Tweaks", "Timestamps, a longer history and (x3) for repeated messages.", Category.UTILITY, false); }
@@ -168,4 +166,74 @@ public final class Mods {
         public HandView() { super("hand_view", "Hand View", "Size and position of the item in your hand.", Category.VISUAL, false); }
     }
 
+
+    /** Tap sprint once to keep sprinting (Minecraft's own toggle sprint, switched for you). */
+    public static final class ToggleSprint extends Module {
+        public final Setting.Bool sneak = add(new Setting.Bool("Toggle sneak too", false));
+        private Boolean beforeSprint, beforeSneak;
+        public ToggleSprint() { super("toggle_sprint", "Toggle Sprint", "Tap your sprint key to keep sprinting", Category.UTILITY, true); }
+        @Override public void tick() {
+            Minecraft mc = Minecraft.getInstance();
+            if (beforeSprint == null) { beforeSprint = mc.options.toggleSprint().get(); beforeSneak = mc.options.toggleCrouch().get(); }
+            if (!mc.options.toggleSprint().get()) mc.options.toggleSprint().set(true);
+            if (mc.options.toggleCrouch().get() != sneak.on()) mc.options.toggleCrouch().set(sneak.on());
+        }
+        @Override protected void onDisable() {
+            Minecraft mc = Minecraft.getInstance();
+            if (beforeSprint != null) { mc.options.toggleSprint().set(beforeSprint); mc.options.toggleCrouch().set(beforeSneak); }
+            beforeSprint = beforeSneak = null;
+        }
+    }
+
+    /** Less or no camera shake when you get hit. */
+    public static final class NoHurtCam extends Module {
+        public final Setting.Num shake = add(new Setting.Num("Shake", 0, 0, 100, 5).suffix("%"));
+        private Double before;
+        public NoHurtCam() {
+            super("no_hurt_cam", "No Hurt Cam", "Less or no camera shake when you get hit", Category.PVP, false);
+            shake.onChange = this::apply;
+        }
+        private void apply() {
+            if (!on()) return;
+            Minecraft mc = Minecraft.getInstance();
+            if (before == null) before = mc.options.damageTiltStrength().get();
+            mc.options.damageTiltStrength().set(shake.get() / 100.0);
+        }
+        @Override protected void onEnable() { apply(); }
+        @Override public void tick() { if (Math.abs(Minecraft.getInstance().options.damageTiltStrength().get() - shake.get() / 100.0) > 0.001) apply(); }
+        @Override protected void onDisable() { if (before != null) Minecraft.getInstance().options.damageTiltStrength().set(before); before = null; }
+    }
+
+    /** Time stamps on chat messages. */
+    public static final class ChatTimestamps extends Module {
+        public final Setting.Bool seconds = add(new Setting.Bool("Seconds", false));
+        public final Setting.Bool twelve = add(new Setting.Bool("12-hour", false));
+        public ChatTimestamps() { super("chat_timestamps", "Chat Timestamps", "Shows when each chat message arrived", Category.UTILITY, false); }
+    }
+
+    /** Fuse time above lit TNT. */
+    public static final class TntCountdown extends Module {
+        public final Setting.Bool decimals = add(new Setting.Bool("Decimals", true));
+        public TntCountdown() { super("tnt_countdown", "TNT Countdown", "Time left above lit TNT", Category.VISUAL, true); }
+    }
+
+    /** FPS boost: a cap while the window is in the background, and lighter particles. */
+    public static final class SolarFlare extends Module {
+        public final Setting.Num background = add(new Setting.Num("FPS when tabbed out", 30, 5, 120, 5).suffix(" FPS"));
+        public final Setting.Bool fewerParticles = add(new Setting.Bool("Fewer particles", false));
+        private Integer limitBefore;
+        public SolarFlare() { super("fps_boost", "Solar Flare", "FPS boost: background FPS cap, fewer particles, works with Sodium", Category.UTILITY, true); }
+        @Override public void tick() {
+            Minecraft mc = Minecraft.getInstance();
+            boolean focused = mc.isWindowActive();
+            if (!focused && limitBefore == null) { limitBefore = mc.options.framerateLimit().get(); mc.options.framerateLimit().set(background.i()); }
+            else if (focused && limitBefore != null) { mc.options.framerateLimit().set(limitBefore); limitBefore = null; }
+            if (fewerParticles.on() && mc.options.particles().get() == net.minecraft.server.level.ParticleStatus.ALL)
+                mc.options.particles().set(net.minecraft.server.level.ParticleStatus.DECREASED);
+        }
+        @Override protected void onDisable() {
+            if (limitBefore != null) { Minecraft.getInstance().options.framerateLimit().set(limitBefore); limitBefore = null; }
+        }
+        @Override public String tab() { return "Performance"; }
+    }
 }
