@@ -1,0 +1,58 @@
+package com.sunclient.hooks;
+
+import com.sunclient.config.ClientSettings;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFWNativeCocoa;
+import org.lwjgl.system.JNI;
+import org.lwjgl.system.macosx.ObjCRuntime;
+
+/**
+ * macOS Retina modes. Off: the window surface is 1x. Full: 2x. Menus only: 2x while no world is loaded (title
+ * screen, lobby, menus) and 1x in a world, so in-game FPS is the same as with Retina off. The switch sets the
+ * view's wantsBestResolutionOpenGLSurface (macOS scales a 1x surface up for free) and resizes the game to match.
+ */
+public final class RetinaSwitch {
+    private RetinaSwitch() {}
+
+    public interface Duck { void sun$refresh(); }
+
+    private static Boolean applied;
+
+    public static boolean mac() { return System.getProperty("os.name", "").startsWith("Mac"); }
+
+    public static boolean inWorld() { return Minecraft.getInstance().level != null; }
+
+    /** Should the game render at 1x right now? */
+    public static boolean oneX() {
+        if (!mac()) return false;
+        ClientSettings s = ClientSettings.get();
+        return !s.retina || (s.lowResWorld && inWorld());
+    }
+
+    public static void tick(Minecraft mc) {
+        if (!mac() || mc.getWindow() == null) return;
+        boolean one = oneX();
+        if (applied != null && applied == one) return;
+        applied = one;
+        surface(mc.getWindow().handle(), !one);
+        ((Duck) (Object) mc.getWindow()).sun$refresh();
+        mc.resizeDisplay();
+        com.sunclient.SunClient.LOG.info("Retina: game at {} ({}x{})", one ? "1x" : "2x", mc.getWindow().getWidth(), mc.getWindow().getHeight());
+    }
+
+    /** Sets the window's GL surface to 2x (best resolution) or 1x, on the main thread (the render thread on macOS). */
+    public static void surface(long handle, boolean best) {
+        try {
+            long fn = ObjCRuntime.getLibrary().getFunctionAddress("objc_msgSend");
+            long win = GLFWNativeCocoa.glfwGetCocoaWindow(handle);
+            if (win == 0 || fn == 0) return;
+            long view = JNI.invokePPP(win, ObjCRuntime.sel_getUid("contentView"), fn);
+            if (view == 0) return;
+            JNI.invokePPPV(view, ObjCRuntime.sel_getUid("setWantsBestResolutionOpenGLSurface:"), best ? 1L : 0L, fn);
+            long ctx = JNI.invokePPP(ObjCRuntime.objc_getClass("NSOpenGLContext"), ObjCRuntime.sel_getUid("currentContext"), fn);
+            if (ctx != 0) JNI.invokePPV(ctx, ObjCRuntime.sel_getUid("update"), fn);
+        } catch (Throwable t) {
+            com.sunclient.SunClient.LOG.warn("Couldn't switch the Retina surface: {}", t.toString());
+        }
+    }
+}

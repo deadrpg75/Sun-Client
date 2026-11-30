@@ -82,12 +82,12 @@ public class VortexSettingsScreen extends VortexScreen {
             public void run() { s.menuMusic = !s.menuMusic; } }));
 
         y = section("Display", null, x, y);
-        final String[] RETINA = {"Off (Recommended)", "Full"};
+        final String[] RETINA = {"Off", "Menus only (Recommended)", "Full"};
         // FPS / quality colour for the current Retina mode (same view as Vortex Mods)
-        rowLevel = Impact.retina(!s.retina ? "Off" : "Full", ModMenuScreen.quality());
-        y = row(x, y, colW, "Retina resolution", "Off renders at 1x for the most FPS. Full is sharper and costs FPS.", new Control() {
-            public void draw(float rx, float ry, float rw) { chips("retina", RETINA, !s.retina ? RETINA[0] : "Full", rx, ry, new Pick() {
-                public void pick(String v) { s.retina = "Full".equals(v); s.syncRetina(); } }); }
+        rowLevel = Impact.retina(!s.retina ? "Off" : s.lowResWorld ? "Menus only" : "Full", ModMenuScreen.quality());
+        y = row(x, y, colW, "Retina resolution", "Menus only: sharp menus, game at 1x (same FPS as Off). Full costs FPS.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("retina", RETINA, !s.retina ? "Off" : s.lowResWorld ? RETINA[1] : "Full", rx, ry, new Pick() {
+                public void pick(String v) { s.retina = !"Off".equals(v); s.lowResWorld = RETINA[1].equals(v); s.syncRetina(); } }); }
             public float width() { return chipsWidth(RETINA); }
         });
         if (s.retina != STARTED_RETINA && System.getProperty("os.name", "").startsWith("Mac")) {
