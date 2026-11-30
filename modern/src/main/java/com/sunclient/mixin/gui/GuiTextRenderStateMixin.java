@@ -14,6 +14,6 @@ public abstract class GuiTextRenderStateMixin {
 
     @ModifyVariable(method = "<init>", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private static boolean sun$shadow(boolean shadow) {
-        return shadow && !(MenuTheme.active && com.sunclient.ui.Theme.LIGHT);
+        return shadow && !MenuTheme.inkText();
     }
 }

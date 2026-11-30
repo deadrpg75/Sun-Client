@@ -17,6 +17,9 @@ public final class MenuTheme {
     /** True while a themed vanilla screen is being drawn. */
     public static boolean active;
 
+    /** Above 0 while a text field, list or tooltip draws (dark panels): text keeps its light colour there. */
+    public static int keep;
+
     public static boolean themed(Screen s) {
         if (s == null || s instanceof VortexScreen || s instanceof AbstractContainerScreen || s instanceof ChatScreen) return false;
         // only Minecraft's own menus: mod screens (Sodium's video settings, Mod Menu, config screens) draw their
@@ -30,8 +33,10 @@ public final class MenuTheme {
     }
 
     /** Light themes only: near-white / grey text becomes the theme's ink; coloured text stays. */
+    public static boolean inkText() { return active && keep <= 0 && Theme.LIGHT; }
+
     public static int remap(int color) {
-        if (!active || !Theme.LIGHT) return color;
+        if (!active || keep > 0 || !Theme.LIGHT) return color;
         return Theme.remapText(color);
     }
 }

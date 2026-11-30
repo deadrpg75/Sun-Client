@@ -929,40 +929,121 @@ final class Ui {
         }
     }
 
+    /** A rounded, padded menu in the launcher's palette (drawn inside the window, so the corners can be round). */
     static JPopupMenu popup() {
-        JPopupMenu menu = new JPopupMenu();
+        JPopupMenu menu = new JPopupMenu() {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = smooth(g);
+                int w = getWidth(), h = getHeight();
+                g2.setColor(SURFACE_SOLID);
+                g2.fill(rr(0, 0, w, h, 12));
+                g2.setColor(BORDER_STRONG);
+                g2.draw(rr(0.5f, 0.5f, w - 1, h - 1, 12));
+                g2.dispose();
+            }
+        };
         menu.setUI(new BasicPopupMenuUI());
-        menu.setBackground(SURFACE_SOLID);
-        menu.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDER_STRONG), new EmptyBorder(4, 4, 4, 4)));
+        menu.setOpaque(false);
+        menu.setBackground(new Color(0, 0, 0, 0));
+        menu.setLightWeightPopupEnabled(true);
+        menu.setBorder(new EmptyBorder(6, 6, 6, 6));
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
         return menu;
+    }
+
+    /** A small caps heading inside a menu. */
+    static JComponent menuLabel(final String text) {
+        JComponent c = new JComponent() {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = smooth(g);
+                g2.setFont(font(SEMIBOLD, 10.5f));
+                g2.setColor(MUTED);
+                textMid(g2, text.toUpperCase(), 10, getHeight() / 2f + 1);
+                g2.dispose();
+            }
+            @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, 26); }
+        };
+        c.setPreferredSize(new Dimension(getFontMetricsFor(font(SEMIBOLD, 10.5f)).stringWidth(text.toUpperCase()) + 40, 26));
+        c.setAlignmentX(0f);
+        return c;
+    }
+
+    /** A hairline between menu sections. */
+    static JComponent menuDivider() {
+        JComponent c = new JComponent() {
+            @Override protected void paintComponent(Graphics g) {
+                g.setColor(BORDER);
+                g.fillRect(6, getHeight() / 2, getWidth() - 12, 1);
+            }
+            @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, 11); }
+        };
+        c.setPreferredSize(new Dimension(10, 11));
+        c.setAlignmentX(0f);
+        return c;
+    }
+
+    private static FontMetrics getFontMetricsFor(Font f) {
+        return new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB).getGraphics().getFontMetrics(f);
     }
 
     static class MenuRow extends Hover {
         final String text;
         final boolean checked;
+        String detail, badge;
 
         MenuRow(String text, boolean checked, Runnable action) {
             this.text = text;
             this.checked = checked;
             this.action = action;
-            FontMetrics fm = getFontMetrics(font(REGULAR, 13.5f));
-            setPreferredSize(new Dimension(fm.stringWidth(text) + 52, 30));
             setAlignmentX(0f);
+            measure();
         }
 
-        @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, 30); }
+        /** Grey text after the name, and a small gold pill (e.g. "Recommended"). */
+        MenuRow extra(String detail, String badge) { this.detail = detail; this.badge = badge; measure(); return this; }
+
+        private void measure() {
+            FontMetrics fm = getFontMetrics(font(MEDIUM, 13.5f));
+            int w = fm.stringWidth(text) + 60;
+            if (detail != null) w += getFontMetrics(font(REGULAR, 12.5f)).stringWidth(detail) + 12;
+            if (badge != null) w += getFontMetrics(font(SEMIBOLD, 10.5f)).stringWidth(badge.toUpperCase()) + 26;
+            setPreferredSize(new Dimension(Math.max(220, w), 34));
+        }
+
+        @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, 34); }
 
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = smooth(g);
-            if (hover) {
-                g2.setColor(SURFACE_2);
-                g2.fill(rr(0, 0, getWidth(), getHeight(), 5));
+            int h = getHeight();
+            if (hover || checked) {
+                g2.setColor(hover ? SURFACE_2 : new Color(SURFACE_2.getRed(), SURFACE_2.getGreen(), SURFACE_2.getBlue(), SURFACE_2.getAlpha() / 2));
+                g2.fill(rr(0, 0, getWidth(), h, 8));
             }
-            g2.setFont(font(REGULAR, 13.5f));
+            if (checked) {
+                g2.setColor(GOLD);
+                g2.fill(rr(4, 9, 3, h - 18, 2));
+            }
+            g2.setFont(font(MEDIUM, 13.5f));
             g2.setColor(hover || checked ? TEXT : TEXT_2);
-            textMid(g2, text, 10, getHeight() / 2f);
-            if (checked) Icons.CHECK.tint(ACCENT).paintIcon(this, g2, getWidth() - 26, (getHeight() - 14) / 2);
+            float x = 14;
+            textMid(g2, text, x, h / 2f);
+            x += g2.getFontMetrics().stringWidth(text) + 10;
+            if (detail != null) {
+                g2.setFont(font(REGULAR, 12.5f));
+                g2.setColor(MUTED);
+                textMid(g2, detail, x, h / 2f);
+                x += g2.getFontMetrics().stringWidth(detail) + 10;
+            }
+            if (badge != null) {
+                g2.setFont(font(SEMIBOLD, 10.5f));
+                String b = badge.toUpperCase();
+                int bw = g2.getFontMetrics().stringWidth(b) + 14;
+                g2.setColor(new Color(GOLD.getRed(), GOLD.getGreen(), GOLD.getBlue(), 46));
+                g2.fill(rr(x, h / 2f - 9, bw, 18, 9));
+                g2.setColor(GOLD);
+                textMid(g2, b, x + 7, h / 2f + 0.5f);
+            }
+            if (checked) Icons.CHECK.tint(GOLD).paintIcon(this, g2, getWidth() - 28, (h - 14) / 2);
             g2.dispose();
         }
     }
