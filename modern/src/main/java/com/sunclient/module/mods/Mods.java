@@ -1,0 +1,171 @@
+package com.sunclient.module.mods;
+
+import com.sunclient.module.Module;
+import com.sunclient.module.Setting;
+import net.minecraft.client.Minecraft;
+
+/**
+ * The non-HUD Solar mods. Most work through mixins (com.sunclient.mixin) that read these modules' settings,
+ * so a switched-off mod costs nothing but a boolean check.
+ */
+public final class Mods {
+    private Mods() {}
+
+    /** Lowers your shield (and optionally its blocking pose) so it covers less of the screen. */
+    public static final class LowShield extends Module {
+        public final Setting.Num height = add(new Setting.Num("Height", 0.2, 0.0, 0.6, 0.02));
+        public final Setting.Bool whileBlocking = add(new Setting.Bool("Also while blocking", true));
+        public final Setting.Num scale = add(new Setting.Num("Size", 1.0, 0.5, 1.0, 0.05));
+        public LowShield() { super("low_shield", "Low Shield", "Holds your shield lower so you can see past it.", Category.PVP, false); tag = "Axe · Sword"; }
+    }
+
+    /** Moves the burning overlay down and makes it see-through. */
+    public static final class LowFire extends Module {
+        public final Setting.Num height = add(new Setting.Num("Height", 0.3, 0.0, 0.5, 0.02));
+        public final Setting.Num opacity = add(new Setting.Num("Opacity", 0.6, 0.1, 1.0, 0.05));
+        public LowFire() { super("low_fire", "Low Fire", "Lowers the fire on your screen while you burn.", Category.PVP, true); tag = "Every kit"; }
+    }
+
+    /** Shrinks the totem pop animation that fills the screen. */
+    public static final class SmallTotem extends Module {
+        public final Setting.Num scale = add(new Setting.Num("Size", 0.4, 0.1, 1.0, 0.05));
+        public final Setting.Bool hide = add(new Setting.Bool("Hide completely", false));
+        public SmallTotem() { super("small_totem", "Small Totem", "A smaller totem pop animation, so you keep seeing the fight.", Category.PVP, false); tag = "Crystal · Mace"; }
+    }
+
+    /** Recolours the red hurt flash on entities. */
+    public static final class HitColor extends Module {
+        public final Setting.Color color = add(new Setting.Color("Colour", 0x9AFF5A3C));
+        public HitColor() {
+            super("hit_color", "Sunburn", "Your own colour for the hurt flash when something takes damage.", Category.PVP, false);
+            color.onChange = com.sunclient.hooks.OverlayTextureHook::repaint;
+        }
+        @Override protected void onEnable() { com.sunclient.hooks.OverlayTextureHook.repaint(); }
+        @Override protected void onDisable() { com.sunclient.hooks.OverlayTextureHook.repaint(); }
+    }
+
+    /** More hit particles. */
+    public static final class Particles extends Module {
+        public final Setting.Num crit = add(new Setting.Num("Crit multiplier", 2, 1, 5, 1).suffix("x"));
+        public final Setting.Bool alwaysSharp = add(new Setting.Bool("Always sharpness particles", false));
+        public final Setting.Bool alwaysCrit = add(new Setting.Bool("Always crit particles", false));
+        public Particles() { super("particles", "Particles", "Multiplies crit particles and can show them on every hit you land.", Category.PVP, false); }
+    }
+
+    /** Zoom: hold the key, scroll to zoom further. */
+    public static final class Telescope extends Module {
+        public final Setting.Num factor = add(new Setting.Num("Zoom", 4, 2, 16, 0.5).suffix("x"));
+        public final Setting.Bool scroll = add(new Setting.Bool("Scroll to zoom", true));
+        public final Setting.Bool smooth = add(new Setting.Bool("Smooth", true));
+        public final Setting.Bool cinematic = add(new Setting.Bool("Smooth camera", false));
+        public final Setting.Bool toggle = add(new Setting.Bool("Toggle instead of hold", false));
+        public double extra = 1, current = 1;
+        public boolean active;
+        private boolean cinematicBefore;
+        public Telescope() { super("zoom", "Telescope", "Zoom in (C by default). Scroll while zooming to go further.", Category.UTILITY, true); }
+
+        /** Called every frame with the key state; eases the zoom in and out. */
+        public double fovMultiplier(boolean keyDown) {
+            Minecraft mc = Minecraft.getInstance();
+            boolean want = on() && keyDown && mc.screen == null;
+            if (want != active) {
+                active = want;
+                if (cinematic.on()) {
+                    if (want) { cinematicBefore = mc.options.smoothCamera; mc.options.smoothCamera = true; }
+                    else mc.options.smoothCamera = cinematicBefore;
+                }
+                if (!want) extra = 1;
+            }
+            double target = active ? 1.0 / (factor.get() * extra) : 1.0;
+            if (smooth.on()) current += (target - current) * 0.35;
+            else current = target;
+            if (Math.abs(current - target) < 0.0005) current = target;
+            return current;
+        }
+    }
+
+    /** Full brightness everywhere (works like night vision, without the effect). */
+    public static final class Daylight extends Module {
+        public Daylight() { super("fullbright", "Daylight", "Full brightness in caves and at night.", Category.VISUAL, false); }
+    }
+
+    /** Your own time of day. */
+    public static final class GoldenHour extends Module {
+        public final Setting.Choice time = add(new Setting.Choice("Time", "Sunset", "Sunrise", "Day", "Noon", "Sunset", "Night", "Midnight", "Exact"));
+        public final Setting.Num exact = add(new Setting.Num("Exact time", 12500, 0, 24000, 100));
+        public GoldenHour() {
+            super("time_changer", "Golden Hour", "Pick your own time of day (only for you).", Category.VISUAL, false);
+            exact.when(() -> time.is("Exact"));
+        }
+        public long dayTime() {
+            switch (time.get()) {
+                case "Sunrise": return 23200;
+                case "Day": return 1000;
+                case "Noon": return 6000;
+                case "Night": return 14500;
+                case "Midnight": return 18000;
+                case "Exact": return (long) exact.get().doubleValue();
+                default: return 12400;
+            }
+        }
+    }
+
+    /** No rain or thunder for you. */
+    public static final class ClearSkies extends Module {
+        public ClearSkies() { super("clear_weather", "Clear Skies", "Hides rain, snow and thunderstorms (only for you).", Category.VISUAL, false); }
+    }
+
+    /** Chat timestamps, longer history, stacked repeats. */
+    public static final class ChatTweaks extends Module {
+        public final Setting.Bool timestamps = add(new Setting.Bool("Timestamps", true));
+        public final Setting.Bool seconds = add(new Setting.Bool("Seconds", false));
+        public final Setting.Bool stack = add(new Setting.Bool("Stack repeated messages", true));
+        public final Setting.Num history = add(new Setting.Num("History", 500, 100, 2000, 50).suffix(" lines"));
+        public ChatTweaks() { super("chat", "Chat Tweaks", "Timestamps, a longer history and (x3) for repeated messages.", Category.UTILITY, false); }
+    }
+
+    /** Your own name tag in third person. */
+    public static final class OwnNametag extends Module {
+        public OwnNametag() { super("own_nametag", "Own Name Tag", "Shows your name tag in third person (F5).", Category.VISUAL, false); }
+    }
+
+    /** Custom block outline. */
+    public static final class Highlight extends Module {
+        public final Setting.Color color = add(new Setting.Color("Outline colour", 0xCCFFB347));
+        public final Setting.Num width = add(new Setting.Num("Thickness", 2.5, 1, 8, 0.5));
+        public Highlight() { super("block_outline", "Highlight", "Colour and thickness of the outline on the block you look at.", Category.VISUAL, false); }
+    }
+
+    /** Sends a message when a game ends. */
+    public static final class AutoGG extends Module {
+        public final Setting.Text message = add(new Setting.Text("Message", "gg"));
+        public final Setting.Text triggers = add(new Setting.Text("Triggers", "won the match,Winner:,1st Killer,has won,Victory!,You won"));
+        public final Setting.Num delay = add(new Setting.Num("Delay", 1.0, 0, 5, 0.5).suffix(" s"));
+        public long sendAt = -1;
+        public AutoGG() { super("auto_gg", "Auto GG", "Says gg when a game ends (matches the server's win message).", Category.UTILITY, false); }
+        @Override public void tick() {
+            if (sendAt > 0 && System.currentTimeMillis() >= sendAt) {
+                sendAt = -1;
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null && mc.getConnection() != null) mc.getConnection().sendChat(message.get());
+            }
+        }
+        public void onMessage(String s) {
+            if (!on() || sendAt > 0) return;
+            for (String t : triggers.get().split(",")) {
+                t = t.trim();
+                if (!t.isEmpty() && s.contains(t)) { sendAt = System.currentTimeMillis() + (long) (delay.get() * 1000); return; }
+            }
+        }
+    }
+
+    /** Hand and item view tweaks (cosmetic). */
+    public static final class HandView extends Module {
+        public final Setting.Num scale = add(new Setting.Num("Item size", 1.0, 0.4, 1.4, 0.05));
+        public final Setting.Num offsetX = add(new Setting.Num("Sideways", 0, -0.5, 0.5, 0.02));
+        public final Setting.Num offsetY = add(new Setting.Num("Height", 0, -0.5, 0.5, 0.02));
+        public final Setting.Bool noBob = add(new Setting.Bool("No hand bobbing", false));
+        public HandView() { super("hand_view", "Hand View", "Size and position of the item in your hand.", Category.VISUAL, false); }
+    }
+
+}

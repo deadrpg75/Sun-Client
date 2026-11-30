@@ -15,7 +15,7 @@ import java.util.zip.ZipFile;
  */
 final class CurseForge {
     private static final String API = "https://api.curseforge.com/v1";
-    private static final int GAME = 432, LOADER_FORGE = 1;
+    private static final int GAME = 432, LOADER_FORGE = 1, LOADER_FABRIC = 4;
     static final String[] SORTS = {"1", "6", "2", "11", "3"};   // featured, downloads, popularity, released, updated
     static String apiKey = "";
 
@@ -41,7 +41,7 @@ final class CurseForge {
         c.setReadTimeout(20000);
         c.setRequestProperty("x-api-key", apiKey.trim());
         c.setRequestProperty("Accept", "application/json");
-        c.setRequestProperty("User-Agent", "SunClientLauncher/0.4.0");
+        c.setRequestProperty("User-Agent", "SunClientLauncher/0.5.0");
         int code = c.getResponseCode();
         if (code == 403 || code == 401) throw new IOException("CurseForge rejected the API key (check it in Settings)");
         if (code != 200) throw new IOException("CurseForge answered " + code + " for " + path);
@@ -50,10 +50,12 @@ final class CurseForge {
 
     private static String cfId(String id) { return id.startsWith("cf:") ? id.substring(3) : id; }
 
-    static Modrinth.Page search(String query, Modrinth.Kind kind, String sortField, int offset, int limit) throws IOException {
-        if (kind.unavailable(true) != null) throw new IOException(kind.unavailable(true));
-        String path = "/mods/search?gameId=" + GAME + "&classId=" + classId(kind) + "&gameVersion=" + Modrinth.GAME_VERSION
-                + (kind.forgeOnly() ? "&modLoaderType=" + LOADER_FORGE : "")
+    private static int loaderType(GameVersion v) { return v.modern() ? LOADER_FABRIC : LOADER_FORGE; }
+
+    static Modrinth.Page search(String query, Modrinth.Kind kind, String sortField, int offset, int limit, GameVersion v) throws IOException {
+        if (kind.unavailable(true, v) != null) throw new IOException(kind.unavailable(true, v));
+        String path = "/mods/search?gameId=" + GAME + "&classId=" + classId(kind) + "&gameVersion=" + v.id
+                + (kind.forgeOnly() ? "&modLoaderType=" + loaderType(v) : "")
                 + "&sortField=" + sortField + "&sortOrder=desc&index=" + offset + "&pageSize=" + Math.min(50, limit)
                 + (query == null || query.trim().isEmpty() ? "" : "&searchFilter=" + Modrinth.enc(query.trim()));
         Map<String, Object> res = Json.obj(get(path));
@@ -83,12 +85,12 @@ final class CurseForge {
         return p;
     }
 
-    /** Newest 1.8.9 (Forge) file, preferring releases. */
-    private static Map<String, Object> latestFile(String id, Modrinth.Kind kind) throws IOException {
-        String path = "/mods/" + cfId(id) + "/files?gameVersion=" + Modrinth.GAME_VERSION + "&pageSize=50"
-                + (kind.forgeOnly() ? "&modLoaderType=" + LOADER_FORGE : "");
+    /** Newest file for the version (and its loader, for mods), preferring releases. */
+    private static Map<String, Object> latestFile(String id, Modrinth.Kind kind, GameVersion v) throws IOException {
+        String path = "/mods/" + cfId(id) + "/files?gameVersion=" + v.id + "&pageSize=50"
+                + (kind.forgeOnly() ? "&modLoaderType=" + loaderType(v) : "");
         List<Object> files = Json.arr(Json.obj(get(path)).get("data"));
-        if (files.isEmpty()) throw new IOException("No " + Modrinth.GAME_VERSION + " file on CurseForge");
+        if (files.isEmpty()) throw new IOException("No " + v.id + " file on CurseForge");
         Map<String, Object> best = null;
         for (Object o : files) {
             Map<String, Object> f = Json.obj(o);
@@ -121,7 +123,7 @@ final class CurseForge {
     private static void install(Modrinth.Project p, Instance instance, Installer.Log log, Set<String> seen) throws IOException {
         if (!seen.add(p.id)) return;
         log.line("Looking up " + p.title + " on CurseForge…");
-        Map<String, Object> file = latestFile(p.id, p.kind);
+        Map<String, Object> file = latestFile(p.id, p.kind, instance.game());
         String filename = new File(Json.str(file.get("fileName"))).getName();
         File dest = new File(new File(instance.dir, p.kind.folder), filename);
         log.line("Downloading " + filename + " into " + instance.name + "…");
@@ -166,9 +168,9 @@ final class CurseForge {
     }
 
     /** Downloads a CurseForge modpack (.zip with manifest.json) into a new instance. */
-    static Instance installModpack(Modrinth.Project p, Instances instances, Paths paths, Installer.Log log) throws IOException {
+    static Instance installModpack(Modrinth.Project p, Instances instances, Paths paths, Installer.Log log, GameVersion v) throws IOException {
         log.line("Looking up modpack " + p.title + " on CurseForge…");
-        Map<String, Object> file = latestFile(p.id, Modrinth.Kind.MODPACK);
+        Map<String, Object> file = latestFile(p.id, Modrinth.Kind.MODPACK, v);
         String filename = new File(Json.str(file.get("fileName"))).getName();
         File pack = new File(paths.cache, "modpacks/" + filename);
         Http.download(downloadUrl(file, p.title), pack, sha1(file));
@@ -183,9 +185,11 @@ final class CurseForge {
             if (me == null) throw new IOException(pack.getName() + " is not a CurseForge modpack");
             Map<String, Object> manifest = Json.obj(Json.parse(Modrinth.readAll(zip.getInputStream(me))));
             Map<String, Object> mc = Json.obj(manifest.get("minecraft"));
-            if (mc != null && !Modrinth.GAME_VERSION.equals(mc.get("version"))) log.line("Note: this pack targets Minecraft " + mc.get("version") + ".");
+            GameVersion target = GameVersion.of(mc == null ? null : Json.str(mc.get("version")));
+            if (mc != null && !target.id.equals(mc.get("version"))) log.line("Note: this pack targets Minecraft " + mc.get("version") + ".");
             String name = manifest.get("name") != null ? Json.str(manifest.get("name")) : (p != null ? p.title : pack.getName());
             Instance instance = instances.create(name);
+            instance.version = target.id;
             if (p != null) { instance.iconUrl = p.iconUrl == null ? "" : p.iconUrl; instance.packProjectId = p.id; }
             instance.packVersion = manifest.get("version") == null ? "" : Json.str(manifest.get("version"));
             instance.save();

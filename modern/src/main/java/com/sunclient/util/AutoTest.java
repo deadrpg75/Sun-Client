@@ -1,0 +1,180 @@
+package com.sunclient.util;
+
+import com.sunclient.SunClient;
+import com.sunclient.gui.HudEditorScreen;
+import com.sunclient.gui.ModsScreen;
+import com.sunclient.mixin.CreateWorldScreenAccess;
+import com.sunclient.module.Presets;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Unattended test run, for checking a build without anyone at the keyboard:
+ *   -Dsunclient.autotest=true      screenshots of the title screen, Solar Mods, kits, the HUD editor, a world with
+ *                                  every kit's HUD, then an FPS bench (forward / ground / sky), results in
+ *                                  sunclient-bench.txt, then quits.
+ *   -Dsunclient.autotest.bench=N   seconds per bench view (default 10)
+ *   -Dsunclient.autotest.kits=false skips the per-kit screenshots
+ */
+public final class AutoTest {
+    private AutoTest() {}
+
+    private static final boolean ON = Boolean.getBoolean("sunclient.autotest");
+    private static int step, wait;
+    private static long stepStart;
+    private static final List<Integer> samples = new ArrayList<>();
+    private static final StringBuilder report = new StringBuilder();
+    private static final String WORLD = "Sun Client Bench";
+    private static int kitIndex;
+
+    public static void started(Minecraft mc) {
+        if (!ON) return;
+        mc.options.pauseOnLostFocus = false;
+        mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);   // no AFK frame cap while nobody touches it
+        SunClient.LOG.info("[autotest] starting: framebuffer {}x{}, window {}x{}, GUI scale {}", mc.getWindow().getWidth(), mc.getWindow().getHeight(),
+                mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight(), mc.getWindow().getGuiScale());
+    }
+
+    private static void shot(Minecraft mc, String name) {
+        File dir = new File(mc.gameDirectory, "screenshots");
+        dir.mkdirs();
+        Screenshot.grab(mc.gameDirectory, "sunclient-" + name + ".png", mc.getMainRenderTarget(), 1, c -> {});
+        SunClient.LOG.info("[autotest] screenshot {}", name);
+    }
+
+    private static boolean after(int ticks) {
+        if (wait < ticks) { wait++; return false; }
+        wait = 0;
+        return true;
+    }
+
+    public static void tick(Minecraft mc) {
+        if (!ON) return;
+        switch (step) {
+            case 0: // wait for the title screen (first starts show the accessibility screen before it)
+                if (!(mc.screen instanceof TitleScreen) && mc.getOverlay() == null && mc.screen != null && wait > 40) {
+                    mc.options.onboardAccessibility = false;
+                    mc.options.save();
+                    mc.setScreen(new TitleScreen());
+                }
+                if (mc.screen instanceof TitleScreen) { if (after(60)) { shot(mc, "01_title"); step++; } }
+                else if (mc.getOverlay() == null) wait++;
+                break;
+            case 1:
+                if (after(5)) { mc.setScreen(new ModsScreen(mc.screen)); step++; }
+                break;
+            case 2:
+                if (after(25)) { shot(mc, "02_mods"); step++; }
+                break;
+            case 3:
+                if (after(5)) { mc.setScreen(new HudEditorScreen(new TitleScreen())); step++; }
+                break;
+            case 4:
+                if (after(25)) { shot(mc, "03_hud_editor_title"); step++; }
+                break;
+            case 5: // into a world: the bench world if it exists, else a new one
+                if (!after(5)) break;
+                if (mc.getLevelSource().levelExists(WORLD)) {
+                    mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.setScreen(new TitleScreen()));
+                    step = 8;
+                } else {
+                    CreateWorldScreen.openFresh(mc, () -> mc.setScreen(new TitleScreen()));
+                    step = 6;
+                }
+                break;
+            case 6:
+                if (mc.screen instanceof CreateWorldScreen && after(10)) {
+                    CreateWorldScreen cws = (CreateWorldScreen) mc.screen;
+                    WorldCreationUiState ui = cws.getUiState();
+                    ui.setName(WORLD);
+                    ui.setSeed("8675309");
+                    ui.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+                    ((CreateWorldScreenAccess) cws).sun$create();
+                    step = 8;
+                }
+                break;
+            case 8: // wait for the world and its chunks (an unfocused test window would pause itself)
+                if (mc.level != null && mc.player != null && mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) mc.setScreen(null);
+                if (mc.level != null && mc.player != null && mc.screen == null) {
+                    if (after(20 * 12)) { step = 9; }
+                } else wait = 0;
+                break;
+            case 9:
+                mc.player.setYRot(135);
+                mc.player.setXRot(5);
+                if (after(20)) { shot(mc, "04_world_hud"); step++; }
+                break;
+            case 10:
+                if (after(2)) { mc.setScreen(new ModsScreen(null)); step++; }
+                break;
+            case 11:
+                if (after(20)) { shot(mc, "05_mods_world"); mc.setScreen(new HudEditorScreen(null)); step++; }
+                break;
+            case 12:
+                if (after(20)) { shot(mc, "06_hud_editor"); mc.setScreen(null); step++; kitIndex = 0; }
+                break;
+            case 13: // every kit's HUD
+                if (!"false".equals(System.getProperty("sunclient.autotest.kits")) && kitIndex < Presets.ALL.size()) {
+                    if (wait == 0) Presets.apply(Presets.ALL.get(kitIndex).name);
+                    if (after(30)) {
+                        shot(mc, "07_kit_" + Presets.ALL.get(kitIndex).name.toLowerCase(Locale.ROOT).replace(' ', '_'));
+                        kitIndex++;
+                    }
+                } else {
+                    Presets.apply("Max FPS");
+                    org.lwjgl.glfw.GLFW.glfwFocusWindow(mc.getWindow().handle());   // Dynamic FPS slows unfocused windows
+                    step = 20;
+                    stepStart = System.currentTimeMillis();
+                }
+                break;
+            case 20: case 21: case 22: { // bench: forward, ground, sky
+                float[][] views = {{135, 5}, {135, 90}, {135, -90}};
+                String[] names = {"forward", "ground", "sky"};
+                int v = step - 20;
+                mc.player.setYRot(views[v][0]);
+                mc.player.setXRot(views[v][1]);
+                long ms = System.currentTimeMillis() - stepStart;
+                long len = Long.getLong("sunclient.autotest.bench", 10) * 1000;
+                if (ms > 2000 && mc.level.getGameTime() % 20 == 0) samples.add(mc.getFps());
+                if (ms > len + 2000) {
+                    report.append(names[v]).append(": ").append(median()).append(" FPS (median of ").append(samples.size()).append(")\n");
+                    samples.clear();
+                    step++;
+                    stepStart = System.currentTimeMillis();
+                    if (step == 23) finish(mc);
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    private static int median() {
+        if (samples.isEmpty()) return 0;
+        List<Integer> s = new ArrayList<>(samples);
+        Collections.sort(s);
+        return s.get(s.size() / 2);
+    }
+
+    private static void finish(Minecraft mc) {
+        String head = "Sun Client " + SunClient.VERSION + " bench, " + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight()
+                + ", render distance " + mc.options.renderDistance().get() + "\n";
+        try (FileWriter w = new FileWriter(new File(mc.gameDirectory, "sunclient-bench.txt"))) {
+            w.write(head + report);
+        } catch (IOException ignored) {}
+        SunClient.LOG.info("[autotest] bench\n{}{}", head, report);
+        if (!Boolean.getBoolean("sunclient.autotest.stay")) mc.stop();
+    }
+}

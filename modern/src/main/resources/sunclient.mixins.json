@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.sunclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AbstractClientPlayerMixin",
+    "ChatComponentMixin",
+    "CreateWorldScreenAccess",
+    "ClientLevelDataMixin",
+    "ClientPacketListenerMixin",
+    "CooldownInstanceMixin",
+    "ItemCooldownsMixin",
+    "LevelMixin",
+    "MinecraftMixin",
+    "MouseHandlerMixin",
+    "WindowMixin",
+    "render.GameRendererMixin",
+    "render.ItemInHandRendererMixin",
+    "render.LevelRendererMixin",
+    "render.LightTextureMixin",
+    "render.LivingEntityRendererMixin",
+    "render.OverlayTextureMixin",
+    "render.ScreenEffectRendererMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -60,7 +60,7 @@ final class InstancePage extends JPanel {
         content.add(Ui.displayLabel(in.name, Ui.LIGHT_W, 44f, Ui.TEXT));
         content.add(Ui.gap(6));
         int packs = in.resourcePackFiles().size();
-        String line = "Forge " + Installer.MC_VERSION + "   ·   " + in.modCount() + " mods   ·   " + packs + " resource pack" + (packs == 1 ? "" : "s");
+        String line = in.game().label() + "   ·   " + in.modCount() + " mods   ·   " + packs + " resource pack" + (packs == 1 ? "" : "s");
         if (!in.packProjectId.isEmpty()) line += "   ·   Modpack " + in.packVersion;
         content.add(Ui.label(line, Ui.REGULAR, 15f, Ui.MUTED));
         content.add(Ui.gap(22));
@@ -114,7 +114,15 @@ final class InstancePage extends JPanel {
                 app.refresh();
             }
         }, null));
-        if (Addons.optifine(in.mods()) == null) {
+        if (in.modern() && Addons.iris(in.mods()) == null) {
+            Ui.Row hint = new Ui.Row(14);
+            hint.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
+            hint.add(Ui.flex(Ui.label("Want shaders? Iris runs them on top of Sodium. It costs FPS while a shader pack is on, nothing while it's off.", Ui.REGULAR, 13f, Ui.MUTED)));
+            hint.add(new Ui.Button("Install Iris", Icons.PLUS.size(14), Ui.Button.SECONDARY, 34, new Runnable() { public void run() { app.installIris(in); } }));
+            content.add(hint);
+            content.add(Ui.rule());
+        }
+        if (!in.modern() && Addons.optifine(in.mods()) == null) {
             Ui.Row hint = new Ui.Row(14);
             hint.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
             hint.add(Ui.flex(Ui.label("OptiFine is the biggest FPS boost for 1.8.9. Install opens its official download page and adds it here as soon as the download finishes.", Ui.REGULAR, 13f, Ui.MUTED)));
@@ -137,7 +145,11 @@ final class InstancePage extends JPanel {
     private void shaders(Instance in) {
         List<File> files = in.shaderFiles();
         for (File f : files) content.add(fileRow(in, f, "shader"));
-        if (Addons.optifine(in.mods()) == null)
+        if (in.modern() && Addons.iris(in.mods()) == null)
+            content.add(Widgets.empty("Shaders need Iris on 1.21.11. Install it from the Mods tab (one click), then pick a pack in game: Options → Video Settings → Shader Packs."));
+        else if (in.modern() && files.isEmpty()) content.add(Widgets.empty("No shader packs yet. Complementary Reimagined, BSL or MakeUp Ultra Fast (the light one) are good picks on Modrinth."));
+        else if (in.modern()) content.add(Widgets.empty("Pick one in game: Options → Video Settings → Shader Packs. Shaders cost a lot of FPS."));
+        else if (Addons.optifine(in.mods()) == null)
             content.add(Widgets.empty("Shaders need OptiFine on 1.8.9. Install it from the Mods tab, then pick a pack in game: Options → Video Settings → Shaders."));
         else if (files.isEmpty()) content.add(Widgets.empty("No shader packs yet. Find one on Modrinth or CurseForge, or add a .zip."));
         else content.add(Widgets.empty("Pick one in game: Options → Video Settings → Shaders. Shaders cost a lot of FPS."));
@@ -147,7 +159,7 @@ final class InstancePage extends JPanel {
         List<File> worlds = in.worlds();
         for (File f : worlds) content.add(fileRow(in, f, "map"));
         if (worlds.isEmpty()) content.add(Widgets.empty(curse ? "No maps or worlds yet. Add one from CurseForge, or a world folder in Open folder."
-                : "No maps or worlds yet. Modrinth has no maps: switch to CurseForge above to find 1.8.9 maps."));
+                : "No maps or worlds yet. Modrinth has no maps: switch to CurseForge above to find " + in.version + " maps."));
     }
 
     private JComponent fileRow(final Instance in, final File f, String what) {

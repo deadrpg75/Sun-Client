@@ -1,0 +1,66 @@
+package com.sunclient.mixin;
+
+import com.mojang.blaze3d.platform.Window;
+import com.sunclient.config.ClientSettings;
+import net.fabricmc.loader.api.FabricLoader;
+import org.lwjgl.glfw.GLFW;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * macOS Retina off (the max FPS default): the game renders at 1x, a quarter of the pixels. The window hint is set
+ * before the window exists (so it's read straight from the config file), and GLFW keeps reporting the 2x backing
+ * size on macOS, so the framebuffer size is held to the window size. Sodium Extra's "Reduce resolution on macOS"
+ * does the same thing; when it's installed Sun Client leaves the job to it (and keeps its setting in step).
+ */
+@Mixin(Window.class)
+public abstract class WindowMixin {
+    @Shadow private int framebufferWidth;
+    @Shadow private int framebufferHeight;
+    @Shadow public abstract long handle();
+
+    @Unique private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
+    @Unique private static Boolean oneX;
+
+    @Unique private static boolean sun$oneX() {
+        if (oneX == null) oneX = MAC && !ClientSettings.peekRetina() && !FabricLoader.getInstance().isModLoaded("sodium-extra");
+        return oneX;
+    }
+
+    @Inject(method = "<init>", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
+    private void sun$retina(CallbackInfo ci) {
+        if (!MAC) return;
+        boolean retina = ClientSettings.peekRetina();
+        GLFW.glfwWindowHint(GLFW.GLFW_COCOA_RETINA_FRAMEBUFFER, retina ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
+        com.sunclient.SunClient.LOG.info("Retina framebuffer: {}", retina ? "on (2x)" : "off (1x, max FPS)");
+    }
+
+    @Inject(method = "refreshFramebufferSize", at = @At("TAIL"))
+    private void sun$clamp(CallbackInfo ci) {
+        if (!sun$oneX()) return;
+        int[] w = new int[1], h = new int[1];
+        GLFW.glfwGetWindowSize(handle(), w, h);
+        if (w[0] > 0 && h[0] > 0) { framebufferWidth = Math.min(framebufferWidth, w[0]); framebufferHeight = Math.min(framebufferHeight, h[0]); }
+    }
+
+    @ModifyVariable(method = "onFramebufferResize", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private int sun$clampW(int width) {
+        if (!sun$oneX()) return width;
+        int[] w = new int[1], h = new int[1];
+        GLFW.glfwGetWindowSize(handle(), w, h);
+        return w[0] > 0 ? Math.min(width, w[0]) : width;
+    }
+
+    @ModifyVariable(method = "onFramebufferResize", at = @At("HEAD"), argsOnly = true, ordinal = 1)
+    private int sun$clampH(int height) {
+        if (!sun$oneX()) return height;
+        int[] w = new int[1], h = new int[1];
+        GLFW.glfwGetWindowSize(handle(), w, h);
+        return h[0] > 0 ? Math.min(height, h[0]) : height;
+    }
+}

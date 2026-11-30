@@ -97,8 +97,8 @@ final class Widgets {
             app.job(new LauncherWindow.Job() {
                 public void run() throws Exception {
                     if (p.kind == Modrinth.Kind.MODPACK) created[0] = p.curseforge()
-                            ? CurseForge.installModpack(p, app.instances, app.paths, app.log)
-                            : Modrinth.installModpack(p, app.instances, app.paths, app.log);
+                            ? CurseForge.installModpack(p, app.instances, app.paths, app.log, app.version())
+                            : Modrinth.installModpack(p, app.instances, app.paths, app.log, app.version());
                     else if (p.curseforge()) CurseForge.install(p, in, app.log);
                     else Modrinth.install(p, in, app.log);
                 }
@@ -257,24 +257,58 @@ final class Widgets {
     static final class InstanceCard extends Ui.Hover {
         private final LauncherWindow app;
         private final Instance in;
+        /** Selection mode (Instances page → Select): click ticks the card instead of choosing it. */
+        java.util.Set<String> picked;
+        Runnable onPick;
+        /** Drag and drop (Instances page): faded while being dragged, a bar where it would land. */
+        boolean ghost, dropBefore, dropAfter;
+
+        Instance in() { return in; }
+
+        /** The round Play button shown on hover (normal mode), in card coordinates. */
+        private Rectangle playButton() { return new Rectangle(getWidth() - 58, getHeight() - 62 - 24, 44, 44); }
+
+        /** The gear next to it: opens the instance's page (mods, resource packs, shaders, maps, settings). */
+        private Rectangle gearButton() { Rectangle p = playButton(); return new Rectangle(p.x - 40, p.y + 6, 32, 32); }
+
+        @Override void click(MouseEvent e) {
+            if (picked == null && playButton().contains(e.getPoint())) { app.select(in); app.play(); return; }
+            if (picked == null && gearButton().contains(e.getPoint())) { app.openInstance(in); return; }
+            super.click(e);
+        }
 
         InstanceCard(LauncherWindow app, Instance in) {
             this.app = app;
             this.in = in;
             setToolTipText(in.recommended
                     ? "Recommended for max FPS: OptiFine, Entity Culling, Phosphor and competitive video settings. Click to select · double-click to manage"
-                    : "Click to select · double-click to manage");
+                    : "Click to select · hover for Play and the gear (mods, packs, settings)");
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseClicked(MouseEvent e) {
-                    if (e.getClickCount() == 2) InstanceCard.this.app.openInstance(InstanceCard.this.in);
+                    if (e.getClickCount() == 2 && picked == null) InstanceCard.this.app.openInstance(InstanceCard.this.in);
                 }
             });
-            action = new Runnable() { public void run() { InstanceCard.this.app.select(InstanceCard.this.in); } };
+            action = new Runnable() { public void run() {
+                if (picked != null) {
+                    String id = InstanceCard.this.in.id;
+                    if (!picked.remove(id)) picked.add(id);
+                    if (onPick != null) onPick.run();
+                    repaint();
+                } else InstanceCard.this.app.select(InstanceCard.this.in);
+            } };
         }
 
         @Override protected void paintComponent(Graphics g) {
+            Graphics2D g0 = Ui.smooth(g);
+            if (dropBefore || dropAfter) {
+                g0.setColor(Ui.ACCENT);
+                g0.fill(Ui.rr(dropBefore ? 0 : getWidth() - 4, 4, 4, getHeight() - 8, 2));
+            }
+            g0.dispose();
             Graphics2D g2 = Ui.smooth(g);
-            int w = getWidth(), h = getHeight(), coverH = h - 62;
+            if (ghost) g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
+            if (dropBefore) g2.translate(8, 0);
+            int w = getWidth() - (dropBefore || dropAfter ? 8 : 0), h = getHeight(), coverH = h - 62;
             boolean sel = in.id.equals(app.settings.selectedInstance);
             g2.setColor(Ui.SURFACE);
             g2.fill(Ui.rr(0, 0, w, h, 10));
@@ -317,7 +351,35 @@ final class Widgets {
                 g2.setColor(Ui.ACCENT);
                 g2.drawString(badge, 20, 26);
             }
-            if (sel) {
+            if (hover && picked == null && !ghost) {   // hover: a gold Play button, launches this instance
+                Rectangle b = playButton();
+                g2.setColor(new Color(0, 0, 0, 60));
+                g2.fill(new Ellipse2D.Float(b.x, b.y + 2, b.width, b.height));
+                g2.setPaint(new GradientPaint(b.x, b.y, new Color(0xFFE29E), b.x, b.y + b.height, new Color(0xFFB54D)));
+                g2.fill(new Ellipse2D.Float(b.x, b.y, b.width, b.height));
+                java.awt.geom.Path2D tri = new java.awt.geom.Path2D.Float();
+                float cx = b.x + b.width / 2f + 2, cy = b.y + b.height / 2f;
+                tri.moveTo(cx - 6, cy - 8); tri.lineTo(cx + 8, cy); tri.lineTo(cx - 6, cy + 8); tri.closePath();
+                g2.setColor(new Color(0x241708));
+                g2.fill(tri);
+                Rectangle gb = gearButton();
+                g2.setColor(new Color(0, 0, 0, 120));
+                g2.fill(new Ellipse2D.Float(gb.x, gb.y, gb.width, gb.height));
+                g2.setColor(new Color(255, 255, 255, 60));
+                g2.draw(new Ellipse2D.Float(gb.x + 0.5f, gb.y + 0.5f, gb.width - 1, gb.height - 1));
+                gear(g2, gb.x + gb.width / 2f, gb.y + gb.height / 2f, Color.WHITE);
+            }
+            if (picked != null) {                     // selection mode: a checkbox, top right
+                boolean on = picked.contains(in.id);
+                g2.setColor(on ? Ui.ACCENT : new Color(0, 0, 0, 110));
+                g2.fill(Ui.rr(w - 34, 12, 22, 22, 7));
+                g2.setColor(on ? Ui.ACCENT : Ui.alpha(Color.WHITE, 120));
+                g2.setStroke(new BasicStroke(1.4f));
+                g2.draw(Ui.rr(w - 34, 12, 22, 22, 7));
+                if (on) Icons.CHECK.size(14).tint(Color.WHITE).paintIcon(this, g2, w - 30, 16);
+                if (on) { g2.setStroke(new BasicStroke(1.8f)); g2.draw(Ui.rr(0.9, 0.9, w - 1.8, h - 1.8, 9.5)); }
+                else Ui.hairline(g2, 0, 0, w, h, 10, hover ? Ui.BORDER_STRONG : Ui.BORDER);
+            } else if (sel) {
                 g2.setColor(Ui.ACCENT);
                 g2.setStroke(new BasicStroke(1.6f));
                 g2.draw(Ui.rr(0.8, 0.8, w - 1.6, h - 1.6, 9.5));
@@ -327,6 +389,17 @@ final class Widgets {
             }
             g2.dispose();
         }
+    }
+
+    /** A small cog: eight teeth round a ring. */
+    static void gear(Graphics2D g2, float cx, float cy, Color c) {
+        Graphics2D g = (Graphics2D) g2.create();
+        g.setColor(c);
+        g.translate(cx, cy);
+        for (int i = 0; i < 8; i++) { g.fill(new java.awt.geom.RoundRectangle2D.Float(-2f, -9f, 4f, 5f, 1.5f, 1.5f)); g.rotate(Math.PI / 4); }
+        g.setStroke(new BasicStroke(2.6f));
+        g.draw(new Ellipse2D.Float(-5.5f, -5.5f, 11, 11));
+        g.dispose();
     }
 
     /** Dashed "+" tile for creating an instance. */

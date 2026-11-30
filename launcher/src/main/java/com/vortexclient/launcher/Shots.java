@@ -42,6 +42,47 @@ final class Shots {
         Thread t = new Thread(() -> {
             try {
                 dir.mkdirs();
+                if (Boolean.getBoolean("sun.shots.manage")) {
+                    on(() -> { app.createInstanceQuiet("Bedwars"); app.createInstanceQuiet("Duels"); app.show("instances"); });
+                    pause(1500);
+                    on(() -> app.instancesPage.testDrag(0, 2));
+                    pause(800);
+                    on(() -> { StringBuilder b = new StringBuilder("ORDER"); for (Instance i : app.instances.all()) b.append(' ').append(i.name); System.out.println(b); });
+                    on(() -> app.instancesPage.testSelect(1));
+                    pause(800);
+                    shot(app, dir, "manage");
+                    System.exit(0);
+                }
+                if (Boolean.getBoolean("sun.shots.versions")) {          // the version picker and 1.21.11's pages
+                    for (String theme : new String[]{"Sunset", "Sunrise"}) {
+                        on(() -> { app.settings.theme = theme; app.switchTheme(theme); });
+                        for (GameVersion v : GameVersion.ALL) {
+                            on(() -> { app.selectVersion(v); app.show("home"); });
+                            pause(1800);
+                            shot(app, dir, theme + "-home-" + v.id);
+                            on(() -> app.show("instances"));
+                            pause(1000);
+                            shot(app, dir, theme + "-instances-" + v.id);
+                        }
+                        on(() -> app.selectVersion(GameVersion.MODERN));
+                        pause(400);
+                        on(app::createInstance);
+                        pause(1000);
+                        shot(app, dir, theme + "-new-modern");
+                        on(() -> app.dialog.choose(1));
+                        pause(1100);
+                        shot(app, dir, theme + "-presets-modern");
+                        on(() -> app.dialog.close());
+                        pause(400);
+                        on(() -> app.show("browse"));
+                        pause(3000);
+                        shot(app, dir, theme + "-browse-modern");
+                        on(() -> app.show("instance"));
+                        pause(900);
+                        shot(app, dir, theme + "-instance-modern");
+                    }
+                    System.exit(0);
+                }
                 if (Boolean.getBoolean("sun.shots.friends")) {
                     for (String theme : new String[]{"Sunset", "Sunrise"}) {
                         on(() -> { app.settings.theme = theme; app.switchTheme(theme); app.show("friends"); });

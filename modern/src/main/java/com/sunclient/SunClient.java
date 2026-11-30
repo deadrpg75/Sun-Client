@@ -1,0 +1,90 @@
+package com.sunclient;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.sunclient.config.ClientSettings;
+import com.sunclient.config.Config;
+import com.sunclient.gui.HudEditorScreen;
+import com.sunclient.gui.ModsScreen;
+import com.sunclient.gui.Theme;
+import com.sunclient.hud.HudRenderer;
+import com.sunclient.module.Module;
+import com.sunclient.module.Modules;
+import com.sunclient.util.AutoTest;
+import com.sunclient.util.Stats;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Sun Client for Minecraft 1.21.11 (Fabric). */
+public final class SunClient implements ClientModInitializer {
+    public static final Logger LOG = LoggerFactory.getLogger("Sun Client");
+    public static final String VERSION = "0.5.0";
+
+    public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sunclient", "main"));
+    public static KeyMapping MENU, ZOOM, HUD_EDITOR;
+
+    @Override
+    public void onInitializeClient() {
+        Modules.init();
+        Config.load();
+        Theme.refresh();
+
+        MENU = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
+        ZOOM = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY));
+        HUD_EDITOR = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY));
+
+        HudElementRegistry.attachElementAfter(VanillaHudElements.SUBTITLES, Identifier.fromNamespaceAndPath("sunclient", "hud"), HudRenderer::render);
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (g, delta) -> {
+            if (!Modules.CROSSHAIR.on() || !HudRenderer.crosshairVisible()) vanilla.render(g, delta);
+            else if (!Modules.CROSSHAIR.draw(g)) vanilla.render(g, delta);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, vanilla -> (g, delta) -> {
+            if (!Modules.POTIONS.hidesVanilla()) vanilla.render(g, delta);
+        });
+
+        ClientTickEvents.END_CLIENT_TICK.register(SunClient::tick);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Config.save());
+        ClientLifecycleEvents.CLIENT_STARTED.register(AutoTest::started);
+        ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> { Stats.reset(); Stats.joinedAt = System.currentTimeMillis(); });
+        ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) Modules.AUTO_GG.onMessage(msg.getString()); });
+        ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> Modules.AUTO_GG.onMessage(msg.getString()));
+
+        // Pause menu: Solar Mods and HUD editor buttons next to the vanilla ones
+        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+            if (!(screen instanceof PauseScreen)) return;
+            int bw = 98, y = h / 4 + 8 + 24 * 5 + 4;
+            net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(Button.builder(Component.literal("☀ Solar Mods"),
+                    b -> mc.setScreen(new ModsScreen(screen))).bounds(w / 2 - 102, Math.min(y, h - 26), bw, 20).build());
+            net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(Button.builder(Component.literal("Edit HUD"),
+                    b -> mc.setScreen(new HudEditorScreen(screen))).bounds(w / 2 + 4, Math.min(y, h - 26), bw, 20).build());
+        });
+        LOG.info("Sun Client {} loaded with {} Solar mods", VERSION, Modules.all().size());
+    }
+
+    private static void tick(Minecraft mc) {
+        Theme.refresh();
+        while (MENU.consumeClick()) if (mc.screen == null) mc.setScreen(new ModsScreen(null));
+        while (HUD_EDITOR.consumeClick()) if (mc.screen == null) mc.setScreen(new HudEditorScreen(null));
+        if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();
+        Config.tick();
+        AutoTest.tick(mc);
+        if (ClientSettings.get().fpsInTitle && mc.getWindow() != null && mc.player != null && mc.level != null && mc.level.getGameTime() % 20 == 0) {
+            mc.getWindow().setTitle("Sun Client " + VERSION + "  ·  " + mc.getFps() + " FPS");
+        }
+    }
+}

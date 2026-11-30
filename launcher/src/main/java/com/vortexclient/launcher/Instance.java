@@ -17,7 +17,11 @@ final class Instance {
     final String id;
     final File dir;
     String name;
+    /** Minecraft version (GameVersion id). Instances made before 0.5 are 1.8.9. */
+    String version = GameVersion.LEGACY.id;
     long created, lastPlayed;
+    /** Position on the Instances page (-1 = by creation time). */
+    int order = -1;
     boolean includeVortex = true;
     int memoryMb;              // 0 = use the launcher default
     String iconUrl = "";       // set for modpack instances
@@ -37,6 +41,9 @@ final class Instance {
         this.dir = dir;
     }
 
+    GameVersion game() { return GameVersion.of(version); }
+    boolean modern() { return game().modern(); }
+
     File mods() { return new File(dir, "mods"); }
     File resourcePacks() { return new File(dir, "resourcepacks"); }
     private File meta() { return new File(dir, "instance.json"); }
@@ -50,7 +57,9 @@ final class Instance {
             try {
                 Map<String, Object> m = Json.obj(Json.parse(Installer.readFile(meta)));
                 if (m.get("name") != null) in.name = Json.str(m.get("name"));
+                if (m.get("version") != null) in.version = Json.str(m.get("version"));
                 in.created = Json.num(m.get("created"));
+                if (m.get("order") != null) in.order = (int) Json.num(m.get("order"));
                 in.lastPlayed = Json.num(m.get("lastPlayed"));
                 in.includeVortex = !Boolean.FALSE.equals(m.get("includeVortex"));
                 in.memoryMb = (int) Json.num(m.get("memoryMb"));
@@ -83,7 +92,9 @@ final class Instance {
     synchronized void save() {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("name", name);
+        m.put("version", version);
         m.put("created", created);
+        m.put("order", order);
         m.put("lastPlayed", lastPlayed);
         m.put("includeVortex", includeVortex);
         m.put("memoryMb", memoryMb);

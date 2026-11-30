@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.4.0";
+    static final String VERSION = "0.5.0";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -142,6 +142,7 @@ final class LauncherWindow {
         rp.putClientProperty("apple.awt.transparentTitleBar", Boolean.TRUE);
         rp.putClientProperty("apple.awt.windowTitleVisible", Boolean.FALSE);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        Runtime.getRuntime().addShutdownHook(new Thread(this::stopKeepAwake));      // never leave caffeinate running
         frame.getContentPane().setBackground(Ui.BG);
         frame.setContentPane(root);
         frame.setMinimumSize(new Dimension(1080, 680));
@@ -208,18 +209,7 @@ final class LauncherWindow {
             setStatus("Setting up " + in.name + " for max FPS…", Ui.MUTED);
             job(new Job() {
                 public void run() throws Exception {
-                    for (String[] m : Instances.templateMods()) {
-                        if ("optifine".equals(m[0])) {
-                            java.io.File jar = Addons.downloadedOptifine();      // otherwise "Install OptiFine" stays on the home page
-                            if (jar != null) Addons.installOptifine(in, jar);
-                            continue;
-                        }
-                        if (in.has(m[0])) continue;
-                        log.line("Installing " + m[2] + " into " + in.name + "…");
-                        Modrinth.install(Modrinth.project(m[1] != null ? m[1] : m[0]), in, log);
-                    }
-                    in.setupPending = false;
-                    in.save();
+                    Instances.setup(in, log);
                 }
             }, new java.util.function.Consumer<Exception>() {
                 public void accept(Exception e) {
@@ -295,11 +285,45 @@ final class LauncherWindow {
 
     Instance selected() { return instances.get(settings.selectedInstance); }
 
+    /** The Minecraft version picked in the launcher; Home, Instances and Browse show this version's instances. */
+    GameVersion version() {
+        if (settings.gameVersion != null && !settings.gameVersion.isEmpty()) return GameVersion.of(settings.gameVersion);
+        Instance s = selected();
+        return s != null ? s.game() : GameVersion.LEGACY;
+    }
+
     void select(Instance in) {
         if (in == null) return;
         settings.selectedInstance = in.id;
+        settings.gameVersion = in.version;
+        settings.selectedFor.put(in.version, in.id);
         settings.save();
         refresh();
+    }
+
+    /**
+     * Switches the launcher to another Minecraft version: its last used instance (or its recommended / first one)
+     * becomes the selected one. A version without instances gets its Max FPS instance.
+     */
+    void selectVersion(GameVersion v) {
+        if (v == version() && selected() != null && selected().version.equals(v.id)) return;
+        List<Instance> list = instances.of(v);
+        Instance pick = null;
+        String last = settings.selectedFor.get(v.id);
+        for (Instance i : list) if (i.id.equals(last)) pick = i;
+        if (pick == null) for (Instance i : list) if (i.recommended) { pick = i; break; }
+        if (pick == null && !list.isEmpty()) pick = list.get(0);
+        if (pick == null) {
+            pick = instances.createDefault(v);
+            log.line("Created " + pick.name + " for Minecraft " + v.id + ".");
+        }
+        final BufferedImage before = frame != null && frame.isShowing() && root.getWidth() > 0
+                ? snapshotArea(new Rectangle(0, 0, root.getWidth(), root.getHeight())) : null;
+        select(pick);
+        finishDefaultSetup();
+        setStatus("Minecraft " + v.id + "  ·  " + v.loader, Ui.ACCENT);
+        if (before != null) crossFade(before);
+        if (tour != null) tour.event("version");
     }
 
     /** Rebuilds everything that shows instance data. */
@@ -389,6 +413,37 @@ final class LauncherWindow {
         show("instance");
     }
 
+    /** Installs Iris (and its dependencies) from Modrinth into a 1.21.11 instance. */
+    void installIris(final Instance in) {
+        setStatus("Installing Iris into " + in.name + "…", Ui.MUTED);
+        job(new Job() {
+            public void run() throws Exception { Modrinth.install(Modrinth.project("iris"), in, log); }
+        }, new java.util.function.Consumer<Exception>() {
+            public void accept(Exception e) {
+                setStatus(e == null ? "Iris is in " + in.name + ". Pick a shader pack in game." : "Couldn't install Iris: " + e.getMessage(), e == null ? Ui.ACCENT : Ui.RED);
+                refresh();
+            }
+        });
+    }
+
+    /** Fades the whole window from a snapshot taken before a change (version switch) to what it shows now. */
+    void crossFade(final BufferedImage before) {
+        final Rectangle all = new Rectangle(0, 0, root.getWidth(), root.getHeight());
+        root.validate();
+        final BufferedImage after = snapshotArea(all);
+        final Overlay ov = new Overlay(root, all);
+        final long[] start = {0};
+        ov.painter = g2 -> {
+            long now = System.currentTimeMillis();
+            if (start[0] == 0) start[0] = now;
+            float t = Anim.outCubic((now - start[0]) / 360f);
+            Ui.blit(g2, before, 0, 0);
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, t));
+            Ui.blit(g2, after, 0, 0);
+        };
+        ov.run(380);
+    }
+
     void setStatus(String s, Color c) {
         status = s;
         statusColor = c;
@@ -415,7 +470,7 @@ final class LauncherWindow {
         if (launching || running) return;
         final Instance instance = selected();
         if (instance == null) return;
-        String problem = Main.validate(settings);
+        String problem = Main.validate(settings, instance);
         if (problem != null) {
             setStatus(problem, Ui.RED);
             if (problem.contains("Java")) show("settings");
@@ -429,12 +484,7 @@ final class LauncherWindow {
             public void run() {
                 int code = -1;
                 try {
-                    Platform.JavaInfo info = Platform.inspect(settings.runtimeJava());
-                    log.line("Using " + info);
-                    if (!info.isJava8()) throw new IllegalStateException("Forge 1.8.9 needs Java 8, this is Java " + info.version);
-                    Addons.installBundledMod(instance, log);
-                    Installer.Result result = new Installer(paths, log).install(info);
-                    code = GameLauncher.run(paths, result, settings, instance, log, new Runnable() {
+                    code = GameLauncher.launch(paths, settings, instance, log, new Runnable() {
                         public void run() {
                             SwingUtilities.invokeLater(new Runnable() {
                                 public void run() {
@@ -494,6 +544,9 @@ final class LauncherWindow {
         });
     }
 
+    /** Design checks: an empty instance without the dialog. */
+    void createInstanceQuiet(String name) { instances.create(name, version()); }
+
     void createInstance() {
         if (frame == null) return;
         new NewInstanceDialog(this).open();
@@ -506,18 +559,67 @@ final class LauncherWindow {
         if (on && !page.equals("home")) show("home");
         focus.to(on ? 1 : 0, 620);
         focusAt = System.currentTimeMillis();
+        if (on) keepAwake(); else stopKeepAwake();
         final long until = focusAt + 680;
         Anim.run(now -> { if (pill != null) pill.repaint(); return now < until; });     // focus (a Value on root) repaints the rest
         if (tour != null) tour.event(on ? "focus:on" : "focus:off");
     }
 
+    // ------------------------------------------------------------------ screensaver: panoramas + keep awake
+
+    File panoramaDir() { File d = new File(paths.base, "panoramas"); d.mkdirs(); return d; }
+
+    private Process caffeinate;
+
+    /** While the screensaver runs, keep the display awake (macOS caffeinate), if you said yes once. */
+    private void keepAwake() {
+        if ("ask".equals(settings.caffeinate)) {
+            boolean yes = Dialogs.confirm(frame, "Keep your Mac awake?",
+                    "While the screensaver is on, Sun Client can stop the display from going to sleep (using macOS's caffeinate). "
+                            + "It stops as soon as you leave the screensaver. You can change this in Settings.", "Keep awake");
+            settings.caffeinate = yes ? "yes" : "no";
+            settings.save();
+        }
+        if (!"yes".equals(settings.caffeinate) || caffeinate != null) return;
+        try { caffeinate = new ProcessBuilder("/usr/bin/caffeinate", "-d", "-i").start(); }
+        catch (Exception e) { log.line("Couldn't keep the display awake: " + e.getMessage()); }
+    }
+
+    void stopKeepAwake() {
+        if (caffeinate != null) { caffeinate.destroy(); caffeinate = null; }
+    }
+
+    /** Copies an image into the panoramas folder (Settings → Add panorama). */
+    void addPanorama() {
+        FileDialog fd = new FileDialog(frame, "Choose a panorama (a wide JPG or PNG)", FileDialog.LOAD);
+        fd.setFilenameFilter((dir, n) -> n.toLowerCase().matches(".*\\.(jpe?g|png)$"));
+        fd.setVisible(true);
+        if (fd.getFile() == null) return;
+        File src = new File(fd.getDirectory(), fd.getFile());
+        try {
+            java.nio.file.Files.copy(src.toPath(), new File(panoramaDir(), src.getName()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            setStatus("Added " + src.getName() + " to the screensaver", Ui.ACCENT);
+        } catch (Exception e) { setStatus("Couldn't add " + src.getName() + ": " + e.getMessage(), Ui.RED); }
+    }
+
     /** The list under Home's instance chip: switch instance, make one, or manage them. */
     void showInstancePicker(Component c, Rectangle r) {
         JPopupMenu menu = Ui.popup();
-        for (final Instance in : instances.all()) {
+        final GameVersion cur = version();
+        JMenuItem head = new JMenuItem("Minecraft " + cur.id + "  ·  " + cur.loader);
+        head.setEnabled(false);
+        menu.add(head);
+        for (final Instance in : instances.of(cur)) {
             JMenuItem it = new JMenuItem((in.id.equals(settings.selectedInstance) ? "●  " : "     ") + in.name + (in.recommended ? "   ·   Recommended" : ""));
             it.addActionListener(e -> { select(in); if (tour != null) tour.event("picked"); });
             menu.add(it);
+        }
+        menu.addSeparator();
+        for (final GameVersion v : GameVersion.ALL) {
+            if (v == cur) continue;
+            JMenuItem sw = new JMenuItem("Switch to " + v.id + "  (" + v.title + ")");
+            sw.addActionListener(e -> selectVersion(v));
+            menu.add(sw);
         }
         menu.addSeparator();
         JMenuItem make = new JMenuItem("New instance…");
@@ -861,7 +963,7 @@ final class LauncherWindow {
         void refresh() {
             Instance in = selected();
             where.setText(in == null ? "" : in.name);
-            detail.setText(in == null ? "" : "  ·  Forge " + Installer.MC_VERSION + "  ·  " + in.modCount() + " mods");
+            detail.setText(in == null ? "" : "  ·  " + in.game().label() + "  ·  " + in.modCount() + " mods");
             String s = status;
             state.setText(s.length() > 70 ? s.substring(0, 69) + "…" : s);
             state.setForeground(statusColor);

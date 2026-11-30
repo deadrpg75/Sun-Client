@@ -2,7 +2,7 @@ plugins {
     java
 }
 
-version = "0.4.0"
+version = "0.5.0"
 
 // SunNet (accounts, status, friends, parties) is shared with the mod: one copy of the source in net/src
 sourceSets.main { java.srcDir(rootProject.file("net/src")) }
@@ -25,10 +25,29 @@ val syncDefaultInstance = tasks.register<Exec>("syncDefaultInstance") {
     outputs.upToDateWhen { false }
 }
 
+// The 1.21.11 Fabric mod is its own Gradle build (modern/, Fabric Loom needs Gradle on Java 25; the mod targets
+// Java 21). Build it with that JDK and pack its jar as /sun-client-modern.jar.
+val modernDir = rootProject.file("modern")
+val buildModern = tasks.register<Exec>("buildModern") {
+    workingDir = modernDir
+    val jdk25 = providers.exec { commandLine("/usr/libexec/java_home", "-v", "25"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }
+    environment("JAVA_HOME", jdk25.get())
+    commandLine("./gradlew", "build", "-q", "--console=plain")
+    inputs.dir(modernDir.resolve("src"))
+    inputs.file(modernDir.resolve("build.gradle"))
+    inputs.file(modernDir.resolve("gradle.properties"))
+    outputs.dir(modernDir.resolve("build/libs"))
+}
+
 tasks.processResources {
-    dependsOn(modJar, syncDefaultInstance)
+    dependsOn(modJar, syncDefaultInstance, buildModern)
     from(modJar) {
         rename { "sun-client.jar" }
+    }
+    from(modernDir.resolve("build/libs")) {
+        include("sun-client-modern-*.jar")
+        exclude("*-sources.jar")
+        rename { "sun-client-modern.jar" }
     }
 }
 

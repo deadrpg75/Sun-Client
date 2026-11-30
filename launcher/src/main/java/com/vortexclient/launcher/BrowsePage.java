@@ -41,12 +41,13 @@ final class BrowsePage extends JPanel {
         this.app = app;
         setOpaque(false);
 
-        content.add(Ui.natural(Ui.eyebrow("Modrinth + CurseForge  ·  Minecraft " + Modrinth.GAME_VERSION, Icons.COMPASS.size(14).tint(Ui.TEXT_2))));
+        content.add(Ui.natural(new Ui.Dynamic(() -> "MODRINTH + CURSEFORGE  ·  MINECRAFT " + version().id + "  ·  " + version().loader.toUpperCase(),
+                Icons.COMPASS.size(14).tint(Ui.TEXT_2))));
         content.add(Ui.gap(12));
         content.add(Ui.displayLabel("Browse", Ui.LIGHT_W, 44f, Ui.TEXT));
         content.add(Ui.gap(6));
-        content.add(Ui.label("Mods, modpacks, resource packs, shaders and maps from Modrinth and CurseForge that run on 1.8.9, installed into the instance you pick.",
-                Ui.REGULAR, 15f, Ui.MUTED));
+        blurb = Ui.label(blurbText(), Ui.REGULAR, 15f, Ui.MUTED);
+        content.add(blurb);
         content.add(Ui.gap(26));
 
         String[] labels = new String[Modrinth.Kind.values().length];
@@ -84,7 +85,7 @@ final class BrowsePage extends JPanel {
         bar.add(sort);
         target = new Ui.Select("Install to", new String[]{""}, 0, new IntConsumer() {
             public void accept(int i) {
-                List<Instance> all = app.instances.all();
+                List<Instance> all = app.instances.of(app.version());
                 if (i < all.size()) targetId = all.get(i).id;
                 for (Widgets.ProjectRow r : rows) r.update();
             }
@@ -111,14 +112,32 @@ final class BrowsePage extends JPanel {
         add(scroll, BorderLayout.CENTER);
     }
 
+    private JLabel blurb;
+
+    private String blurbText() {
+        GameVersion v = version();
+        return v.modern()
+                ? "Fabric mods, modpacks, resource packs, Iris shaders and data packs for " + v.id + ", installed into the instance you pick."
+                : "Mods, modpacks, resource packs, shaders and maps from Modrinth and CurseForge that run on 1.8.9, installed into the instance you pick.";
+    }
+
+    /** The version being browsed: the target instance's (modpacks: the launcher's picked version). */
+    GameVersion version() {
+        if (kind == Modrinth.Kind.MODPACK || app == null) return app == null ? GameVersion.LEGACY : app.version();
+        Instance in = targetInstance();
+        return in != null ? in.game() : app.version();
+    }
+
     Instance targetInstance() {
         Instance in = targetId == null ? null : app.instances.get(targetId);
         return in != null && in.id.equals(targetId) ? in : app.selected();
     }
 
     void refreshTargets() {
-        List<Instance> all = app.instances.all();
-        if (targetId == null || app.instances.get(targetId) == null || !app.instances.get(targetId).id.equals(targetId)) {
+        GameVersion before = version();
+        List<Instance> all = app.instances.of(app.version());
+        if (targetId == null || app.instances.get(targetId) == null || !app.instances.get(targetId).id.equals(targetId)
+                || !app.instances.get(targetId).version.equals(app.version().id)) {
             targetId = app.settings.selectedInstance;
         }
         String[] names = new String[all.size()];
@@ -129,6 +148,9 @@ final class BrowsePage extends JPanel {
         }
         target.setItems(names, sel);
         for (Widgets.ProjectRow r : rows) r.update();
+        if (blurb != null) blurb.setText(blurbText());
+        repaint();
+        if (loaded && before != version()) search(true);          // another version: other results
     }
 
     /** "Add from Modrinth / CurseForge" on an instance page: that kind, from that source, into that instance. */
@@ -178,6 +200,7 @@ final class BrowsePage extends JPanel {
         final int gen = generation;
         final String q = query.getText();
         final Modrinth.Kind k = kind;
+        final GameVersion gv = version();
         final String s = Modrinth.SORTS[sort.selected];
         final int off = offset;
         if (reset) {
@@ -196,7 +219,7 @@ final class BrowsePage extends JPanel {
                 Modrinth.Page page = null;
                 Exception err = null;
                 try {
-                    page = curse ? CurseForge.search(q, k, CurseForge.SORTS[sort.selected], off, PAGE) : Modrinth.search(q, k, s, off, PAGE);
+                    page = curse ? CurseForge.search(q, k, CurseForge.SORTS[sort.selected], off, PAGE, gv) : Modrinth.search(q, k, s, off, PAGE, gv);
                 } catch (Exception e) { err = e; }
                 final Modrinth.Page fp = page;
                 final Exception fe = err;
@@ -232,8 +255,10 @@ final class BrowsePage extends JPanel {
                 results.add(row);
             }
             if (total == 0) results.add(Widgets.empty("No " + kind.label.toLowerCase() + " match that search."));
+            GameVersion v = version();
             count.setText(String.format("%,d %s for %s", total, kind.label.toLowerCase(),
-                    kind == Modrinth.Kind.RESOURCEPACK ? "Minecraft 1.8.9" : "Forge 1.8.9"));
+                    kind == Modrinth.Kind.RESOURCEPACK || kind == Modrinth.Kind.DATAPACK ? "Minecraft " + v.id
+                            : kind == Modrinth.Kind.SHADER ? (v.modern() ? "Iris " : "OptiFine ") + v.id : v.label()));
             more.setVisible(offset < total);
         }
         content.revalidate();
