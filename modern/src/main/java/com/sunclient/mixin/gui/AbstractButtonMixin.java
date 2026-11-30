@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Vanilla buttons as Sun Client buttons (rounded, with the sun beam on hover) in themed menus. */
+/** Vanilla buttons as Sun Client buttons (rounded, with the sun beam on hover; keyboard focus lights it too, a mouse click's leftover focus does not) in themed menus. */
 @Mixin(AbstractButton.class)
 public abstract class AbstractButtonMixin {
     @Inject(method = "renderDefaultSprite", at = @At("HEAD"), cancellable = true)
@@ -19,7 +19,7 @@ public abstract class AbstractButtonMixin {
         if (!MenuTheme.drawingThemed()) return;
         AbstractWidget w = (AbstractWidget) (Object) this;
         RenderUtil.G = g;
-        Theme.button(w.getX(), w.getY(), w.getWidth(), w.getHeight(), w.isHoveredOrFocused(), w.active, -1);
+        Theme.button(w.getX(), w.getY(), w.getWidth(), w.getHeight(), w.isHovered() || (w.isFocused() && net.minecraft.client.Minecraft.getInstance().getLastInputType().isKeyboard()), w.active, -1);
         ci.cancel();
     }
 }

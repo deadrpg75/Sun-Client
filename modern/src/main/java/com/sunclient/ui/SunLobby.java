@@ -113,7 +113,7 @@ public final class SunLobby extends VortexScreen {
     private float[] playerRect(int realW, int realH, float dx, float scale) {
         float camX = tab == LOCKER ? 0.12f : 0;          // the locker panel is on the left: step aside
         float h = Math.min(realH * 0.36f, realW * 0.24f) * scale, w = h / 2f;
-        float cx = realW * (0.5f + camX + dx), feet = realH * 0.74f - (1 - scale) * realH * 0.05f;
+        float cx = realW * (0.5f + camX + dx), feet = realH * 0.80f - (1 - scale) * realH * 0.08f;
         return new float[]{cx - w / 2f, feet - h, w, h};
     }
 
@@ -135,19 +135,14 @@ public final class SunLobby extends VortexScreen {
         drawPlayer(g, Skins.mine(), me, look + spinY);
     }
 
-    private static final net.minecraft.world.item.ItemStack GRASS = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GRASS_BLOCK);
-
     private void drawPlayer(GuiGraphics g, PlayerSkin skin, float[] r, float yaw) {
         PlayerModel model = skin.model() == PlayerModelType.SLIM ? slim : wide;
-        // a grass block to stand on (the top face's centre under the feet), as on 1.8.9's stage
-        float feet = r[1] + r[3] * 0.955f, bw = r[2] * 1.25f, k = bw / 16f;
-        g.pose().pushMatrix();
-        g.pose().translate(r[0] + r[2] / 2f - bw / 2f, feet - bw * 0.27f);
-        g.pose().scale(k, k);
-        g.renderItem(GRASS, 0, 0);
-        g.pose().popMatrix();
-        // soft shadow under the feet
-        RenderUtil.roundedRect(r[0] + r[2] * 0.2f, feet - r[3] * 0.015f, r[2] * 0.6f, r[3] * 0.03f, r[3] * 0.015f, 0x46000000);
+        // standing on the meadow: a soft contact shadow, wider and fainter outside
+        float feet = r[1] + r[3] * 0.955f, cx = r[0] + r[2] / 2f;
+        for (int i = 3; i >= 1; i--) {
+            float sw = r[2] * (0.45f + 0.18f * i), sh = r[3] * (0.018f + 0.012f * i);
+            RenderUtil.roundedRect(cx - sw / 2, feet - sh / 2, sw, sh, sh / 2, (0x22 + 0x10 * (3 - i)) << 24);
+        }
         float scale = 0.97f * r[3] / 2.125f;
         g.submitSkinRenderState(model, skin.body().texturePath(), scale, -5, yaw, -1.0625f,
                 (int) r[0], (int) r[1], (int) (r[0] + r[2]), (int) (r[1] + r[3]));
