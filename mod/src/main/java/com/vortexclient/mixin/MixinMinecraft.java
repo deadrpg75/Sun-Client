@@ -23,6 +23,7 @@ public abstract class MixinMinecraft {
     @Inject(method = "runGameLoop", at = @At("HEAD"))
     private void vortex$frameStart(CallbackInfo ci) {
         MacFullscreen.frameStart();
+        com.vortexclient.util.MacNative.lockFrame();      // released just before the buffer swap (vortex$present)
         // keep the game the size of the drawable it really has (Retina on or off, windowed or fullscreen)
         Minecraft mc = (Minecraft) (Object) this;
         if (!MacFullscreen.inTransition() && Display.isCreated()) {
@@ -67,6 +68,7 @@ public abstract class MixinMinecraft {
      */
     @Redirect(method = "updateDisplay", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;update()V", remap = false), require = 0)
     private void vortex$present() {
+        com.vortexclient.util.MacNative.unlockFrame();
         if (MacFullscreen.inTransition()) Display.processMessages();
         else Display.update();
     }

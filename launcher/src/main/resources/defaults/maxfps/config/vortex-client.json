@@ -1,5 +1,5 @@
 {
-  "theme": "Sunset",
+  "theme": "Mist",
   "sunriseStyle": "Classic",
   "sunsetStyle": "Classic",
   "clickSound": "Soft",
@@ -31,7 +31,7 @@
   },
   "youLead": true,
   "titlePhoto": "Cherry Grove",
-  "cherryView": 1,
+  "cherryView": 2,
   "sharpText": true,
   "hdMenuText": true,
   "retina": true,

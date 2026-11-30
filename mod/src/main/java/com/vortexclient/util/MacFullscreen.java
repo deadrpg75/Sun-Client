@@ -89,6 +89,7 @@ public final class MacFullscreen {
         pending = null;
         if (isFullscreen() == fullscreen) return;
         quietUntil = System.currentTimeMillis() + 1200;
+        beginSwitch(fullscreen);
         if (MacNative.ok()) { MacNative.toggleFullscreen(); return; }
         send(window(), "performSelectorOnMainThread:withObject:waitUntilDone:", sel("toggleFullScreen:"), Pointer.NULL, 0);
     }
@@ -99,6 +100,22 @@ public final class MacFullscreen {
     private static int lastW, lastH;
 
     private static boolean quiet;
+
+    // A switch in progress: frames stay quiet until the window really is in the new state, has a new size and
+    // that size has held for a moment (macOS can start the animation well after we ask, and drawing while
+    // AppKit resizes the view crashed Apple's GL driver in glDrawArrays). Gives up after 5 s.
+    private static Boolean switchTarget;
+    private static int switchFromW, switchFromH;
+    private static long switchDeadline, lastSizeChange;
+
+    private static void beginSwitch(boolean target) {
+        long now = System.currentTimeMillis();
+        switchTarget = target;
+        switchFromW = org.lwjgl.opengl.Display.getWidth();
+        switchFromH = org.lwjgl.opengl.Display.getHeight();
+        switchDeadline = now + 5000;
+        lastSizeChange = now;
+    }
 
     /**
      * Called at the start of every frame. While the window is switching in or out of fullscreen (from us or
@@ -124,6 +141,7 @@ public final class MacFullscreen {
             if (MacNative.refreshDrawable(want)) {
                 drawable2x = want;
                 switched = true;
+                if (frames > 60) quietUntil = Math.max(quietUntil, System.currentTimeMillis() + 250);
             }
         }
         long t = System.currentTimeMillis();
@@ -141,11 +159,27 @@ public final class MacFullscreen {
         if (now - lastStyleCheck >= 100 || cw != lastW || ch != lastH) {
             lastStyleCheck = now;
             boolean fs = isFullscreen();
-            if (lastFullscreen != null && fs != lastFullscreen) quietUntil = Math.max(quietUntil, now + 1200);
+            if (lastFullscreen != null && fs != lastFullscreen) {
+                quietUntil = Math.max(quietUntil, now + 1200);
+                if (switchTarget == null) {           // the green button or a system shortcut
+                    beginSwitch(fs);
+                    switchFromW = lastW;
+                    switchFromH = lastH;
+                }
+            }
             lastFullscreen = fs;
         }
         int w = org.lwjgl.opengl.Display.getWidth(), h = org.lwjgl.opengl.Display.getHeight();
-        if ((w != lastW || h != lastH) && lastW != 0) quietUntil = Math.max(quietUntil, now + 400);
+        if ((w != lastW || h != lastH) && lastW != 0) {
+            quietUntil = Math.max(quietUntil, now + 400);
+            lastSizeChange = now;
+        }
+        if (switchTarget != null) {
+            boolean done = lastFullscreen != null && lastFullscreen.booleanValue() == switchTarget.booleanValue()
+                    && (w != switchFromW || h != switchFromH) && now - lastSizeChange >= 400;
+            if (done || now > switchDeadline) switchTarget = null;
+            else quietUntil = Math.max(quietUntil, now + 50);
+        }
         lastW = w;
         lastH = h;
         quiet = now < quietUntil;

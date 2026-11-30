@@ -2,6 +2,38 @@
 // Build: see build.sh. Loaded by com.vortexclient.util.MacNative.
 #import <Cocoa/Cocoa.h>
 #include <jni.h>
+#include <pthread.h>
+#import <OpenGL/OpenGL.h>
+
+// The game thread holds the GL context's CGL lock while it draws a frame (MacNative.lockGl), so AppKit's
+// main-thread [context update] during a fullscreen resize waits instead of encoding into the same Metal
+// command buffer at the same time (that aborted with "A command encoder is already encoding").
+static CGLContextObj lockedCtx = NULL;
+static pthread_t lockedBy;
+
+// dispatch_sync to the main thread without deadlocking on our own lock: the main thread may be waiting for it.
+static void mainSync(void (^work)(void)) {
+    if ([NSThread isMainThread]) { work(); return; }
+    CGLContextObj held = (lockedCtx && pthread_equal(lockedBy, pthread_self())) ? lockedCtx : NULL;
+    if (held) CGLUnlockContext(held);
+    dispatch_sync(dispatch_get_main_queue(), work);
+    if (held) CGLLockContext(held);
+}
+
+JNIEXPORT void JNICALL Java_com_vortexclient_util_MacNative_lockGl(JNIEnv *env, jclass cls) {
+    CGLContextObj c = CGLGetCurrentContext();
+    if (!c || lockedCtx) return;
+    CGLLockContext(c);
+    lockedCtx = c;
+    lockedBy = pthread_self();
+}
+
+JNIEXPORT void JNICALL Java_com_vortexclient_util_MacNative_unlockGl(JNIEnv *env, jclass cls) {
+    if (!lockedCtx) return;
+    CGLContextObj c = lockedCtx;
+    lockedCtx = NULL;
+    CGLUnlockContext(c);
+}
 
 static NSWindow *gameWindow(void) {
     NSWindow *w = [NSApp mainWindow];
@@ -54,7 +86,7 @@ JNIEXPORT jstring JNICALL Java_com_vortexclient_util_MacNative_refreshContext(JN
                      [v window] ? [[v window] backingScaleFactor] : 0.0] retain];
         } else info = [@"context has no view" retain];
     };
-    if ([NSThread isMainThread]) work(); else dispatch_sync(dispatch_get_main_queue(), work);
+    mainSync(work);
     jstring r = (*env)->NewStringUTF(env, [info UTF8String]);
     [info release];
     return r;
@@ -71,7 +103,7 @@ JNIEXPORT jlong JNICALL Java_com_vortexclient_util_MacNative_backingSize(JNIEnv 
         NSRect px = [v wantsBestResolutionOpenGLSurface] ? [v convertRectToBacking:[v bounds]] : [v bounds];
         r = ((jlong) (long) px.size.width << 32) | ((jlong) (long) px.size.height & 0xFFFFFFFFL);
     };
-    if ([NSThread isMainThread]) work(); else dispatch_sync(dispatch_get_main_queue(), work);
+    mainSync(work);
     return r;
 }
 
