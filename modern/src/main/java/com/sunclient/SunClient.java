@@ -82,6 +82,7 @@ public final class SunClient implements ClientModInitializer {
         while (MENU.consumeClick()) if (mc.screen == null) mc.setScreen(new ModMenuScreen(null));
         while (HUD_EDITOR.consumeClick()) if (mc.screen == null) mc.setScreen(new HudEditorScreen(null));
         if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();
+        com.sunclient.hooks.RetinaSwitch.tick(mc);
         Config.tick();
         AutoTest.tick(mc);
         if (ClientSettings.get().fpsInTitle && mc.getWindow() != null && mc.player != null && mc.level != null && mc.level.getGameTime() % 20 == 0) {

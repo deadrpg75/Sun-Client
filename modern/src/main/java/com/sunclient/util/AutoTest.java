@@ -152,6 +152,7 @@ public final class AutoTest {
                     }
                 } else {
                     Presets.apply("Max FPS");
+                    mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);   // no 30 FPS AFK cap mid-bench
                     org.lwjgl.glfw.GLFW.glfwFocusWindow(mc.getWindow().handle());   // Dynamic FPS slows unfocused windows
                     step = 20;
                     stepStart = System.currentTimeMillis();

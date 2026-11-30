@@ -30,8 +30,8 @@ public final class ClientSettings {
     public String titlePhoto = "Cherry Grove";
     public int cherryView = 0;
     public boolean sharpText = true;
-    /** Retina (2x) on macOS. Off = 1x, the max FPS default. Applies on restart. */
-    public boolean retina = false;
+    /** Retina on macOS: with lowResWorld ("Menus only", the default) menus are 2x and the game 1x, so FPS is the same as off. */
+    public boolean retina = true;
     public boolean lowResWorld = true;
     /** Solar Mods colour view: "fps" or "quality". */
     public String impactView = "fps";
@@ -56,12 +56,22 @@ public final class ClientSettings {
     public static boolean peekRetina() {
         try {
             java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("sunclient.json");
-            if (!java.nio.file.Files.isRegularFile(f)) return false;
+            if (!java.nio.file.Files.isRegularFile(f)) return true;
             JsonObject root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject();
             JsonObject c = root.getAsJsonObject("client");
-            return c != null && c.has("retina") && c.get("retina").getAsBoolean();
+            return c == null || !c.has("retina") || c.get("retina").getAsBoolean();
         } catch (Exception e) {
-            return false;
+            return true;
+        }
+    }
+
+    public static boolean peekLowResWorld() {
+        try {
+            java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("sunclient.json");
+            JsonObject c = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject().getAsJsonObject("client");
+            return c == null || !c.has("lowResWorld") || c.get("lowResWorld").getAsBoolean();
+        } catch (Exception e) {
+            return true;
         }
     }
 
@@ -73,7 +83,7 @@ public final class ClientSettings {
             JsonObject root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject();
             JsonObject extra = root.getAsJsonObject("extra_settings");
             if (extra == null) return;
-            extra.addProperty("reduce_resolution_on_mac", !retina);
+            extra.addProperty("reduce_resolution_on_mac", false);   // Sun Client does the 1x switching itself
             java.nio.file.Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
         } catch (Exception ignored) {}
     }

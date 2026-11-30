@@ -19,25 +19,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * does the same thing; when it's installed Sun Client leaves the job to it (and keeps its setting in step).
  */
 @Mixin(Window.class)
-public abstract class WindowMixin {
+public abstract class WindowMixin implements com.sunclient.hooks.RetinaSwitch.Duck {
     @Shadow private int framebufferWidth;
     @Shadow private int framebufferHeight;
     @Shadow public abstract long handle();
 
     @Unique private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
-    @Unique private static Boolean oneX;
+    @Unique private static boolean sun$oneX() { return com.sunclient.hooks.RetinaSwitch.oneX(); }
 
-    @Unique private static boolean sun$oneX() {
-        if (oneX == null) oneX = MAC && !ClientSettings.peekRetina() && !FabricLoader.getInstance().isModLoaded("sodium-extra");
-        return oneX;
-    }
+    /** Re-reads the framebuffer size (called by RetinaSwitch when a world loads or unloads). */
+    @Shadow private void refreshFramebufferSize() {}
+
+    @Override public void sun$refresh() { refreshFramebufferSize(); }
 
     @Inject(method = "<init>", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
     private void sun$retina(CallbackInfo ci) {
         if (!MAC) return;
         boolean retina = ClientSettings.peekRetina();
         GLFW.glfwWindowHint(GLFW.GLFW_COCOA_RETINA_FRAMEBUFFER, retina ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
-        com.sunclient.SunClient.LOG.info("Retina framebuffer: {}", retina ? "on (2x)" : "off (1x, max FPS)");
+        com.sunclient.SunClient.LOG.info("Retina: {}", !retina ? "off (1x, max FPS)" : ClientSettings.peekLowResWorld() ? "menus only (2x menus, 1x world)" : "full (2x)");
     }
 
     @Inject(method = "refreshFramebufferSize", at = @At("TAIL"))

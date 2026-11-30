@@ -1,1 +1,9 @@
-{"pendingPreset": "Max FPS", "client": {"theme": "Auto", "retina": false, "titleScreen": true}}
+{
+  "pendingPreset": "Max FPS",
+  "client": {
+    "theme": "Auto",
+    "retina": true,
+    "titleScreen": true,
+    "lowResWorld": true
+  }
+}
