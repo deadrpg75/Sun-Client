@@ -19,6 +19,9 @@ public final class MenuTheme {
 
     public static boolean themed(Screen s) {
         if (s == null || s instanceof VortexScreen || s instanceof AbstractContainerScreen || s instanceof ChatScreen) return false;
+        // only Minecraft's own menus: mod screens (Sodium's video settings, Mod Menu, config screens) draw their
+        // own panels and keep their own look
+        if (!s.getClass().getName().startsWith("net.minecraft.")) return false;
         return com.sunclient.config.ClientSettings.get().titleScreen;
     }
 
