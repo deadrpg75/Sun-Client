@@ -67,6 +67,6 @@ ofCustomGuis:true
 ofShowGlErrors:false
 ofFullscreenMode:Default
 ofFastMath:true
-ofFastRender:false
+ofFastRender:true
 ofTranslucentBlocks:0
 key_of.key.zoom:46
