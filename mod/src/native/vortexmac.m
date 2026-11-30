@@ -5,34 +5,43 @@
 #include <pthread.h>
 #import <OpenGL/OpenGL.h>
 
-// The game thread holds the GL context's CGL lock while it draws a frame (MacNative.lockGl), so AppKit's
-// main-thread [context update] during a fullscreen resize waits instead of encoding into the same Metal
-// command buffer at the same time (that aborted with "A command encoder is already encoding").
-static CGLContextObj lockedCtx = NULL;
-static pthread_t lockedBy;
+#import <objc/runtime.h>
 
-// dispatch_sync to the main thread without deadlocking on our own lock: the main thread may be waiting for it.
+// AppKit calls [NSOpenGLContext update] on the main thread by itself whenever the view's surface changes
+// (fullscreen animation, Retina switch). If the game thread is drawing at that moment both encode into the same
+// Metal command buffer and Apple's driver aborts. So those updates are deferred: the main thread only notes that
+// one is wanted, and the game applies it at the start of its next frame (MacNative.flushUpdate) while it waits
+// for the main thread, so nothing draws during the update. Updates we ask for ourselves (inside mainSync) and
+// ones from other threads run at once. (A per-frame CGL lock was tried first: the game thread re-took it so fast
+// that the main thread starved and the window stopped showing new frames when joining a world.)
+static IMP origUpdate = NULL;
+static volatile int ourCall = 0;
+static volatile int updateWanted = 0;
+
+static void vxUpdate(id self, SEL _cmd) {
+    if ([NSThread isMainThread] && !ourCall) { updateWanted = 1; return; }
+    ((void (*)(id, SEL))origUpdate)(self, _cmd);
+}
+
+__attribute__((constructor)) static void vxHookUpdate(void) {
+    Method m = class_getInstanceMethod([NSOpenGLContext class], @selector(update));
+    if (m && !origUpdate) origUpdate = method_setImplementation(m, (IMP)vxUpdate);
+}
+
+// Runs work on the main thread and waits; [context update] inside it runs for real.
 static void mainSync(void (^work)(void)) {
-    if ([NSThread isMainThread]) { work(); return; }
-    CGLContextObj held = (lockedCtx && pthread_equal(lockedBy, pthread_self())) ? lockedCtx : NULL;
-    if (held) CGLUnlockContext(held);
-    dispatch_sync(dispatch_get_main_queue(), work);
-    if (held) CGLLockContext(held);
+    void (^w)(void) = ^{ ourCall++; work(); ourCall--; };
+    if ([NSThread isMainThread]) { w(); return; }
+    dispatch_sync(dispatch_get_main_queue(), w);
 }
 
-JNIEXPORT void JNICALL Java_com_vortexclient_util_MacNative_lockGl(JNIEnv *env, jclass cls) {
-    CGLContextObj c = CGLGetCurrentContext();
-    if (!c || lockedCtx) return;
-    CGLLockContext(c);
-    lockedCtx = c;
-    lockedBy = pthread_self();
-}
-
-JNIEXPORT void JNICALL Java_com_vortexclient_util_MacNative_unlockGl(JNIEnv *env, jclass cls) {
-    if (!lockedCtx) return;
-    CGLContextObj c = lockedCtx;
-    lockedCtx = NULL;
-    CGLUnlockContext(c);
+// The game thread, between frames: apply AppKit's deferred update, if any.
+JNIEXPORT void JNICALL Java_com_vortexclient_util_MacNative_flushUpdate(JNIEnv *env, jclass cls) {
+    if (!updateWanted) return;
+    NSOpenGLContext *ctx = [NSOpenGLContext currentContext];
+    if (!ctx) return;
+    updateWanted = 0;
+    mainSync(^{ [ctx update]; });
 }
 
 static NSWindow *gameWindow(void) {
