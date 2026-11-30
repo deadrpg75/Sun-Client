@@ -12,7 +12,8 @@ LOG="${TEST_LOG:-/tmp/sunclient-test.log}"
 export JAVA_HOME=$(/usr/libexec/java_home -v 17)
 if [ -z "${NO_BUILD:-}" ]; then ./gradlew :launcher:jar -q -x syncDefaultInstance || exit 1; fi
 DF="$DATA/config/dynamic_fps.json"
-[ -f "$DF" ] && cp "$DF" "$DF.testbak"
+# never back up the paused stub itself (an interrupted run used to leave it behind for good)
+[ -f "$DF" ] && ! grep -q "^{\"enabled\": false}$" "$DF" && cp "$DF" "$DF.testbak"
 mkdir -p "$DATA/config"; echo '{"enabled": false}' > "$DF"
 rm -f "$DATA"/screenshots/sunclient-*.png "$DATA/sunclient-bench.txt"
 JAVA_TOOL_OPTIONS="-Dsunclient.autotest=true $*" "$JAVA_HOME/bin/java" -jar launcher/build/libs/sun-client-launcher-0.5.0.jar --nogui --instance "$ID" > "$LOG" 2>&1
