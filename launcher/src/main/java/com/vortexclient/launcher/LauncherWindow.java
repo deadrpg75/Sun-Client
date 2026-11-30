@@ -604,32 +604,29 @@ final class LauncherWindow {
 
     /** The list under Home's instance chip: switch instance, make one, or manage them. */
     void showInstancePicker(Component c, Rectangle r) {
-        JPopupMenu menu = Ui.popup();
+        final JPopupMenu menu = Ui.popup();
         final GameVersion cur = version();
-        JMenuItem head = new JMenuItem("Minecraft " + cur.id + "  ·  " + cur.loader);
-        head.setEnabled(false);
-        menu.add(head);
+        menu.add(Ui.menuLabel("Minecraft " + cur.id + "  ·  " + cur.loader));
         for (final Instance in : instances.of(cur)) {
-            JMenuItem it = new JMenuItem((in.id.equals(settings.selectedInstance) ? "●  " : "     ") + in.name + (in.recommended ? "   ·   Recommended" : ""));
-            it.addActionListener(e -> { select(in); if (tour != null) tour.event("picked"); });
-            menu.add(it);
+            menu.add(new Ui.MenuRow(in.name, in.id.equals(settings.selectedInstance), () -> {
+                menu.setVisible(false);
+                select(in);
+                if (tour != null) tour.event("picked");
+            }).extra(null, in.recommended ? "Recommended" : null));
         }
-        menu.addSeparator();
+        menu.add(Ui.menuDivider());
         for (final GameVersion v : GameVersion.ALL) {
             if (v == cur) continue;
-            JMenuItem sw = new JMenuItem("Switch to " + v.id + "  (" + v.title + ")");
-            sw.addActionListener(e -> selectVersion(v));
-            menu.add(sw);
+            menu.add(new Ui.MenuRow("Switch to " + v.id, false, () -> { menu.setVisible(false); selectVersion(v); }).extra(v.title, null));
         }
-        menu.addSeparator();
-        JMenuItem make = new JMenuItem("New instance…");
-        make.addActionListener(e -> createInstance());
-        menu.add(make);
-        JMenuItem manage = new JMenuItem("Manage instances");
-        manage.addActionListener(e -> show("instances"));
-        menu.add(manage);
+        menu.add(Ui.menuDivider());
+        menu.add(new Ui.MenuRow("New instance…", false, () -> { menu.setVisible(false); createInstance(); }));
+        menu.add(new Ui.MenuRow("Manage instances", false, () -> { menu.setVisible(false); show("instances"); }));
         if (tour != null) tour.event("picker");
-        menu.show(c, r.x, r.y + r.height + 6);
+        menu.pack();
+        int w = Math.max(menu.getPreferredSize().width, r.width);
+        menu.setPopupSize(w, menu.getPreferredSize().height);
+        menu.show(c, r.x + (r.width - w) / 2, r.y + r.height + 8);
     }
 
     Runnable placePill;
