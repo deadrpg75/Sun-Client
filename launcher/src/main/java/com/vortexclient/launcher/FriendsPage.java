@@ -135,6 +135,8 @@ final class FriendsPage extends JPanel {
 
     // ------------------------------------------------------------------ signed in
 
+    private boolean renaming;
+
     private void signedIn(final SunNet net) {
         // you: name, status, idle invites, sign out
         SunNet.Person me = net.me();
@@ -149,8 +151,28 @@ final class FriendsPage extends JPanel {
         Ui.Select status = new Ui.Select("Status", STATUS_NAMES, si, i -> run("Updating status…", () -> { net.setStatus(STATUS_IDS[i]); return "You're " + STATUS_NAMES[i].toLowerCase(); }));
         status.setPreferredSize(new Dimension(220, 36));
         you.add(status);
-        you.add(new Ui.Button("Sign out", null, Ui.Button.GHOST, 36, () -> run("Signing out…", () -> { net.signOut(); return "Signed out"; })));
+        you.add(new Ui.Button(renaming ? "Cancel" : "Change username", null, Ui.Button.SECONDARY, 36, () -> { renaming = !renaming; rebuild(); }));
+        you.add(new Ui.Button("Sign out", null, Ui.Button.GHOST, 36, () -> run("Signing out…", () -> { renaming = false; net.signOut(); return "Signed out"; })));
         content.add(card(you));
+        if (renaming) {
+            // a new Sun Client username: friends keep you (they're linked to your account, not the name), the old
+            // name is freed for someone else
+            content.add(Ui.gap(6));
+            Ui.Col rc = new Ui.Col(8);
+            rc.add(Ui.label("New Sun Client username", Ui.SEMIBOLD, 14f, Ui.TEXT));
+            rc.add(Ui.label("3-16 letters, numbers or _. Your friends and party stay; your old name becomes free for others.", Ui.REGULAR, 12.5f, Ui.MUTED));
+            final Ui.Field nn = new Ui.Field(me.sunName, "Sun Client username", Icons.USER);
+            nn.setPreferredSize(new Dimension(260, 36));
+            Ui.Row rr = new Ui.Row(8);
+            rr.add(nn);
+            rr.add(new Ui.Button("Save", null, Ui.Button.PRIMARY, 36, () -> {
+                final String want = nn.getText().trim();
+                if (want.equals(me.sunName)) { renaming = false; rebuild(); return; }
+                run("Checking…", () -> { net.claimName(want); renaming = false; return "You're now " + want; });
+            }));
+            rc.add(Ui.natural(rr));
+            content.add(card(rc));
+        }
         content.add(Ui.gap(6));
         Ui.Row idle = new Ui.Row(10);
         idle.add(new Ui.Toggle(net.idleInvites(), on -> run("Saving…", () -> { net.setIdleInvites(on); return on ? "Party invites will notify you while idle" : "No party notifications while idle"; })));
