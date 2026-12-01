@@ -317,7 +317,7 @@
     "lower_by": 30.0
   },
   "time_changer": {
-    "enabled": true,
+    "enabled": false,
     "time": "Night",
     "exact_time_hour_with_time_exact_": 12.25
   },
