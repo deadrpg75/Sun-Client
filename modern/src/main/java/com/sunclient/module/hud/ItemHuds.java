@@ -286,8 +286,8 @@ public final class ItemHuds {
         @Override public void render(GuiGraphics g, boolean preview) {
             List<MobEffectInstance> l = effects();
             if (l.isEmpty()) {
-                sample(g, 0, "Strength II", "1:24", 0xFFFF6B4A);
-                sample(g, 22, "Speed II", "0:42", 0xFF7CC8FF);
+                sample(g, 0, "Strength II", "1:24", "strength");
+                sample(g, 22, "Speed II", "0:42", "speed");
                 return;
             }
             boolean right = ax > 0.66;
@@ -315,11 +315,12 @@ public final class ItemHuds {
             }
         }
 
-        private void sample(GuiGraphics g, int y, String name, String time, int color) {
+        /** Editor preview row with the real vanilla effect icon (sprite mob_effect/<effect>). */
+        private void sample(GuiGraphics g, int y, String name, String time, String effect) {
             boolean right = ax > 0.66;
             int w = width();
             int ix = right ? w - 18 : 0;
-            g.fill(ix + 2, y + 4, ix + 16, y + 18, color);
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("mob_effect/" + effect), ix, y + 2, 18, 18, -1);
             if (names.on()) {
                 drawText(g, name, right ? w - 22 - textWidth(name) : 22, y + 2, nameColor.argb(), true);
                 drawText(g, time, right ? w - 22 - textWidth(time) : 22, y + 12, timeColor.argb(), true);

@@ -86,40 +86,88 @@ public class HudEditorScreen extends VortexScreen {
         if (popup != null) settingsPopup(sr, popup);
     }
 
+    // ------------------------------------------------------------------ the sun (opens Solar Mods)
+
+    private float sunRoll;          // 0 = resting in the centre, 1 = rolled right with the ribbon out
+    private long sunLast;
+    /** Screenshot tests: forces the roll (0..1); -1 = follow the mouse. */
+    public static float testRoll = -1;
+
     /**
-     * The sun in the middle opens Solar Mods (a panel over this editor). It keeps one physical size whatever the GUI
-     * scale (like the panel), glows, and its rays turn slowly; hovering lifts it.
+     * A bright sun in the centre. Hovering rolls it to the right (rays turning with the roll) and unrolls a
+     * "Solar Mods" ribbon behind it; clicking opens Solar Mods. Sized in screen points, so GUI scale doesn't change it.
      */
     private void sun() {
         float k = VortexScreen.PANEL_POINTS / RenderUtil.pointsPerUnit();
-        float cx = width / 2f, cy = height / 2f, r = 17 * k;
-        boolean over = hit(cx - r * 1.7f, cy - r * 1.7f, r * 3.4f, r * 3.4f + 14 * k, new Runnable() {
-            public void run() { mc.displayGuiScreen(new ModMenuScreen(HudEditorScreen.this)); } });
-        float f = fade("sun", over);
-        float t = (System.currentTimeMillis() % 120000L) / 1000f;
-        float rr = r * (1 + 0.08f * f);
-        for (int i = 4; i >= 1; i--) RenderUtil.circle(cx, cy, rr * (1 + i * 0.32f), Theme.alpha(Theme.SUN_A, (int) ((0x12 + 0x0C * f) * (5 - i) / 2f)));
-        int n = 12;
-        for (int i = 0; i < n; i++) {
-            double a = t * 0.35 + i * Math.PI * 2 / n;
-            float len = rr * (1.48f + 0.10f * (float) Math.sin(t * 2.2 + i * 1.7) + 0.12f * f);
-            double w = Math.PI / n * 0.42;
-            float bx1 = cx + (float) Math.cos(a - w) * rr * 1.1f, by1 = cy + (float) Math.sin(a - w) * rr * 1.1f;
-            float bx2 = cx + (float) Math.cos(a + w) * rr * 1.1f, by2 = cy + (float) Math.sin(a + w) * rr * 1.1f;
-            float tx = cx + (float) Math.cos(a) * len, ty = cy + (float) Math.sin(a) * len;
-            RenderUtil.triangle(bx1, by1, tx, ty, bx2, by2, i % 2 == 0 ? Theme.SUN_A : Theme.SUN_B);
-        }
-        RenderUtil.circle(cx, cy, rr, Theme.SUN_B);
-        RenderUtil.circle(cx, cy - rr * 0.06f, rr * 0.84f, Theme.SUN_A);
-        RenderUtil.circle(cx - rr * 0.3f, cy - rr * 0.34f, rr * 0.26f, 0x55FFFFFF);
+        float cx = width / 2f, cy = height / 2f, r = 15 * k;
         float ts = 8.5f * k;
         String label = "Solar Mods";
-        float lw = Text.width(label, ts, Text.SEMIBOLD) + 16 * k, ly = cy + rr * 1.75f;
-        RenderUtil.roundedRect(cx - lw / 2f, ly, lw, ts * 1.21f + 8 * k, (ts * 1.21f + 8 * k) / 2f, Theme.alpha(Theme.SURFACE_HI, 0xE8));
-        Text.centered(label, cx, ly + 4 * k, ts, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
-        if (f < 0.99f && mc.theWorld != null)
-            Text.centered("Drag your HUD to move it", cx, ly + ts * 1.21f + 14 * k, 6.5f * k, Text.MEDIUM,
-                    Theme.alpha(Theme.LIGHT ? Theme.INK_SOFT : 0xFFFFFFFF, (int) (0xC0 * (1 - f))));
+        float tw = Text.width(label, ts, Text.BOLD), notch = 7 * k, pad = 10 * k;
+        float travel = notch + pad * 2 + tw + r * 0.75f;           // how far the sun's centre rolls
+
+        long now = System.nanoTime();
+        float dt = sunLast == 0 ? 0 : Math.min(0.1f, (now - sunLast) / 1e9f);
+        sunLast = now;
+        float e = sunRoll * sunRoll * (3 - 2 * sunRoll);
+        float sx = cx + travel * e;
+        float left = cx - r * 1.8f, right = sx + r * 1.8f;
+        boolean over = hit(left, cy - r * 1.8f, right - left, r * 3.6f, new Runnable() {
+            public void run() { mc.displayGuiScreen(new ModMenuScreen(HudEditorScreen.this)); } });
+        sunRoll += ((over ? 1f : 0f) - sunRoll) * (1f - (float) Math.exp(-dt * 7.5f));
+        if (testRoll >= 0) sunRoll = testRoll;
+        e = sunRoll * sunRoll * (3 - 2 * sunRoll);
+        sx = cx + travel * e;
+        float t = (System.currentTimeMillis() % 600000L) / 1000f;
+        float rr = r * (1 + 0.06f * e);
+
+        // ribbon, unrolling from behind the sun (its swallowtail stays put, its other end rides under the sun)
+        if (e > 0.005f) {
+            float x0 = cx - r * 0.6f, h = r * 1.1f, top = cy - h / 2f, bx = x0 + notch, len = sx - bx;
+            int ribTop = 0xFFFFA23E, ribBot = 0xFFF2661C;
+            RenderUtil.roundedRect(bx, top + 1.6f * k, Math.max(0, len), h, 2 * k, 0x30000000);      // drop shadow
+            RenderUtil.triangle(x0, top, ribTop, bx, top, ribTop, bx, cy, RenderUtil.lerpColor(ribTop, ribBot, 0.5f));
+            RenderUtil.triangle(x0, top + h, ribBot, bx, cy, RenderUtil.lerpColor(ribTop, ribBot, 0.5f), bx, top + h, ribBot);
+            if (len > 0) {
+                RenderUtil.gradient(bx, top, len, h, ribTop, ribBot);
+                RenderUtil.rect(bx, top, len, Math.max(0.5f, 0.6f * k), 0x66FFFFFF);                 // sheen
+                RenderUtil.rect(bx, top + h - Math.max(0.5f, 0.5f * k), len, Math.max(0.5f, 0.5f * k), 0x40000000);
+            }
+            float ta = Math.max(0, Math.min(1, (e - 0.6f) / 0.35f));
+            if (ta > 0) {
+                float tx = bx + pad - (1 - ta) * 4 * k, ty = cy - Text.height(ts) / 2f;
+                Text.draw(label, tx, ty + 0.7f * k, ts, Text.BOLD, Theme.alpha(0x8A3A0A, (int) (0x70 * ta)));   // engraved shadow
+                Text.draw(label, tx, ty, ts, Text.BOLD, Theme.alpha(0xFFFFFF, (int) (0xFF * ta)));
+            }
+        }
+
+        // glow
+        float pulse = 0.5f + 0.5f * (float) Math.sin(t * 2.4);
+        RenderUtil.ring(sx, cy, rr * 0.95f, rr * (2.2f + 0.25f * e + 0.08f * pulse), Theme.alpha(0xFFC23A, 0x60 + (int) (0x40 * e)), 0x00FFC23A);
+        // rays: 12 long and 12 short, turning slowly and with the roll
+        double spin = t * 0.25 + (sx - cx) / rr;
+        int n = 12;
+        for (int i = 0; i < n * 2; i++) {
+            boolean big = i % 2 == 0;
+            double a = spin + i * Math.PI / n;
+            float base = rr * 1.07f;
+            float len = big ? rr * (1.62f + 0.07f * (float) Math.sin(t * 2.2 + i) + 0.14f * e) : rr * (1.34f + 0.05f * e);
+            double w = big ? 0.13 : 0.09;
+            float x1 = sx + (float) Math.cos(a - w) * base, y1 = cy + (float) Math.sin(a - w) * base;
+            float x2 = sx + (float) Math.cos(a + w) * base, y2 = cy + (float) Math.sin(a + w) * base;
+            float x3 = sx + (float) Math.cos(a) * len, y3 = cy + (float) Math.sin(a) * len;
+            int c0 = big ? 0xFFFFB020 : 0xFFFFC94A, c1 = big ? 0xFFFFD660 : 0xFFFFE08A;
+            RenderUtil.triangle(x1, y1, c0, x2, y2, c0, x3, y3, c1);
+        }
+        // body: deep orange rim, golden middle, near-white core, soft highlight
+        RenderUtil.disc(sx, cy, rr, 0xFFFFE27A, 0xFFFF9419);
+        RenderUtil.disc(sx - rr * 0.08f, cy - rr * 0.1f, rr * 0.8f, 0xFFFFF4C8, 0x00FFD45C);
+        RenderUtil.disc(sx - rr * 0.3f, cy - rr * 0.34f, rr * 0.28f, 0xB0FFFFFF, 0x00FFFFFF);
+        RenderUtil.ring(sx, cy, rr * 0.9f, rr, 0x00FF8A10, 0x50E0600A);                       // edge shading
+
+        if (e < 0.99f && mc.theWorld != null) {
+            String hint = "Drag your HUD to move it  ·  hover the sun for Solar Mods";
+            Text.centered(hint, cx, cy + r * 2.4f, 6.5f * k, Text.MEDIUM, Theme.alpha(Theme.LIGHT ? Theme.INK_SOFT : 0xFFFFFFFF, (int) (0xC0 * (1 - e))));
+        }
     }
 
     /** Name tag, ≡ settings button and the resize handle around the selected element. */
@@ -164,7 +212,7 @@ public class HudEditorScreen extends VortexScreen {
     }
 
     private void toolbar() {
-        String[] labels = {"Elements", snapping ? "Snapping on" : "Snapping off", "Reset all", "Solar Mods", "Done"};
+        String[] labels = {"Elements", snapping ? "Snapping on" : "Snapping off", "Reset all", "Done"};
         float[] ws = new float[labels.length];
         float total = 0;
         for (int i = 0; i < labels.length; i++) { ws[i] = Text.width(labels[i], 7.5f, Text.SEMIBOLD) + 20; total += ws[i] + 4; }
@@ -177,7 +225,6 @@ public class HudEditorScreen extends VortexScreen {
                 new Runnable() { public void run() { elementsOpen = !elementsOpen; popup = null; } },
                 new Runnable() { public void run() { snapping = !snapping; } },
                 new Runnable() { public void run() { for (HudModule m : VortexClient.modules.hud()) m.resetPosition(); } },
-                new Runnable() { public void run() { mc.displayGuiScreen(parent instanceof ModMenuScreen ? parent : new ModMenuScreen(HudEditorScreen.this)); } },
                 new Runnable() { public void run() { back(); } },
         };
         for (int i = 0; i < labels.length; i++) {

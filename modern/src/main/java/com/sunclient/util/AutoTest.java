@@ -138,7 +138,10 @@ public final class AutoTest {
                 if (after(20)) { shot(mc, "05_mods_world"); mc.setScreen(new HudEditorScreen(null)); step++; }
                 break;
             case 12:
-                if (after(20)) { shot(mc, "06_hud_editor"); mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30; }
+                if (after(20)) { shot(mc, "06_hud_editor"); HudEditorScreen.testRoll = 1; step = 31; }
+                break;
+            case 31:
+                if (after(20)) { shot(mc, "07_sun_hover"); HudEditorScreen.testRoll = -1; mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30; }
                 break;
             case 30:
                 if (after(20)) { shot(mc, "08_pause"); mc.setScreen(null); step = 13; kitIndex = 0; }

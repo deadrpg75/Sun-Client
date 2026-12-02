@@ -39,7 +39,7 @@ public final class AutoShot {
             case 10: return new GuiMultiplayer(menu);
             case 11: return new GuiOptions(menu, mc.gameSettings);
             case 12: return new GuiVideoSettings(new GuiOptions(menu, mc.gameSettings), mc.gameSettings);
-            case 13: return new com.vortexclient.gui.HudEditorScreen(menu, com.vortexclient.VortexClient.modules.hud().get(0));
+            case 13: com.vortexclient.gui.HudEditorScreen.testRoll = 1; return new com.vortexclient.gui.HudEditorScreen(menu);
             case 14: com.vortexclient.config.ClientSettings.get().theme = "Midnight"; return new VortexMainMenu();
             case 15: return new GuiSelectWorld(menu);
             case 16: com.vortexclient.config.ClientSettings.get().theme = "Mist"; com.vortexclient.gui.Theme.apply("Mist");

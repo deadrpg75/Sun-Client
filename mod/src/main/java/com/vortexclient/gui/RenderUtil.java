@@ -148,6 +148,76 @@ public final class RenderUtil {
         end();
     }
 
+    /** One framebuffer pixel in GUI units (for soft, one-pixel edges). */
+    private static float pixel() { return 1f / Math.max(1, new ScaledResolution(Minecraft.getMinecraft()).getScaleFactor()); }
+
+    private static WorldRenderer smoothBegin() {
+        GlStateManager.enableBlend();
+        GlStateManager.disableTexture2D();
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GlStateManager.disableAlpha();
+        GlStateManager.disableCull();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.shadeModel(GL11.GL_SMOOTH); GL11.glShadeModel(GL11.GL_SMOOTH);
+        WorldRenderer wr = Tessellator.getInstance().getWorldRenderer();
+        wr.begin(GL11.GL_TRIANGLES, DefaultVertexFormats.POSITION_COLOR);
+        return wr;
+    }
+
+    private static void smoothEnd() {
+        Tessellator.getInstance().draw();
+        GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.enableCull();
+        GlStateManager.enableAlpha();
+        end();
+    }
+
+    private static void vtx(WorldRenderer wr, float x, float y, int c) { color(wr.pos(x, y, 0), c).endVertex(); }
+
+    /** Disc with a radial gradient (centre to edge) and a one-pixel soft rim, so it stays round and crisp at any size. */
+    public static void disc(float cx, float cy, float r, int centre, int edge) {
+        if (r <= 0) return;
+        float f = pixel();
+        int seg = Math.max(48, Math.min(180, (int) (r / f * 0.9f)));
+        int clear = edge & 0x00FFFFFF;
+        WorldRenderer wr = smoothBegin();
+        float ax = cx + r, ay = cy, ox = cx + r + f, oy = cy;
+        for (int i = 1; i <= seg; i++) {
+            double a = Math.PI * 2 * i / seg;
+            float c = (float) Math.cos(a), sn = (float) Math.sin(a);
+            float bx = cx + c * r, by = cy + sn * r, mx = cx + c * (r + f), my = cy + sn * (r + f);
+            vtx(wr, cx, cy, centre); vtx(wr, ax, ay, edge); vtx(wr, bx, by, edge);
+            vtx(wr, ax, ay, edge); vtx(wr, ox, oy, clear); vtx(wr, mx, my, clear);
+            vtx(wr, ax, ay, edge); vtx(wr, mx, my, clear); vtx(wr, bx, by, edge);
+            ax = bx; ay = by; ox = mx; oy = my;
+        }
+        smoothEnd();
+    }
+
+    /** Ring between radii r0 and r1, colour c0 on the inside fading to c1 on the outside (glows, halos). */
+    public static void ring(float cx, float cy, float r0, float r1, int c0, int c1) {
+        if (r1 <= r0) return;
+        int seg = Math.max(48, Math.min(180, (int) (r1 / pixel() * 0.9f)));
+        WorldRenderer wr = smoothBegin();
+        float ix = cx + r0, iy = cy, ox = cx + r1, oy = cy;
+        for (int i = 1; i <= seg; i++) {
+            double a = Math.PI * 2 * i / seg;
+            float c = (float) Math.cos(a), sn = (float) Math.sin(a);
+            float nx = cx + c * r0, ny = cy + sn * r0, mx = cx + c * r1, my = cy + sn * r1;
+            vtx(wr, ix, iy, c0); vtx(wr, ox, oy, c1); vtx(wr, mx, my, c1);
+            vtx(wr, ix, iy, c0); vtx(wr, mx, my, c1); vtx(wr, nx, ny, c0);
+            ix = nx; iy = ny; ox = mx; oy = my;
+        }
+        smoothEnd();
+    }
+
+    /** Triangle with a colour per corner. */
+    public static void triangle(float x1, float y1, int c1, float x2, float y2, int c2, float x3, float y3, int c3) {
+        WorldRenderer wr = smoothBegin();
+        vtx(wr, x1, y1, c1); vtx(wr, x2, y2, c2); vtx(wr, x3, y3, c3);
+        smoothEnd();
+    }
+
     /** Vertical gradient. */
     public static void gradient(float x, float y, float w, float h, int top, int bottom) {
         GlStateManager.enableBlend();
