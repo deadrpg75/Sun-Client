@@ -9,6 +9,9 @@ import net.minecraft.client.Minecraft;
 public final class RetinaSwitch {
     private RetinaSwitch() {}
 
+    /** Solar Settings → Retina resolution, the line under the title. */
+    public static final String DESCRIPTION = "On 26.3 Off and Menus only both run at 1x for now (max FPS); Full renders at 2x. Applies on restart.";
+
     public static boolean mac() { return System.getProperty("os.name", "").startsWith("Mac"); }
 
     public static boolean oneX() { return false; }

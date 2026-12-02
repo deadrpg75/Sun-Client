@@ -252,11 +252,26 @@ public final class RenderUtil {
     public static int width(String s) { return Minecraft.getMinecraft().fontRendererObj.getStringWidth(s); }
 
     /** Clip drawing to a rectangle given in GUI (scaled) coordinates. */
+    // a panel screen draws translated and scaled (VortexScreen panel mode): clip rectangles follow it
+    private static float clipX, clipY, clipScale = 1f;
+
+    public static void clipTransform(float x, float y, float scale) { clipX = x; clipY = y; clipScale = scale; }
+
     public static void scissor(float x, float y, float w, float h) {
         Minecraft mc = Minecraft.getMinecraft();
         int sf = new ScaledResolution(mc).getScaleFactor();
+        x = clipX + x * clipScale; y = clipY + y * clipScale; w *= clipScale; h *= clipScale;
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
         GL11.glScissor((int) (x * sf), (int) (mc.displayHeight - (y + h) * sf), (int) (w * sf), (int) (h * sf));
+    }
+
+    /**
+     * Screen points per GUI unit right now (GUI scale over the Retina pixel density). Solar Mods and the sun keep one
+     * physical size whatever the GUI scale by drawing at a fixed number of points per layout unit.
+     */
+    public static float pointsPerUnit() {
+        int sf = new ScaledResolution(Minecraft.getMinecraft()).getScaleFactor();
+        return Math.max(0.25f, sf / Math.max(1f, com.vortexclient.util.Retina.scale()));
     }
 
     public static void endScissor() { GL11.glDisable(GL11.GL_SCISSOR_TEST); }

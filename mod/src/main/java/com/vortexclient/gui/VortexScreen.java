@@ -25,16 +25,68 @@ public abstract class VortexScreen extends GuiScreen {
 
     protected VortexScreen(GuiScreen parent) { this.parent = parent; }
 
+    // ------------------------------------------------------------------ panel mode
+
+    /**
+     * Panel screens (Solar Mods) are a centred card over the screen behind them instead of a full-screen page, and
+     * keep the same physical size whatever the GUI scale is (one layout unit = {@link #PANEL_POINTS} screen points).
+     */
+    protected boolean panel() { return false; }
+
+    public static final float PANEL_POINTS = 1.6f, PANEL_W = 660, PANEL_H = 390;
+    private float panelX, panelY, ui = 1f;
+
+    /** What shows behind the panel: the screen it was opened from (the HUD editor). */
+    protected void drawUnder(float pt) {
+        if (parent == null) { drawBackdrop(); return; }
+        if (parent.width != width || parent.height != height) parent.setWorldAndResolution(mc, width, height);
+        parent.drawScreen(-1, -1, pt);
+    }
+
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        hits.clear();
-        mx = mouseX;
-        my = mouseY;
         scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
         scroll += (scrollTarget - scroll) * 0.35f;
-        drawBackdrop();
-        render(partialTicks);
-        GlStateManager.color(1f, 1f, 1f, 1f);
+        if (!panel()) {
+            hits.clear();
+            mx = mouseX;
+            my = mouseY;
+            drawBackdrop();
+            render(partialTicks);
+            GlStateManager.color(1f, 1f, 1f, 1f);
+            return;
+        }
+        drawUnder(partialTicks);
+        hits.clear();
+        int realW = width, realH = height;
+        ui = PANEL_POINTS / RenderUtil.pointsPerUnit();
+        float pw = Math.min(PANEL_W, realW / ui - 24), ph = Math.min(PANEL_H, realH / ui - 24);
+        panelX = (realW - pw * ui) / 2f;
+        panelY = (realH - ph * ui) / 2f;
+        RenderUtil.rect(0, 0, realW, realH, Theme.LIGHT ? 0x40000000 : 0x60000000);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(panelX, panelY, 0);
+        GlStateManager.scale(ui, ui, 1);
+        RenderUtil.clipTransform(panelX, panelY, ui);
+        width = Math.round(pw);
+        height = Math.round(ph);
+        mx = (int) ((mouseX - panelX) / ui);
+        my = (int) ((mouseY - panelY) / ui);
+        try {
+            // clicks outside the card close it
+            hits.add(new Object[]{new float[]{-10000, -10000, 30000, 30000}, new Runnable() { public void run() { back(); } }, null});
+            hits.add(new Object[]{new float[]{0, 0, width, height}, null, null});
+            RenderUtil.roundedRect(1, 3, width, height, 14, 0x40000000);
+            Theme.card(0, 0, width, height, 14, Theme.alpha(Theme.BG_TOP, 0xF6));
+            render(partialTicks);
+        } finally {
+            width = realW;
+            height = realH;
+            RenderUtil.clipTransform(0, 0, 1f);
+            RenderUtil.endScissor();
+            GlStateManager.popMatrix();
+            GlStateManager.color(1f, 1f, 1f, 1f);
+        }
     }
 
     /** Themed backdrop, or a tint over the world in game. */
@@ -77,6 +129,7 @@ public abstract class VortexScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+        if (panel()) { mouseX = (int) ((mouseX - panelX) / ui); mouseY = (int) ((mouseY - panelY) / ui); }
         for (int i = hits.size() - 1; i >= 0; i--) {
             Object[] h = hits.get(i);
             float[] r = (float[]) h[0];

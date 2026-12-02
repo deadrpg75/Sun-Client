@@ -26,6 +26,8 @@ public final class Config {
     private static volatile boolean dirty;
     private static long lastSave;
     public static String preset = "";
+    /** The HUD preset picked in Solar Mods (Minimalist, PvP, …), "" for none. */
+    public static String hudPreset = "";
 
     private Config() {}
 
@@ -54,6 +56,7 @@ public final class Config {
             }
         }
         if (root.has("preset")) preset = root.get("preset").getAsString();
+        if (root.has("hudPreset")) hudPreset = root.get("hudPreset").getAsString();
         if (root.has("pendingPreset")) {
             String p = root.get("pendingPreset").getAsString();
             if (Presets.apply(p)) SunClient.LOG.info("Applied the {} preset", p);
@@ -78,6 +81,7 @@ public final class Config {
         for (Module m : Modules.all()) mods.add(m.id, m.save());
         root.add("modules", mods);
         root.addProperty("preset", preset);
+        root.addProperty("hudPreset", hudPreset);
         Path f = file();
         try {
             Files.createDirectories(f.getParent());

@@ -110,7 +110,7 @@ public class ClientEvents {
         if (mc.currentScreen != null || !Keyboard.getEventKeyState()) return;
         int key = Keyboard.getEventKey();
         if (key == VortexClient.OPEN_MENU.getKeyCode() && key != Keyboard.KEY_NONE) {
-            mc.displayGuiScreen(new ModMenuScreen(null));
+            mc.displayGuiScreen(new com.vortexclient.gui.HudEditorScreen(null));   // the sun first; it opens Solar Mods
         }
         if (key == Keyboard.KEY_NONE) return;
         if (key == VortexClient.MINIGAMES.getKeyCode() && !Keyboard.isRepeatEvent()) {
@@ -318,14 +318,18 @@ public class ClientEvents {
                 && !(gui instanceof net.minecraft.client.gui.GuiGameOver);
     }
 
-    private static final int PAUSE_MODS_ID = 0x7654;
+    private static final int PAUSE_MODS_ID = 0x7654, PAUSE_HUD_ID = 0x7655;
 
     /** Pause menu: a "Solar Mods" button in the empty row between Achievements and Options. */
     @SubscribeEvent
     public void onInitGui(GuiScreenEvent.InitGuiEvent.Post event) {
         menuScope(event.gui, false);
         if (!(event.gui instanceof GuiIngameMenu)) return;
-        event.buttonList.add(new GuiButton(PAUSE_MODS_ID, event.gui.width / 2 - 100, event.gui.height / 4 + 56, 200, 20, "Solar Mods"));
+        // Solar Mods and Edit HUD right above "Save and Quit to Title" (id 1), which moves down a row
+        int row = event.gui.height / 4 + 104;
+        for (GuiButton b : event.buttonList) if (b.id == 1) { row = b.yPosition; b.yPosition = Math.min(row + 24, event.gui.height - 24); }
+        event.buttonList.add(new GuiButton(PAUSE_MODS_ID, event.gui.width / 2 - 100, row, 98, 20, "Solar Mods"));
+        event.buttonList.add(new GuiButton(PAUSE_HUD_ID, event.gui.width / 2 + 2, row, 98, 20, "Edit HUD"));
         com.vortexclient.module.mods.AfterglowMod ag = com.vortexclient.module.mods.AfterglowMod.INSTANCE;
         if (ag != null && ag.isEnabled()) {
             int y = event.gui.height / 4 - 16;
@@ -355,7 +359,11 @@ public class ClientEvents {
             return;
         }
         if (event.gui instanceof GuiIngameMenu && event.button.id == PAUSE_MODS_ID) {
-            mc.displayGuiScreen(new ModMenuScreen(event.gui));
+            mc.displayGuiScreen(new ModMenuScreen(new com.vortexclient.gui.HudEditorScreen(event.gui)));
+            event.setCanceled(true);
+        }
+        if (event.gui instanceof GuiIngameMenu && event.button.id == PAUSE_HUD_ID) {
+            mc.displayGuiScreen(new com.vortexclient.gui.HudEditorScreen(event.gui));
             event.setCanceled(true);
         }
     }

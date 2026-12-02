@@ -24,6 +24,9 @@ public class ModMenuScreen extends VortexScreen {
 
     public ModMenuScreen(Screen parent) { super(parent); }
 
+    /** A card over the HUD editor (its sun opens this), the same physical size at any GUI scale. */
+    @Override protected boolean panel() { return true; }
+
     public ModMenuScreen(Screen parent, Module open) {
         super(parent);
         this.open = open;
@@ -114,18 +117,18 @@ public class ModMenuScreen extends VortexScreen {
         return y + 12;
     }
 
-    /** 1.21.11 kits: Solar mods and a HUD layout for a way of playing, one chip each. Returns the y below. */
+    /** HUD presets (Minimalist, PvP, SMP, …): they only arrange HUD elements. Returns the y below. */
     private float kitRow(float x, float y, float w) {
-        Text.draw("KITS", x, y + (16 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, Theme.ACCENT);
-        float bx = x + Text.width("KITS", 6.5f, Text.BOLD) + 8;
-        String active = com.sunclient.config.Config.preset;
-        for (final com.sunclient.module.Presets.Kit k : com.sunclient.module.Presets.ALL) {
+        Text.draw("HUD PRESETS", x, y + (16 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, Theme.ACCENT);
+        float bx = x + Text.width("HUD PRESETS", 6.5f, Text.BOLD) + 8;
+        String active = com.sunclient.config.Config.hudPreset;
+        for (final com.sunclient.module.Presets.Kit k : com.sunclient.module.Presets.HUD) {
             float cw = Text.width(k.name, 7.5f, Text.SEMIBOLD) + 22;
             if (bx + cw > x + w) break;
             boolean sel = k.name.equals(active);
             boolean over = hit(bx, y, cw, 16, new Runnable() { public void run() {
-                com.sunclient.module.Presets.apply(k.name);
-                note = k.name + " kit: " + k.about;
+                com.sunclient.module.Presets.applyHud(k.name);
+                note = k.name + ": " + k.about;
                 noteUntil = System.currentTimeMillis() + 5000;
             } });
             float f = fade("kit" + k.name, over);
@@ -180,7 +183,7 @@ public class ModMenuScreen extends VortexScreen {
         // HUD editor, top right
         float ew = Text.width("Solar HUD", 7.5f, Text.SEMIBOLD) + 30;
         button("hud", "Solar HUD", width - pad - ew, pad, ew, 16, true, new Runnable() {
-            public void run() { mc.gui.setScreen(new HudEditorScreen(ModMenuScreen.this)); } });
+            public void run() { if (parent instanceof HudEditorScreen) back(); else mc.gui.setScreen(new HudEditorScreen(ModMenuScreen.this)); } });
 
 
         if (open != null) { renderSettings(top, pad); return; }
@@ -319,7 +322,8 @@ public class ModMenuScreen extends VortexScreen {
             else back();
             return;
         }
-        if (key != 0 && key == net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(com.sunclient.SunClient.MENU).getValue() && parent == null) { mc.gui.setScreen(null); return; }
+        if (key != 0 && key == net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(com.sunclient.SunClient.MENU).getValue()
+                && (parent == null || parent instanceof HudEditorScreen) && mc.level != null) { mc.gui.setScreen(null); return; }
         if (open != null) return;
         if (key == Keyboard.KEY_BACK) { if (!query.isEmpty()) query = query.substring(0, query.length() - 1); }
         else if (c >= 32 && c < 127 && query.length() < 24) query += c;

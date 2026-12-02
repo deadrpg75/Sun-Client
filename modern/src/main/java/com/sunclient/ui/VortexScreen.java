@@ -41,23 +41,69 @@ public abstract class VortexScreen extends Screen {
 
     protected float uiScale(int w, int h) { return Math.max(0.6f, Math.min(1f, Math.min(w / 640f, h / 360f))); }
 
+    // ------------------------------------------------------------------ panel mode
+
+    /**
+     * Panel screens (Solar Mods) are a centred card over the screen behind them instead of a full-screen page, and
+     * keep the same physical size whatever the GUI scale is (one layout unit = {@link #PANEL_POINTS} screen points).
+     */
+    protected boolean panel() { return false; }
+
+    protected static final float PANEL_POINTS = 1.6f, PANEL_W = 660, PANEL_H = 390;
+    private float panelX, panelY, panelW = PANEL_W, panelH = PANEL_H;
+
+    /** The panel's layout size for this window: PANEL_W x PANEL_H units, shrunk to fit with a margin. */
+    private void layoutPanel(int realW, int realH) {
+        ui = PANEL_POINTS / RenderUtil.pointsPerUnit();
+        panelW = Math.min(PANEL_W, realW / ui - 24);
+        panelH = Math.min(PANEL_H, realH / ui - 24);
+        panelX = (realW - panelW * ui) / 2f;
+        panelY = (realH - panelH * ui) / 2f;
+    }
+
+    /** What shows behind the panel: the screen it was opened from (the HUD editor), or the world. */
+    protected void drawUnder(GuiGraphics g, float pt) {
+        if (parent != null) {
+            // the screen behind may never have been shown at this size (opened straight into the panel)
+            if (parent.width != width || parent.height != height) parent.init(width, height);
+            parent.render(g, -1, -1, pt);
+            RenderUtil.G = g;
+        } else drawBackdrop();
+    }
+
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTicks) {
         RenderUtil.G = g;
         Theme.pollAuto();
-        hits.clear();
         realW = width; realH = height;
-        ui = uiScale(width, height);
+        if (panel()) {
+            drawUnder(g, partialTicks);
+            hits.clear();
+            layoutPanel(realW, realH);
+            RenderUtil.rect(0, 0, realW, realH, Theme.LIGHT ? 0x40000000 : 0x60000000);
+        } else {
+            hits.clear();
+            ui = uiScale(width, height);
+            panelX = panelY = 0;
+        }
         g.pose().pushMatrix();
+        g.pose().translate(panelX, panelY);
         g.pose().scale(ui, ui);
-        width = Math.round(realW / ui);
-        height = Math.round(realH / ui);
-        mx = (int) (mouseX / ui);
-        my = (int) (mouseY / ui);
+        width = panel() ? Math.round(panelW) : Math.round(realW / ui);
+        height = panel() ? Math.round(panelH) : Math.round(realH / ui);
+        mx = (int) ((mouseX - panelX) / ui);
+        my = (int) ((mouseY - panelY) / ui);
         try {
             scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
             scroll += (scrollTarget - scroll) * 0.35f;
-            drawBackdrop();
+            if (panel()) {
+                // clicks outside the card close it
+                hits.add(new Object[]{new float[]{-10000, -10000, 30000, 30000}, (Runnable) this::back, null});
+                hits.add(new Object[]{new float[]{0, 0, width, height}, null, null});
+                RenderUtil.roundedRect(1, 3, width, height, 14, 0x40000000);
+                Theme.card(0, 0, width, height, 14, Theme.alpha(Theme.BG_TOP, 0xF6));
+                RenderUtil.scissor(0, 0, width, height);
+            } else drawBackdrop();
             render(partialTicks);
         } finally {
             width = realW; height = realH;
@@ -67,12 +113,15 @@ public abstract class VortexScreen extends Screen {
     }
 
     /** Mouse event in the screen's own (scaled) units. */
-    protected MouseButtonEvent local(MouseButtonEvent e) { return ui == 1f ? e : new MouseButtonEvent(e.x() / ui, e.y() / ui, e.buttonInfo()); }
+    protected MouseButtonEvent local(MouseButtonEvent e) {
+        return ui == 1f && panelX == 0 && panelY == 0 ? e : new MouseButtonEvent((e.x() - panelX) / ui, (e.y() - panelY) / ui, e.buttonInfo());
+    }
 
     /** Runs with width / height in the scaled units (input handlers use the layout of the last frame). */
     protected <T> T scaled(java.util.function.Supplier<T> r) {
         int w = width, h = height;
-        width = Math.round(w / ui); height = Math.round(h / ui);
+        width = panel() ? Math.round(panelW) : Math.round(w / ui);
+        height = panel() ? Math.round(panelH) : Math.round(h / ui);
         try { return r.get(); } finally { width = w; height = h; }
     }
 

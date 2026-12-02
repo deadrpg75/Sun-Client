@@ -26,7 +26,7 @@ public final class Modules {
     public static final BasicHuds.Fps FPS = add(new BasicHuds.Fps().named("FPS", "Frames per second"));
     public static final BasicHuds.Cps CPS = add(new BasicHuds.Cps().named("CPS", "Clicks per second"));
     public static final Keystrokes KEYSTROKES = add(new Keystrokes().named("Keystrokes", "Shows WASD, mouse and space presses"));
-    public static final ItemHuds.Armor ARMOR = add(new ItemHuds.Armor().named("Armor HUD", "Armor and held item durability"));
+    public static final ItemHuds.Armor ARMOR = add(new ItemHuds.Armor().named("Armor HUD", "Your armor by the hotbar with durability bars (or the classic list)"));
     public static final ItemHuds.Potions POTIONS = add(new ItemHuds.Potions().named("Potion Effects", "Every active effect with its icon and time left"));
     public static final InventoryHud INVENTORY = add(new InventoryHud());
     public static final BasicHuds.Ping PING = add(new BasicHuds.Ping().named("Ping", "Your latency to the server"));
@@ -63,6 +63,7 @@ public final class Modules {
     public static final Mods.Particles PARTICLES = add(new Mods.Particles().named("Particles", "Multiplies crit particles and can show them on every hit you land"));
     public static final ItemHuds.ItemCounter ITEM_COUNTER = add(new ItemHuds.ItemCounter().named("Item Counter", "How many totems, pearls, gapples, crystals and wind charges you carry"));
     public static final ItemHuds.Cooldowns COOLDOWNS = add(new ItemHuds.Cooldowns().named("Cooldowns", "Ender pearl, wind charge, shield and chorus fruit cooldowns with time left"));
+    public static final ItemHuds.ShieldStatus SHIELD = add(new ItemHuds.ShieldStatus().named("Shield Status", "Your shield turns red while an axe has disabled it, green when it's ready"));
     public static final ItemHuds.TotemTracker TOTEMS = add(new ItemHuds.TotemTracker().named("Totem Tracker", "Counts totem pops per player and says so in chat"));
     public static final BasicHuds.Session SESSION = add(new BasicHuds.Session().named("Session Time", "How long you've been in this world or server"));
     public static final BasicHuds.SprintStatus SPRINT = add(new BasicHuds.SprintStatus().named("Sprint Status", "Shows when you sprint or sneak, and if it's toggled"));

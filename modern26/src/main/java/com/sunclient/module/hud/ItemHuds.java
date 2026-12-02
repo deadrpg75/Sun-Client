@@ -44,12 +44,21 @@ public final class ItemHuds {
     // ------------------------------------------------------------------ armour
 
     public static final class Armor extends HudModule {
+        // "Hotbar" is uku's Armor HUD (MIT, github.com/uku3lig/armor-hud, after BerdinskiyBear's): vanilla hotbar
+        // slots by the hotbar with durability bars and a bobbing warning when a piece is low. "Classic" is the old one.
+        final Setting.Choice style = add(new Setting.Choice("Style", "Hotbar", "Hotbar", "Classic"));
+        final Setting.Bool attach = add(new Setting.Bool("Next to the hotbar", true));
+        final Setting.Choice orient = add(new Setting.Choice("Orientation", "Horizontal", "Horizontal", "Vertical"));
+        final Setting.Bool warn = add(new Setting.Bool("Low durability warning", true));
         final Setting.Choice layout = add(new Setting.Choice("Layout", "Vertical", "Vertical", "Horizontal"));
         final Setting.Bool percent = add(new Setting.Bool("Show percent", false));
         final Setting.Bool held = add(new Setting.Bool("Held item", true));
         final Setting.Bool numbers = add(new Setting.Bool("Show durability", true));
 
         private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        private static final Identifier HOTBAR = Identifier.withDefaultNamespace("hud/hotbar");
+        private static final Identifier WARNING = Identifier.fromNamespaceAndPath("sunclient", "textures/gui/armor_warn.png");
+        private static final int SIZE = 22, STEP = 20;
         // made on first use: 26.x can't build item stacks before the registries are bound (mod init is too early)
         private static ItemStack[] sample;
         private static ItemStack[] SAMPLE() {
@@ -64,17 +73,28 @@ public final class ItemHuds {
             return sample;
         }
 
-        public Armor() { super("armor", "Armour status", "Your armour and held item with durability.", true, 0.994, 0.5, 1, 0.5); }
+        public Armor() { super("armor", "Armour status", "Your armour by the hotbar with durability bars, warned when low.", true, 0.994, 0.5, 1, 0.5); }
+
+        private boolean hotbar() { return style.is("Hotbar"); }
+        private boolean upright() { return orient.is("Vertical"); }
+
+        /** Dragging it in the HUD editor unpins it from the hotbar; Reset pins it back. */
+        @Override public void moveTo(int px, int py, int sw, int sh) {
+            if (hotbar() && attach.on()) attach.set(false);
+            super.moveTo(px, py, sw, sh);
+        }
+        @Override public void resetPosition() { attach.set(true); super.resetPosition(); }
 
         private List<ItemStack> items(boolean preview) {
             List<ItemStack> out = new ArrayList<>();
             Player p = mc().player;
+            int extra = !hotbar() && held.on() ? 1 : 0;
             if (p == null) {
-                for (int i = 0; i < 4 + (held.on() ? 1 : 0); i++) out.add(SAMPLE()[i]);
+                for (int i = 0; i < 4 + extra; i++) out.add(SAMPLE()[i]);
                 return out;
             }
             for (EquipmentSlot s : SLOTS) { ItemStack st = p.getItemBySlot(s); if (!st.isEmpty()) out.add(st); }
-            if (held.on() && !p.getMainHandItem().isEmpty()) out.add(p.getMainHandItem());
+            if (extra > 0 && !p.getMainHandItem().isEmpty()) out.add(p.getMainHandItem());
             if (out.isEmpty() && preview) for (int i = 0; i < 4; i++) out.add(SAMPLE()[i]);
             return out;
         }
@@ -84,14 +104,34 @@ public final class ItemHuds {
         @Override public boolean empty() { return items(false).isEmpty(); }
         @Override public int width() {
             int n = Math.max(1, items(true).size());
+            if (hotbar()) return upright() ? SIZE : SIZE + (n - 1) * STEP;
             return layout.is("Vertical") ? 18 + label() : n * (18 + label()) ;
         }
         @Override public int height() {
             int n = Math.max(1, items(true).size());
+            if (hotbar()) return upright() ? SIZE + (n - 1) * STEP : SIZE;
             return layout.is("Vertical") ? n * 18 : 18;
         }
 
+        /** Hotbar style next to the hotbar: left of it, past the offhand slot when that's showing (like uku's). */
+        @Override public int[] rect(int sw, int sh) {
+            if (!hotbar() || !attach.on()) return super.rect(sw, sh);
+            float s = scale.f();
+            int w = Math.round(width() * s), h = Math.round(height() * s), extra = 0;
+            Player p = mc().player;
+            if (p != null && p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT && !p.getOffhandItem().isEmpty()) extra = 29;
+            return new int[]{sw / 2 - 98 - extra - w, sh - h, w, h};
+        }
+
+        /** Low: 10% or less left, or 20 uses or fewer (uku's defaults). */
+        static boolean low(ItemStack st) {
+            if (st.isEmpty() || !st.isDamageableItem()) return false;
+            int max = st.getMaxDamage(), left = max - st.getDamageValue();
+            return left <= max * 0.1 || left <= 20;
+        }
+
         @Override public void render(GuiGraphicsExtractor g, boolean preview) {
+            if (hotbar()) { renderHotbar(g, preview); return; }
             List<ItemStack> list = items(preview);
             boolean right = ax > 0.66 && layout.is("Vertical");
             for (int i = 0; i < list.size(); i++) {
@@ -108,6 +148,88 @@ public final class ItemHuds {
                 String s = percent.on() ? Math.round(f * 100) + "%" : String.valueOf(left);
                 int tx = right ? x - textWidth(s) - 3 : x + 19;
                 drawText(g, s, tx, y + 5, durabilityColor(f), true);
+            }
+        }
+
+        private final java.util.Random bob = new java.util.Random();
+
+        private void renderHotbar(GuiGraphicsExtractor g, boolean preview) {
+            List<ItemStack> list = items(preview);
+            boolean up = upright();
+            if (up) {
+                // one slot box per piece, stacked (each 22 px box overlaps the next by its 2 px frame, as in the hotbar)
+                for (int i = 0; i < list.size(); i++) {
+                    g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 0, 0, 0, i * STEP, SIZE - 3, SIZE, -1);
+                    g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 182 - 3, 0, SIZE - 3, i * STEP, 3, SIZE, -1);
+                }
+            } else {
+                int w = SIZE + (list.size() - 1) * STEP;
+                // the hotbar texture: its left part, then its 3 px right edge
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 0, 0, 0, 0, w - 3, SIZE, -1);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 182 - 3, 0, w - 3, 0, 3, SIZE, -1);
+            }
+            for (int i = 0; i < list.size(); i++) {
+                ItemStack st = list.get(i);
+                int x = up ? 0 : i * STEP, y = up ? i * STEP : 0;
+                g.item(st, x + 3, y + 3);
+                g.itemDecorations(mc().font, st, x + 3, y + 3);
+                if (warn.on() && low(st)) {
+                    int jig = bob.nextInt(3) - 1;
+                    // above the slot when horizontal, beside it (on the screen's inner side) when vertical
+                    int wx = up ? (ax > 0.66 ? -10 + jig : SIZE + 2 + jig) : x + (SIZE - 8) / 2;
+                    int wy = up ? y + (SIZE - 8) / 2 : -(8 + 2) + jig + 1;
+                    g.blit(RenderPipelines.GUI_TEXTURED, WARNING, wx, wy, 0, 0, 8, 8, 8, 8);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ shield status
+
+    /** Your shield on a green tile while it works, red with the seconds left while an axe has disabled it. */
+    public static final class ShieldStatus extends HudModule {
+        final Setting.Bool onlyHolding = add(new Setting.Bool("Only while holding a shield", true));
+        final Setting.Bool seconds = add(new Setting.Bool("Seconds left", true));
+        final Setting.Color ready = add(new Setting.Color("Ready colour", 0xFF34C759));
+        final Setting.Color disabled = add(new Setting.Color("Disabled colour", 0xFFFF3B30));
+
+        public ShieldStatus() { super("shield_status", "Shield status", "Red while your shield is disabled, green when it's ready.", false, 0.5, 0.62, 0.5, 0); }
+
+        private ItemStack shield() {
+            Player p = mc().player;
+            if (p == null) return ItemStack.EMPTY;
+            if (p.getOffhandItem().is(Items.SHIELD)) return p.getOffhandItem();
+            if (p.getMainHandItem().is(Items.SHIELD)) return p.getMainHandItem();
+            if (onlyHolding.on()) return ItemStack.EMPTY;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (p.getInventory().getItem(i).is(Items.SHIELD)) return p.getInventory().getItem(i);
+            return ItemStack.EMPTY;
+        }
+
+        private int ticksLeft(ItemStack st) {
+            Player p = mc().player;
+            if (p == null || st.isEmpty()) return 0;
+            return com.sunclient.hooks.ItemCooldownsAccess.remaining(p.getCooldowns(), st, 0);
+        }
+
+        @Override public boolean empty() { return shield().isEmpty(); }
+        @Override public int width() { return seconds.on() ? 46 : 22; }
+        @Override public int height() { return 22; }
+
+        @Override public void render(GuiGraphicsExtractor g, boolean preview) {
+            ItemStack st = shield();
+            boolean sample = st.isEmpty();
+            if (sample) st = stack(Items.SHIELD);
+            int left = sample ? (System.currentTimeMillis() / 2000 % 2 == 0 ? 0 : 63) : ticksLeft(st);
+            boolean off = left > 0;
+            int c = off ? disabled.argb() : ready.argb();
+            Draw.round(g, 0, 0, 22, 22, 5, 0x70000000 | (c & 0xFFFFFF));
+            Draw.outline(g, 0, 0, 22, 22, 5, 0xD0000000 | (c & 0xFFFFFF));
+            g.item(st, 3, 3);
+            // the shield itself takes the colour too
+            g.fill(3, 3, 19, 19, ((off ? 0x70 : 0x38) << 24) | (c & 0xFFFFFF));
+            if (seconds.on()) {
+                String t = off ? String.format(Locale.ROOT, "%.1fs", left / 20f) : "Ready";
+                drawText(g, t, 25, 7, off ? c : 0xFFFFFFFF, true);
             }
         }
     }
