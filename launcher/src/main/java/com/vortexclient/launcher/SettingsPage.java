@@ -69,33 +69,9 @@ final class SettingsPage extends JPanel {
         c.add(row("Guided tour", "Walk through the launcher again with your guide.", new Ui.Button("Take the tour", null, Ui.Button.SECONDARY, 34,
                 new Runnable() { public void run() { if (app.tour != null) app.tour.start(); } })));
 
-        final Ui.Field user = new Ui.Field(app.settings.username, "Username", Icons.USER);
-        user.setPreferredSize(new Dimension(260, 36));
-        final Runnable saveUser = new Runnable() {
-            public void run() {
-                String n = user.getText().trim();
-                if (!GameLauncher.VALID_NAME.matcher(n).matches()) { app.setStatus("Username must be 3–16 letters, numbers or _", Ui.RED); return; }
-                if (n.equals(app.settings.username)) return;
-                app.settings.username = n;
-                app.settings.save();
-                app.refresh();
-            }
-        };
-        user.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            void typed() {
-                String n = user.getText().trim();
-                if (GameLauncher.VALID_NAME.matcher(n).matches() && !n.equals(app.settings.username)) {
-                    app.settings.username = n;
-                    app.settings.save();
-                }
-            }
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { typed(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
-        });
-        user.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { saveUser.run(); app.refresh(); } });
-        user.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { saveUser.run(); } });
-        JComponent userR = row("Username", "Offline account name used in game. Your skin and name tag follow it.", user);
+        JComponent userR = row("Account", Microsoft.configured()
+                ? "Sign in with the Microsoft account you play Minecraft with. Offline names unlock after that, for LAN and testing."
+                : "Your name in game. Microsoft sign-in arrives in a later update.", new AccountPanel(app));
         anchors.put("username", userR);
         c.add(userR);
 

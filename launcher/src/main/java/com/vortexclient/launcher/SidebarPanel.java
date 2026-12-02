@@ -223,7 +223,8 @@ final class SidebarPanel extends JComponent {
             g2.fill(new Ellipse2D.Float(x + 44, pyy + 42, 7, 7));
             g2.setColor(soft);
             g2.drawString(("dnd".equals(st) ? "Do not disturb" : "idle".equals(st) ? "Idle" : "offline".equals(st) ? "Appears offline" : "Online") + "  ·  Friends", x + 55, pyy + 50);
-        } else g2.drawString(net != null && net.configured() ? "Sign in  ·  Friends" : "Offline account", x + 44, pyy + 50);
+        } else g2.drawString(net != null && net.configured() ? "Sign in  ·  Friends"
+                : app.settings.accounts.selected() != null && app.settings.accounts.selected().microsoft() ? "Microsoft account" : "Offline account", x + 44, pyy + 50);
         regions.put("profile", new Rectangle(14, pyy + 12, w - 28, 46));
         g2.setFont(Ui.font(Ui.SEMIBOLD, 9.5f));
         g2.setColor(faint);

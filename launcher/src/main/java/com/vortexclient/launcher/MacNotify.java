@@ -23,6 +23,8 @@ final class MacNotify {
         ok = false;
         try {
             if (!System.getProperty("os.name", "").toLowerCase().contains("mac")) return false;
+            // UNUserNotificationCenter throws (and aborts the JVM) without an app bundle: plain `java -jar` must skip it
+            if (!inAppBundle()) return false;
             InputStream in = MacNotify.class.getResourceAsStream("/natives/libsunnotify.dylib");
             if (in == null) return false;
             File f = File.createTempFile("sunnotify", ".dylib");
@@ -34,6 +36,11 @@ final class MacNotify {
             ok = init();
         } catch (Throwable t) { ok = false; }
         return ok;
+    }
+
+    private static boolean inAppBundle() {
+        String app = System.getProperty("jpackage.app-path", "");
+        return app.contains(".app/") || System.getProperty("java.home", "").contains(".app/Contents/");
     }
 
     private static native boolean init();
