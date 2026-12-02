@@ -96,6 +96,13 @@ public class VortexSettingsScreen extends VortexScreen {
             y += 10;
         }
 
+        y = section("SunNet", null, x, y);
+        y = row(x, y, colW, "Party invites", "Where invites pop up in game. Accept with Y, reject with N (change in Controls).", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("invite", ClientSettings.CORNERS, s.invitePopup, rx, ry, new Pick() {
+                public void pick(String v) { s.invitePopup = v; } }); }
+            public float width() { return chipsWidth(ClientSettings.CORNERS); }
+        });
+
         y = section("Text", null, x, y);
         y = row(x, y, colW, "Sharp text", "Smooth Inter and Sora in Solar menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
             public void run() { s.sharpText = !s.sharpText; } }));

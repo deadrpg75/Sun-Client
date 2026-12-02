@@ -9,7 +9,6 @@ import com.vortexclient.gui.lobby.Looks;
 import com.vortexclient.gui.lobby.Petals;
 import com.vortexclient.gui.lobby.Stage;
 import com.vortexclient.gui.lobby.Store;
-import com.vortexclient.gui.lobby.SunCode;
 import com.vortexclient.util.SkinManager;
 import com.vortexclient.util.Skins;
 import com.vortexclient.util.UiSound;
@@ -60,7 +59,7 @@ public class VortexMainMenu extends GuiScreen {
     private float camX, passScroll, knob = -1;
     private boolean partyOpen;
     private String toast = "";
-    private final Field partyField = new Field("Sun code or username"), friendField = new Field("Sun code or username"),
+    private final Field partyField = new Field("Username or Sun ID"), friendField = new Field("Username or Sun ID"),
             skinField = new Field("Minecraft account");
     private float zoom = 1f;
     private int mx, my;
@@ -164,29 +163,27 @@ public class VortexMainMenu extends GuiScreen {
     // ------------------------------------------------------------------ party & friends
 
     private void addToParty(String text) {
-        if (online()) { final String n = text.trim(); partyField.text = ""; act("Inviting " + n + "…", new NetAction() { public String run() throws Exception { net().inviteByName(n); return "Invited " + n; } }); return; }
-        ClientSettings s = ClientSettings.get();
-        Member m = SunCode.parse(text);
-        if (m == null) { say("That's not a Sun code or a Minecraft name"); return; }
-        if (m.name.equalsIgnoreCase(mc.getSession().getUsername())) { say("That's you!"); return; }
-        if (s.party.size() >= 3) { say("Your party is full (4 players)"); return; }
-        for (Member p : s.party) if (p.name.equalsIgnoreCase(m.name)) { say(m.name + " is already in your party"); return; }
-        s.party.add(m);
-        s.save();
+        if (!online()) { say(signInHint()); return; }
+        final String n = text.trim();
+        if (n.isEmpty()) return;
         partyField.text = "";
-        say(m.name + " joined your party");
+        act("Inviting " + n + "…", new NetAction() { public String run() throws Exception { return "Invited " + net().inviteByName(n); } });
     }
 
     private void addFriend(String text) {
-        if (online()) { final String n = text.trim(); friendField.text = ""; act("Sending…", new NetAction() { public String run() throws Exception { return net().addFriend(n); } }); return; }
-        ClientSettings s = ClientSettings.get();
-        Member m = SunCode.parse(text);
-        if (m == null) { say("That's not a Sun code or a Minecraft name"); return; }
-        for (Member p : s.friends) if (p.name.equalsIgnoreCase(m.name)) { p.skin = m.skin; p.cape = m.cape; p.pose = m.pose; s.save(); say("Updated " + m.name); return; }
-        s.friends.add(m);
-        s.save();
+        if (!online()) { say(signInHint()); return; }
+        final String n = text.trim();
+        if (n.isEmpty()) return;
         friendField.text = "";
-        say(m.name + " added to your Constellations");
+        act("Sending…", new NetAction() { public String run() throws Exception { return net().addFriend(n); } });
+    }
+
+    /** Parties and friends need a Sun Client account (Google sign-in in the launcher). */
+    private static String signInHint() {
+        com.vortexclient.net.SunNet n = net();
+        if (n == null || !n.configured() || !n.signedIn()) return "Sign in with Google in the launcher (Friends) to party up";
+        if (!n.live()) return "Connecting to SunNet…";
+        return "Pick your Sun Client username in the launcher (Friends) first";
     }
 
     private void wearAccount(String name) {
@@ -548,7 +545,7 @@ public class VortexMainMenu extends GuiScreen {
 
         // bottom left: party, mods, emote hint, quit
         float bx = m, by = height - m - 18;
-        bx += chip("party", "PARTY  " + (s.party.size() + 1) + "/4", bx, by, new Runnable() { public void run() { partyOpen = !partyOpen; } }) + 6;
+        bx += chip("party", "PARTY  " + (party().size() + 1) + "/4", bx, by, new Runnable() { public void run() { partyOpen = !partyOpen; } }) + 6;
         bx += chip("emote", "EMOTE", bx, by, new Runnable() { public void run() { mc.displayGuiScreen(new EmoteWheel(VortexMainMenu.this, false)); } }) + 6;
         bx += chip("mods", "MODS", bx, by, new Runnable() { public void run() { mc.displayGuiScreen(HubScreen.mods(VortexMainMenu.this)); } }) + 6;
         bx += chip("quit", "QUIT", bx, by, new Runnable() { public void run() { mc.shutdown(); } }) + 10;
@@ -951,40 +948,19 @@ public class VortexMainMenu extends GuiScreen {
         float x = 16, y = 40, w = width - 32, h = height - y - 16;
         if (online()) { netFriends(x, y, w, h); return; }
         float[] c = panel(x, y, w, h, "FRIENDS", "Friends");
-        float cx = c[0], cy = c[1], cw = c[2];
-        float left = Math.min(220, cw * 0.42f);
-        // your code + add
-        Text.draw("Your Sun code", cx, cy, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-        final String code = SunCode.mine();
-        RenderUtil.roundedRect(cx, cy + 11, left, 20, 6, Theme.alpha(Theme.INK, 0x12));
-        Text.draw(Text.trim(code, left - 54, 7, Text.SEMIBOLD), cx + 8, cy + 11 + (20 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, Theme.INK);
-        button("copy", "Copy", cx + left - 44, cy + 13, 40, 16, true, true, new Runnable() { public void run() { setClipboardString(code); say("Sun code copied"); } });
-        List<String> help = Text.wrap("Share it with a friend. When they add it, their Sun Client shows your skin and cape on you, and you can party up.", left, 6.5f, Text.REGULAR);
-        float hy = cy + 38;
-        for (String l : help) { Text.draw(l, cx, hy, 6.5f, Text.REGULAR, Theme.INK_SOFT); hy += 8.5f; }
-        hy += 8;
-        Text.draw("Add a friend", cx, hy, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-        friendField.place(cx, hy + 11, left - 50, 18);
-        friendField.draw();
-        button("addf", "Add", cx + left - 44, hy + 11, 44, 18, true, true, new Runnable() { public void run() { addFriend(friendField.text); } });
-        // list
-        float lx = cx + left + 16, lw = cw - left - 16, ly = cy;
-        Text.draw(s.friends.size() + (s.friends.size() == 1 ? " friend" : " friends"), lx, ly, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-        ly += 12;
-        if (s.friends.isEmpty()) Text.draw("No one here yet. Add a friend with their Sun code or Minecraft name.", lx, ly + 4, 7, Text.REGULAR, Theme.INK_SOFT);
-        for (int i = 0; i < s.friends.size(); i++) {
-            final Member f = s.friends.get(i);
-            float ry = ly + i * 30;
-            if (ry > y + h - 34) break;
-            RenderUtil.roundedRect(lx, ry, lw, 26, 6, Theme.alpha(Theme.INK, 0x0E));
-            head(f.skin.isEmpty() ? f.name : f.skin, lx + 5, ry + 5, 16);
-            Text.draw(f.name, lx + 27, ry + 4, 8, Text.SEMIBOLD, Theme.INK_STRONG);
-            Text.draw("Offline  ·  " + Looks.capeName(f.cape) + "  ·  " + Looks.Pose.of(f.pose).title, lx + 27, ry + 14, 6.5f, Text.REGULAR, Theme.INK_SOFT);
-            button("inv" + i, "Party up", lx + lw - 112, ry + 5, 58, 16, true, s.party.size() < 3, new Runnable() {
-                public void run() { addToParty(f.name); for (Member p : ClientSettings.get().party) if (p.name.equals(f.name)) { p.skin = f.skin; p.cape = f.cape; p.pose = f.pose; } ClientSettings.get().save(); } });
-            button("rmf" + i, "Remove", lx + lw - 50, ry + 5, 46, 16, false, true, new Runnable() {
-                public void run() { ClientSettings.get().friends.remove(f); ClientSettings.get().save(); } });
+        signInCard(c[0], c[1], Math.min(320, c[2]));
+    }
+
+    /** Shown instead of friends and parties until you're signed in to Sun Client. */
+    private void signInCard(float cx, float cy, float cw) {
+        Text.draw("Sign in to party up", cx, cy, 9, Text.SEMIBOLD, Theme.INK_STRONG);
+        float ly = cy + 16;
+        for (String l : Text.wrap("Parties and friends are for Sun Client accounts. Open the launcher, go to Friends and continue "
+                + "with Google, then pick your username. Everyone gets a permanent Sun ID too: add people by either.", cw, 7, Text.REGULAR)) {
+            Text.draw(l, cx, ly, 7, Text.REGULAR, Theme.INK_SOFT);
+            ly += 9.5f;
         }
+        Text.draw(signInHint(), cx, ly + 6, 7, Text.MEDIUM, Theme.alpha(Theme.ACCENT, 0xFF));
     }
 
     private void head(String skin, float x, float y, float size) {
@@ -1000,49 +976,12 @@ public class VortexMainMenu extends GuiScreen {
 
     private void partyPanel() {
         if (online()) { netPartyPanel(); return; }
-        final ClientSettings s = ClientSettings.get();
-        float w = 260, h = 196, x = (width - w) / 2f, y = (height - h) / 2f + 10;
+        float w = 280, h = 120, x = (width - w) / 2f, y = (height - h) / 2f + 10;
         hit(0, 0, width, height, new Runnable() { public void run() {} });          // modal
         RenderUtil.rect(0, 0, width, height, 0x60000000);
-        float[] c = panel(x, y, w, h, "PARTY UP", "Your party  " + (s.party.size() + 1) + "/4");
-        float cx = c[0], cy = c[1], cw = c[2];
+        float[] c = panel(x, y, w, h, "PARTY UP", "Your party");
         button("pclose", "Done", x + w - 54, y + 12, 42, 16, false, true, new Runnable() { public void run() { partyOpen = false; } });
-        // you
-        row(cx, cy, cw, mc.getSession().getUsername() + "  (you)", s.youLead, -1, true);
-        for (int i = 0; i < s.party.size(); i++) row(cx, cy + 24 * (i + 1), cw, s.party.get(i).name, s.party.get(i).leader, i, s.youLead);
-        float ay = cy + 24 * 4 + 2;
-        if (s.party.size() < 3) {
-            partyField.place(cx, ay, cw - 50, 18);
-            partyField.draw();
-            button("padd", "Add", cx + cw - 44, ay, 44, 18, true, true, new Runnable() { public void run() { addToParty(partyField.text); } });
-            Text.draw("Paste a friend's Sun code, or type their Minecraft name.", cx, ay + 22, 6.5f, Text.REGULAR, Theme.INK_SOFT);
-        } else Text.draw("Party full: 4 of 4.", cx, ay + 4, 7, Text.MEDIUM, Theme.INK_SOFT);
-    }
-
-    private void row(float x, float y, float w, String name, boolean leader, final int index, boolean canManage) {
-        final ClientSettings s = ClientSettings.get();
-        RenderUtil.roundedRect(x, y, w, 20, 6, Theme.alpha(Theme.INK, 0x0E));
-        String skin = index < 0 ? null : (s.party.get(index).skin.isEmpty() ? s.party.get(index).name : s.party.get(index).skin);
-        if (skin == null) {
-            mc.getTextureManager().bindTexture(SkinManager.skin());
-            GlStateManager.color(1, 1, 1, 1);
-            Gui.drawScaledCustomSizeModalRect((int) x + 4, (int) y + 3, 8, 8, 8, 8, 14, 14, 64, 64);
-            Gui.drawScaledCustomSizeModalRect((int) x + 4, (int) y + 3, 40, 8, 8, 8, 14, 14, 64, 64);
-        } else head(skin, x + 4, y + 3, 14);
-        float tx = x + 24;
-        if (leader) { crown(tx + 3, y + 10); tx += 10; }
-        Text.draw(name, tx, y + (20 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-        if (index < 0) {
-            if (!leader) Text.right("Member", x + w - 8, y + (20 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.INK_SOFT);
-            else Text.right("Leader", x + w - 8, y + (20 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.alpha(Theme.ACCENT, 0xFF));
-            return;
-        }
-        if (!canManage) return;
-        final Member m = s.party.get(index);
-        button("lead" + index, m.leader ? "Unpromote" : "Promote", x + w - 104, y + 2, 56, 16, !m.leader, true, new Runnable() {
-            public void run() { m.leader = !m.leader; s.save(); say(m.leader ? m.name + " is now a party leader" : m.name + " is a member again"); } });
-        button("kick" + index, "Remove", x + w - 46, y + 2, 44, 16, false, true, new Runnable() {
-            public void run() { s.party.remove(m); s.save(); } });
+        signInCard(c[0], c[1], c[2]);
     }
 
     // ------------------------------------------------------------------ SunNet (signed in with a Sun Client account)
@@ -1059,7 +998,7 @@ public class VortexMainMenu extends GuiScreen {
 
     /** The other people in your party, as lobby members (SunNet when signed in, Sun codes otherwise). */
     private List<Member> party() {
-        if (!online()) return ClientSettings.get().party;
+        if (!online()) return new ArrayList<Member>();
         List<Member> out = new ArrayList<Member>();
         com.vortexclient.net.SunNet.Party p = net().party();
         for (com.vortexclient.net.SunNet.Person m : p.members) {
@@ -1114,9 +1053,8 @@ public class VortexMainMenu extends GuiScreen {
             partyField.place(cx, ay, cw - 56, 18);
             partyField.draw();
             button("padd", "Invite", cx + cw - 50, ay, 50, 18, true, true, new Runnable() { public void run() {
-                final String name = partyField.text.trim(); partyField.text = "";
-                act("Inviting " + name + "…", new NetAction() { public String run() throws Exception { n.inviteByName(name); return "Invited " + name; } }); } });
-            Text.draw("Invite by Sun Client username. Click a member for options.", cx, ay + 22, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+                addToParty(partyField.text); } });
+            Text.draw("Invite by Sun Client username or Sun ID. Click a member for options.", cx, ay + 22, 6.5f, Text.REGULAR, Theme.INK_SOFT);
         } else Text.draw("Party full.", cx, ay + 4, 7, Text.MEDIUM, Theme.INK_SOFT);
         if (!p.id.isEmpty()) button("pleave", "Leave", x + 14, y + h - 22, 44, 14, false, true, new Runnable() { public void run() {
             act("Leaving…", new NetAction() { public String run() throws Exception { n.leaveParty(); return "You left the party"; } }); } });
@@ -1155,7 +1093,17 @@ public class VortexMainMenu extends GuiScreen {
         final String st = n.status();
         String[] ids = {"online", "idle", "dnd", "offline"}, names = {"Online", "Idle", "Do not disturb", "Appear offline"};
         Text.draw("You: " + n.sunName(), cx, cy, 8, Text.SEMIBOLD, Theme.INK_STRONG);
-        float sx = cx + 110;
+        final String myId = n.sunId();
+        float idx = cx + Text.width("You: " + n.sunName(), 8, Text.SEMIBOLD) + 8;
+        if (!myId.isEmpty()) {
+            boolean over = hit(idx, cy - 3, Text.width("ID " + myId, 6.5f, Text.SEMIBOLD) + 14, 14, new Runnable() { public void run() {
+                setClipboardString(myId); say("Copied your Sun ID " + myId); } });
+            RenderUtil.roundedRect(idx, cy - 3, Text.width("ID " + myId, 6.5f, Text.SEMIBOLD) + 14, 14, 7, Theme.alpha(Theme.INK, over ? 0x22 : 0x10));
+            Text.draw("ID " + myId, idx + 7, cy - 3 + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.INK);
+            if (over) tooltip("Click to copy. Friends can add you by it.", idx, cy + 14, false);
+            idx += Text.width("ID " + myId, 6.5f, Text.SEMIBOLD) + 20;
+        }
+        float sx = Math.max(cx + 110, idx);
         for (int i = 0; i < 4; i++) {
             final String id = ids[i], nm = names[i];
             float bw = Text.width(nm, 6.5f, Text.SEMIBOLD) + 14;
@@ -1170,8 +1118,7 @@ public class VortexMainMenu extends GuiScreen {
         friendField.place(cx, cy, Math.min(220, cw - 60), 18);
         friendField.draw();
         button("addf", "Add", cx + Math.min(220, cw - 60) + 6, cy, 44, 18, true, true, new Runnable() { public void run() {
-            final String name = friendField.text.trim(); friendField.text = "";
-            act("Sending…", new NetAction() { public String run() throws Exception { return n.addFriend(name); } }); } });
+            addFriend(friendField.text); } });
         cy += 26;
         for (final com.vortexclient.net.SunNet.Request q : n.requests()) {
             RenderUtil.roundedRect(cx, cy, cw, 22, 6, Theme.alpha(Theme.ACCENT, 0x18));
@@ -1192,7 +1139,7 @@ public class VortexMainMenu extends GuiScreen {
             cy += 26;
         }
         List<com.vortexclient.net.SunNet.Person> fs = n.friends();
-        if (fs.isEmpty()) Text.draw("No friends yet. Add someone by their Sun Client username.", cx, cy + 4, 7, Text.REGULAR, Theme.INK_SOFT);
+        if (fs.isEmpty()) Text.draw("No friends yet. Add someone by their Sun Client username or Sun ID.", cx, cy + 4, 7, Text.REGULAR, Theme.INK_SOFT);
         for (int i = 0; i < fs.size(); i++) {
             final com.vortexclient.net.SunNet.Person f = fs.get(i);
             float ry = cy + i * 30;

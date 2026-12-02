@@ -1,6 +1,11 @@
 # SunNet setup (free)
 
 SunNet is Sun Client's account system: Google sign-in, Sun Client usernames, online status, friends and parties.
+Every account gets a permanent 10-character Sun ID; people add friends and invite to parties by username or ID.
+A username can change once every two weeks (the rules enforce it). Only signed-in accounts can party up.
+
+**Updating:** when `sunnet.rules.json` changes (it did for Sun IDs), paste it into **Realtime Database → Rules**
+again and **Publish**, or new accounts can't get their ID.
 It runs on a free Firebase project (Spark plan, no card needed). About 10 minutes, once.
 
 ## 1. Create the Firebase project

@@ -40,6 +40,8 @@ public class VortexClient {
     public static final KeyBinding MINIGAMES = new KeyBinding("Minigames", Keyboard.KEY_G, NAME);
     public static final KeyBinding EMOTES = new KeyBinding("Emote wheel (hold)", Keyboard.KEY_B, NAME);
     public static final KeyBinding INVENTORY_HUD = new KeyBinding("Inventory HUD: show / hide", Keyboard.KEY_I, NAME);
+    public static final KeyBinding INVITE_ACCEPT = new KeyBinding("Party invite: accept", Keyboard.KEY_Y, NAME);
+    public static final KeyBinding INVITE_REJECT = new KeyBinding("Party invite: reject", Keyboard.KEY_N, NAME);
     public static final KeyBinding SORT_HOTBAR = new KeyBinding("Sundial: sort hotbar (inventory open)", Keyboard.KEY_NONE, NAME);
 
     public static ModuleManager modules;
@@ -58,6 +60,8 @@ public class VortexClient {
         ClientRegistry.registerKeyBinding(AFTERGLOW_SAVE);
         ClientRegistry.registerKeyBinding(MUSIC_NEXT);
         ClientRegistry.registerKeyBinding(MUSIC_PREV);
+        ClientRegistry.registerKeyBinding(INVITE_ACCEPT);
+        ClientRegistry.registerKeyBinding(INVITE_REJECT);
 
         com.vortexclient.gui.Theme.applySaved();
         modules = new ModuleManager();
@@ -71,6 +75,8 @@ public class VortexClient {
         MinecraftForge.EVENT_BUS.register(events);
         // On 1.8.9 tick/input events may live on the FML bus; registering twice is ignored if they are the same bus.
         FMLCommonHandler.instance().bus().register(events);
+        MinecraftForge.EVENT_BUS.register(com.vortexclient.gui.InvitePopup.INSTANCE);
+        FMLCommonHandler.instance().bus().register(com.vortexclient.gui.InvitePopup.INSTANCE);
         com.vortexclient.util.MacActivity.begin();
         // offer crosshairs from resource packs for the Vortex library (checked after every resource reload)
         net.minecraft.client.resources.IResourceManager rm = Minecraft.getMinecraft().getResourceManager();
@@ -106,12 +112,12 @@ public class VortexClient {
                 public void notify(final String title, final String body) {
                     final Minecraft mc = Minecraft.getMinecraft();
                     mc.addScheduledTask(new Runnable() { public void run() {
-                        if (mc.thePlayer != null) mc.thePlayer.addChatMessage(new net.minecraft.util.ChatComponentText(
-                                "\u00a76\u2600 Sun Client \u00a7f" + body + " \u00a77(open the lobby's Friends tab or the launcher to join)"));
+                        if (mc.thePlayer != null) mc.thePlayer.addChatMessage(new net.minecraft.util.ChatComponentText("\u00a76\u2600 Sun Client \u00a7f" + body));
                     } });
-                    try { new ProcessBuilder("/usr/bin/osascript", "-e", "display notification \"" + body.replace("\"", "'") + "\" with title \"Sun Client\" subtitle \"" + title.replace("\"", "'") + "\" sound name \"Glass\"").start(); }
-                    catch (Exception ignored) {}
                 }
+
+                // a corner popup in game; the launcher posts the macOS notification while you're away (Idle)
+                public void invite(com.vortexclient.net.SunNet.Invite i) { com.vortexclient.gui.InvitePopup.INSTANCE.add(i); }
             });
             Thread t = new Thread(new Runnable() {
                 String lastServer = "", lastLook = "";

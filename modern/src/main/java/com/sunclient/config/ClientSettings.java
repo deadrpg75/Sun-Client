@@ -21,6 +21,9 @@ public final class ClientSettings {
 
     /** "Auto" (macOS light / dark), "Sunrise" or "Sunset". */
     public String theme = "Auto";
+    /** Where SunNet party invites pop up in game (one of CORNERS). */
+    public String invitePopup = "Top right";
+    public static final String[] CORNERS = {"Top left", "Top right", "Bottom left", "Bottom right"};
     public String sunriseStyle = "Classic", sunsetStyle = "Classic";
     public String clickSound = "Classic";
     public int uiVolume = 100;
