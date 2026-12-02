@@ -108,7 +108,11 @@ public abstract class MixinMinecraft {
         Performance p = Performance.INSTANCE;
         if (p != null && p.isEnabled() && p.unfocusedFps.getInt() > 0 && !Display.isActive()) {
             cir.setReturnValue(p.unfocusedFps.getInt());
+            return;
         }
+        // vanilla draws menus outside a world at 30 FPS; Sun Client's animated screens need 60
+        Minecraft mc = (Minecraft) (Object) this;
+        if (mc.theWorld == null && mc.currentScreen != null) cir.setReturnValue(Math.max(60, Math.min(gameSettings.limitFramerate, 120)));
     }
 
     /** Skip per-frame glGetError() calls, which force a CPU/GPU sync. */
