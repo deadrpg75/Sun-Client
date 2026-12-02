@@ -1,0 +1,120 @@
+package com.sunclient.config;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+
+/**
+ * Solar Settings (config/sunclient.json "client"): the same options as 1.8.9's Sun Client, plus the 1.21.11 ones.
+ * Every public non-static field is saved and loaded by name.
+ */
+public final class ClientSettings {
+    private static final ClientSettings INSTANCE = new ClientSettings();
+    public static ClientSettings get() { return INSTANCE; }
+
+    public static final String[] THEMES = {"Auto", "Sunrise", "Sunset"};
+    public static final String[] CLICK_SOUNDS = {"Classic", "Soft", "Pop", "Chime", "Off"};
+    public static final String[] SKIN_SOURCES = {"Online", "Default"};
+    public static final String[] PHOTOS = {"Cherry Grove"};
+
+    /** "Auto" (macOS light / dark), "Sunrise" or "Sunset". */
+    public String theme = "Auto";
+    /** Where SunNet party invites pop up in game (one of CORNERS). */
+    public String invitePopup = "Top right";
+    public static final String[] CORNERS = {"Top left", "Top right", "Bottom left", "Bottom right"};
+    public String sunriseStyle = "Classic", sunsetStyle = "Classic";
+    public String clickSound = "Classic";
+    public int uiVolume = 100;
+    public boolean menuMusic = true;
+    public String skinSource = "Online";
+    public boolean showSkin = true;
+    public String titlePhoto = "Cherry Grove";
+    public int cherryView = 0;
+    public boolean sharpText = true;
+    /** Retina on macOS: with lowResWorld ("Menus only", the default) menus are 2x and the game 1x, so FPS is the same as off. */
+    public boolean retina = true;
+    public boolean lowResWorld = true;
+    /** Solar Mods colour view: "fps" or "quality". */
+    public String impactView = "fps";
+    public String preset = "";
+    /** Sun Client lobby instead of the vanilla title screen. */
+    public boolean titleScreen = true;
+    /** HUD text: "Minecraft" (pixel font) or "Inter". */
+    public String hudFont = "Minecraft";
+    public int hudRadius = 0;
+    public boolean fpsInTitle = false;
+    public boolean welcomed = false;
+    public String pose = "stand", cape = "none", spawnStyle = "none";
+
+    public boolean hudInter() { return "Inter".equals(hudFont); }
+    public int hudRound() { return Math.max(0, Math.min(8, hudRadius)); }
+    public boolean clickSounds() { return !"Off".equals(clickSound); }
+
+    /** Marks the config for saving (written by Config shortly after). */
+    public void persist() { Config.dirty(); }
+
+    /** Reads only the Retina flag from the config file (the window is made before Sun Client starts). */
+    public static boolean peekRetina() {
+        try {
+            java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("sunclient.json");
+            if (!java.nio.file.Files.isRegularFile(f)) return true;
+            JsonObject root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject();
+            JsonObject c = root.getAsJsonObject("client");
+            return c == null || !c.has("retina") || c.get("retina").getAsBoolean();
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    public static boolean peekLowResWorld() {
+        try {
+            java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("sunclient.json");
+            JsonObject c = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject().getAsJsonObject("client");
+            return c == null || !c.has("lowResWorld") || c.get("lowResWorld").getAsBoolean();
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** Keeps Sodium Extra's "Reduce resolution on macOS" in step with Retina (it does the 1x job when installed). */
+    public void syncRetina() {
+        try {
+            java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("sodium-extra-options.json");
+            if (!java.nio.file.Files.isRegularFile(f)) return;
+            JsonObject root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject();
+            JsonObject extra = root.getAsJsonObject("extra_settings");
+            if (extra == null) return;
+            extra.addProperty("reduce_resolution_on_mac", false);   // Sun Client does the 1x switching itself
+            java.nio.file.Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
+        } catch (Exception ignored) {}
+    }
+
+    JsonObject save() {
+        JsonObject o = new JsonObject();
+        for (Field f : getClass().getFields()) {
+            if (Modifier.isStatic(f.getModifiers())) continue;
+            try {
+                Object v = f.get(this);
+                if (v instanceof Boolean) o.addProperty(f.getName(), (Boolean) v);
+                else if (v instanceof Number) o.addProperty(f.getName(), (Number) v);
+                else if (v instanceof String) o.addProperty(f.getName(), (String) v);
+            } catch (Exception ignored) {}
+        }
+        return o;
+    }
+
+    void load(JsonObject o) {
+        if (o == null) return;
+        for (Field f : getClass().getFields()) {
+            if (Modifier.isStatic(f.getModifiers()) || !o.has(f.getName())) continue;
+            try {
+                JsonElement e = o.get(f.getName());
+                if (f.getType() == boolean.class) f.setBoolean(this, e.getAsBoolean());
+                else if (f.getType() == int.class) f.setInt(this, e.getAsInt());
+                else if (f.getType() == String.class) f.set(this, e.getAsString());
+            } catch (Exception ignored) {}
+        }
+    }
+}

@@ -1,0 +1,282 @@
+package com.sunclient.ui;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Base for the Sun Client menus (the 1.8.9 VortexScreen on 1.21.11): themed backdrop, a header with a back
+ * button, click areas registered while drawing, hover fades, mouse-wheel scrolling and Esc to go back.
+ */
+public abstract class VortexScreen extends Screen {
+    protected final Screen parent;
+    private final List<Object[]> hits = new ArrayList<>();   // {float[] rect, Runnable left, Runnable right}
+    private final Map<String, Float> fades = new HashMap<>();
+    protected int mx, my;
+    protected float scroll, scrollTarget, scrollMax;
+    /** Left mouse button held (Mouse.isButtonDown(0) on 1.8.9). */
+    protected boolean mouseDown;
+    protected final net.minecraft.client.Minecraft mc;
+
+    protected VortexScreen(Screen parent) {
+        super(Component.literal("Sun Client"));
+        this.parent = parent;
+        this.mc = net.minecraft.client.Minecraft.getInstance();
+    }
+
+    /**
+     * The menus were laid out for at least about 640 x 360 GUI units; on smaller GUIs (small windows, big GUI
+     * scales) they're drawn smaller so the same layout fits.
+     */
+    protected float ui = 1f;
+    private int realW, realH;
+
+    protected float uiScale(int w, int h) { return Math.max(0.6f, Math.min(1f, Math.min(w / 640f, h / 360f))); }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
+        RenderUtil.G = g;
+        Theme.pollAuto();
+        hits.clear();
+        realW = width; realH = height;
+        ui = uiScale(width, height);
+        g.pose().pushMatrix();
+        g.pose().scale(ui, ui);
+        width = Math.round(realW / ui);
+        height = Math.round(realH / ui);
+        mx = (int) (mouseX / ui);
+        my = (int) (mouseY / ui);
+        try {
+            scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
+            scroll += (scrollTarget - scroll) * 0.35f;
+            drawBackdrop();
+            render(partialTicks);
+        } finally {
+            width = realW; height = realH;
+            g.pose().popMatrix();
+            RenderUtil.resetScissor();
+        }
+    }
+
+    /** Mouse event in the screen's own (scaled) units. */
+    protected MouseButtonEvent local(MouseButtonEvent e) { return ui == 1f ? e : new MouseButtonEvent(e.x() / ui, e.y() / ui, e.buttonInfo()); }
+
+    /** Runs with width / height in the scaled units (input handlers use the layout of the last frame). */
+    protected <T> T scaled(java.util.function.Supplier<T> r) {
+        int w = width, h = height;
+        width = Math.round(w / ui); height = Math.round(h / ui);
+        try { return r.get(); } finally { width = w; height = h; }
+    }
+
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float pt) {}
+
+    /** For screens that draw their own frame (the lobby): forget last frame's click areas. */
+    protected void clearHits() { hits.clear(); }
+
+    /** Themed backdrop, or a tint over the world in game. */
+    protected void drawBackdrop() {
+        if (mc.level == null) Theme.backdrop(width, height);
+        else Theme.worldBackground(width, height);
+    }
+
+    /** Draw the screen's content. */
+    protected abstract void render(float partialTicks);
+
+    // ------------------------------------------------------------------ input
+
+    protected boolean hover(float x, float y, float w, float h) { return RenderUtil.inside(mx, my, x, y, w, h); }
+
+    protected boolean hit(float x, float y, float w, float h, Runnable left) { return hit(x, y, w, h, left, null); }
+
+    protected boolean hit(float x, float y, float w, float h, Runnable left, Runnable right) {
+        if (clipRect != null) {
+            float x2 = Math.min(x + w, clipRect[0] + clipRect[2]), y2 = Math.min(y + h, clipRect[1] + clipRect[3]);
+            x = Math.max(x, clipRect[0]);
+            y = Math.max(y, clipRect[1]);
+            w = x2 - x;
+            h = y2 - y;
+            if (w <= 0 || h <= 0) return false;
+        }
+        hits.add(new Object[]{new float[]{x, y, w, h}, left, right});
+        return hover(x, y, w, h);
+    }
+
+    /** Smoothly animated 0..1 value for {@code key}, heading to {@code on}. */
+    protected float fade(String key, boolean on) {
+        Float v = fades.get(key);
+        float cur = v == null ? (on ? 1f : 0f) : v;
+        cur += ((on ? 1f : 0f) - cur) * 0.3f;
+        fades.put(key, cur);
+        return cur;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent ev, boolean doubleClick) {
+        final MouseButtonEvent e = local(ev);
+        return scaled(() -> click(e));
+    }
+
+    private boolean click(MouseButtonEvent e) {
+        int button = e.button();
+        if (button == 0) mouseDown = true;
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Object[] h = hits.get(i);
+            float[] r = (float[]) h[0];
+            if (!RenderUtil.inside(e.x(), e.y(), r[0], r[1], r[2], r[3])) continue;
+            Runnable action = (Runnable) (button == 1 ? h[2] : button == 0 ? h[1] : null);
+            if (action != null) {
+                UiSound.click();
+                action.run();
+            }
+            return true;
+        }
+        editing = null;
+        onEmptyClick((int) e.x(), (int) e.y(), button);
+        return true;
+    }
+
+    protected void onEmptyClick(int mouseX, int mouseY, int button) {}
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent ev, double dx, double dy) {
+        final MouseButtonEvent e = local(ev);
+        mx = (int) e.x(); my = (int) e.y();
+        return scaled(() -> { mouseClickMove((int) e.x(), (int) e.y(), e.button()); return true; });
+    }
+
+    protected void mouseClickMove(int mouseX, int mouseY, int button) {}
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent ev) {
+        final MouseButtonEvent e = local(ev);
+        if (e.button() == 0) mouseDown = false;
+        return scaled(() -> { mouseReleased((int) e.x(), (int) e.y(), e.button()); return true; });
+    }
+
+    protected void mouseReleased(int mouseX, int mouseY, int state) {}
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double sx, double sy) {
+        if (sy != 0) onScroll(sy > 0 ? -1 : 1);
+        return true;
+    }
+
+    protected void onScroll(int dir) { scrollTarget += dir * 28; }
+
+    /** A text setting being typed into (ModuleSettings), or null. */
+    protected com.sunclient.module.Setting.Text editing;
+
+    @Override
+    public boolean keyPressed(KeyEvent e) {
+        if (editing != null) {
+            String v = editing.get();
+            if (e.key() == Keyboard.KEY_BACK && !v.isEmpty()) editing.set(v.substring(0, v.length() - 1));
+            else if (e.key() == Keyboard.KEY_RETURN || e.key() == Keyboard.KEY_ESCAPE) editing = null;
+            else if (e.key() == Keyboard.KEY_V && Keyboard.ctrl()) editing.set(v + mc.keyboardHandler.getClipboard().replace("\n", ""));
+            return true;
+        }
+        keyTyped((char) 0, e.key());
+        return true;
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent e) {
+        if (editing != null) {
+            if (e.codepoint() >= 32 && editing.get().length() < 200) editing.set(editing.get() + e.codepointAsString());
+            return true;
+        }
+        if (e.codepoint() >= 32 && e.codepoint() < 0x10000) keyTyped((char) e.codepoint(), 0);
+        return true;
+    }
+
+    /** 1.8.9 style key handling: either a typed character (key 0) or a key code (c 0). */
+    protected void keyTyped(char typedChar, int keyCode) {
+        if (keyCode == Keyboard.KEY_ESCAPE) back();
+    }
+
+    @Override public boolean shouldCloseOnEsc() { return false; }
+
+    protected void back() { mc.gui.setScreen(parent); }
+
+    @Override
+    public boolean isPauseScreen() { return mc.level != null && parent != null; }
+
+    // ------------------------------------------------------------------ pieces
+
+    /** Back pill + title + optional subtitle at the top. Returns the y where content can start. */
+    protected float header(String title, String subtitle) {
+        float pad = pad();
+        float bw = Text.width("Back", 7.5f, Text.SEMIBOLD) + 22;
+        boolean over = hit(pad, pad, bw, 16, this::back);
+        float f = fade("back", over);
+        Theme.card(pad, pad, bw, 16, 8, RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
+        Icons.arrowLeft(pad + 9, pad + 8, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
+        Text.draw("Back", pad + 15, pad + 4, 7.5f, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
+
+        float tx = pad + bw + 12;
+        Text.draw(title, tx, pad - 1, 14, Text.DISPLAY_LIGHT, Theme.INK_STRONG);
+        if (subtitle != null) Text.draw(subtitle, tx + Text.width(title, 14, Text.DISPLAY_LIGHT) + 8, pad + 5, 7.5f, Text.MEDIUM, Theme.INK_SOFT);
+        return pad + 28;
+    }
+
+    protected float pad() { return Math.max(10, Math.min(24, width * 0.035f)); }
+
+    /** Rounded button. {@code primary} uses the ink body and the sun beam. Returns true when hovered. */
+    protected boolean button(String key, String label, float x, float y, float w, float h, boolean primary, Runnable action) {
+        boolean over = hit(x, y, w, h, action);
+        float f = fade(key, over);
+        if (primary) {
+            int body = Theme.LIGHT ? Theme.INK_STRONG : Theme.INK;
+            Theme.card(x, y, w, h, 5, RenderUtil.lerpColor(body, Theme.ACCENT, 0.12f * f));
+            Text.centered(label, x + w / 2f, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.LIGHT ? 0xFFFFFFFF : Theme.BG_TOP);
+            float inset = w * (0.14f - 0.08f * f);
+            RenderUtil.beam(x + inset, y + h + 1.6f, w - inset * 2, Theme.ACCENT);
+        } else {
+            Theme.card(x, y, w, h, 5, RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
+            Text.centered(label, x + w / 2f, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
+            if (f > 0.05f) RenderUtil.beam(x + w * 0.2f, y + h + 1.2f, w * 0.6f, Theme.alpha(Theme.ACCENT, (int) (255 * f)));
+        }
+        return over;
+    }
+
+    private float[] clipRect;
+
+    protected void clip(float x, float y, float w, float h) {
+        if (clipRect != null) RenderUtil.endScissor();
+        clipRect = new float[]{x, y, w, h};
+        RenderUtil.scissor(x, y, w, h);
+    }
+
+    protected void unclip() {
+        if (clipRect != null) RenderUtil.endScissor();
+        clipRect = null;
+    }
+
+    private final java.util.ArrayDeque<float[]> clipStack = new java.util.ArrayDeque<>();
+
+    protected void pushClip(float x, float y, float w, float h) {
+        clipStack.push(clipRect == null ? new float[0] : clipRect);
+        if (clipRect != null) {
+            float x2 = Math.min(x + w, clipRect[0] + clipRect[2]), y2 = Math.min(y + h, clipRect[1] + clipRect[3]);
+            x = Math.max(x, clipRect[0]);
+            y = Math.max(y, clipRect[1]);
+            w = Math.max(0, x2 - x);
+            h = Math.max(0, y2 - y);
+        }
+        clip(x, y, w, h);
+    }
+
+    protected void popClip() {
+        float[] prev = clipStack.isEmpty() ? new float[0] : clipStack.pop();
+        if (prev.length == 0) unclip();
+        else clip(prev[0], prev[1], prev[2], prev[3]);
+    }
+}

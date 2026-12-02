@@ -1,0 +1,18 @@
+package com.sunclient.ui;
+
+import com.mojang.blaze3d.platform.InputConstants;
+
+/** 1.8.9 key names for the ported screens (SDL scancodes on 26.x, via Minecraft's InputConstants). */
+public final class Keyboard {
+    private Keyboard() {}
+    public static final int KEY_ESCAPE = InputConstants.KEY_ESCAPE, KEY_BACK = InputConstants.KEY_BACKSPACE, KEY_RETURN = InputConstants.KEY_RETURN,
+            KEY_DELETE = InputConstants.KEY_DELETE, KEY_R = InputConstants.KEY_R, KEY_TAB = InputConstants.KEY_TAB, KEY_LEFT = InputConstants.KEY_LEFT,
+            KEY_RIGHT = InputConstants.KEY_RIGHT, KEY_UP = InputConstants.KEY_UP, KEY_DOWN = InputConstants.KEY_DOWN, KEY_V = InputConstants.KEY_V;
+
+    public static boolean isKeyDown(int key) { return InputConstants.isKeyDown(key); }
+
+    public static boolean ctrl() {
+        return isKeyDown(InputConstants.KEY_LCONTROL) || isKeyDown(InputConstants.KEY_RCONTROL)
+                || isKeyDown(InputConstants.KEY_LGUI) || isKeyDown(InputConstants.KEY_RGUI);
+    }
+}
