@@ -110,7 +110,7 @@ final class Tour extends JComponent {
                 "Used by every instance unless it sets its own. 3 to 4 GB is the sweet spot.",
                 null, null).page("settings"));
         steps.add(new Step("settings:theme", "Theme, your way",
-                "Auto follows your Mac's light or dark mode. Or keep it always Sunrise or always Sunset, and hide the corner switch just below.",
+                "Auto follows " + (Platform.isMac() ? "your Mac's" : "your system's") + " light or dark mode. Or keep it always Sunrise or always Sunset, and hide the corner switch just below.",
                 null, null).page("settings"));
         steps.add(new Step("browseTabs", "Find more",
                 "Mods, modpacks, resource packs, shaders and maps from Modrinth or CurseForge, already filtered to 1.8.9.",

@@ -39,6 +39,7 @@ final class Shots {
     }
 
     static void run(final LauncherWindow app, final File dir) {
+        Ui.forcedScale = 2;               // the shots are 2x PNGs, also on a 1x screen
         Thread t = new Thread(() -> {
             try {
                 dir.mkdirs();

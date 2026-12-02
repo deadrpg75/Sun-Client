@@ -189,7 +189,7 @@ final class Instances {
         reload();
     }
 
-    /** Moves the instance folder to the macOS Trash (so it can be recovered). */
+    /** Moves the instance folder to the Trash / Recycle Bin (so it can be recovered). */
     synchronized void delete(Instance in) throws IOException {
         Platform.moveToTrash(in.dir);
         list.remove(in);

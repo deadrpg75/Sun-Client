@@ -4,6 +4,18 @@ plugins {
 
 version = "0.5.0"
 
+// JDK 25 for the Fabric builds: $JAVA25_HOME, else macOS's java_home -v 25, else the JDK running Gradle (if it is 25+)
+fun jdk25(): String {
+    System.getenv("JAVA25_HOME")?.takeIf { it.isNotBlank() }?.let { return it }
+    if (org.gradle.internal.os.OperatingSystem.current().isMacOsX) {
+        val home = providers.exec { commandLine("/usr/libexec/java_home", "-v", "25"); isIgnoreExitValue = true }.standardOutput.asText.get().trim()
+        if (home.isNotEmpty() && File(home, "bin/java").exists()) return home
+    }
+    return System.getProperty("java.home")
+}
+val isWindows = org.gradle.internal.os.OperatingSystem.current().isWindows
+fun gradlew(dir: File): String = if (isWindows) dir.resolve("gradlew.bat").absolutePath else "./gradlew"
+
 // SunNet (accounts, status, friends, parties) is shared with the mod: one copy of the source in net/src
 sourceSets.main { java.srcDir(rootProject.file("net/src")) }
 
@@ -20,19 +32,19 @@ val modJar = project(":mod").tasks.named("remapJar")
 // The default "Max FPS" instance new users get mirrors the owner's "Final" instance: copy its settings in on
 // every build (does nothing on machines without that instance). See tools/default-instance/sync.py.
 val syncDefaultInstance = tasks.register<Exec>("syncDefaultInstance") {
-    commandLine("python3", rootProject.file("tools/default-instance/sync.py").absolutePath)
+    commandLine(if (isWindows) "python" else "python3", rootProject.file("tools/default-instance/sync.py").absolutePath)
     isIgnoreExitValue = true
     outputs.upToDateWhen { false }
 }
+
 
 // The 1.21.11 Fabric mod is its own Gradle build (modern/, Fabric Loom needs Gradle on Java 25; the mod targets
 // Java 21). Build it with that JDK and pack its jar as /sun-client-modern.jar.
 val modernDir = rootProject.file("modern")
 val buildModern = tasks.register<Exec>("buildModern") {
     workingDir = modernDir
-    val jdk25 = providers.exec { commandLine("/usr/libexec/java_home", "-v", "25"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }
-    environment("JAVA_HOME", jdk25.get())
-    commandLine("./gradlew", "build", "-q", "--console=plain")
+    environment("JAVA_HOME", jdk25())
+    commandLine(gradlew(modernDir), "build", "-q", "--console=plain")
     inputs.dir(modernDir.resolve("src"))
     inputs.file(modernDir.resolve("build.gradle"))
     inputs.file(modernDir.resolve("gradle.properties"))
@@ -43,9 +55,8 @@ val buildModern = tasks.register<Exec>("buildModern") {
 val modern26Dir = rootProject.file("modern26")
 val buildModern26 = tasks.register<Exec>("buildModern26") {
     workingDir = modern26Dir
-    val jdk25 = providers.exec { commandLine("/usr/libexec/java_home", "-v", "25"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }
-    environment("JAVA_HOME", jdk25.get())
-    commandLine("./gradlew", "build", "-q", "--console=plain")
+    environment("JAVA_HOME", jdk25())
+    commandLine(gradlew(modern26Dir), "build", "-q", "--console=plain")
     inputs.dir(modern26Dir.resolve("src"))
     inputs.file(modern26Dir.resolve("build.gradle"))
     inputs.file(modern26Dir.resolve("gradle.properties"))
@@ -83,4 +94,17 @@ tasks.register<Exec>("app") {
     val out = layout.buildDirectory.dir("app.noindex").get().asFile
     environment("JAVA_HOME", System.getProperty("java.home"))
     commandLine("bash", file("packaging/build-app.sh").absolutePath, jar.absolutePath, out.absolutePath, project.version.toString())
+}
+
+// ./gradlew :launcher:windows  ->  build/windows/: "Sun Client" folder (Sun Client.exe + jlinked Java 21 for Windows)
+// and SunClient-<version>-windows-x64.zip. Runs on macOS or Linux with mingw-w64. The installer is made from the folder
+// with Inno Setup (packaging/windows/sunclient.iss, see .github/workflows/windows.yml).
+tasks.register<Exec>("windows") {
+    group = "distribution"
+    description = "Packages the launcher for Windows x64 (exe + runtime + portable zip)"
+    dependsOn(tasks.jar)
+    val jar = tasks.jar.get().archiveFile.get().asFile
+    val out = layout.buildDirectory.dir("windows").get().asFile
+    environment("JAVA_RUN", File(System.getProperty("java.home"), "bin/java").absolutePath)
+    commandLine("bash", file("packaging/windows/build.sh").absolutePath, jar.absolutePath, out.absolutePath, project.version.toString())
 }

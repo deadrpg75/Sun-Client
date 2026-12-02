@@ -62,7 +62,8 @@ public final class ClientSettings {
     public boolean sharpText = true;      // Inter in Vortex menus; off = Minecraft's pixel font
     public boolean hdMenuText = true;     // Minecraft's menus use the sharp font too
     public boolean retina = true;         // full-resolution rendering on Retina Macs (applies on restart)
-    public boolean lowResWorld = true;    // with retina: "Menus only" = 2x only while no world is loaded, 1x in game (full FPS)
+    public boolean lowResWorld = true;
+    public boolean borderless = true;     // Windows: fullscreen as a borderless window (fast Alt-Tab) instead of exclusive mode    // with retina: "Menus only" = 2x only while no world is loaded, 1x in game (full FPS)
     /** Vortex Mods colour view: "fps" (green = more FPS) or "quality" (green = best picture). */
     public String impactView = "fps";
     /** Where SunNet party invites pop up in game (one of CORNERS). */

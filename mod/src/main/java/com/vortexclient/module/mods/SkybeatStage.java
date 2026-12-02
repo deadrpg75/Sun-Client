@@ -506,6 +506,11 @@ final class SkybeatStage {
 
     private void content(NowPlaying.Track t, float a) {
         float[] acc = mod.accent;
+        if (t == null && !com.vortexclient.util.OS.isMac()) {
+            txt("Music needs macOS for now", COL, 30, 13, Text.BOLD, white(a));
+            txt("Now playing reads Spotify / Apple Music on a Mac", COL, 48, 7.5f, Text.MEDIUM, white(0.85f * a));
+            return;
+        }
         if (t == null) {
             txt("Allow music control", COL, 30, 13, Text.BOLD, white(a));
             txt("System Settings → Privacy & Security", COL, 48, 7.5f, Text.MEDIUM, white(0.85f * a));

@@ -189,9 +189,9 @@ final class InstancesPage extends JPanel {
         for (int i = 0; i < sel.size() && i < 5; i++) names.append(i == 0 ? "" : ", ").append(sel.get(i).name);
         if (sel.size() > 5) names.append(" and ").append(sel.size() - 5).append(" more");
         if (!Dialogs.confirm(app.frame, "Delete " + (sel.size() == 1 ? "instance" : sel.size() + " instances") + "?",
-                names + " will move to the Trash with their mods, worlds and settings. You can restore them from the Trash.", "Move to Trash")) return;
+                names + " will move to the " + Platform.trashName() + " with their mods, worlds and settings. You can restore them from there.", "Move to the " + Platform.trashName() + "")) return;
         for (Instance in : sel) {
-            try { app.instances.delete(in); picked.remove(in.id); app.log.line("Moved " + in.name + " to the Trash."); }
+            try { app.instances.delete(in); picked.remove(in.id); app.log.line("Moved " + in.name + " to the " + Platform.trashName() + "."); }
             catch (Exception e) { app.setStatus("Couldn't delete " + in.name + ": " + e.getMessage(), Ui.RED); }
         }
         java.util.List<Instance> left = app.instances.of(app.version());

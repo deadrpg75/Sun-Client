@@ -180,12 +180,12 @@ final class InstancePage extends JPanel {
                 },
                 new Runnable() {
                     public void run() {
-                        if (!Dialogs.confirm(app.frame, "Remove " + f.getName() + "?", "It will be moved to the Trash.", "Move to Trash")) return;
+                        if (!Dialogs.confirm(app.frame, "Remove " + f.getName() + "?", "It will be moved to the " + Platform.trashName() + ".", "Move to the " + Platform.trashName() + "")) return;
                         try {
                             Platform.moveToTrash(f);
                             Instance.Content rec = in.byFile(in.relative(f));
                             if (rec != null) { in.content.remove(rec.projectId); in.save(); }
-                            app.log.line("Moved " + f.getName() + " to the Trash.");
+                            app.log.line("Moved " + f.getName() + " to the " + Platform.trashName() + ".");
                         } catch (IOException e) {
                             app.log.line("ERROR: " + e.getMessage());
                         }
@@ -296,10 +296,10 @@ final class InstancePage extends JPanel {
                     return;
                 }
                 if (!Dialogs.confirm(app.frame, "Delete " + in.name + "?",
-                        "The whole instance folder (mods, worlds, settings) moves to the Trash, so you can still restore it.", "Delete")) return;
+                        "The whole instance folder (mods, worlds, settings) moves to the " + Platform.trashName() + ", so you can still restore it.", "Delete")) return;
                 try {
                     app.instances.delete(in);
-                    app.log.line("Moved instance " + in.name + " to the Trash.");
+                    app.log.line("Moved instance " + in.name + " to the " + Platform.trashName() + ".");
                     app.settings.selectedInstance = app.instances.all().get(0).id;
                     app.settings.save();
                     tab = 0;
@@ -310,6 +310,6 @@ final class InstancePage extends JPanel {
                 }
             }
         });
-        content.add(SettingsPage.row("Delete", "Moves the instance folder to the Trash.", delete));
+        content.add(SettingsPage.row("Delete", "Moves the instance folder to the " + Platform.trashName() + ".", delete));
     }
 }

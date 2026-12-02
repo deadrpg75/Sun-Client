@@ -51,7 +51,7 @@ final class SettingsPage extends JPanel {
             });
             themeRow.add(themeChips[i]);
         }
-        JComponent themeR = row("Theme", "Sunrise is light and energetic, Sunset calm and dark. Auto follows your Mac's light or dark mode, even while the launcher is open.", themeRow);
+        JComponent themeR = row("Theme", "Sunrise is light and energetic, Sunset calm and dark. Auto follows " + (Platform.isMac() ? "your Mac's" : "your system's") + " light or dark mode, even while the launcher is open.", themeRow);
         anchors.put("theme", themeR);
         c.add(themeR);
         JComponent pillR = row("Sunrise / Sunset switch", "The rounded switch in the bottom-right corner. Hide it if you'd rather pick here.",
@@ -64,7 +64,7 @@ final class SettingsPage extends JPanel {
         pano.add(new Ui.Button("Add panorama…", Icons.PLUS.size(13), Ui.Button.SECONDARY, 34, () -> app.addPanorama()));
         pano.add(new Ui.Button("Open folder", Icons.FOLDER.size(13), Ui.Button.GHOST, 34, () -> app.openFolder(app.panoramaDir())));
         c.add(row("Screensaver panoramas", "Press F on Home for the screensaver: it pans across Cherry Grove, then your own panoramas (wide JPG or PNG), one after another.", pano));
-        c.add(row("Keep display awake", "While the screensaver runs, stop the Mac's display from sleeping.", new Ui.Toggle("yes".equals(app.settings.caffeinate),
+        c.add(row("Keep display awake", "While the screensaver runs, stop the display from sleeping.", new Ui.Toggle("yes".equals(app.settings.caffeinate),
                 on -> { app.settings.caffeinate = on ? "yes" : "no"; app.settings.save(); })));
         c.add(row("Guided tour", "Walk through the launcher again with your guide.", new Ui.Button("Take the tour", null, Ui.Button.SECONDARY, 34,
                 new Runnable() { public void run() { if (app.tour != null) app.tour.start(); } })));
@@ -125,7 +125,7 @@ final class SettingsPage extends JPanel {
         });
         c.add(row("CurseForge API key", "Needed to browse CurseForge (free at console.curseforge.com). Modrinth works without one.", cfKey));
 
-        java = new Ui.Field(app.settings.javaPath, "/Library/Java/…/bin/java", null);
+        java = new Ui.Field(app.settings.javaPath, Platform.isWindows() ? "C:\\Program Files\\…\\bin\\javaw.exe" : "/Library/Java/…/bin/java", null);
         java.setPreferredSize(new Dimension(360, 36));
         java.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { setJava(java.getText().trim()); } });
         java.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { setJava(java.getText().trim()); } });
@@ -135,7 +135,7 @@ final class SettingsPage extends JPanel {
         javaButtons.add(new Ui.Button("Auto-detect", null, Ui.Button.SECONDARY, 32, new Runnable() {
             public void run() {
                 String found = Platform.findJava8();
-                if (found == null) javaInfo.setText("No Java 8 found. Install Azul Zulu 8 for macOS.");
+                if (found == null) javaInfo.setText(Platform.isMac() ? "No Java 8 found. Install Azul Zulu 8 for macOS." : "No Java 8 installed: Sun Client downloads its own (Temurin 8) when you play.");
                 else setJava(found);
             }
         }));
@@ -143,7 +143,7 @@ final class SettingsPage extends JPanel {
         javaCol.add(Ui.natural(javaButtons));
         javaCol.add(javaInfo);
         javaCol.setPreferredSize(new Dimension(360, javaCol.getPreferredSize().height));
-        c.add(row("Java 8", "Forge 1.8.9 only runs on Java 8. Native arm64 needs the arm64 LWJGL natives.", javaCol));
+        c.add(row("Java 8", Platform.isMac() ? "Forge 1.8.9 only runs on Java 8. Native arm64 needs the arm64 LWJGL natives." : "Forge 1.8.9 only runs on a 64-bit Java 8. Leave it empty and Sun Client uses its own.", javaCol));
         describeJava();
 
         int sel = 1;
@@ -248,17 +248,18 @@ final class SettingsPage extends JPanel {
     }
 
     private void chooseJava() {
-        FileDialog fd = new FileDialog(app.frame, "Choose …/Contents/Home/bin/java", FileDialog.LOAD);
-        fd.setDirectory("/Library/Java/JavaVirtualMachines");
+        FileDialog fd = new FileDialog(app.frame, Platform.isWindows() ? "Choose …\\bin\\javaw.exe" : "Choose …/Contents/Home/bin/java", FileDialog.LOAD);
+        fd.setDirectory(Platform.isWindows() ? (System.getenv("ProgramFiles") != null ? System.getenv("ProgramFiles") : "C:\\Program Files") : "/Library/Java/JavaVirtualMachines");
         fd.setVisible(true);
         if (fd.getFile() != null) setJava(new File(fd.getDirectory(), fd.getFile()).getAbsolutePath());
     }
 
     private void describeJava() {
         final String path = app.settings.javaPath;
-        if (path == null || path.isEmpty() || !new File(path).canExecute()) {
-            javaInfo.setText("No Java selected. Install Azul Zulu 8, then Auto-detect.");
-            javaInfo.setForeground(Ui.RED);
+        if (!Platform.runnable(path)) {
+            javaInfo.setText(Platform.isMac() ? "No Java selected. Install Azul Zulu 8, then Auto-detect."
+                    : "Sun Client's own Java 8 (downloaded on the first 1.8.9 launch).");
+            javaInfo.setForeground(Platform.isMac() ? Ui.RED : Ui.MUTED);
             return;
         }
         javaInfo.setText("Checking…");
@@ -269,7 +270,7 @@ final class SettingsPage extends JPanel {
                 Color color;
                 try {
                     Platform.JavaInfo info = Platform.inspect(path);
-                    text = "Java " + info.version + "  ·  " + (info.isArm64() ? "Apple Silicon (native)" : info.arch + " (Rosetta)");
+                    text = "Java " + info.version + "  ·  " + (!Platform.isMac() ? info.arch : info.isArm64() ? "Apple Silicon (native)" : info.arch + " (Rosetta)");
                     if (!info.isJava8()) { text += "  ·  needs Java 8"; color = Ui.RED; }
                     else color = Ui.ACCENT;
                 } catch (Exception e) {

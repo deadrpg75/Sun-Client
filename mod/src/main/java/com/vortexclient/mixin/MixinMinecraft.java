@@ -17,12 +17,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinMinecraft {
     @Shadow public GameSettings gameSettings;
     @Shadow private void resize(int width, int height) {}
+    @Shadow private boolean fullscreen;
 
     private void vortex$resize(int w, int h) { resize(w, h); }
 
     @Inject(method = "runGameLoop", at = @At("HEAD"))
     private void vortex$frameStart(CallbackInfo ci) {
         MacFullscreen.frameStart();
+        com.vortexclient.util.WinFullscreen.frameStart();
         com.vortexclient.util.MacNative.flushContextUpdate();   // AppKit's deferred surface update, between frames
         // keep the game the size of the drawable it really has (Retina on or off, windowed or fullscreen)
         Minecraft mc = (Minecraft) (Object) this;
@@ -85,15 +87,25 @@ public abstract class MixinMinecraft {
     @Inject(method = "updateDisplay", at = @At("HEAD"), require = 0)
     private void vortex$opaqueWindow(CallbackInfo ci) {
         if (MacFullscreen.inTransition()) return;   // clearing mid-resize crashed Apple's GL driver
-        net.minecraft.client.renderer.GlStateManager.colorMask(false, false, false, true);
-        net.minecraft.client.renderer.GlStateManager.clearColor(0f, 0f, 0f, 1f);
-        net.minecraft.client.renderer.GlStateManager.clear(org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT);
-        net.minecraft.client.renderer.GlStateManager.colorMask(true, true, true, true);
+        if (MacFullscreen.isMac()) {                 // only macOS composites the window with its alpha
+            net.minecraft.client.renderer.GlStateManager.colorMask(false, false, false, true);
+            net.minecraft.client.renderer.GlStateManager.clearColor(0f, 0f, 0f, 1f);
+            net.minecraft.client.renderer.GlStateManager.clear(org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT);
+            net.minecraft.client.renderer.GlStateManager.colorMask(true, true, true, true);
+        }
         com.vortexclient.util.Afterglow.frame();          // recording / shadow rewind: the finished frame
     }
 
     @Inject(method = "toggleFullscreen", at = @At("HEAD"), cancellable = true)
     private void vortex$macFullscreen(CallbackInfo ci) {
+        if (com.vortexclient.util.WinFullscreen.active()) {
+            ci.cancel();
+            boolean target = !com.vortexclient.util.WinFullscreen.isOn();
+            com.vortexclient.util.WinFullscreen.set(target);
+            gameSettings.fullScreen = target;
+            fullscreen = target;          // Video Settings compares this with the option before toggling
+            return;
+        }
         if (!MacFullscreen.available()) return;
         ci.cancel();
         // at startup (window not shown yet) follow the saved setting rather than flipping the current state
