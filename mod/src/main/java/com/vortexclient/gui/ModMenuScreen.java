@@ -23,6 +23,28 @@ public class ModMenuScreen extends VortexScreen {
 
     public ModMenuScreen(GuiScreen parent) { super(parent); }
 
+    /** A card over the HUD editor (its sun opens this), the same physical size at any GUI scale. */
+    @Override protected boolean panel() { return true; }
+
+    /** HUD presets (Minimalist, PvP, Bedwars, …): they only arrange HUD elements. Returns the y below. */
+    private float hudRow(float x, float y, float w) {
+        Text.draw("HUD PRESETS", x, y + (16 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, Theme.ACCENT);
+        float bx = x + Text.width("HUD PRESETS", 6.5f, Text.BOLD) + 8;
+        for (final com.vortexclient.module.HudPresets.Preset p : com.vortexclient.module.HudPresets.ALL) {
+            float cw = Text.width(p.name, 7.5f, Text.SEMIBOLD) + 22;
+            if (bx + cw > x + w) break;
+            boolean sel = p.name.equals(com.vortexclient.module.HudPresets.active);
+            boolean over = hit(bx, y, cw, 16, new Runnable() { public void run() { com.vortexclient.module.HudPresets.apply(p); } });
+            float f = fade("hp" + p.name, over);
+            RenderUtil.roundedRect(bx, y, cw, 16, 8, sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.alpha(Theme.SURFACE, 0xC0), Theme.SURFACE_HI, f));
+            RenderUtil.circle(bx + 8, y + 8, 2.4f, sel ? 0xFFFFFFFF : p.color);
+            Text.draw(p.name, bx + 14, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
+            if (over) Text.draw(Text.trim(p.about, x + w - bx, 6.5f, Text.REGULAR), x, y + 18, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+            bx += cw + 4;
+        }
+        return y + 28;
+    }
+
     public ModMenuScreen(GuiScreen parent, Module open) {
         super(parent);
         this.open = open;
@@ -156,7 +178,7 @@ public class ModMenuScreen extends VortexScreen {
         // HUD editor, top right
         float ew = Text.width("Solar HUD", 7.5f, Text.SEMIBOLD) + 30;
         button("hud", "Solar HUD", width - pad - ew, pad, ew, 16, true, new Runnable() {
-            public void run() { mc.displayGuiScreen(new HudEditorScreen(ModMenuScreen.this)); } });
+            public void run() { if (parent instanceof HudEditorScreen) back(); else mc.displayGuiScreen(new HudEditorScreen(ModMenuScreen.this)); } });
 
 
         if (open != null) { renderSettings(top, pad); return; }
@@ -183,7 +205,7 @@ public class ModMenuScreen extends VortexScreen {
         }
 
         // presets + legend, then the grid
-        float gy = presetBar(pad, y + 22, width - pad * 2) + 4, gh = height - gy - 6;
+        float gy = hudRow(pad, presetBar(pad, y + 22, width - pad * 2), width - pad * 2) + 2, gh = height - gy - 6;
         float gap = 8, gw = width - pad * 2;
         int cols = Math.max(1, Math.min(4, (int) ((gw + gap) / (150 + gap))));
         float cw = (gw - gap * (cols - 1)) / cols, ch = 66;
@@ -299,7 +321,7 @@ public class ModMenuScreen extends VortexScreen {
             else back();
             return;
         }
-        if (key == VortexClient.OPEN_MENU.getKeyCode() && parent == null) { mc.displayGuiScreen(null); return; }
+        if (key == VortexClient.OPEN_MENU.getKeyCode() && (parent == null || parent instanceof HudEditorScreen) && mc.theWorld != null) { mc.displayGuiScreen(null); return; }
         if (open != null) return;
         if (key == Keyboard.KEY_BACK) { if (!query.isEmpty()) query = query.substring(0, query.length() - 1); }
         else if (c >= 32 && c < 127 && query.length() < 24) query += c;

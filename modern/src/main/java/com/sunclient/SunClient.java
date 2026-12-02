@@ -74,21 +74,28 @@ public final class SunClient implements ClientModInitializer {
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(e.button() == 0 && com.sunclient.ui.InvitePopup.INSTANCE.click()));
         });
 
-        // Pause menu: Solar Mods and HUD editor buttons next to the vanilla ones
+        // Pause menu: Solar Mods and Edit HUD in a row right above "Save and Quit to Title" (which moves down a row)
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             if (!(screen instanceof PauseScreen)) return;
-            int bw = 98, y = h / 4 + 8 + 24 * 5 + 4;
-            net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(Button.builder(Component.literal("☀ Solar Mods"),
-                    b -> mc.setScreen(new ModMenuScreen(screen))).bounds(w / 2 - 102, Math.min(y, h - 26), bw, 20).build());
-            net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(Button.builder(Component.literal("Edit HUD"),
-                    b -> mc.setScreen(new HudEditorScreen(screen))).bounds(w / 2 + 4, Math.min(y, h - 26), bw, 20).build());
+            java.util.List<net.minecraft.client.gui.components.AbstractWidget> list = net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen);
+            net.minecraft.client.gui.components.AbstractWidget quit = null;
+            for (net.minecraft.client.gui.components.AbstractWidget b : list) {
+                if (b.getWidth() < 150) continue;                    // the wide buttons only (not the icon row)
+                if (quit == null || b.getY() > quit.getY()) quit = b;  // the lowest one: Save and Quit / Disconnect
+            }
+            int bw = 98, y = quit != null ? quit.getY() : h / 4 + 8 + 24 * 5 + 4;
+            if (quit != null) quit.setY(Math.min(y + 24, h - 24));
+            list.add(Button.builder(Component.literal("☀ Solar Mods"),
+                    b -> mc.setScreen(new ModMenuScreen(new HudEditorScreen(screen)))).bounds(w / 2 - 102, y, bw, 20).build());
+            list.add(Button.builder(Component.literal("Edit HUD"),
+                    b -> mc.setScreen(new HudEditorScreen(screen))).bounds(w / 2 + 4, y, bw, 20).build());
         });
         LOG.info("Sun Client {} loaded with {} Solar mods", VERSION, Modules.all().size());
     }
 
     private static void tick(Minecraft mc) {
         Theme.pollAuto();
-        while (MENU.consumeClick()) if (mc.screen == null) mc.setScreen(new ModMenuScreen(null));
+        while (MENU.consumeClick()) if (mc.screen == null) mc.setScreen(new HudEditorScreen(null));   // the sun first; it opens Solar Mods
         while (HUD_EDITOR.consumeClick()) if (mc.screen == null) mc.setScreen(new HudEditorScreen(null));
         if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();
         com.sunclient.hooks.RetinaSwitch.tick(mc);

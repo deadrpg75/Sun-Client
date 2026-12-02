@@ -85,7 +85,7 @@ public class VortexSettingsScreen extends VortexScreen {
         final String[] RETINA = {"Off", "Menus only (Recommended)", "Full"};
         // FPS / quality colour for the current Retina mode (same view as Vortex Mods)
         rowLevel = Impact.retina(!s.retina ? "Off" : s.lowResWorld ? "Menus only" : "Full", ModMenuScreen.quality());
-        y = row(x, y, colW, "Retina resolution", "On 26.3 Off and Menus only both run at 1x for now (max FPS); Full renders at 2x. Applies on restart.", new Control() {
+        y = row(x, y, colW, "Retina resolution", com.sunclient.hooks.RetinaSwitch.DESCRIPTION, new Control() {
             public void draw(float rx, float ry, float rw) { chips("retina", RETINA, !s.retina ? "Off" : s.lowResWorld ? RETINA[1] : "Full", rx, ry, new Pick() {
                 public void pick(String v) { s.retina = !"Off".equals(v); s.lowResWorld = RETINA[1].equals(v); s.syncRetina(); } }); }
             public float width() { return chipsWidth(RETINA); }

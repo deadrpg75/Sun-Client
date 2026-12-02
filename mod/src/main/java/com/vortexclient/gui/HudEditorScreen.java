@@ -80,9 +80,46 @@ public class HudEditorScreen extends VortexScreen {
         }
 
         if (selected != null && selected.isEnabled()) selectionControls(sr, selected);
+        if (dragging == null && resizing == null && popup == null && !elementsOpen) sun();
         toolbar();
         if (elementsOpen) elementsPanel();
         if (popup != null) settingsPopup(sr, popup);
+    }
+
+    /**
+     * The sun in the middle opens Solar Mods (a panel over this editor). It keeps one physical size whatever the GUI
+     * scale (like the panel), glows, and its rays turn slowly; hovering lifts it.
+     */
+    private void sun() {
+        float k = VortexScreen.PANEL_POINTS / RenderUtil.pointsPerUnit();
+        float cx = width / 2f, cy = height / 2f, r = 17 * k;
+        boolean over = hit(cx - r * 1.7f, cy - r * 1.7f, r * 3.4f, r * 3.4f + 14 * k, new Runnable() {
+            public void run() { mc.displayGuiScreen(new ModMenuScreen(HudEditorScreen.this)); } });
+        float f = fade("sun", over);
+        float t = (System.currentTimeMillis() % 120000L) / 1000f;
+        float rr = r * (1 + 0.08f * f);
+        for (int i = 4; i >= 1; i--) RenderUtil.circle(cx, cy, rr * (1 + i * 0.32f), Theme.alpha(Theme.SUN_A, (int) ((0x12 + 0x0C * f) * (5 - i) / 2f)));
+        int n = 12;
+        for (int i = 0; i < n; i++) {
+            double a = t * 0.35 + i * Math.PI * 2 / n;
+            float len = rr * (1.48f + 0.10f * (float) Math.sin(t * 2.2 + i * 1.7) + 0.12f * f);
+            double w = Math.PI / n * 0.42;
+            float bx1 = cx + (float) Math.cos(a - w) * rr * 1.1f, by1 = cy + (float) Math.sin(a - w) * rr * 1.1f;
+            float bx2 = cx + (float) Math.cos(a + w) * rr * 1.1f, by2 = cy + (float) Math.sin(a + w) * rr * 1.1f;
+            float tx = cx + (float) Math.cos(a) * len, ty = cy + (float) Math.sin(a) * len;
+            RenderUtil.triangle(bx1, by1, tx, ty, bx2, by2, i % 2 == 0 ? Theme.SUN_A : Theme.SUN_B);
+        }
+        RenderUtil.circle(cx, cy, rr, Theme.SUN_B);
+        RenderUtil.circle(cx, cy - rr * 0.06f, rr * 0.84f, Theme.SUN_A);
+        RenderUtil.circle(cx - rr * 0.3f, cy - rr * 0.34f, rr * 0.26f, 0x55FFFFFF);
+        float ts = 8.5f * k;
+        String label = "Solar Mods";
+        float lw = Text.width(label, ts, Text.SEMIBOLD) + 16 * k, ly = cy + rr * 1.75f;
+        RenderUtil.roundedRect(cx - lw / 2f, ly, lw, ts * 1.21f + 8 * k, (ts * 1.21f + 8 * k) / 2f, Theme.alpha(Theme.SURFACE_HI, 0xE8));
+        Text.centered(label, cx, ly + 4 * k, ts, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
+        if (f < 0.99f && mc.theWorld != null)
+            Text.centered("Drag your HUD to move it", cx, ly + ts * 1.21f + 14 * k, 6.5f * k, Text.MEDIUM,
+                    Theme.alpha(Theme.LIGHT ? Theme.INK_SOFT : 0xFFFFFFFF, (int) (0xC0 * (1 - f))));
     }
 
     /** Name tag, ≡ settings button and the resize handle around the selected element. */
@@ -132,7 +169,7 @@ public class HudEditorScreen extends VortexScreen {
         float total = 0;
         for (int i = 0; i < labels.length; i++) { ws[i] = Text.width(labels[i], 7.5f, Text.SEMIBOLD) + 20; total += ws[i] + 4; }
         total += 8 - 4;
-        float x = (width - total) / 2f, y = height - 28;
+        float x = (width - total) / 2f, y = height - 54;   // above the hotbar row, where the armour HUD sits
         hit(x, y, total, 22, null);
         Theme.card(x, y, total, 22, 11, Theme.alpha(Theme.SURFACE_HI, 0xF0));
         float bx = x + 4;
@@ -205,6 +242,7 @@ public class HudEditorScreen extends VortexScreen {
             int ny = (resizeCorner & 2) == 2 ? anchorY : anchorY - nh;
             resizing.x = clamp(nx, 0, Math.max(0, width - nw)) / (float) width;
             resizing.y = clamp(ny, 0, Math.max(0, height - nh)) / (float) height;
+            resizing.moved();
             return;
         }
         if (dragging == null) return;
@@ -241,6 +279,7 @@ public class HudEditorScreen extends VortexScreen {
         }
         dragging.x = nx / (float) width;
         dragging.y = ny / (float) height;
+        dragging.moved();
     }
 
     /** Aligns the element's start, centre or end to {@code line}. Returns {distance, newPos} if closer than {@code best}. */

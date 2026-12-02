@@ -264,6 +264,16 @@ public final class RenderUtil {
 
     public static int width(String s) { return Minecraft.getInstance().font.width(s); }
 
+    /**
+     * Screen points per GUI unit right now (GUI scale over the Retina pixel density). Things that should keep one
+     * physical size at any GUI scale (Solar Mods, the sun) are drawn at a fixed number of points per layout unit.
+     */
+    public static float pointsPerUnit() {
+        com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
+        double density = w.getScreenWidth() > 0 ? (double) w.getWidth() / w.getScreenWidth() : 1;
+        return (float) Math.max(0.25, w.getGuiScale() / Math.max(1, density));
+    }
+
     private static int scissors;
 
     /** Clip drawing to a rectangle in GUI coordinates (nests). */

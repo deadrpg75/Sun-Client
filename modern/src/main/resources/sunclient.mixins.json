@@ -19,6 +19,7 @@
     "gui.AbstractSliderButtonMixin",
     "gui.EditBoxMixin",
     "gui.SelectionListMixin",
+    "gui.TabButtonMixin",
     "gui.TooltipMixin",
     "gui.GuiTextRenderStateMixin",
     "gui.ScreenThemeMixin",

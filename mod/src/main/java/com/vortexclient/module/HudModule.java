@@ -53,6 +53,9 @@ public abstract class HudModule extends Module {
         return clamp(Math.round(y * sr.getScaledHeight()), 0, max);
     }
 
+    /** Called after the HUD editor moved or resized it. */
+    public void moved() {}
+
     public void resetPosition() {
         x = defaultX;
         y = defaultY;

@@ -758,7 +758,7 @@ public final class SunLobby extends VortexScreen {
         for (Field f : new Field[]{partyField, friendField, skinField}) f.focused = f.visible && f.contains((int) z.x(), (int) z.y());
         int realW = width, realH = height;
         float[] me = playerRect(realW, realH, 0, 1);
-        if ((tab == HOME || tab == LOCKER) && e.button() == 0 && e.x() >= me[0] && e.x() < me[0] + me[2] && e.y() >= me[1] && e.y() < me[1] + me[3] && !partyOpen) {
+        if ((tab == HOME || tab == LOCKER) && Mouse.button(e.button()) == 0 && e.x() >= me[0] && e.x() < me[0] + me[2] && e.y() >= me[1] && e.y() < me[1] + me[3] && !partyOpen) {
             dragFrom = (float) e.x();
             return true;
         }

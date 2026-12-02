@@ -14,6 +14,9 @@ import org.lwjgl.system.macosx.ObjCRuntime;
 public final class RetinaSwitch {
     private RetinaSwitch() {}
 
+    /** Solar Settings → Retina resolution, the line under the title. */
+    public static final String DESCRIPTION = "Menus only: sharp menus, game at 1x (same FPS as Off). Full costs FPS.";
+
     public interface Duck { void sun$refresh(); }
 
     private static Boolean applied;

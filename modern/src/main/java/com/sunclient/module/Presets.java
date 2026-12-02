@@ -145,6 +145,44 @@ public final class Presets {
                 .column(L, T, 0, 0, "fps").off("ping").on("crosshair"));
     }
 
+    // ------------------------------------------------------------------ HUD presets (Solar Mods): HUD elements only
+
+    /** HUD layouts: they only turn HUD elements on, off and into place; every other Solar mod keeps your choice. */
+    public static final List<Kit> HUD = new ArrayList<>();
+
+    static {
+        HUD.add(new Kit("Minimalist", "Only the essentials.", "FPS in the corner and your armour by the hotbar.", 0xFF8E8E93, 0xFFC7C7CC)
+                .column(L, T, 0, 0, "fps").at("armor", R, 0.5, 1, 0.5, 1.0));
+        HUD.add(new Kit("PvP", "Every fight.", "FPS, ping, keystrokes with CPS, combo and reach, armour, shield, potions, cooldowns.", 0xFFFF453A, 0xFFFF9F0A)
+                .column(L, T, 0, 0, "fps", "ping", "keystrokes").on("keystrokes", "show_cps", true)
+                .column(0.5, 0.58, 0.5, 0, "combo", "reach")
+                .at("armor", R, 0.5, 1, 0.5, 1.0).at("potions", R, T, 1, 0, 1.0).at("cooldowns", 0.5, 0.7, 0.5, 0, 1.0)
+                .on("shield_status"));
+        HUD.add(new Kit("Crystal", "Pops and pearls.", "FPS, ping, CPS, totems, item counts, cooldowns and armour.", 0xFFBF5AF2, 0xFFFF7AB6)
+                .column(L, T, 0, 0, "fps", "ping", "cps", "totem_tracker", "item_counter")
+                .at("armor", R, 0.5, 1, 0.5, 1.0).at("cooldowns", 0.5, 0.7, 0.5, 0, 1.0).at("potions", R, T, 1, 0, 1.0));
+        HUD.add(new Kit("SMP", "Build, explore, survive.", "Coordinates, compass, day and clock, speed, potions and armour.", 0xFF34C759, 0xFF5AC8FA)
+                .column(L, T, 0, 0, "fps", "coords", "direction", "day", "clock", "speed")
+                .at("armor", R, 0.5, 1, 0.5, 1.0).at("potions", R, T, 1, 0, 1.0));
+        HUD.add(new Kit("Info", "Everything at a glance.", "FPS, ping, memory, server, session, coordinates, compass and more.", 0xFF5E8FB3, 0xFFFFB347)
+                .column(L, T, 0, 0, "fps", "ping", "memory", "server", "session", "pack")
+                .column(R, T, 1, 0, "coords", "direction", "speed", "day", "clock")
+                .at("armor", R, 0.5, 1, 0.5, 1.0));
+        HUD.add(new Kit("None", "A clear screen.", "Every HUD element off.", 0xFF3A3A3C, 0xFF636366));
+    }
+
+    /** Applies a HUD preset: all HUD elements off, then the preset's on, in place. */
+    public static boolean applyHud(String name) {
+        Kit k = null;
+        for (Kit h : HUD) if (h.name.equalsIgnoreCase(name)) k = h;
+        if (k == null) return false;
+        for (HudModule h : Modules.huds()) h.setEnabled(false);
+        run(k);
+        Config.hudPreset = k.name;
+        Config.dirty();
+        return true;
+    }
+
     public static Kit byName(String n) {
         for (Kit k : ALL) if (k.name.equalsIgnoreCase(n)) return k;
         return null;
@@ -158,6 +196,14 @@ public final class Presets {
             Module m = Modules.byId(id);
             if (m != null) m.setEnabled(false);
         }
+        run(k);
+        Config.preset = k.name;
+        Config.dirty();
+        return true;
+    }
+
+    /** Sets up a kit's or HUD preset's mods and places its HUD columns. */
+    private static void run(Kit k) {
         // the mods this kit uses start from their defaults, so nothing from the last kit lingers
         java.util.Set<String> reset = new java.util.HashSet<>();
         for (Object[] s : k.steps) {
@@ -189,8 +235,5 @@ public final class Presets {
                 off += hh + 2;
             }
         }
-        Config.preset = k.name;
-        Config.dirty();
-        return true;
     }
 }
