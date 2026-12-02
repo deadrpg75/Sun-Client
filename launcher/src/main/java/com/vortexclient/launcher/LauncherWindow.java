@@ -99,7 +99,20 @@ final class LauncherWindow {
         settingsPage = new SettingsPage(this);
         consolePage = new ConsolePage(this);
         net = com.vortexclient.net.SunNet.get(paths.base);
-        net.setNotifier((title, body) -> notifyMac(title, body));
+        net.setNotifier(new com.vortexclient.net.SunNet.Notifier() {
+            public void notify(String title, String body) { notifyMac(title, body); }
+
+            // While you play, the game shows invites in a corner; the launcher only posts a macOS notification when
+            // the game isn't running or you're away from its window (shown as Idle).
+            public void invite(com.vortexclient.net.SunNet.Invite i) {
+                if (running && !net.gameIdle()) return;
+                String who = i.fromName.isEmpty() ? "Someone" : i.fromName;
+                if (MacNotify.available()) MacNotify.post("invite|" + i.party + "|" + i.from, "Party invite", who + " invited you to their party", true);
+                else notifyMac("Party invite", who + " invited you to their party");
+            }
+        });
+        MacNotify.handler = (id, action) -> notificationAction(id, action);
+        new Thread(MacNotify::available, "notifications").start();     // registers the Accept / Reject / Snooze actions
         friendsPage = new FriendsPage(this);
         net.addListener(() -> SwingUtilities.invokeLater(() -> { if (sidebar != null) sidebar.repaint(); }));
 
@@ -748,12 +761,41 @@ final class LauncherWindow {
         catch (Exception ignored) {}
     }
 
+    /** Accept / Reject / Snooze from a party invite notification (or a click on it: show the Friends page). */
+    private void notificationAction(String id, String action) {
+        if (!id.startsWith("invite|")) return;
+        String[] p = id.split("\\|");
+        if (p.length < 3) return;
+        final String party = p[1], from = p[2];
+        if ("open".equals(action)) {
+            SwingUtilities.invokeLater(() -> { if (frame != null) { frame.setVisible(true); frame.toFront(); } show("friends"); });
+            return;
+        }
+        if (!"accept".equals(action) && !"reject".equals(action) && !"snooze".equals(action)) return;
+        new Thread(() -> {
+            try {
+                com.vortexclient.net.SunNet.Invite inv = net.inviteFor(party);
+                String who = inv == null || inv.fromName.isEmpty() ? "them" : inv.fromName;
+                if ("accept".equals(action)) { net.acceptInvite(party); notifyQuiet("You joined " + who + "'s party"); }
+                else if ("reject".equals(action)) net.declineInvite(party);
+                else { net.snooze(from); notifyQuiet("Invites from " + who + " are snoozed for 5 minutes"); }
+            } catch (Exception e) { notifyQuiet(e.getMessage() == null ? "That didn't work" : e.getMessage()); }
+        }, "sunnet-notification").start();
+    }
+
+    /** A plain follow-up notification (no actions). */
+    private void notifyQuiet(String body) {
+        if (MacNotify.available()) MacNotify.post("info|" + System.nanoTime(), "Sun Client", body, false);
+        else notifyMac("Sun Client", body);
+    }
+
     /** After the first sign-in: a hello notification, so macOS asks for permission right away. */
     void notificationsReady() {
         if (settings.notificationsAsked) return;
         settings.notificationsAsked = true;
         settings.save();
-        notifyMac("Notifications are on", "You'll be told here when someone invites you to their party.");
+        if (MacNotify.available()) MacNotify.post("info|hello", "Notifications are on", "You'll be told here when someone invites you to their party.", false);
+        else notifyMac("Notifications are on", "You'll be told here when someone invites you to their party.");
     }
 
     void openFolder(File f) {

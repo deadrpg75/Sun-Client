@@ -36,7 +36,7 @@ public final class SunClient implements ClientModInitializer {
     public static final String VERSION = "0.5.0";
 
     public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sunclient", "main"));
-    public static KeyMapping MENU, ZOOM, HUD_EDITOR;
+    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT;
 
     @Override
     public void onInitializeClient() {
@@ -48,6 +48,9 @@ public final class SunClient implements ClientModInitializer {
         MENU = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
         ZOOM = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY));
         HUD_EDITOR = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY));
+        INVITE_ACCEPT = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.invite_accept", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY));
+        INVITE_REJECT = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.invite_reject", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
+        com.sunclient.hooks.SunNetGame.start();
 
         HudElementRegistry.attachElementAfter(VanillaHudElements.SUBTITLES, Identifier.fromNamespaceAndPath("sunclient", "hud"), HudRenderer::render);
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (g, delta) -> {
@@ -64,6 +67,12 @@ public final class SunClient implements ClientModInitializer {
         ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> { Stats.reset(); Stats.joinedAt = System.currentTimeMillis(); });
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) Modules.AUTO_GG.onMessage(msg.getString()); });
         ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> Modules.AUTO_GG.onMessage(msg.getString()));
+
+        // SunNet party invites: drawn over every menu and clickable there
+        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+            ScreenEvents.afterRender(screen).register((s, g, mx, my, d) -> com.sunclient.ui.InvitePopup.INSTANCE.draw(g, s.width, s.height, mx, my));
+            net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(e.button() == 0 && com.sunclient.ui.InvitePopup.INSTANCE.click()));
+        });
 
         // Pause menu: Solar Mods and HUD editor buttons next to the vanilla ones
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
@@ -83,6 +92,8 @@ public final class SunClient implements ClientModInitializer {
         while (HUD_EDITOR.consumeClick()) if (mc.screen == null) mc.setScreen(new HudEditorScreen(null));
         if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();
         com.sunclient.hooks.RetinaSwitch.tick(mc);
+        com.sunclient.hooks.SunNetGame.tick(mc);
+        com.sunclient.ui.InvitePopup.INSTANCE.tick(mc);
         Config.tick();
         AutoTest.tick(mc);
         if (ClientSettings.get().fpsInTitle && mc.getWindow() != null && mc.player != null && mc.level != null && mc.level.getGameTime() % 20 == 0) {

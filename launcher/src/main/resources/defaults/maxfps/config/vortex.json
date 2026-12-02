@@ -219,7 +219,7 @@
     "enabled": true
   },
   "crosshair": {
-    "enabled": false,
+    "enabled": true,
     "style": "Pixel art",
     "color": "#FFFFFFFF",
     "opacity": 100.0,

@@ -4,9 +4,18 @@
       ".read": "auth != null",
       "$name": { ".write": "auth != null && (!data.exists() || data.val() === auth.uid) && (!newData.exists() || newData.val() === auth.uid)" }
     },
+    "ids": {
+      ".read": "auth != null",
+      "$id": { ".write": "auth != null && !data.exists() && newData.val() === auth.uid" }
+    },
     "profiles": {
       ".read": "auth != null",
-      "$uid": { ".write": "auth != null && auth.uid === $uid" }
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "sunId": { ".validate": "!data.exists() || data.val() === newData.val()" },
+        "nameChanged": { ".validate": "newData.val() === now || newData.val() === data.val()" },
+        "sunName": { ".validate": "newData.isString() && (!data.exists() || data.val().toLowerCase() === newData.val().toLowerCase() || (newData.parent().child('nameChanged').val() === now && (!data.parent().child('nameChanged').exists() || data.parent().child('nameChanged').val() + 1209600000 <= now)))" }
+      }
     },
     "presence": {
       ".read": "auth != null",

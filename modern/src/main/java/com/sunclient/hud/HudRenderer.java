@@ -17,6 +17,7 @@ public final class HudRenderer {
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.screen == null) com.sunclient.ui.InvitePopup.INSTANCE.draw(g, g.guiWidth(), g.guiHeight(), -1, -1);
         if (mc.options.hideGui || mc.player == null) return;
         if (mc.screen instanceof HudEditorScreen) return;           // the editor draws them itself
         if (mc.getDebugOverlay().showDebugScreen()) return;

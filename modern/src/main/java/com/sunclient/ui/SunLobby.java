@@ -34,7 +34,7 @@ public final class SunLobby extends VortexScreen {
     private long toastAt;
     private final Petals petals = new Petals();
     private PlayerModel wide, slim;
-    private final Field partyField = new Field("Minecraft name"), friendField = new Field("Minecraft name"), skinField = new Field("Account name");
+    private final Field partyField = new Field("Username or Sun ID"), friendField = new Field("Username or Sun ID"), skinField = new Field("Account name");
 
     public SunLobby() { super(null); }
 
@@ -128,7 +128,7 @@ public final class SunLobby extends VortexScreen {
         for (int i = 0; i < party.size() && i < SLOTS.length; i++) {
             Friends.Member m = party.get(i);
             float[] r = playerRect(realW, realH, SLOTS[i][0], SLOTS[i][1]);
-            drawPlayer(g, Skins.of(m.skin.isEmpty() ? m.name : m.skin), r, i == 0 ? 22 : -22);
+            drawPlayer(g, Skins.of(m.skin.isEmpty() ? "Steve" : m.skin), r, i == 0 ? 22 : -22);
         }
         float[] me = playerRect(realW, realH, 0, 1);
         float look = Float.isNaN(dragFrom) ? Math.max(-28, Math.min(28, (mouseX - (me[0] + me[2] / 2)) / (realW * 0.02f))) : 0;
@@ -153,7 +153,7 @@ public final class SunLobby extends VortexScreen {
         int realW = (int) (width * zoom), realH = (int) (height * zoom);
         List<Friends.Member> party = Friends.party();
         float[] me = playerRect(realW, realH, 0, 1);
-        if (ClientSettings.get().showSkin) nameTag(mc.getUser().getName(), (me[0] + me[2] / 2) / zoom, me[1] / zoom - 4, Friends.youLead());
+        if (ClientSettings.get().showSkin) nameTag(Friends.online() ? Friends.net().sunName() : mc.getUser().getName(), (me[0] + me[2] / 2) / zoom, me[1] / zoom - 4, Friends.youLead());
         for (int i = 0; i < party.size() && i < SLOTS.length; i++) {
             float[] r = playerRect(realW, realH, SLOTS[i][0], SLOTS[i][1]);
             nameTag(party.get(i).name, (r[0] + r[2] / 2) / zoom, r[1] / zoom - 4, party.get(i).leader);
@@ -576,32 +576,91 @@ public final class SunLobby extends VortexScreen {
         float x = 16, y = 40, w = width - 32, h = height - y - 16;
         float[] c = panel(x, y, w, h, "FRIENDS", "Friends");
         float cx = c[0], cy = c[1], cw = c[2];
+        if (!Friends.online()) { signInCard(cx, cy, Math.min(320, cw)); return; }
+        com.vortexclient.net.SunNet n = Friends.net();
         float left = Math.min(220, cw * 0.42f);
-        Text.draw("Add a friend", cx, cy, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-        friendField.place(cx, cy + 11, left - 50, 18);
+        // you: name, permanent ID (click to copy), status
+        Text.draw("You: " + n.sunName(), cx, cy, 8, Text.SEMIBOLD, Theme.INK_STRONG);
+        final String myId = n.sunId();
+        float iy = cy + 13;
+        if (!myId.isEmpty()) {
+            float iw = Text.width("ID " + myId, 6.5f, Text.SEMIBOLD) + 14;
+            boolean over = hit(cx, iy, iw, 14, () -> { mc.keyboardHandler.setClipboard(myId); say("Copied your Sun ID " + myId); });
+            RenderUtil.roundedRect(cx, iy, iw, 14, 7, Theme.alpha(Theme.INK, over ? 0x22 : 0x10));
+            Text.draw("ID " + myId, cx + 7, iy + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.INK);
+            if (over) tooltip("Click to copy. Friends can add you by it.", cx, iy + 18, false);
+        }
+        final String st = n.status();
+        String[] ids = {"online", "idle", "dnd", "offline"}, names = {"Online", "Idle", "Do not disturb", "Appear offline"};
+        float sx = cx, sy = iy + 20;
+        for (int i = 0; i < 4; i++) {
+            final String id = ids[i], nm = names[i];
+            float bw = Text.width(nm, 6.5f, Text.SEMIBOLD) + 12;
+            if (sx + bw > cx + left) { sx = cx; sy += 17; }
+            boolean on = id.equals(st);
+            boolean over = hit(sx, sy, bw, 14, () -> Friends.act("…", this::say, () -> { n.setStatus(id); return "You're " + nm.toLowerCase(); }));
+            RenderUtil.roundedRect(sx, sy, bw, 14, 7, on ? Theme.ACCENT : Theme.alpha(Theme.INK, over ? 0x22 : 0x10));
+            Text.centered(nm, sx + bw / 2f, sy + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, on ? 0xFFFFFFFF : Theme.INK);
+            sx += bw + 4;
+        }
+        float ay = sy + 26;
+        Text.draw("Add a friend", cx, ay, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+        friendField.place(cx, ay + 11, left - 50, 18);
         friendField.draw();
-        button("addf", "Add", cx + left - 44, cy + 11, 44, 18, true, true, () -> addFriend(friendField.text));
-        float hy = cy + 38;
-        for (String l : Text.wrap("Type their Minecraft name. They show up in your lobby with their skin, and you can party up. "
-                + "Sign in on the launcher's Friends page to see who's online.", left, 6.5f, Text.REGULAR)) {
+        button("addf", "Add", cx + left - 44, ay + 11, 44, 18, true, true, () -> addFriend(friendField.text));
+        float hy = ay + 36;
+        for (String l : Text.wrap("By their Sun Client username or Sun ID. Only people signed in to Sun Client.", left, 6.5f, Text.REGULAR)) {
             Text.draw(l, cx, hy, 6.5f, Text.REGULAR, Theme.INK_SOFT); hy += 8.5f;
         }
-        List<Friends.Member> list = Friends.friends();
+        // right: requests, invites, friends
         float lx = cx + left + 16, lw = cw - left - 16, ly = cy;
+        for (final com.vortexclient.net.SunNet.Request q : n.requests()) {
+            RenderUtil.roundedRect(lx, ly, lw, 22, 6, Theme.alpha(Theme.ACCENT, 0x18));
+            Text.draw(q.name + " wants to be friends", lx + 8, ly + (22 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+            button("acc" + q.uid, "Accept", lx + lw - 104, ly + 3, 52, 16, true, true, () -> Friends.act("…", this::say, () -> { n.acceptRequest(q.uid); return "You're friends with " + q.name; }));
+            button("dec" + q.uid, "Decline", lx + lw - 48, ly + 3, 46, 16, false, true, () -> Friends.act("…", this::say, () -> { n.declineRequest(q.uid); return null; }));
+            ly += 26;
+        }
+        for (final com.vortexclient.net.SunNet.Invite iv : n.invites()) {
+            RenderUtil.roundedRect(lx, ly, lw, 22, 6, Theme.alpha(Theme.SUN_A, 0x26));
+            Text.draw(iv.fromName + " invited you to their party", lx + 8, ly + (22 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+            button("join" + iv.party, "Join", lx + lw - 104, ly + 3, 52, 16, true, true, () -> Friends.act("Joining…", this::say, () -> { n.acceptInvite(iv.party); return "You joined " + iv.fromName + "'s party"; }));
+            button("nojoin" + iv.party, "Decline", lx + lw - 48, ly + 3, 46, 16, false, true, () -> Friends.act("…", this::say, () -> { n.declineInvite(iv.party); return null; }));
+            ly += 26;
+        }
+        List<Friends.Member> list = Friends.friends();
         Text.draw(list.size() + (list.size() == 1 ? " friend" : " friends"), lx, ly, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
         ly += 12;
-        if (list.isEmpty()) Text.draw("No one here yet. Add a friend with their Minecraft name.", lx, ly + 4, 7, Text.REGULAR, Theme.INK_SOFT);
+        if (list.isEmpty()) Text.draw("No friends yet. Add someone by their Sun Client username or Sun ID.", lx, ly + 4, 7, Text.REGULAR, Theme.INK_SOFT);
+        boolean room = Friends.party().size() < 3;
         for (int i = 0; i < list.size(); i++) {
             final Friends.Member f = list.get(i);
             float ry = ly + i * 30;
             if (ry > y + h - 34) break;
             RenderUtil.roundedRect(lx, ry, lw, 26, 6, Theme.alpha(Theme.INK, 0x0E));
-            head(f.skin.isEmpty() ? f.name : f.skin, lx + 5, ry + 5, 16);
+            head(f.skin.isEmpty() ? "Steve" : f.skin, lx + 5, ry + 5, 16);
             Text.draw(f.name, lx + 27, ry + 4, 8, Text.SEMIBOLD, Theme.INK_STRONG);
-            Text.draw("Friend", lx + 27, ry + 14, 6.5f, Text.REGULAR, Theme.INK_SOFT);
-            button("inv" + i, "Party up", lx + lw - 112, ry + 5, 58, 16, true, Friends.party().size() < 3, () -> addToParty(f.name));
-            button("rmf" + i, "Remove", lx + lw - 50, ry + 5, 46, 16, false, true, () -> { Friends.friends().remove(f); Friends.save(); });
+            Text.draw(f.status, lx + 27, ry + 14, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+            RenderUtil.circle(lx + 21, ry + 20, 2.6f, stateColor(f.state));
+            button("inv" + i, "Party up", lx + lw - 112, ry + 5, 58, 16, true, room, () -> Friends.act("Inviting…", this::say, () -> { n.invite(f.uid); return "Invited " + f.name; }));
+            button("rmf" + i, "Remove", lx + lw - 50, ry + 5, 46, 16, false, true, () -> Friends.act("Removing…", this::say, () -> { n.removeFriend(f.uid); return f.name + " removed"; }));
         }
+    }
+
+    private static int stateColor(String st) {
+        return "online".equals(st) ? 0xFF34C759 : "idle".equals(st) ? 0xFFFFC83A : "dnd".equals(st) ? 0xFFFF453A : 0xFF8A8F9C;
+    }
+
+    /** Shown instead of friends and parties until you're signed in to Sun Client. */
+    private void signInCard(float cx, float cy, float cw) {
+        Text.draw("Sign in to party up", cx, cy, 9, Text.SEMIBOLD, Theme.INK_STRONG);
+        float ly = cy + 16;
+        for (String l : Text.wrap("Parties and friends are for Sun Client accounts. Open the launcher, go to Friends and continue "
+                + "with Google, then pick your username. Everyone gets a permanent Sun ID too: add people by either.", cw, 7, Text.REGULAR)) {
+            Text.draw(l, cx, ly, 7, Text.REGULAR, Theme.INK_SOFT);
+            ly += 9.5f;
+        }
+        Text.draw(Friends.hint(), cx, ly + 6, 7, Text.MEDIUM, Theme.alpha(Theme.ACCENT, 0xFF));
     }
 
     /** A player's face (both layers) from their skin. */
@@ -614,61 +673,81 @@ public final class SunLobby extends VortexScreen {
     }
 
     private void addFriend(String text) {
-        String n = text.trim();
-        if (!n.matches("[A-Za-z0-9_]{3,16}")) { say("That isn't a Minecraft name"); return; }
-        for (Friends.Member m : Friends.friends()) if (m.name.equalsIgnoreCase(n)) { say(n + " is already a friend"); return; }
-        Friends.friends().add(new Friends.Member(n));
-        Friends.save();
+        if (!Friends.online()) { say(Friends.hint()); return; }
+        final String n = text.trim();
+        if (n.isEmpty()) return;
         friendField.text = "";
-        say("Added " + n);
+        Friends.act("Sending…", this::say, () -> Friends.net().addFriend(n));
     }
 
     private void addToParty(String text) {
-        String n = text.trim();
-        if (!n.matches("[A-Za-z0-9_]{3,16}")) { say("That isn't a Minecraft name"); return; }
-        if (Friends.party().size() >= 3) { say("Your party is full"); return; }
-        for (Friends.Member m : Friends.party()) if (m.name.equalsIgnoreCase(n)) { say(n + " is already in your party"); return; }
-        Friends.party().add(new Friends.Member(n));
-        Friends.save();
+        if (!Friends.online()) { say(Friends.hint()); return; }
+        final String n = text.trim();
+        if (n.isEmpty()) return;
         partyField.text = "";
-        say(n + " joined your party");
+        Friends.act("Inviting " + n + "…", this::say, () -> "Invited " + Friends.net().inviteByName(n));
     }
 
     // ------------------------------------------------------------------ party panel
 
-    private void partyPanel() {
-        float w = 260, h = 196, x = (width - w) / 2f, y = (height - h) / 2f + 10;
-        hit(0, 0, width, height, () -> {});
-        RenderUtil.rect(0, 0, width, height, 0x60000000);
-        List<Friends.Member> party = Friends.party();
-        float[] c = panel(x, y, w, h, "PARTY UP", "Your party  " + (party.size() + 1) + "/4");
-        float cx = c[0], cy = c[1], cw = c[2];
-        button("pclose", "Done", x + w - 54, y + 12, 42, 16, false, true, () -> partyOpen = false);
-        row(cx, cy, cw, mc.getUser().getName() + "  (you)", Friends.youLead(), -1);
-        for (int i = 0; i < party.size(); i++) row(cx, cy + 24 * (i + 1), cw, party.get(i).name, party.get(i).leader, i);
-        float ay = cy + 24 * 4 + 2;
-        if (party.size() < 3) {
-            partyField.place(cx, ay, cw - 50, 18);
-            partyField.draw();
-            button("padd", "Add", cx + cw - 44, ay, 44, 18, true, true, () -> addToParty(partyField.text));
-            Text.draw("Type a friend's Minecraft name.", cx, ay + 22, 6.5f, Text.REGULAR, Theme.INK_SOFT);
-        } else Text.draw("Party full: 4 of 4.", cx, ay + 4, 7, Text.MEDIUM, Theme.INK_SOFT);
-    }
+    private int memberMenu = -1;
 
-    private void row(float x, float y, float w, String name, boolean leader, final int index) {
-        RenderUtil.roundedRect(x, y, w, 20, 6, Theme.alpha(Theme.INK, 0x0E));
-        head(index < 0 ? mc.getUser().getName() : Friends.party().get(index).name, x + 4, y + 3, 14);
-        float tx = x + 24;
-        if (leader) { crown(tx + 3, y + 10); tx += 10; }
-        Text.draw(name, tx, y + (20 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-        if (index < 0) {
-            Text.right(leader ? "Leader" : "Member", x + w - 8, y + (20 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, leader ? Theme.alpha(Theme.ACCENT, 0xFF) : Theme.INK_SOFT);
+    private void partyPanel() {
+        float w = 280, h = Friends.online() ? 214 : 120, x = (width - w) / 2f, y = (height - h) / 2f + 10;
+        hit(0, 0, width, height, () -> memberMenu = -1);
+        RenderUtil.rect(0, 0, width, height, 0x60000000);
+        if (!Friends.online()) {
+            float[] c = panel(x, y, w, h, "PARTY UP", "Your party");
+            button("pclose", "Done", x + w - 54, y + 12, 42, 16, false, true, () -> partyOpen = false);
+            signInCard(c[0], c[1], c[2]);
             return;
         }
-        final Friends.Member m = Friends.party().get(index);
-        button("lead" + index, m.leader ? "Unpromote" : "Promote", x + w - 104, y + 2, 56, 16, !m.leader, true, () -> {
-            m.leader = !m.leader; Friends.save(); say(m.leader ? m.name + " is now a party leader" : m.name + " is a member again"); });
-        button("kick" + index, "Remove", x + w - 46, y + 2, 44, 16, false, true, () -> { Friends.party().remove(m); Friends.save(); });
+        final com.vortexclient.net.SunNet n = Friends.net();
+        final com.vortexclient.net.SunNet.Party p = n.party();
+        float[] c = panel(x, y, w, h, "PARTY UP", "Your party  " + p.members.size() + "/" + com.vortexclient.net.SunNet.PARTY_MAX);
+        float cx = c[0], cy = c[1], cw = c[2];
+        button("pclose", "Done", x + w - 54, y + 12, 42, 16, false, true, () -> { partyOpen = false; memberMenu = -1; });
+        for (int i = 0; i < p.members.size(); i++) {
+            final com.vortexclient.net.SunNet.Person m = p.members.get(i);
+            final int idx = i;
+            float ry = cy + i * 24;
+            boolean mine = m.uid.equals(n.uid());
+            boolean over = hit(cx, ry, cw, 20, () -> memberMenu = memberMenu == idx ? -1 : idx);
+            RenderUtil.roundedRect(cx, ry, cw, 20, 6, Theme.alpha(Theme.INK, over ? 0x1C : 0x0E));
+            head(!m.skin.isEmpty() ? m.skin : m.mcName.isEmpty() ? "Steve" : m.mcName, cx + 4, ry + 3, 14);
+            float tx = cx + 24;
+            if (m.uid.equals(p.leader)) { crown(tx + 3, ry + 10); tx += 10; }
+            Text.draw(m.sunName + (mine ? "  (you)" : ""), tx, ry + (20 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+            RenderUtil.circle(cx + cw - 10, ry + 10, 2.6f, stateColor(m.state));
+        }
+        float ay = cy + 24 * 4 + 4;
+        if (p.members.size() < com.vortexclient.net.SunNet.PARTY_MAX) {
+            partyField.place(cx, ay, cw - 56, 18);
+            partyField.draw();
+            button("padd", "Invite", cx + cw - 50, ay, 50, 18, true, true, () -> addToParty(partyField.text));
+            Text.draw("Invite by Sun Client username or Sun ID. Click a member for options.", cx, ay + 22, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+        } else Text.draw("Party full.", cx, ay + 4, 7, Text.MEDIUM, Theme.INK_SOFT);
+        if (!p.id.isEmpty()) button("pleave", "Leave", x + 14, y + h - 22, 44, 14, false, true,
+                () -> Friends.act("Leaving…", this::say, () -> { n.leaveParty(); return "You left the party"; }));
+        if (memberMenu >= 0 && memberMenu < p.members.size()) {
+            final com.vortexclient.net.SunNet.Person m = p.members.get(memberMenu);
+            boolean iLead = n.uid().equals(p.leader), mine = m.uid.equals(n.uid());
+            float mx0 = x + w + 6, my0 = cy + memberMenu * 24, mw = 150;
+            float mh = 64 + (iLead && !mine ? 36 : 0);
+            RenderUtil.roundedRect(mx0, my0, mw, mh, 8, Theme.LIGHT ? 0xF2FBF7F2 : 0xF2141A33);
+            Text.draw(m.sunName, mx0 + 10, my0 + 8, 8.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+            Text.draw(m.statusText(), mx0 + 10, my0 + 20, 6, Text.REGULAR, Theme.INK_SOFT);
+            Text.draw("ID " + (m.sunId.isEmpty() ? "?" : m.sunId) + "  ·  Minecraft: " + (m.mcName.isEmpty() ? "?" : m.mcName), mx0 + 10, my0 + 31, 6, Text.MEDIUM, Theme.INK);
+            float by = my0 + 44;
+            if (iLead && !mine) {
+                button("mpromote", "Promote to leader", mx0 + 8, by, mw - 16, 15, true, true, () -> { memberMenu = -1;
+                    Friends.act("Promoting…", this::say, () -> { n.promote(m.uid); return m.sunName + " leads the party now (you're a member)"; }); });
+                button("mkick", "Remove from party", mx0 + 8, by + 18, mw - 16, 15, false, true, () -> { memberMenu = -1;
+                    Friends.act("Removing…", this::say, () -> { n.kick(m.uid); return m.sunName + " was removed"; }); });
+                by += 36;
+            }
+            button("mclose", "Close", mx0 + 8, by, mw - 16, 15, false, true, () -> memberMenu = -1);
+        }
     }
 
     // ------------------------------------------------------------------ input

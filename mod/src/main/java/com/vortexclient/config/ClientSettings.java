@@ -65,6 +65,9 @@ public final class ClientSettings {
     public boolean lowResWorld = true;    // with retina: "Menus only" = 2x only while no world is loaded, 1x in game (full FPS)
     /** Vortex Mods colour view: "fps" (green = more FPS) or "quality" (green = best picture). */
     public String impactView = "fps";
+    /** Where SunNet party invites pop up in game (one of CORNERS). */
+    public String invitePopup = "Top right";
+    public static final String[] CORNERS = {"Top left", "Top right", "Bottom left", "Bottom right"};
     /** The last preset applied from Vortex Mods ("" = none yet). */
     public String preset = "";
     /** Resource pack crosshairs already offered for the library (see util.PackCrosshair). */

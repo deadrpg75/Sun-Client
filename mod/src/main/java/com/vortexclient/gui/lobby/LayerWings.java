@@ -18,9 +18,8 @@ public class LayerWings implements LayerRenderer<AbstractClientPlayer> {
         Minecraft mc = Minecraft.getMinecraft();
         ClientSettings s = ClientSettings.get();
         if (p == mc.thePlayer) return s.cape;
-        for (ClientSettings.Member m : s.party) if (m.name.equalsIgnoreCase(p.getName())) return m.cape;
-        for (ClientSettings.Member m : s.friends) if (m.name.equalsIgnoreCase(p.getName())) return m.cape;
-        return null;
+        ClientSettings.Member m = com.vortexclient.util.SunPeople.find(p.getName());
+        return m == null ? null : m.cape;
     }
 
     @Override

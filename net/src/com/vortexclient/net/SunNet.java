@@ -8,18 +8,26 @@ import java.util.*;
  *
  * Data (Firebase Realtime Database, rules in docs/sunnet.rules.json):
  *   names/{lowercase name}  = uid                                   who owns a Sun Client username
- *   profiles/{uid}          = {sunName, mcName, cosmetics{skin, cape, pose}}   public card
+ *   ids/{lowercase Sun ID}  = uid                                   permanent 10-character ID, never changes
+ *   profiles/{uid}          = {sunName, sunId, nameChanged, mcName, cosmetics{skin, cape, pose}}   public card
  *   presence/{uid}          = {state, inGame, server, lastSeen}      heartbeat every 25 s; stale = offline
- *   users/{uid}             = {status, idleInvites, party, friends{uid}, requests{uid:{name,time}}, invites{party:{from,fromName,time}}}
+ *   users/{uid}             = {status, idleInvites, party, friends{uid}, requests{uid:{name,time}}, invites{party:{from,fromName,time}},
+ *                              snoozed{uid: until}}             party invites from that player stay quiet until then
  *   parties/{id}            = {leader, members{uid: time}}          one leader; promoting someone demotes you
  */
 public final class SunNet {
     public static final int PARTY_MAX = 4;
     public static final String[] STATUSES = {"online", "idle", "dnd", "offline"};
+    /** A Sun Client username can change once every two weeks (the first pick and case-only changes are free). */
+    public static final long NAME_COOLDOWN = 14L * 24 * 3600 * 1000;
+    public static final long SNOOZE = 5 * 60 * 1000;
+    /** Sun IDs: 10 characters without look-alikes (no 0/O, 1/I/L), shown in capitals, matched in any case. */
+    private static final String ID_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
     /** Someone you know (or yourself), with their public card and live status. */
     public static final class Person {
-        public String uid = "", sunName = "", mcName = "", skin = "", cape = "none", pose = "stand";
+        public String uid = "", sunName = "", sunId = "", mcName = "", skin = "", cape = "none", pose = "stand";
+        public long nameChanged;
         public String state = "offline", server = "";
         public boolean inGame;
 
@@ -39,8 +47,13 @@ public final class SunNet {
         public final List<Person> members = new ArrayList<Person>();
     }
 
-    /** How the app shows a notification (launcher: macOS Notification Center; game: a toast). */
-    public interface Notifier { void notify(String title, String body); }
+    /** How the app shows SunNet news (launcher: macOS Notification Center; game: a corner popup). */
+    public interface Notifier {
+        void notify(String title, String body);
+
+        /** A new party invite (not from a snoozed player, and not while you're Do not disturb or Appear offline). */
+        default void invite(Invite i) { notify("Party invite", (i.fromName.isEmpty() ? "Someone" : i.fromName) + " invited you to their party"); }
+    }
 
     private static SunNet instance;
 
@@ -61,7 +74,7 @@ public final class SunNet {
     private boolean invitesPrimed;
     private Notifier notifier;
     private Thread heartbeat;
-    private volatile boolean inGame, quietHeartbeat;
+    private volatile boolean inGame, quietHeartbeat, autoIdle, idPending;
     private volatile String server = "";
     private volatile String lastError = "";
 
@@ -154,6 +167,7 @@ public final class SunNet {
         }
         checkKicked();
         checkInvites();
+        ensureId();
         changed();
     }
 
@@ -178,6 +192,8 @@ public final class SunNet {
         Map<String, Object> pr = NetJson.obj(node(profiles).get(uid));
         if (pr != null) {
             p.sunName = s(pr.get("sunName"));
+            p.sunId = s(pr.get("sunId"));
+            p.nameChanged = NetJson.num(pr.get("nameChanged"));
             p.mcName = s(pr.get("mcName"));
             Map<String, Object> c = NetJson.obj(pr.get("cosmetics"));
             if (c != null) { p.skin = s(c.get("skin")); p.cape = s(c.get("cape"), "none"); p.pose = s(c.get("pose"), "stand"); }
@@ -199,6 +215,39 @@ public final class SunNet {
     public String sunName() { return me().sunName; }
 
     public String status() { return s(myNode().get("status"), "online"); }
+
+    /** Your permanent Sun ID ("" for a moment after your first sign-in, until it's made). */
+    public String sunId() { return me().sunId; }
+
+    /** What others see: your chosen status, but Idle while you're Online and away from the game window. */
+    public String shownStatus() { String st = status(); return autoIdle && "online".equals(st) ? "idle" : st; }
+
+    /** The game reports whether its window has focus: away = shown as Idle (Online only). */
+    public void setAutoIdle(boolean away) {
+        if (autoIdle == away) return;
+        autoIdle = away;
+        if (signedIn() && !quietHeartbeat) beatNow();
+    }
+
+    public boolean autoIdle() { return autoIdle; }
+
+    /** True when the game is running and shows you as Idle (its window isn't focused, or you chose Idle). */
+    public boolean gameIdle() { Person m = me(); return m.inGame && "idle".equals(m.state); }
+
+    /** When your username can change next (0 = now). */
+    public long nextNameChange() {
+        Person m = me();
+        if (m.sunName.isEmpty() || m.nameChanged == 0) return 0;
+        long t = m.nameChanged + NAME_COOLDOWN;
+        return t > System.currentTimeMillis() ? t : 0;
+    }
+
+    /** Party invites from this player are quiet until this time (0 = not snoozed). */
+    public long snoozedUntil(String uid) {
+        Map<String, Object> m = NetJson.obj(myNode().get("snoozed"));
+        long t = m == null ? 0 : NetJson.num(m.get(uid));
+        return t > System.currentTimeMillis() ? t : 0;
+    }
 
     public boolean idleInvites() { Object v = myNode().get("idleInvites"); return v == null || NetJson.bool(v); }
 
@@ -265,16 +314,42 @@ public final class SunNet {
 
     // ------------------------------------------------------------------ actions (blocking: call off the UI thread)
 
-    /** Claims a Sun Client username: 3-16 letters, numbers or _; unique, case-insensitive. */
+    /**
+     * Claims a Sun Client username: 3-16 letters, numbers or _; unique, case-insensitive. Changing it is allowed once
+     * every two weeks (the first pick and changing only upper/lower case don't count).
+     */
     public void claimName(String name) throws Exception {
         if (!name.matches("[A-Za-z0-9_]{3,16}")) throw new Exception("Use 3-16 letters, numbers or _");
+        String old = sunName();
+        boolean change = !old.isEmpty() && !old.equalsIgnoreCase(name);
+        if (change && nextNameChange() > 0)
+            throw new Exception("You can change your username again on " + new java.text.SimpleDateFormat("d MMMM").format(new Date(nextNameChange())));
         String key = name.toLowerCase(Locale.ROOT);
         Object owner = db.get("names/" + key);
         if (owner != null && !session.uid.equals(owner)) throw new Exception(name + " is taken");
         if (owner == null && !db.putIfAbsent("names/" + key, session.uid)) throw new Exception(name + " was just taken");
-        String old = sunName();
-        db.patch("profiles/" + session.uid, NetJson.map("sunName", name));
-        if (!old.isEmpty() && !old.equalsIgnoreCase(name)) db.delete("names/" + old.toLowerCase(Locale.ROOT));
+        db.patch("profiles/" + session.uid, change ? NetJson.map("sunName", name, "nameChanged", NetJson.map(".sv", "timestamp"))
+                : NetJson.map("sunName", name));
+        if (change) db.delete("names/" + old.toLowerCase(Locale.ROOT));
+    }
+
+    /** Gives this account its permanent Sun ID once (first sign-in): random, checked unique, never changed. */
+    private void ensureId() {
+        if (idPending || profiles == null || !profiles.live() || !me().sunId.isEmpty()) return;
+        idPending = true;
+        new Thread(new Runnable() { public void run() {
+            try {
+                java.security.SecureRandom r = new java.security.SecureRandom();
+                for (int tries = 0; tries < 8; tries++) {
+                    StringBuilder id = new StringBuilder();
+                    for (int i = 0; i < 10; i++) id.append(ID_CHARS.charAt(r.nextInt(ID_CHARS.length())));
+                    if (!db.putIfAbsent("ids/" + id.toString().toLowerCase(Locale.ROOT), session.uid)) continue;
+                    db.patch("profiles/" + session.uid, NetJson.map("sunId", id.toString()));
+                    break;
+                }
+            } catch (Exception e) { lastError = e.getMessage(); }
+            finally { idPending = false; }
+        } }, "sunnet-id").start();
     }
 
     /** Your Minecraft name and lobby look, so friends see who you are in game and what you wear. */
@@ -284,7 +359,7 @@ public final class SunNet {
 
     public void setStatus(String status) throws Exception {
         db.patch("users/" + session.uid, NetJson.map("status", status));
-        db.put("presence/" + session.uid, presenceValue(status));
+        db.put("presence/" + session.uid, presenceValue(autoIdle && "online".equals(status) ? "idle" : status));
     }
 
     public void setIdleInvites(boolean on) throws Exception { db.patch("users/" + session.uid, NetJson.map("idleInvites", on)); }
@@ -296,26 +371,45 @@ public final class SunNet {
 
     public void beatNow() { new Thread(new Runnable() { public void run() { try { beat(); } catch (Exception ignored) {} } }).start(); }
 
-    private void beat() throws Exception { db.put("presence/" + session.uid, presenceValue(status())); }
+    private void beat() throws Exception { db.put("presence/" + session.uid, presenceValue(shownStatus())); }
 
     private Map<String, Object> presenceValue(String state) {
         return NetJson.map("state", state, "inGame", inGame, "server", server, "lastSeen", NetJson.map(".sv", "timestamp"));
     }
 
-    private String uidOf(String sunName) throws Exception {
-        Object u = db.get("names/" + sunName.trim().toLowerCase(Locale.ROOT));
-        if (u == null) throw new Exception("No Sun Client player called " + sunName.trim());
-        return u.toString();
+    /** Finds a player by Sun Client username or Sun ID (either works, any case; a leading # is ignored). */
+    public String uidOf(String who) throws Exception {
+        String w = who.trim();
+        if (w.startsWith("#")) w = w.substring(1).trim();
+        if (w.isEmpty()) throw new Exception("Type a Sun Client username or ID");
+        if (w.matches("[A-Za-z0-9]{10}")) {
+            Object u = db.get("ids/" + w.toLowerCase(Locale.ROOT));
+            if (u != null) return u.toString();
+        }
+        if (w.matches("[A-Za-z0-9_]{3,16}")) {
+            Object u = db.get("names/" + w.toLowerCase(Locale.ROOT));
+            if (u != null) return u.toString();
+        }
+        throw new Exception("No Sun Client player with the username or ID " + w);
     }
 
-    /** Sends a friend request by Sun Client username (or accepts theirs if they already asked you). */
-    public String addFriend(String sunName) throws Exception {
-        String uid = uidOf(sunName);
+    /** A player's current username (their profile), or what you typed if it isn't loaded yet. */
+    private String nameOf(String uid, String typed) {
+        String n = person(uid).sunName;
+        return n.isEmpty() ? typed.trim() : n;
+    }
+
+    /** Sends a friend request by Sun Client username or Sun ID (or accepts theirs if they already asked you). */
+    public String addFriend(String who) throws Exception {
+        String uid = uidOf(who);
         if (uid.equals(session.uid)) throw new Exception("That's you!");
+        String name = nameOf(uid, who);
+        Map<String, Object> fr = NetJson.obj(myNode().get("friends"));
+        if (fr != null && fr.containsKey(uid)) return "You're already friends with " + name;
         Map<String, Object> req = NetJson.obj(myNode().get("requests"));
-        if (req != null && req.containsKey(uid)) { acceptRequest(uid); return "You're now friends with " + sunName; }
+        if (req != null && req.containsKey(uid)) { acceptRequest(uid); return "You're now friends with " + name; }
         db.put("users/" + uid + "/requests/" + session.uid, NetJson.map("name", sunName(), "time", NetJson.map(".sv", "timestamp")));
-        return "Friend request sent to " + sunName;
+        return "Friend request sent to " + name;
     }
 
     public void acceptRequest(String uid) throws Exception {
@@ -333,7 +427,9 @@ public final class SunNet {
 
     /** Invites someone to your party (making one if you're in none). */
     public void invite(String uid) throws Exception {
+        if (uid.equals(session.uid)) throw new Exception("That's you!");
         Party p = party();
+        for (Person m : p.members) if (m.uid.equals(uid)) throw new Exception(m.sunName + " is already in your party");
         if (p.members.size() >= PARTY_MAX) throw new Exception("Your party is full (" + PARTY_MAX + " players)");
         String id = p.id;
         if (id.isEmpty()) {
@@ -343,7 +439,23 @@ public final class SunNet {
         db.put("users/" + uid + "/invites/" + id, NetJson.map("from", session.uid, "fromName", sunName(), "time", NetJson.map(".sv", "timestamp")));
     }
 
-    public void inviteByName(String sunName) throws Exception { invite(uidOf(sunName)); }
+    /** Invites by Sun Client username or Sun ID; returns their current username. */
+    public String inviteByName(String who) throws Exception {
+        String uid = uidOf(who);
+        invite(uid);
+        return nameOf(uid, who);
+    }
+
+    /** Party invites from this player stay quiet for 5 minutes (their invite stays in your list). */
+    public void snooze(String fromUid) throws Exception {
+        db.put("users/" + session.uid + "/snoozed/" + fromUid, System.currentTimeMillis() + SNOOZE);
+    }
+
+    /** The invite to this party, if you still have it. */
+    public Invite inviteFor(String party) {
+        for (Invite i : invites()) if (i.party.equals(party)) return i;
+        return null;
+    }
 
     public void acceptInvite(String party) throws Exception {
         Map<String, Object> n = NetJson.obj(db.get("parties/" + party));
@@ -408,10 +520,10 @@ public final class SunNet {
         List<Invite> list = invites();
         if (!invitesPrimed) { for (Invite i : list) seenInvites.add(i.party + i.time); invitesPrimed = true; }
         String st = status();
-        boolean quiet = "dnd".equals(st) || "offline".equals(st) || "idle".equals(st) && !idleInvites();
+        boolean quiet = "dnd".equals(st) || "offline".equals(st) || "idle".equals(shownStatus()) && !idleInvites();
         for (Invite i : list) {
             if (!seenInvites.add(i.party + i.time)) continue;
-            if (!quiet && notifier != null) notifier.notify("Party invite", (i.fromName.isEmpty() ? "Someone" : i.fromName) + " invited you to their party");
+            if (!quiet && snoozedUntil(i.from) == 0 && notifier != null) notifier.invite(i);
         }
     }
 

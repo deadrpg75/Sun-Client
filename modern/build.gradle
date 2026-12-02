@@ -26,6 +26,9 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = 'UTF-8' }
 
+// SunNet (accounts, friends, parties) is shared with the launcher and the 1.8.9 mod: one copy of the source
+sourceSets { main { java { srcDir '../net/src' } } }
+
 java {
 	sourceCompatibility = JavaVersion.VERSION_21
 	targetCompatibility = JavaVersion.VERSION_21

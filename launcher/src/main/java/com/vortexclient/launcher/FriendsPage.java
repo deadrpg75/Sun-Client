@@ -144,13 +144,18 @@ final class FriendsPage extends JPanel {
         you.add(new Badge(me.sunName, net.status()));
         Ui.Col who = new Ui.Col(2);
         who.add(Ui.label(me.sunName, Ui.SEMIBOLD, 16f, Ui.TEXT));
-        who.add(Ui.label(net.email() + (me.mcName.isEmpty() ? "" : "  ·  Minecraft: " + me.mcName), Ui.REGULAR, 12.5f, Ui.MUTED));
+        who.add(Ui.label("ID  " + (me.sunId.isEmpty() ? "…" : me.sunId) + "  ·  " + net.email() + (me.mcName.isEmpty() ? "" : "  ·  Minecraft: " + me.mcName), Ui.REGULAR, 12.5f, Ui.MUTED));
         you.add(Ui.flex(who));
         int si = 0;
         for (int i = 0; i < STATUS_IDS.length; i++) if (STATUS_IDS[i].equals(net.status())) si = i;
         Ui.Select status = new Ui.Select("Status", STATUS_NAMES, si, i -> run("Updating status…", () -> { net.setStatus(STATUS_IDS[i]); return "You're " + STATUS_NAMES[i].toLowerCase(); }));
         status.setPreferredSize(new Dimension(220, 36));
         you.add(status);
+        if (!me.sunId.isEmpty()) you.add(new Ui.Button("Copy ID", null, Ui.Button.GHOST, 36, () -> {
+            java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(me.sunId), null);
+            note.setText("Copied your Sun ID " + me.sunId + ". Friends can add you by it, or by your username.");
+            note.setForeground(Ui.ACCENT);
+        }));
         you.add(new Ui.Button(renaming ? "Cancel" : "Change username", null, Ui.Button.SECONDARY, 36, () -> { renaming = !renaming; rebuild(); }));
         you.add(new Ui.Button("Sign out", null, Ui.Button.GHOST, 36, () -> run("Signing out…", () -> { renaming = false; net.signOut(); return "Signed out"; })));
         content.add(card(you));
@@ -160,16 +165,21 @@ final class FriendsPage extends JPanel {
             content.add(Ui.gap(6));
             Ui.Col rc = new Ui.Col(8);
             rc.add(Ui.label("New Sun Client username", Ui.SEMIBOLD, 14f, Ui.TEXT));
-            rc.add(Ui.label("3-16 letters, numbers or _. Your friends and party stay; your old name becomes free for others.", Ui.REGULAR, 12.5f, Ui.MUTED));
+            final long next = net.nextNameChange();
+            rc.add(Ui.label(next > 0
+                    ? "You changed it recently. You can change it again on " + new java.text.SimpleDateFormat("d MMMM").format(new java.util.Date(next)) + " (once every two weeks). Your ID never changes."
+                    : "3-16 letters, numbers or _. Once every two weeks. Your ID, friends and party stay; your old name becomes free for others.", Ui.REGULAR, 12.5f, Ui.MUTED));
             final Ui.Field nn = new Ui.Field(me.sunName, "Sun Client username", Icons.USER);
             nn.setPreferredSize(new Dimension(260, 36));
             Ui.Row rr = new Ui.Row(8);
             rr.add(nn);
-            rr.add(new Ui.Button("Save", null, Ui.Button.PRIMARY, 36, () -> {
+            Ui.Button save = new Ui.Button("Save", null, Ui.Button.PRIMARY, 36, () -> {
                 final String want = nn.getText().trim();
                 if (want.equals(me.sunName)) { renaming = false; rebuild(); return; }
                 run("Checking…", () -> { net.claimName(want); renaming = false; return "You're now " + want; });
-            }));
+            });
+            save.setEnabled(next == 0);
+            rr.add(save);
             rc.add(Ui.natural(rr));
             content.add(card(rc));
         }
@@ -190,6 +200,8 @@ final class FriendsPage extends JPanel {
                 r.add(Ui.flex(Ui.label((i.fromName.isEmpty() ? "Someone" : i.fromName) + " invited you to their party", Ui.MEDIUM, 14f, Ui.TEXT)));
                 r.add(new Ui.Button("Join", null, Ui.Button.PRIMARY, 32, () -> run("Joining…", () -> { net.acceptInvite(i.party); return "You joined " + i.fromName + "'s party"; })));
                 r.add(new Ui.Button("Decline", null, Ui.Button.GHOST, 32, () -> run("…", () -> { net.declineInvite(i.party); return null; })));
+                r.add(new Ui.Button(net.snoozedUntil(i.from) > 0 ? "Snoozed" : "Snooze 5 min", null, Ui.Button.GHOST, 32, () -> run("…", () -> {
+                    net.snooze(i.from); return "Invites from " + (i.fromName.isEmpty() ? "them" : i.fromName) + " are quiet for 5 minutes"; })));
                 content.add(wrap(r));
             }
             content.add(Ui.gap(18));
@@ -197,8 +209,15 @@ final class FriendsPage extends JPanel {
 
         // party
         final SunNet.Party party = net.party();
-        content.add(Widgets.header("Party  " + party.members.size() + "/" + SunNet.PARTY_MAX,
-                party.id.isEmpty() ? null : new Ui.Button("Leave party", null, Ui.Button.GHOST, 30, () -> run("Leaving…", () -> { net.leaveParty(); return "You left the party"; }))));
+        final Ui.Field inv = new Ui.Field("", "Invite by username or ID", Icons.USER);
+        inv.setPreferredSize(new Dimension(260, 34));
+        Ui.Row partyTools = new Ui.Row(8);
+        partyTools.add(inv);
+        Runnable doInvite = () -> { final String w = inv.getText().trim(); if (!w.isEmpty()) run("Inviting…", () -> "Invited " + net.inviteByName(w)); };
+        partyTools.add(new Ui.Button("Invite", Icons.PLUS.size(13), Ui.Button.PRIMARY, 34, doInvite));
+        inv.addActionListener(e -> doInvite.run());
+        if (!party.id.isEmpty()) partyTools.add(new Ui.Button("Leave party", null, Ui.Button.GHOST, 34, () -> run("Leaving…", () -> { net.leaveParty(); return "You left the party"; })));
+        content.add(Widgets.header("Party  " + party.members.size() + "/" + SunNet.PARTY_MAX, partyTools));
         content.add(Ui.gap(8));
         for (final SunNet.Person m : party.members) {
             final boolean leader = m.uid.equals(party.leader), mine = m.uid.equals(net.uid());
@@ -206,11 +225,11 @@ final class FriendsPage extends JPanel {
             r.action = () -> memberMenu(r, net, party, m);
             content.add(r);
         }
-        if (party.members.size() == 1) content.add(Ui.label("Invite friends below; up to " + SunNet.PARTY_MAX + " players.", Ui.REGULAR, 13f, Ui.MUTED));
+        if (party.members.size() == 1) content.add(Ui.label("Invite anyone signed in to Sun Client by their username or ID, or a friend below; up to " + SunNet.PARTY_MAX + " players.", Ui.REGULAR, 13f, Ui.MUTED));
         content.add(Ui.gap(22));
 
         // friends
-        final Ui.Field add = new Ui.Field("", "Add a friend by Sun Client username", Icons.USER);
+        final Ui.Field add = new Ui.Field("", "Add a friend by username or ID", Icons.USER);
         add.setPreferredSize(new Dimension(300, 34));
         Ui.Row addRow = new Ui.Row(8);
         addRow.add(add);
@@ -228,7 +247,7 @@ final class FriendsPage extends JPanel {
             r.add(new Ui.Button("Decline", null, Ui.Button.GHOST, 32, () -> run("…", () -> { net.declineRequest(q.uid); return null; })));
             content.add(wrap(r));
         }
-        if (friends.isEmpty()) content.add(Ui.label("No friends yet. Add someone by their Sun Client username.", Ui.REGULAR, 13.5f, Ui.MUTED));
+        if (friends.isEmpty()) content.add(Ui.label("No friends yet. Add someone by their Sun Client username or ID.", Ui.REGULAR, 13.5f, Ui.MUTED));
         for (final SunNet.Person f : friends) {
             boolean inParty = false;
             for (SunNet.Person m : party.members) if (m.uid.equals(f.uid)) inParty = true;
@@ -274,6 +293,7 @@ final class FriendsPage extends JPanel {
         c.add(Ui.natural(top));
         c.add(Ui.gap(6));
         c.add(Ui.label("Sun Client username:  " + p.sunName, Ui.REGULAR, 13f, Ui.TEXT_2));
+        if (!p.sunId.isEmpty()) c.add(Ui.label("Sun ID:  " + p.sunId, Ui.REGULAR, 13f, Ui.TEXT_2));
         c.add(Ui.label("Minecraft username:  " + (p.mcName.isEmpty() ? "not set yet" : p.mcName), Ui.REGULAR, 13f, Ui.TEXT_2));
         c.add(Ui.gap(4));
         c.add(Ui.label("EQUIPPED", Ui.SEMIBOLD, 11f, Ui.ACCENT_TEXT));

@@ -47,10 +47,7 @@ public abstract class MixinPlayerSkin {
     }
 
     private ClientSettings.Member known() {
-        String name = ((AbstractClientPlayer) (Object) this).getName();
-        ClientSettings s = ClientSettings.get();
-        for (ClientSettings.Member m : s.party) if (m.name.equalsIgnoreCase(name)) return m;
-        for (ClientSettings.Member m : s.friends) if (m.name.equalsIgnoreCase(name)) return m;
-        return null;
+        // your SunNet party and friends, by the Minecraft name they play with
+        return com.vortexclient.util.SunPeople.find(((AbstractClientPlayer) (Object) this).getName());
     }
 }
