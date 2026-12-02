@@ -135,7 +135,7 @@ final class Widgets {
             g2.setColor(Ui.BORDER);
             g2.fillRect(0, h - 1, w, 1);
             int icon = 52, ix = 12, iy = (h - icon) / 2;
-            BufferedImage img = Ui.Images.get(p.iconUrl, icon * Ui.scale(this), this);
+            BufferedImage img = Ui.Images.get(p.iconUrl, Ui.px(this, icon), this);
             if (img != null) Ui.drawRounded(g2, img, ix, iy, icon, icon, 10);
             else Ui.paintInitial(g2, p.title, ix, iy, icon, 10);
             Ui.hairline(g2, ix, iy, icon, icon, 10, Ui.alpha(Color.WHITE, 18));
@@ -203,7 +203,7 @@ final class Widgets {
             toggle.setToolTipText(enabled ? "Enabled" : "Disabled");
             add(toggle);
             remove = new Ui.Button("", Icons.TRASH.size(15), Ui.Button.GHOST, 30, onRemove);
-            remove.setToolTipText("Move to Trash");
+            remove.setToolTipText("Move to the " + Platform.trashName() + "");
             remove.setVisible(onRemove != null);
             add(remove);
             addMouseListener(new MouseAdapter() {
@@ -235,7 +235,7 @@ final class Widgets {
                 g2.fill(Ui.rr(ix, iy, s, s, 8));
                 Ui.paintLogo(g2, ix + 9, iy + 9, 20, Ui.TEXT);
             } else {
-                BufferedImage img = Ui.Images.get(iconUrl, s * Ui.scale(this), this);
+                BufferedImage img = Ui.Images.get(iconUrl, Ui.px(this, s), this);
                 if (img != null) Ui.drawRounded(g2, img, ix, iy, s, s, 8);
                 else Ui.paintInitial(g2, title, ix, iy, s, 8);
             }
@@ -327,7 +327,7 @@ final class Widgets {
             g2.setClip(clip);
             int s = 40, ix = 16, iy = coverH - s / 2 - 6;
             if (!in.iconUrl.isEmpty()) {
-                BufferedImage img = Ui.Images.get(in.iconUrl, s * Ui.scale(this), this);
+                BufferedImage img = Ui.Images.get(in.iconUrl, Ui.px(this, s), this);
                 if (img != null) Ui.drawRounded(g2, img, ix, iy, s, s, 9);
                 else Ui.paintInitial(g2, in.name, ix, iy, s, 9);
             } else {

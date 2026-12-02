@@ -89,7 +89,7 @@ final class SidebarPanel extends JComponent {
     /** Where the light is now, in device pixels. */
     private Point lightPos(int h) {
         double t = System.currentTimeMillis() / 16000.0 * Math.PI * 2;
-        int s = Math.max(1, Ui.scale(this));
+        double s = Ui.scale(this);
         return new Point((int) Math.round(W * (0.5 + 0.45 * Math.sin(t)) * s), (int) Math.round(h * (0.38 + 0.28 * Math.sin(t * 0.7 + 1)) * s));
     }
 

@@ -98,8 +98,8 @@ final class Installer {
             }
 
             Map<String, Object> natives = Json.obj(lib.get("natives"));
-            if (natives != null && natives.get("osx") != null) {
-                String classifier = Json.str(natives.get("osx")).replace("${arch}", "64");
+            if (natives != null && natives.get(Platform.mojangOs()) != null) {
+                String classifier = Json.str(natives.get(Platform.mojangOs())).replace("${arch}", "64");
                 Map<String, Object> nat = Json.obj(Json.obj(downloads.get("classifiers")).get(classifier));
                 if (nat != null) {
                     File f = new File(paths.libraries, Json.str(nat.get("path")));
@@ -115,7 +115,7 @@ final class Installer {
         Http.download(Json.str(client.get("url")), clientJar, Json.str(client.get("sha1")));
         result.classpath.add(clientJar);
 
-        if (java.isArm64()) useBundledArm64Lwjgl(result.classpath);
+        if (Platform.isMac() && java.isArm64()) useBundledArm64Lwjgl(result.classpath);
         prepareNatives(nativeJars, java);
         result.assetIndex = downloadAssets(version);
         result.loggingArgument = downloadLoggingConfig(version);
@@ -145,18 +145,9 @@ final class Installer {
         throw new IOException("Version " + MC_VERSION + " not found in Mojang's manifest");
     }
 
-    /** Mojang library rules: allowed if the last matching rule says "allow". Evaluated for macOS. */
+    /** Mojang library rules for this OS (1.8.9: LWJGL 2.9.2 on macOS, 2.9.4-nightly on Windows and Linux). */
     private static boolean rulesAllow(Map<String, Object> lib) {
-        List<Object> rules = Json.arr(lib.get("rules"));
-        if (rules.isEmpty()) return true;
-        boolean allowed = false;
-        for (Object o : rules) {
-            Map<String, Object> rule = Json.obj(o);
-            Map<String, Object> os = Json.obj(rule.get("os"));
-            boolean matches = os == null || "osx".equals(os.get("name"));
-            if (matches) allowed = "allow".equals(rule.get("action"));
-        }
-        return allowed;
+        return Platform.rulesAllow(Json.arr(lib.get("rules")), false, false);
     }
 
     /**
@@ -207,7 +198,7 @@ final class Installer {
         deleteContents(paths.natives);
         for (File jar : nativeJars) unzipNatives(jar, paths.natives);
 
-        if (java.isArm64()) {
+        if (Platform.isMac() && java.isArm64()) {
             File[] overrides = paths.nativesArm64.listFiles();
             if (overrides != null) {
                 for (File f : overrides) {
@@ -297,8 +288,17 @@ final class Installer {
             while ((e = in.getNextEntry()) != null) {
                 if (e.isDirectory() || e.getName().startsWith("META-INF/")) continue;
                 File out = new File(dir, new File(e.getName()).getName()); // flatten, never escape dir
-                OutputStream os = new FileOutputStream(out);
-                try { Http.copy(in, os); } finally { os.close(); }
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                Http.copy(in, buf);
+                byte[] data = buf.toByteArray();
+                // Windows locks a DLL while another game is using it: an identical copy is already there, so leave it
+                if (out.isFile() && out.length() == data.length && java.util.Arrays.equals(data, readAllBytes(out))) continue;
+                try {
+                    OutputStream os = new FileOutputStream(out);
+                    try { os.write(data); } finally { os.close(); }
+                } catch (IOException locked) {
+                    if (!out.isFile()) throw locked;
+                }
             }
         } finally { in.close(); }
     }

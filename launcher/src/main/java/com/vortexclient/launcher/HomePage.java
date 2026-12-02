@@ -62,11 +62,11 @@ final class HomePage extends JPanel {
             if (bgLayer == null) return null;
             String key = bgKey + "|" + w + "x" + h;
             if (key.equals(glassKey)) return glassImg;
-            int s = Math.max(1, Ui.scale(this));
-            int cw = Math.min(bgLayer.getWidth(), w * s), ch = Math.min(bgLayer.getHeight(), h * s);
+            double s = Ui.scale(this);
+            int cw = Math.min(bgLayer.getWidth(), (int) Math.ceil(w * s)), ch = Math.min(bgLayer.getHeight(), (int) Math.ceil(h * s));
             BufferedImage crop = new BufferedImage(cw, ch, BufferedImage.TYPE_INT_RGB);
             Graphics2D g = crop.createGraphics();
-            g.drawImage(bgLayer, -DRIFT * s, 0, null);
+            g.drawImage(bgLayer, (int) Math.round(-DRIFT * s), 0, null);
             g.dispose();
             glassImg = Ui.Images.blur(crop, 5);
             glassKey = key;
@@ -114,7 +114,7 @@ final class HomePage extends JPanel {
             if (!isShowing() || app.frame == null || !app.frame.isActive()) return;
             long now = System.currentTimeMillis();
             double t = (now % 90000L) / 90000.0;
-            int s = Math.max(1, Ui.scale(this));
+            double s = Ui.scale(this);
             int dx = (int) Math.round(Math.sin(t * Math.PI * 2) * DRIFT * s), dy = (int) Math.round(Math.cos(t * Math.PI * 2) * DRIFT * 0.5 * s);
             if (dx != lastDx || dy != lastDy) { lastDx = dx; lastDy = dy; repaint(); return; }
             if (app.focus.get() > 0.01f) { repaint(); return; }       // the screensaver pans
@@ -509,7 +509,7 @@ final class HomePage extends JPanel {
         private void drawPano(Graphics2D g2, String key, int w, int h, long t, float alpha) {
             BufferedImage l = panoLayer(key, w, h);
             if (l == null) return;
-            int s = Math.max(1, Ui.scale(this));
+            double s = Ui.scale(this);
             double lw = l.getWidth() / (double) s, range = Math.max(0, lw - w);
             double period = Math.max(60000, range * 120);           // about 8 px per second
             double ph = (t % (long) period) / period, k = ph < 0.5 ? ph * 2 : 2 - ph * 2;

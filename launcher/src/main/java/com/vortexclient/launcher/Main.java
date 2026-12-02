@@ -1,6 +1,7 @@
 package com.vortexclient.launcher;
 
 import java.io.File;
+import java.io.IOException;
 
 /**
  * Vortex launcher (offline accounts only).
@@ -8,6 +9,7 @@ import java.io.File;
  *   java -jar vortex-launcher.jar --nogui --username Steve [--instance id] [--java /path/to/java] [--memory 3072]
  *   java -jar vortex-launcher.jar --preview dir        → renders every page to PNG (2x) and exits
  *   java -jar vortex-launcher.jar --write-icon out.png → writes the 1024px app icon (used by :launcher:app)
+ *   java -jar vortex-launcher.jar --write-ico out.ico  → the Windows icon (used by packaging/windows/build.sh)
  */
 public final class Main {
     public static void main(String[] args) throws Exception {
@@ -19,7 +21,11 @@ public final class Main {
         // Metal Java2D pipeline on macOS (Java 17+): measured ~20x fewer late animation frames than OpenGL
         if (System.getProperty("os.name", "").startsWith("Mac") && System.getProperty("sun.java2d.metal") == null
                 && !System.getProperty("java.specification.version", "1.8").startsWith("1.")) System.setProperty("sun.java2d.metal", "true");
-        for (String a : args) if (a.equals("--preview") || a.equals("--write-icon")) System.setProperty("java.awt.headless", "true");
+        for (String a : args) if (a.equals("--preview") || a.equals("--write-icon") || a.equals("--write-ico")) System.setProperty("java.awt.headless", "true");
+        if (args.length == 2 && args[0].equals("--write-ico")) {   // Windows icon (packaging/windows), 16-256 px
+            writeIco(new File(args[1]));
+            return;
+        }
         if (args.length == 2 && args[0].equals("--write-icon")) { // used when packaging the .app
             javax.imageio.ImageIO.write(LauncherWindow.renderIcon(1024), "png", new File(args[1]));
             return;
@@ -45,7 +51,7 @@ public final class Main {
                 newInstance = new String[]{args[++i], args[++i], args[++i]};
             }
         }
-        if (settings.javaPath == null || settings.javaPath.isEmpty() || !new File(settings.javaPath).canExecute()) {
+        if (!Platform.runnable(settings.javaPath)) {
             String found = Platform.findJava8();
             settings.javaPath = found != null ? found : "";
         }
@@ -108,8 +114,59 @@ public final class Main {
         if (!GameLauncher.VALID_NAME.matcher(s.username).matches())
             return "Username must be 3-16 characters: letters, numbers and _";
         if (in != null && in.modern()) return null;          // modern versions find or download their own Java
+        if (!Platform.isMac()) return null;                  // Windows / Linux: downloads Temurin 8 when none fits
         if (s.javaPath == null || s.javaPath.isEmpty() || !new File(s.javaPath).canExecute())
             return "No Java 8 found. Install an arm64 Java 8 (e.g. Azul Zulu 8 for macOS ARM) or pass --java.";
         return null;
     }
+
+    /** A Windows .ico with PNG-compressed 16-256 px images (Vista and later read PNG entries). */
+    private static void writeIco(File out) throws IOException {
+        int[] sizes = {16, 20, 24, 32, 40, 48, 64, 128, 256};
+        java.awt.image.BufferedImage big = LauncherWindow.renderIcon(1024);
+        java.util.List<byte[]> pngs = new java.util.ArrayList<byte[]>();
+        for (int n : sizes) {
+            java.awt.image.BufferedImage img = big;
+            int cur = big.getWidth();
+            while (cur / 2 >= n) {                     // halving keeps small sizes crisp
+                cur /= 2;
+                java.awt.image.BufferedImage half = new java.awt.image.BufferedImage(cur, cur, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D g = half.createGraphics();
+                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.drawImage(img, 0, 0, cur, cur, null);
+                g.dispose();
+                img = half;
+            }
+            if (cur != n) {
+                java.awt.image.BufferedImage fit = new java.awt.image.BufferedImage(n, n, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D g = fit.createGraphics();
+                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g.drawImage(img, 0, 0, n, n, null);
+                g.dispose();
+                img = fit;
+            }
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(img, "png", buf);
+            pngs.add(buf.toByteArray());
+        }
+        java.io.DataOutputStream o = new java.io.DataOutputStream(new java.io.FileOutputStream(out));
+        try {
+            o.write(le16(0)); o.write(le16(1)); o.write(le16(sizes.length));
+            int offset = 6 + 16 * sizes.length;
+            for (int i = 0; i < sizes.length; i++) {
+                int n = sizes[i];
+                o.write(n >= 256 ? 0 : n); o.write(n >= 256 ? 0 : n); o.write(0); o.write(0);
+                o.write(le16(1)); o.write(le16(32));
+                o.write(le32(pngs.get(i).length)); o.write(le32(offset));
+                offset += pngs.get(i).length;
+            }
+            for (byte[] b : pngs) o.write(b);
+        } finally {
+            o.close();
+        }
+    }
+
+    private static byte[] le16(int v) { return new byte[]{(byte) v, (byte) (v >> 8)}; }
+
+    private static byte[] le32(int v) { return new byte[]{(byte) v, (byte) (v >> 8), (byte) (v >> 16), (byte) (v >> 24)}; }
 }

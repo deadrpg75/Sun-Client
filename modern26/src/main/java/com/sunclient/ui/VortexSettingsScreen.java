@@ -12,6 +12,7 @@ import java.io.File;
 
 /** Vortex Settings: look, title screen, skin and sounds. Changes apply immediately and save on close. */
 public class VortexSettingsScreen extends VortexScreen {
+    private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
     private final ClientSettings s = ClientSettings.get();
     private static final boolean STARTED_RETINA = ClientSettings.peekRetina();
     private boolean draggingVolume;
@@ -37,7 +38,7 @@ public class VortexSettingsScreen extends VortexScreen {
         clip(0, viewTop, width, viewH);
         float y = viewTop - scroll;
 
-        y = section("Theme", "Sunrise is light and energetic, Sunset calm. Auto follows your Mac's light or dark mode.", x, y);
+        y = section("Theme", "Sunrise is light and energetic, Sunset calm. Auto follows " + (MAC ? "your Mac's" : "your system's") + " light or dark mode.", x, y);
         y = themes(x, y, colW) + 14;
         y = row(x, y, colW, "Sunrise style", "A colour style for Sunrise (also in the lobby's Solarium).", new Control() {
             public void draw(float rx, float ry, float rw) { chips("srs", Theme.SUNRISE_STYLES, s.sunriseStyle, rx, ry, new Pick() {
@@ -83,6 +84,7 @@ public class VortexSettingsScreen extends VortexScreen {
 
         y = section("Display", null, x, y);
         final String[] RETINA = {"Off", "Menus only (Recommended)", "Full"};
+        if (MAC) {
         // FPS / quality colour for the current Retina mode (same view as Vortex Mods)
         rowLevel = Impact.retina(!s.retina ? "Off" : s.lowResWorld ? "Menus only" : "Full", ModMenuScreen.quality());
         y = row(x, y, colW, "Retina resolution", com.sunclient.hooks.RetinaSwitch.DESCRIPTION, new Control() {
@@ -90,10 +92,11 @@ public class VortexSettingsScreen extends VortexScreen {
                 public void pick(String v) { s.retina = !"Off".equals(v); s.lowResWorld = RETINA[1].equals(v); s.syncRetina(); } }); }
             public float width() { return chipsWidth(RETINA); }
         });
-        if (s.retina != STARTED_RETINA && System.getProperty("os.name", "").startsWith("Mac")) {
+        if (s.retina != STARTED_RETINA) {
             Text.draw(s.retina ? "Turns on next time you start the game." : "Turns off next time you start the game.",
                     x + 12, y - 4, 7, Text.MEDIUM, Theme.ACCENT);
             y += 10;
+        }
         }
 
         y = section("SunNet", null, x, y);
@@ -217,6 +220,7 @@ public class VortexSettingsScreen extends VortexScreen {
     static void open(File dir) {
         try {
             dir.mkdirs();
+            if (!MAC) throw new IllegalStateException("not macOS");   // Windows / Linux: Minecraft's own opener
             new ProcessBuilder("open", dir.getAbsolutePath()).start();
         } catch (Exception e) {
             com.mojang.blaze3d.Blaze3D.openPath(dir.toPath());

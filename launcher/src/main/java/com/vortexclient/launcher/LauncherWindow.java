@@ -280,7 +280,12 @@ final class LauncherWindow {
 
     private void setDockIcon() {
         BufferedImage icon = renderIcon(512);
-        frame.setIconImage(icon);
+        // Windows picks 16/32 px for the title bar and 32/48/256 for the taskbar and Alt-Tab: give it real sizes
+        java.util.List<Image> sizes = new java.util.ArrayList<Image>();
+        for (int n : new int[]{16, 20, 24, 32, 40, 48, 64, 128, 256}) sizes.add(icon.getScaledInstance(n, n, Image.SCALE_SMOOTH));
+        sizes.add(icon);
+        frame.setIconImages(sizes);
+        if (!Platform.isMac()) return;
         try { // java.awt.Taskbar is Java 9+; call it reflectively to stay Java 8 compatible
             Class<?> tb = Class.forName("java.awt.Taskbar");
             Object bar = tb.getMethod("getTaskbar").invoke(null);
@@ -584,17 +589,25 @@ final class LauncherWindow {
 
     private Process caffeinate;
 
-    /** While the screensaver runs, keep the display awake (macOS caffeinate), if you said yes once. */
+    /** While the screensaver runs, keep the display awake (macOS caffeinate, Windows SetThreadExecutionState), if you said yes once. */
     private void keepAwake() {
         if ("ask".equals(settings.caffeinate)) {
-            boolean yes = Dialogs.confirm(frame, "Keep your Mac awake?",
-                    "While the screensaver is on, Sun Client can stop the display from going to sleep (using macOS's caffeinate). "
+            boolean yes = Dialogs.confirm(frame, Platform.isMac() ? "Keep your Mac awake?" : "Keep your PC awake?",
+                    "While the screensaver is on, Sun Client can stop the display from going to sleep. "
                             + "It stops as soon as you leave the screensaver. You can change this in Settings.", "Keep awake");
             settings.caffeinate = yes ? "yes" : "no";
             settings.save();
         }
         if (!"yes".equals(settings.caffeinate) || caffeinate != null) return;
-        try { caffeinate = new ProcessBuilder("/usr/bin/caffeinate", "-d", "-i").start(); }
+        try {
+            if (Platform.isMac()) caffeinate = new ProcessBuilder("/usr/bin/caffeinate", "-d", "-i").start();
+            else if (Platform.isWindows()) {
+                // ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED, held by this helper until it is stopped
+                String ps = "Add-Type -Name P -Namespace W -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);';"
+                        + "[void][W.P]::SetThreadExecutionState(0x80000003); while ($true) { Start-Sleep -Seconds 30 }";
+                caffeinate = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps).start();
+            }
+        }
         catch (Exception e) { log.line("Couldn't keep the display awake: " + e.getMessage()); }
     }
 
@@ -691,7 +704,7 @@ final class LauncherWindow {
 
     /** What the window shows in {@code area} (root coordinates), background included. */
     private BufferedImage snapshotArea(Rectangle area) {
-        int s = Math.max(1, Ui.scale(root));
+        double s = Ui.scale(root);
         BufferedImage img = Ui.layer(root, area.width, area.height, false);
         Graphics2D g = img.createGraphics();
         g.scale(s, s);
@@ -703,8 +716,8 @@ final class LauncherWindow {
     }
 
     static BufferedImage snapshot(JComponent c) {
-        int s = Math.max(1, Ui.scale(c));
-        BufferedImage img = new BufferedImage(Math.max(1, c.getWidth() * s), Math.max(1, c.getHeight() * s), BufferedImage.TYPE_INT_ARGB);
+        double s = Ui.scale(c);
+        BufferedImage img = new BufferedImage(Math.max(1, (int) Math.ceil(c.getWidth() * s)), Math.max(1, (int) Math.ceil(c.getHeight() * s)), BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.scale(s, s);
         c.paint(g);
@@ -751,14 +764,36 @@ final class LauncherWindow {
 
     void openUrl(String url) {
         try { Desktop.getDesktop().browse(new URI(url)); }
-        catch (Exception e) { try { new ProcessBuilder("/usr/bin/open", url).start(); } catch (Exception ignored) { log.line("Could not open " + url); } }
+        catch (Exception e) { try { Platform.browse(url); } catch (Exception ignored) { log.line("Could not open " + url); } }
     }
 
-    /** A macOS notification (Notification Center). The first one makes macOS ask whether Sun Client may notify. */
+    /** A system notification: Notification Center on macOS, a tray balloon / toast on Windows. */
     void notifyMac(String title, String body) {
+        if (!Platform.isMac()) { trayNotify(title, body); return; }
         String esc = body.replace("\\", "").replace("\"", "'"), t = title.replace("\"", "'");
         try { new ProcessBuilder("/usr/bin/osascript", "-e", "display notification \"" + esc + "\" with title \"Sun Client\" subtitle \"" + t + "\" sound name \"Glass\"").start(); }
         catch (Exception ignored) {}
+    }
+
+    private java.awt.TrayIcon tray;
+    private volatile String trayTitle = "";
+
+    /** Windows / Linux: a notification through the system tray (Windows shows it as a toast). Clicking it opens Sun Client. */
+    private synchronized void trayNotify(String title, String body) {
+        try {
+            if (!java.awt.SystemTray.isSupported()) return;
+            if (tray == null) {
+                tray = new java.awt.TrayIcon(renderIcon(64), "Sun Client");
+                tray.setImageAutoSize(true);
+                tray.addActionListener(e -> SwingUtilities.invokeLater(() -> {
+                    if (frame != null) { frame.setVisible(true); frame.setState(Frame.NORMAL); frame.toFront(); }
+                    if (trayTitle.toLowerCase(java.util.Locale.ROOT).contains("invite")) show("friends");
+                }));
+                java.awt.SystemTray.getSystemTray().add(tray);
+            }
+            trayTitle = title;
+            tray.displayMessage(title, body, java.awt.TrayIcon.MessageType.NONE);
+        } catch (Exception ignored) {}
     }
 
     /** Accept / Reject / Snooze from a party invite notification (or a click on it: show the Friends page). */

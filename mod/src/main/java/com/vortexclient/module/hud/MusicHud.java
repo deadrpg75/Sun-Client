@@ -84,6 +84,11 @@ public class MusicHud extends HudModule {
             tx = H;
         }
         float right = w - 7;
+        if (t == null && !com.vortexclient.util.OS.isMac()) {
+            Text.draw("Music needs macOS for now", tx, 8, 8.5f, Text.SEMIBOLD, 0xFFFFFFFF);
+            Text.draw("Spotify / Apple Music on a Mac", tx, 20, 6.5f, Text.MEDIUM, 0xB3FFFFFF);
+            return;
+        }
         if (t == null) {
             String msg = NowPlaying.error() != null ? "Can't reach your music app" : "Nothing playing";
             Text.draw(msg, tx, 8, 8.5f, Text.SEMIBOLD, 0xFFFFFFFF);
