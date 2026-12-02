@@ -34,6 +34,10 @@
   "armor_hud": {
     "enabled": true,
     "scale": 1.0,
+    "style": "Hotbar",
+    "next_to_the_hotbar": true,
+    "orientation": "Horizontal",
+    "low_durability_warning": true,
     "show_held_item": true,
     "durability": "Value",
     "x": 0.95238096,

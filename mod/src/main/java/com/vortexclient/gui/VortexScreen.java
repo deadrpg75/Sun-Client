@@ -45,8 +45,7 @@ public abstract class VortexScreen extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
-        scroll += (scrollTarget - scroll) * 0.35f;
+        stepScroll();
         if (!panel()) {
             hits.clear();
             mx = mouseX;
@@ -150,10 +149,25 @@ public abstract class VortexScreen extends GuiScreen {
     public void handleMouseInput() throws IOException {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
-        if (wheel != 0) onScroll(wheel > 0 ? -1 : 1);
+        if (wheel != 0) { wheelLines = Math.abs(wheel) / 120f; onScroll(wheel > 0 ? -1 : 1); }   // LWJGL: 120 per line
     }
 
-    protected void onScroll(int dir) { scrollTarget += dir * 28; }
+    /** Lines the last wheel event moved (a notch = 1, trackpads send small, accelerated amounts). */
+    protected float wheelLines = 1;
+    private long scrollLast;
+
+    /** Scrolls by the wheel's real amount, so trackpads glide and a mouse notch is 28 units. */
+    protected void onScroll(int dir) { scrollTarget += dir * 28 * Math.max(0.05f, Math.min(8f, wheelLines)); }
+
+    /** Eases {@code scroll} towards its target on the clock (same feel at 60 or 1000 FPS). */
+    private void stepScroll() {
+        scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
+        long now = System.nanoTime();
+        float dt = scrollLast == 0 ? 0.016f : Math.min(0.1f, (now - scrollLast) / 1e9f);
+        scrollLast = now;
+        float d = scrollTarget - scroll;
+        scroll = Math.abs(d) < 0.05f ? scrollTarget : scroll + d * (1f - (float) Math.exp(-dt * 18f));
+    }
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {

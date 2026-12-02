@@ -94,8 +94,7 @@ public abstract class VortexScreen extends Screen {
         mx = (int) ((mouseX - panelX) / ui);
         my = (int) ((mouseY - panelY) / ui);
         try {
-            scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
-            scroll += (scrollTarget - scroll) * 0.35f;
+            stepScroll();
             if (panel()) {
                 // clicks outside the card close it
                 hits.add(new Object[]{new float[]{-10000, -10000, 30000, 30000}, (Runnable) this::back, null});
@@ -214,11 +213,26 @@ public abstract class VortexScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double sx, double sy) {
-        if (sy != 0) onScroll(sy > 0 ? -1 : 1);
+        if (sy != 0) { wheelLines = (float) Math.abs(sy); onScroll(sy > 0 ? -1 : 1); }
         return true;
     }
 
-    protected void onScroll(int dir) { scrollTarget += dir * 28; }
+    /** Lines the last wheel event moved (a notch = 1, trackpads send small, accelerated amounts). */
+    protected float wheelLines = 1;
+    private long scrollLast;
+
+    /** Scrolls by the wheel's real amount, so trackpads glide and a mouse notch is 28 units. */
+    protected void onScroll(int dir) { scrollTarget += dir * 28 * Math.max(0.05f, Math.min(8f, wheelLines)); }
+
+    /** Eases {@code scroll} towards its target on the clock (same feel at 60 or 1000 FPS). */
+    private void stepScroll() {
+        scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
+        long now = System.nanoTime();
+        float dt = scrollLast == 0 ? 0.016f : Math.min(0.1f, (now - scrollLast) / 1e9f);
+        scrollLast = now;
+        float d = scrollTarget - scroll;
+        scroll = Math.abs(d) < 0.05f ? scrollTarget : scroll + d * (1f - (float) Math.exp(-dt * 18f));
+    }
 
     /** A text setting being typed into (ModuleSettings), or null. */
     protected com.sunclient.module.Setting.Text editing;
