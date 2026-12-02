@@ -21,6 +21,7 @@ public final class AutoShot {
 
     private final Minecraft mc = Minecraft.getMinecraft();
     private int step = -1, frames, fsPhase;
+    private long stepStart;
 
     private GuiScreen screen(int i) {
         if (i > Integer.getInteger("vortex.autoshot.to", 999)) return null;   // stop early (e.g. to skip the theme steps)
@@ -241,7 +242,8 @@ public final class AutoShot {
             return;
         }
         if (inWorldTest) { worldTest(); return; }
-        if (++frames < 90) return;
+        if (frames == 0) stepStart = System.currentTimeMillis();
+        if (++frames < 90 || System.currentTimeMillis() - stepStart < 3000) return;   // 90 frames and 3 s, whatever the FPS
         if (step == 0 && Boolean.getBoolean("vortex.autoshot.fullscreen") && fsPhase < 2) {
             // fullscreen check: toggle, keep rendering, log the size the game sees
             com.vortexclient.VortexClient.LOG.info("AutoShot fullscreen phase {}: display {}x{}, mac fullscreen={}",
