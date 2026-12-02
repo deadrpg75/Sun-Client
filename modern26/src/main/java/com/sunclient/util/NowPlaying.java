@@ -1,0 +1,210 @@
+package com.sunclient.util;
+
+
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.Charset;
+
+/**
+ * What's playing in Spotify or Apple Music, read once a second through AppleScript (both apps support
+ * it), plus play/pause, next, previous and seek. The first time, macOS asks whether the game may control
+ * the app. Polling only happens while the Music mod is on.
+ */
+public final class NowPlaying {
+    public static final class Track {
+        public String app = "", state = "", title = "", artist = "", album = "", artUrl = "", id = "";
+        public double duration, position;
+        public boolean playing() { return "playing".equals(state); }
+    }
+
+    private static volatile Track track;              // null = nothing playing
+    private static volatile long polledAt;
+    private static volatile BufferedImage art;
+    private static volatile int artVersion;
+    private static volatile String artFor = "";
+    private static volatile String error;
+    private static Thread poller;
+    private static volatile boolean running;
+    private static String lastApp = "";
+    private static int users;                         // modules that want polling (Music HUD, Skybeat)
+
+    private NowPlaying() {}
+
+    private static final String SCRIPT =
+            "set out to \"\"\n" +
+            "if application \"Spotify\" is running then\n" +
+            "  tell application \"Spotify\"\n" +
+            "    try\n" +
+            "      set pstate to player state as string\n" +
+            "      if pstate is not \"stopped\" then\n" +
+            "        set trk to current track\n" +
+            "        set out to out & \"Spotify\" & tab & pstate & tab & (name of trk) & tab & (artist of trk) & tab & (album of trk) & tab & ((duration of trk) / 1000) & tab & (player position) & tab & (artwork url of trk) & tab & (id of trk) & linefeed\n" +
+            "      end if\n" +
+            "    end try\n" +
+            "  end tell\n" +
+            "end if\n" +
+            "if application \"Music\" is running then\n" +
+            "  tell application \"Music\"\n" +
+            "    try\n" +
+            "      set pstate to player state as string\n" +
+            "      if pstate is not \"stopped\" then\n" +
+            "        set trk to current track\n" +
+            "        set out to out & \"Music\" & tab & pstate & tab & (name of trk) & tab & (artist of trk) & tab & (album of trk) & tab & (duration of trk) & tab & (player position) & tab & \"\" & tab & (persistent ID of trk) & linefeed\n" +
+            "      end if\n" +
+            "    end try\n" +
+            "  end tell\n" +
+            "end if\n" +
+            "return out";
+
+    /** Starts polling; every call needs a matching {@link #stop()}. */
+    public static synchronized void start() {
+        users++;
+        if (running || !System.getProperty("os.name", "").startsWith("Mac")) return;
+        running = true;
+        poller = new Thread(new Runnable() {
+            public void run() {
+                while (running) {
+                    poll();
+                    try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+                }
+            }
+        }, "Vortex now playing");
+        poller.setDaemon(true);
+        poller.start();
+    }
+
+    public static synchronized void stop() {
+        if (users > 0) users--;
+        if (users > 0) return;
+        running = false;
+        if (poller != null) poller.interrupt();
+        poller = null;
+        track = null;
+    }
+
+    /** Current track, or null. */
+    public static Track track() { return track; }
+
+    /** Playback position now, counting forward from the last poll while playing. */
+    public static double position() {
+        Track t = track;
+        if (t == null) return 0;
+        double p = t.position + (t.playing() ? (System.currentTimeMillis() - polledAt) / 1000.0 : 0);
+        return Math.max(0, Math.min(t.duration, p));
+    }
+
+    public static BufferedImage art() { return art; }
+    public static int artVersion() { return artVersion; }
+    public static String error() { return error; }
+
+    private static void poll() {
+        String out = osascript(SCRIPT);
+        if (out == null) return;
+        Track best = null;
+        for (String line : out.split("\n")) {
+            String[] f = line.split("\t", -1);
+            if (f.length < 9) continue;
+            Track t = new Track();
+            t.app = f[0]; t.state = f[1]; t.title = f[2]; t.artist = f[3]; t.album = f[4];
+            t.duration = num(f[5]); t.position = num(f[6]); t.artUrl = f[7]; t.id = f[8];
+            // prefer whatever is playing, then the app used last
+            if (best == null || (t.playing() && !best.playing()) || (t.playing() == best.playing() && t.app.equals(lastApp))) best = t;
+        }
+        polledAt = System.currentTimeMillis();
+        track = best;
+        if (best != null) {
+            if (best.playing()) lastApp = best.app;
+            String key = best.app + ":" + best.id;
+            if (!key.equals(artFor)) {
+                artFor = key;
+                loadArt(best);
+            }
+        }
+    }
+
+    private static void loadArt(Track t) {
+        BufferedImage img = null;
+        try {
+            if ("Spotify".equals(t.app) && t.artUrl.startsWith("http")) {
+                HttpURLConnection c = (HttpURLConnection) new URL(t.artUrl).openConnection();
+                c.setConnectTimeout(4000);
+                c.setReadTimeout(4000);
+                img = ImageIO.read(c.getInputStream());
+            } else if ("Music".equals(t.app)) {
+                File f = new File(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().toFile(), "sunclient-music-art.dat");
+                String path = f.getAbsolutePath().replace("\"", "\\\"");
+                String r = osascript("tell application \"Music\"\n  set d to raw data of artwork 1 of current track\nend tell\n" +
+                        "set f to open for access (POSIX file \"" + path + "\") with write permission\nset eof f to 0\nwrite d to f\nclose access f\nreturn \"ok\"");
+                if ("ok".equals(r)) img = ImageIO.read(f);
+            }
+        } catch (Exception e) {
+            img = null;
+        }
+        art = img;
+        artVersion++;
+    }
+
+    private static double num(String s) {
+        try { return Double.parseDouble(s.trim().replace(',', '.')); } catch (Exception e) { return 0; }
+    }
+
+    // ------------------------------------------------------------------ controls
+
+    public static void togglePlay() { control("playpause"); }
+    public static void next() { control("next track"); }
+    public static void previous() { control("previous track"); }
+
+    /** Jumps to {@code seconds} in the current track. */
+    public static void seek(double seconds) {
+        Track t = track;
+        if (t == null) return;
+        t.position = seconds;
+        polledAt = System.currentTimeMillis();
+        control("set player position to " + String.format(java.util.Locale.ROOT, "%.2f", seconds));
+    }
+
+    private static void control(final String command) {
+        final Track t = track;
+        final String app = t != null ? t.app : (lastApp.isEmpty() ? "Spotify" : lastApp);
+        if ("playpause".equals(command) && t != null) {      // update the button right away
+            t.position = position();
+            polledAt = System.currentTimeMillis();
+            t.state = t.playing() ? "paused" : "playing";
+        }
+        Thread th = new Thread(new Runnable() {
+            public void run() {
+                osascript("tell application \"" + app + "\" to " + command);
+                poll();
+            }
+        }, "Vortex music control");
+        th.setDaemon(true);
+        th.start();
+    }
+
+    private static String osascript(String script) {
+        try {
+            Process p = new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start();
+            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
+            StringBuilder b = new StringBuilder();
+            String line;
+            while ((line = r.readLine()) != null) b.append(line).append('\n');
+            int code = p.waitFor();
+            String out = b.toString().trim();
+            if (code != 0) {
+                error = out.contains("-1743") ? "Allow Sun Client to control your music app: System Settings → Privacy & Security → Automation" : out;
+                return null;
+            }
+            error = null;
+            return out;
+        } catch (Exception e) {
+            com.sunclient.SunClient.LOG.debug("osascript failed", e);
+            return null;
+        }
+    }
+}

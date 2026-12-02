@@ -1,0 +1,102 @@
+package com.sunclient;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.sunclient.config.ClientSettings;
+import com.sunclient.config.Config;
+import com.sunclient.ui.HudEditorScreen;
+import com.sunclient.ui.ModMenuScreen;
+import com.sunclient.ui.Theme;
+import com.sunclient.hud.HudRenderer;
+import com.sunclient.module.Module;
+import com.sunclient.module.Modules;
+import com.sunclient.util.AutoTest;
+import com.sunclient.util.Stats;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Sun Client for Minecraft 1.21.11 (Fabric). */
+public final class SunClient implements ClientModInitializer {
+    public static final Logger LOG = LoggerFactory.getLogger("Sun Client");
+    public static final String VERSION = "0.5.0";
+
+    public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sunclient", "main"));
+    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT;
+
+    @Override
+    public void onInitializeClient() {
+        Modules.init();
+        if (System.getProperty("java.awt.headless") == null) System.setProperty("java.awt.headless", "true");
+        Config.load();
+        Theme.applySaved();
+
+        MENU = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, CATEGORY));
+        ZOOM = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C, CATEGORY));
+        HUD_EDITOR = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.hud", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY));
+        INVITE_ACCEPT = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.invite_accept", InputConstants.Type.KEYBOARD, InputConstants.KEY_Y, CATEGORY));
+        INVITE_REJECT = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.invite_reject", InputConstants.Type.KEYBOARD, InputConstants.KEY_N, CATEGORY));
+        com.sunclient.hooks.SunNetGame.start();
+
+        HudElementRegistry.attachElementAfter(VanillaHudElements.SUBTITLES, Identifier.fromNamespaceAndPath("sunclient", "hud"), HudRenderer::render);
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (g, delta) -> {
+            if (!Modules.CROSSHAIR.on() || !HudRenderer.crosshairVisible()) vanilla.extractRenderState(g, delta);
+            else if (!Modules.CROSSHAIR.draw(g)) vanilla.extractRenderState(g, delta);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, vanilla -> (g, delta) -> {
+            if (!Modules.POTIONS.hidesVanilla()) vanilla.extractRenderState(g, delta);
+        });
+
+        ClientTickEvents.END_CLIENT_TICK.register(SunClient::tick);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Config.save());
+        ClientLifecycleEvents.CLIENT_STARTED.register(AutoTest::started);
+        ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> { Stats.reset(); Stats.joinedAt = System.currentTimeMillis(); });
+        ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) Modules.AUTO_GG.onMessage(msg.getString()); });
+        ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> Modules.AUTO_GG.onMessage(msg.getString()));
+
+        // SunNet party invites: drawn over every menu and clickable there
+        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+            ScreenEvents.afterExtract(screen).register((s, g, mx, my, d) -> com.sunclient.ui.InvitePopup.INSTANCE.draw(g, s.width, s.height, mx, my));
+            net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(e.button() == 0 && com.sunclient.ui.InvitePopup.INSTANCE.click()));
+        });
+
+        // Pause menu: Solar Mods and HUD editor buttons next to the vanilla ones
+        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+            if (!(screen instanceof PauseScreen)) return;
+            int bw = 98, y = h / 4 + 8 + 24 * 5 + 4;
+            net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(Button.builder(Component.literal("☀ Solar Mods"),
+                    b -> mc.gui.setScreen(new ModMenuScreen(screen))).bounds(w / 2 - 102, Math.min(y, h - 26), bw, 20).build());
+            net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(Button.builder(Component.literal("Edit HUD"),
+                    b -> mc.gui.setScreen(new HudEditorScreen(screen))).bounds(w / 2 + 4, Math.min(y, h - 26), bw, 20).build());
+        });
+        LOG.info("Sun Client {} loaded with {} Solar mods", VERSION, Modules.all().size());
+    }
+
+    private static void tick(Minecraft mc) {
+        Theme.pollAuto();
+        while (MENU.consumeClick()) if (mc.gui.screen() == null) mc.gui.setScreen(new ModMenuScreen(null));
+        while (HUD_EDITOR.consumeClick()) if (mc.gui.screen() == null) mc.gui.setScreen(new HudEditorScreen(null));
+        if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();
+        com.sunclient.hooks.RetinaSwitch.tick(mc);
+        com.sunclient.hooks.SunNetGame.tick(mc);
+        com.sunclient.ui.InvitePopup.INSTANCE.tick(mc);
+        Config.tick();
+        AutoTest.tick(mc);
+        if (ClientSettings.get().fpsInTitle && mc.getWindow() != null && mc.player != null && mc.level != null && mc.level.getGameTime() % 20 == 0) {
+            mc.getWindow().setTitle("Sun Client " + VERSION + "  ·  " + mc.getFps() + " FPS");
+        }
+    }
+}

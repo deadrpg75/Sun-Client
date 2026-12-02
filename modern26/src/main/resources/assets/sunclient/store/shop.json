@@ -1,0 +1,110 @@
+{
+  "_help": "Sunmarket items. Add one by copying a line: name, kind (cape, emote, pose, spawn, crosshair, sky, bundle), price in Sunstones, rarity (Common, Rare, Epic, Legendary, Solar), and a short line about it. Emotes also name which emote to preview (WAVE, CLAP, BOW, CHEER, GROOVE). Sections show top to bottom.",
+  "currency": "Sunstones",
+  "sections": [
+    {
+      "title": "Featured",
+      "items": [
+        {
+          "name": "Solstice Bundle",
+          "kind": "bundle",
+          "price": 2400,
+          "rarity": "Solar",
+          "about": "Solstice cape, Groove emote and the UFO drop-in."
+        },
+        {
+          "name": "Eclipse Cape",
+          "kind": "cape",
+          "price": 1200,
+          "rarity": "Legendary",
+          "about": "A black sun with a burning gold ring."
+        }
+      ]
+    },
+    {
+      "title": "Emotes",
+      "items": [
+        {
+          "name": "Wave",
+          "kind": "emote",
+          "emote": "WAVE",
+          "price": 200,
+          "rarity": "Common",
+          "about": "Say hi."
+        },
+        {
+          "name": "Clap",
+          "kind": "emote",
+          "emote": "CLAP",
+          "price": 300,
+          "rarity": "Rare",
+          "about": "Well played."
+        },
+        {
+          "name": "Bow",
+          "kind": "emote",
+          "emote": "BOW",
+          "price": 300,
+          "rarity": "Rare",
+          "about": "GG, with manners."
+        },
+        {
+          "name": "Cheer",
+          "kind": "emote",
+          "emote": "CHEER",
+          "price": 500,
+          "rarity": "Epic",
+          "about": "Let's go!"
+        },
+        {
+          "name": "Groove",
+          "kind": "emote",
+          "emote": "GROOVE",
+          "price": 800,
+          "rarity": "Legendary",
+          "about": "Dance it out."
+        }
+      ]
+    },
+    {
+      "title": "Daily",
+      "items": [
+        {
+          "name": "Blossom Cape",
+          "kind": "cape",
+          "price": 800,
+          "rarity": "Epic",
+          "about": "Cherry petals stitched in pink."
+        },
+        {
+          "name": "Stargazer",
+          "kind": "pose",
+          "price": 300,
+          "rarity": "Rare",
+          "about": "Lie in the grass, eyes on the sky."
+        },
+        {
+          "name": "Comet Landing",
+          "kind": "spawn",
+          "price": 950,
+          "rarity": "Epic",
+          "about": "Arrive in a streak of light."
+        },
+        {
+          "name": "Halo Ring",
+          "kind": "crosshair",
+          "price": 200,
+          "rarity": "Common",
+          "about": "A thin glowing ring crosshair."
+        },
+        {
+          "name": "Aurora Sky",
+          "kind": "sky",
+          "price": 700,
+          "rarity": "Epic",
+          "about": "Skybeat colours from the far north."
+        }
+      ]
+    }
+  ]
+}

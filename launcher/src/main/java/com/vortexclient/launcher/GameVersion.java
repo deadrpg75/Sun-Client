@@ -12,8 +12,12 @@ final class GameVersion {
     static final GameVersion MODERN = new GameVersion("1.21.11", "Fabric", "fabric", 21, "sun-client-modern.jar", "maxfps-1.21.11",
             "Modern PvP", "1.21.11 combat. Sodium, Iris shaders, mace, sword and axe kits.", "0.20.1");
 
+    /** 26.3 Fabric: the newest Minecraft (Java 25, SDL3 window), same Sun Client as 1.21.11. */
+    static final GameVersion LATEST = new GameVersion("26.3", "Fabric", "fabric", 25, "sun-client-26.jar", "maxfps-26.3",
+            "Latest PvP", "26.3, the newest Minecraft. Sodium, Iris shaders, every kit.", "0.20.1");
+
     /** Newest first, the way the version picker shows them. */
-    static final GameVersion[] ALL = {MODERN, LEGACY};
+    static final GameVersion[] ALL = {LATEST, MODERN, LEGACY};
 
     final String id, loader, loaderKey;
     final int java;

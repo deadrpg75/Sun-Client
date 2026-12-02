@@ -39,8 +39,21 @@ val buildModern = tasks.register<Exec>("buildModern") {
     outputs.dir(modernDir.resolve("build/libs"))
 }
 
+// The 26.3 Fabric mod (modern26/): unobfuscated Minecraft, Java 25 target, same Gradle/JDK as buildModern
+val modern26Dir = rootProject.file("modern26")
+val buildModern26 = tasks.register<Exec>("buildModern26") {
+    workingDir = modern26Dir
+    val jdk25 = providers.exec { commandLine("/usr/libexec/java_home", "-v", "25"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }
+    environment("JAVA_HOME", jdk25.get())
+    commandLine("./gradlew", "build", "-q", "--console=plain")
+    inputs.dir(modern26Dir.resolve("src"))
+    inputs.file(modern26Dir.resolve("build.gradle"))
+    inputs.file(modern26Dir.resolve("gradle.properties"))
+    outputs.dir(modern26Dir.resolve("build/libs"))
+}
+
 tasks.processResources {
-    dependsOn(modJar, syncDefaultInstance, buildModern)
+    dependsOn(modJar, syncDefaultInstance, buildModern, buildModern26)
     from(modJar) {
         rename { "sun-client.jar" }
     }
@@ -48,6 +61,11 @@ tasks.processResources {
         include("sun-client-modern-*.jar")
         exclude("*-sources.jar")
         rename { "sun-client-modern.jar" }
+    }
+    from(modern26Dir.resolve("build/libs")) {
+        include("sun-client-26-*.jar")
+        exclude("*-sources.jar")
+        rename { "sun-client-26.jar" }
     }
 }
 

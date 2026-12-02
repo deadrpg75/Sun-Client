@@ -14,11 +14,14 @@ final class Instances {
         migrateLegacy();
         reload();
         if (list.isEmpty()) createDefault();
-        // 0.5 added 1.21.11: everyone gets its Max FPS instance once (deleting it later is respected)
-        File marker = new File(paths.instances, ".default-" + GameVersion.MODERN.id);
-        if (of(GameVersion.MODERN).isEmpty() && !marker.exists()) {
-            createDefault(GameVersion.MODERN);
-            try { marker.createNewFile(); } catch (IOException ignored) {}
+        // each newer version (1.21.11 in 0.5, 26.3 later) gives everyone its Max FPS instance once (deleting it later is respected)
+        for (GameVersion v : GameVersion.ALL) {
+            if (!v.modern()) continue;
+            File marker = new File(paths.instances, ".default-" + v.id);
+            if (of(v).isEmpty() && !marker.exists()) {
+                createDefault(v);
+                try { marker.createNewFile(); } catch (IOException ignored) {}
+            }
         }
     }
 

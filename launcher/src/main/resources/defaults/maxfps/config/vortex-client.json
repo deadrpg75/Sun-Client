@@ -1,5 +1,5 @@
 {
-  "theme": "Mist",
+  "theme": "Sunrise",
   "sunriseStyle": "Classic",
   "sunsetStyle": "Classic",
   "clickSound": "Soft",
@@ -35,8 +35,9 @@
   "sharpText": true,
   "hdMenuText": true,
   "retina": true,
-  "lowResWorld": true,
+  "lowResWorld": false,
   "impactView": "fps",
+  "invitePopup": "Top right",
   "preset": "Max FPS",
   "crosshairPacksAsked": [
     "Godbridge Crosshair Overlay#6fe4db6",

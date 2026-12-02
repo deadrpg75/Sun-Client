@@ -10,11 +10,11 @@ bobView:false
 anaglyph3d:false
 maxFps:260
 fboEnable:false
-difficulty:1
+difficulty:2
 fancyGraphics:false
 ao:0
 renderClouds:false
-resourcePacks:["! Sky Blue","! §8Intels Champions Add-on Pack"]
+resourcePacks:["highhh"]
 incompatibleResourcePacks:[]
 chatVisibility:0
 chatColors:true
@@ -65,7 +65,7 @@ key_key.jump:57
 key_key.sneak:42
 key_key.sprint:29
 key_key.drop:6
-key_key.inventory:-96
+key_key.inventory:18
 key_key.chat:20
 key_key.playerlist:15
 key_key.pickItem:-98
@@ -100,6 +100,8 @@ key_Afterglow: start / stop recording:67
 key_Afterglow: save the last seconds:68
 key_Music: next song:0
 key_Music: previous song:0
+key_Party invite: accept:21
+key_Party invite: reject:49
 key_key.entityculling.toggle:-1
 soundCategory_master:1.0
 soundCategory_music:0.0
