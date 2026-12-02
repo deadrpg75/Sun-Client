@@ -32,12 +32,29 @@ final class Settings {
     /** Last selected instance per version (version id -> instance id). */
     final java.util.Map<String, String> selectedFor = new java.util.HashMap<String, String>();
 
+    /** Azure app client ID for Microsoft sign-in ("" = the one built in, if any). */
+    String msClientId = "";
+    /** Microsoft and offline accounts (accounts.json). */
+    final Accounts accounts;
+    /** Set by GameLauncher right before a launch; not saved. */
+    transient Accounts.Session session;
+
     private final File file;
 
-    Settings(Paths paths) { file = new File(paths.base, "launcher.properties"); }
+    Settings(Paths paths) {
+        file = new File(paths.base, "launcher.properties");
+        accounts = new Accounts(paths);
+    }
 
     Settings load() {
-        if (!file.isFile()) return this;
+        loadProperties();
+        Microsoft.settingsClientId = msClientId;
+        accounts.load(this);
+        return this;
+    }
+
+    private void loadProperties() {
+        if (!file.isFile()) return;
         Properties p = new Properties();
         try {
             InputStream in = new FileInputStream(file);
@@ -62,9 +79,9 @@ final class Settings {
             }
             notificationsAsked = Boolean.parseBoolean(p.getProperty("notificationsAsked", "false"));
             tourDone = Boolean.parseBoolean(p.getProperty("tourDone", String.valueOf(tourDone)));
+            msClientId = p.getProperty("msClientId", msClientId);
             CurseForge.apiKey = curseforgeKey;
         } catch (Exception ignored) {}
-        return this;
     }
 
     void save() {
@@ -85,6 +102,7 @@ final class Settings {
         p.setProperty("notificationsAsked", String.valueOf(notificationsAsked));
         p.setProperty("caffeinate", caffeinate);
         p.setProperty("gameVersion", gameVersion);
+        if (!msClientId.isEmpty()) p.setProperty("msClientId", msClientId);
         for (java.util.Map.Entry<String, String> e : selectedFor.entrySet()) p.setProperty("selected." + e.getKey(), e.getValue());
         CurseForge.apiKey = curseforgeKey;
         try {

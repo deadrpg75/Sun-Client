@@ -40,7 +40,7 @@ public final class Main {
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
             if (a.equals("--nogui")) gui = false;
-            else if (a.equals("--username") && i + 1 < args.length) settings.username = args[++i];
+            else if (a.equals("--username") && i + 1 < args.length) { settings.username = args[++i]; settings.accounts.setOffline(settings.username, true, settings); }
             else if (a.equals("--java") && i + 1 < args.length) settings.javaPath = args[++i];
             else if (a.equals("--memory") && i + 1 < args.length) settings.memoryMb = Integer.parseInt(args[++i]);
             else if (a.equals("--instance") && i + 1 < args.length) settings.selectedInstance = args[++i];
