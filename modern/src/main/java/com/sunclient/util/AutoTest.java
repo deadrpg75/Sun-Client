@@ -150,7 +150,7 @@ public final class AutoTest {
             case 30:
                 if (after(20)) { shot(mc, "08_pause"); mc.setScreen(null); step = 40; }
                 break;
-            case 40: { // the Right Shift redesign: waypoints in the world and the new HUDs
+            case 40: { // waypoints in the world and the newer HUDs
                 if (wait == 0) {
                     testWas = new boolean[TEST_MODS.length];
                     for (int i = 0; i < TEST_MODS.length; i++) { testWas[i] = TEST_MODS[i].on(); TEST_MODS[i].setEnabled(true); }
