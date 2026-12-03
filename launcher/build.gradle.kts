@@ -117,5 +117,5 @@ tasks.register<Exec>("macZip") {
     dependsOn("app")
     val out = layout.buildDirectory.file("release/SunClient-${project.version}-macos-arm64.zip").get().asFile
     doFirst { out.parentFile.mkdirs(); out.delete() }
-    commandLine("/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", "/Applications/Sun Client.app", out.absolutePath)
+    commandLine("/usr/bin/ditto", "-c", "-k", "--norsrc", "--noextattr", "--noacl", "--keepParent", "/Applications/Sun Client.app", out.absolutePath)
 }
