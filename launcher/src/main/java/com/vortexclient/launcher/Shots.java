@@ -102,6 +102,12 @@ final class Shots {
                     on(app::toggleFocus);
                     pause(1000);
                     shot(app, dir, theme + "-02-focus");
+                    on(() -> {          // a mouse move brings PLAY back in focus mode
+                        java.awt.Component h = app.home.hero;
+                        h.dispatchEvent(new java.awt.event.MouseEvent(h, java.awt.event.MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, 40, 40, 0, false));
+                    });
+                    pause(700);
+                    shot(app, dir, theme + "-02-focus-play");
                     on(app::toggleFocus);
                     pause(900);
                     on(() -> app.show("instances"));

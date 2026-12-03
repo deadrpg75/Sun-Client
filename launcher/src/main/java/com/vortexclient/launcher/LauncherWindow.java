@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.5.3";
+    static final String VERSION = "0.5.4";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -161,7 +161,7 @@ final class LauncherWindow {
         Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         frame.setSize(Math.min(1320, screen.width - 80), Math.min(840, screen.height - 60));
         frame.setLocationRelativeTo(null);
-        setDockIcon();
+        updateIcon();
         // the Sunrise | Sunset switch, bottom right on every page
         pill = new ThemePill(t -> {
             settings.theme = t;
@@ -197,9 +197,13 @@ final class LauncherWindow {
         Thread watch = new Thread(() -> {
             while (true) {
                 try { Thread.sleep(2500); } catch (InterruptedException ex) { return; }
-                if (!"Auto".equals(settings.theme)) continue;
+                boolean autoTheme = "Auto".equals(settings.theme), autoIcon = "Auto".equals(settings.appIcon);
+                if (!autoTheme && !autoIcon) continue;
                 final String want = Ui.resolveTheme("Auto");
-                if (!want.equals(Ui.theme)) SwingUtilities.invokeLater(() -> { if ("Auto".equals(settings.theme)) switchTheme(want); });
+                SwingUtilities.invokeLater(() -> {
+                    if ("Auto".equals(settings.theme) && !want.equals(Ui.theme)) switchTheme(want);
+                    if ("Auto".equals(settings.appIcon)) updateIcon(want);
+                });
             }
         }, "sun-theme-watch");
         watch.setDaemon(true);
@@ -211,11 +215,21 @@ final class LauncherWindow {
         String shots = System.getProperty("sun.shots");
         if (shots != null) { Shots.run(this, new File(shots)); return; }
         if (Boolean.getBoolean("sun.perf")) { Shots.perf(this); return; }
-        if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
+        if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(updatesRequired() ? 600 : 4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
         if (!settings.tourDone) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
     }
 
     private volatile boolean updating;
+    /** A newer release that must be installed before Play works (installed builds only), or null. */
+    private Updater.Release required;
+    /** True once an update check finished (or failed, e.g. offline: then Play isn't held back). */
+    private boolean updateChecked, playAfterCheck;
+
+    /**
+     * Updates are mandatory in installed builds (the .app or Sun Client.exe): Play waits for the update check and
+     * won't start the game while a newer release is out. Plain {@code java -jar} development runs aren't held back.
+     */
+    static boolean updatesRequired() { return !Boolean.getBoolean("sun.update.off") && Updater.installRoot() != null; }
 
     /**
      * Looks for a newer launcher on GitHub. manual = from Settings (always asks, reports "up to date"); otherwise a
@@ -230,33 +244,48 @@ final class LauncherWindow {
             public void run() throws Exception { found[0] = Updater.check(settings.betaUpdates); }
         }, err -> {
             updating = false;
+            updateChecked = true;
+            boolean wantedPlay = playAfterCheck;
+            playAfterCheck = false;
             if (err != null) {
                 if (status != null) status.accept("Couldn't check for updates: " + err.getMessage());
                 log.line("Update check failed: " + err);
+                if (wantedPlay) play();          // offline: don't hold the game back
                 return;
             }
             Updater.Release r = found[0];
-            if (r == null) { if (status != null) status.accept("You're on the latest version (" + VERSION + ")."); return; }
+            if (r == null) {
+                if (status != null) status.accept("You're on the latest version (" + VERSION + ").");
+                if (wantedPlay) play();
+                return;
+            }
             if (status != null) status.accept("Sun Client " + r.version + " is available.");
-            if (!manual && r.version.equals(settings.skippedUpdate)) return;
+            if (updatesRequired()) required = r;
+            else if (!manual && r.version.equals(settings.skippedUpdate)) return;
             offerUpdate(r, status);
         });
     }
 
     private void offerUpdate(final Updater.Release r, final java.util.function.Consumer<String> status) {
         boolean inPlace = Updater.canInstall();
-        String notes = r.notes == null ? "" : r.notes.trim();
-        if (notes.length() > 600) notes = notes.substring(0, 600) + "…";
+        boolean mandatory = required != null;
+        String notes = r.notes == null ? "" : r.notes.replace("**", "").replace("`", "").replace("\r", "").trim();
+        int cut = notes.indexOf("\n**Install**") >= 0 ? notes.indexOf("\n**Install**") : notes.indexOf("\nInstall");
+        if (cut > 0) notes = notes.substring(0, cut).trim();          // the install steps are for new downloads
+        if (notes.length() > 420) notes = notes.substring(0, 420).trim() + "…";
         String msg = "You have " + VERSION + ". " + (r.prerelease ? "This is a pre-release. " : "")
+                + (mandatory ? "Update to keep playing: the game won't start on an old version. " : "")
                 + (inPlace ? "Sun Client downloads it (" + (r.size > 0 ? (r.size >> 20) + " MB" : "a few MB")
                         + "), restarts and keeps your instances, worlds and settings."
                         : "This copy can't update itself, so the release page opens to download it.")
                 + (notes.isEmpty() ? "" : "\n\n" + notes);
-        Object[] options = {inPlace ? "Update now" : "Open release page", "Skip this version", "Later"};
-        int pick = Boolean.getBoolean("sun.update.yes") ? 0 : JOptionPane.showOptionDialog(frame, msg, "Sun Client " + r.version + " is available",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, options, options[0]);
-        if (pick == 1) { settings.skippedUpdate = r.version; settings.save(); return; }
-        if (pick != 0) return;
+        int pick = Boolean.getBoolean("sun.update.yes") ? 0 : Dialogs.choose(frame, "Sun Client " + r.version + " is available", msg,
+                inPlace ? "Update now" : "Open release page", mandatory ? "Later" : "Skip this version");
+        if (!mandatory && pick == 1) { settings.skippedUpdate = r.version; settings.save(); return; }
+        if (pick != 0) {
+            if (mandatory) setStatus("Update to Sun Client " + r.version + " to play.", Ui.GOLD);
+            return;
+        }
         if (!inPlace) { openUrl(r.page); return; }
         if (running || launching) {
             JOptionPane.showMessageDialog(frame, "Minecraft is running from this launcher. Quit the game, then update from Settings → Updates.", "Close the game first", JOptionPane.INFORMATION_MESSAGE);
@@ -314,45 +343,73 @@ final class LauncherWindow {
         try { return !v.startsWith("1.") && Integer.parseInt(v.split("\\.")[0]) >= 12; } catch (Exception e) { return false; }
     }
 
-    /** The app icon (also written to the .app bundle by {@code --write-icon}). */
-    static BufferedImage renderIcon(int size) {
+    /** The app icon written to the .app bundle by {@code --write-icon}: the Sunset one. */
+    static BufferedImage renderIcon(int size) { return renderIcon(size, false); }
+
+    /**
+     * The app icon. Sunset: a dusk sky, navy to coral, the sun half set on a glowing horizon. Sunrise: a pale
+     * morning sky, warm peach at the horizon, a golden sun half risen over calm blue water. Fixed colours, whatever
+     * the theme.
+     */
+    static BufferedImage renderIcon(int size, boolean sunrise) {
         BufferedImage icon = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = Ui.smooth(icon.getGraphics());
         g.scale(size / 512.0, size / 512.0);
         Shape tile = Ui.rr(50, 50, 412, 412, 92);
-        // a dusk sky: navy to coral, the sun half risen on a glowing horizon (fixed colours, whatever the theme)
-        g.setPaint(new LinearGradientPaint(0, 50, 0, 462, new float[]{0f, 0.5f, 0.7f, 1f},
-                new Color[]{new Color(0x0C1630), new Color(0x2B2A55), new Color(0x8C4366), new Color(0xE9805E)}));
+        g.setPaint(sunrise
+                ? new LinearGradientPaint(0, 50, 0, 300, new float[]{0f, 0.55f, 0.85f, 1f},
+                        new Color[]{new Color(0x8DBDF0), new Color(0xC9DDF2), new Color(0xFFD9B0), new Color(0xFFC089)})
+                : new LinearGradientPaint(0, 50, 0, 462, new float[]{0f, 0.5f, 0.7f, 1f},
+                        new Color[]{new Color(0x0C1630), new Color(0x2B2A55), new Color(0x8C4366), new Color(0xE9805E)}));
         g.fill(tile);
         g.setClip(tile);
-        g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(256, 300), 230, new float[]{0f, 1f},
-                new Color[]{new Color(255, 190, 120, 120), new Color(255, 120, 90, 0)}));
+        g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(256, 300), 230, new float[]{0f, 1f}, sunrise
+                ? new Color[]{new Color(255, 236, 170, 170), new Color(255, 220, 160, 0)}
+                : new Color[]{new Color(255, 190, 120, 120), new Color(255, 120, 90, 0)}));
         g.fillRect(0, 0, 512, 512);
-        g.setColor(new Color(0x120E22));
+        if (sunrise) g.setPaint(new GradientPaint(0, 300, new Color(0x7FA8D8), 0, 462, new Color(0x4F7FBF)));
+        else g.setColor(new Color(0x120E22));
         g.fillRect(50, 300, 412, 162);
         g.setClip(Ui.rr(50, 50, 412, 250, 0));
-        g.setPaint(new GradientPaint(0, 190, new Color(0xFFD27A), 0, 300, new Color(0xFF7A5A)));
+        g.setPaint(sunrise
+                ? new GradientPaint(0, 190, new Color(0xFFE79A), 0, 300, new Color(0xFFB24A))
+                : new GradientPaint(0, 190, new Color(0xFFD27A), 0, 300, new Color(0xFF7A5A)));
         g.fill(new java.awt.geom.Ellipse2D.Float(146, 190, 220, 220));
         g.setClip(tile);
-        g.setColor(new Color(255, 190, 150, 70));
+        g.setColor(sunrise ? new Color(255, 240, 200, 110) : new Color(255, 190, 150, 70));
         g.fillRect(50, 292, 412, 16);
-        g.setColor(new Color(0xFFB48A));
+        g.setColor(sunrise ? new Color(0xFFF1C8) : new Color(0xFFB48A));
         g.fillRect(50, 298, 412, 5);
         int[][] refl = {{176, 330, 160}, {206, 356, 100}, {231, 380, 50}};
         for (int i = 0; i < refl.length; i++) {
-            g.setColor(new Color(255, 150, 110, 150 - i * 40));
+            g.setColor(sunrise ? new Color(255, 214, 140, 190 - i * 50) : new Color(255, 150, 110, 150 - i * 40));
             g.fill(Ui.rr(refl[i][0], refl[i][1], refl[i][2], 7, 3.5));
         }
         g.setClip(null);
-        g.setColor(new Color(255, 255, 255, 30));
+        g.setColor(sunrise ? new Color(255, 255, 255, 70) : new Color(255, 255, 255, 30));
         g.setStroke(new BasicStroke(4));
         g.draw(Ui.rr(52, 52, 408, 408, 90));
         g.dispose();
         return icon;
     }
 
-    private void setDockIcon() {
-        BufferedImage icon = renderIcon(512);
+    private String iconShown;
+
+    /** Which icon Settings → App icon asks for right now: "Sunrise" or "Sunset". */
+    String wantedIcon() {
+        return "Sunrise".equals(settings.appIcon) || "Sunset".equals(settings.appIcon) ? settings.appIcon : Ui.resolveTheme("Auto");
+    }
+
+    /** Puts the wanted icon on the Dock / taskbar and the window if it changed. */
+    void updateIcon() { updateIcon(wantedIcon()); }
+
+    private void updateIcon(String want) {
+        if (want.equals(iconShown) || frame == null) return;
+        iconShown = want;
+        setDockIcon(renderIcon(512, "Sunrise".equals(want)));
+    }
+
+    private void setDockIcon(BufferedImage icon) {
         // Windows picks 16/32 px for the title bar and 32/48/256 for the taskbar and Alt-Tab: give it real sizes
         java.util.List<Image> sizes = new java.util.ArrayList<Image>();
         for (int n : new int[]{16, 20, 24, 32, 40, 48, 64, 128, 256}) sizes.add(icon.getScaledInstance(n, n, Image.SCALE_SMOOTH));
@@ -566,6 +623,13 @@ final class LauncherWindow {
 
     void play() {
         if (launching || running) return;
+        if (required != null) { offerUpdate(required, null); return; }          // updates are mandatory
+        if (updatesRequired() && !updateChecked) {                           // wait for the check, then play
+            playAfterCheck = true;
+            setStatus("Checking for updates…", Ui.MUTED);
+            if (!updating) checkForUpdates(false, null);
+            return;
+        }
         final Instance instance = selected();
         if (instance == null) return;
         String problem = Main.validate(settings, instance);
@@ -861,7 +925,7 @@ final class LauncherWindow {
         try {
             if (!java.awt.SystemTray.isSupported()) return;
             if (tray == null) {
-                tray = new java.awt.TrayIcon(renderIcon(64), "Sun Client");
+                tray = new java.awt.TrayIcon(renderIcon(64, "Sunrise".equals(wantedIcon())), "Sun Client");
                 tray.setImageAutoSize(true);
                 tray.addActionListener(e -> SwingUtilities.invokeLater(() -> {
                     if (frame != null) { frame.setVisible(true); frame.setState(Frame.NORMAL); frame.toFront(); }

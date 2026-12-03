@@ -456,6 +456,42 @@ final class Dialogs {
         return Boolean.TRUE.equals(show(owner, title, message, null, ok, true));
     }
 
+    /**
+     * Two choices (the update popup): 0 = primary, 1 = secondary, -1 = closed (Esc). The text wraps inside a fixed
+     * width, so the dialog fits small screens whatever the message is.
+     */
+    static int choose(Frame owner, String title, String message, String primary, String secondary) {
+        final JDialog d = new JDialog(owner, true);
+        d.setUndecorated(true);
+        d.setBackground(new Color(0, 0, 0, 0));
+        final int[] result = {-1};
+        Ui.Card card = new Ui.Card(new BorderLayout());
+        card.fill = Ui.SURFACE_SOLID;
+        card.stroke = Ui.BORDER_STRONG;
+        card.radius = 12;
+        Ui.Col col = new Ui.Col(0, 22, 24, 20, 24);
+        col.add(new Ui.Para(title, Ui.font(Ui.BOLD, 18f), Ui.TEXT, 0, 372));
+        col.add(Ui.gap(8));
+        col.add(new Ui.Para(message, Ui.font(Ui.REGULAR, 13.5f), Ui.MUTED, 0, 372));
+        col.add(Ui.gap(20));
+        Ui.Row buttons = new Ui.Row(8);
+        buttons.add(Ui.flex(Ui.space(1, 1)));
+        if (secondary != null) buttons.add(new Ui.Button(secondary, null, Ui.Button.GHOST, 34, new Runnable() { public void run() { result[0] = 1; d.dispose(); } }));
+        buttons.add(new Ui.Button(primary, null, Ui.Button.PRIMARY, 34, new Runnable() { public void run() { result[0] = 0; d.dispose(); } }));
+        col.add(buttons);
+        card.add(col);
+        d.setContentPane(card);
+        card.registerKeyboardAction(new ActionListener() { public void actionPerformed(ActionEvent e) { d.dispose(); } },
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        card.registerKeyboardAction(new ActionListener() { public void actionPerformed(ActionEvent e) { result[0] = 0; d.dispose(); } },
+                KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        col.setSize(420, 10);
+        d.setSize(420, col.getPreferredSize().height);
+        d.setLocationRelativeTo(owner);
+        d.setVisible(true);
+        return result[0];
+    }
+
     private static Object show(Frame owner, String title, String message, String initial, String ok, boolean danger) {
         final JDialog d = new JDialog(owner, true);
         d.setUndecorated(true);

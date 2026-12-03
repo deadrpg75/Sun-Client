@@ -34,7 +34,8 @@ public final class RetinaSwitch {
         ClientSettings s = ClientSettings.get();
         if (!s.retina) return true;
         Minecraft mc = Minecraft.getInstance();
-        return s.lowResWorld && mc.level != null && !(mc.gui.screen() instanceof com.sunclient.ui.VortexScreen);
+        // Menus only: 1x once a world is loaded, menus included (switching while a menu opened resized the game)
+        return s.lowResWorld && mc.level != null;
     }
 
     public static void tick(Minecraft mc) {

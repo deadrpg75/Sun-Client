@@ -24,12 +24,14 @@ public final class SolarMenu {
         return new ModMenuScreen(root);
     }
 
-    /** What the Right Shift key opens: the page you left last time, or the logo screen. */
-    public static GuiScreen start() {
-        HudEditorScreen hud = new HudEditorScreen(null);
+    /** What the Right Shift key opens: always the logo screen, so the sunrise intro plays every time. */
+    public static GuiScreen start() { return new HudEditorScreen(null); }
+
+    /** The logo screen's Solar Mods button: the page you left last time ("Reopen last page"), else Mods. */
+    public static GuiScreen resume(GuiScreen root) {
         com.vortexclient.config.ClientSettings s = com.vortexclient.config.ClientSettings.get();
-        if (s.reopenMenu) for (String t : TABS) if (t.equals(s.lastMenu)) return screen(t, hud);
-        return hud;
+        if (s.reopenMenu) for (String t : TABS) if (t.equals(s.lastMenu)) return screen(t, root);
+        return new ModMenuScreen(root);
     }
 
     public static void open(String tab, GuiScreen root) { Minecraft.getMinecraft().displayGuiScreen(screen(tab, root)); }

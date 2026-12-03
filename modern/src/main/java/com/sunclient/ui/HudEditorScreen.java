@@ -179,7 +179,7 @@ public class HudEditorScreen extends VortexScreen {
         float compact = 46 * k, full = 34 * k + Text.width(label, ls, Text.SEMIBOLD) + 14 * k;
         float e = ease(roll), mw = compact + (full - compact) * e;
         boolean live = btn > 0.6f;
-        boolean over = live && hit(cx - mw / 2f, y, mw, h, new Runnable() { public void run() { mc.setScreen(new ModMenuScreen(HudEditorScreen.this)); } });
+        boolean over = live && hit(cx - mw / 2f, y, mw, h, new Runnable() { public void run() { mc.setScreen(SolarMenu.resume(HudEditorScreen.this)); } });
         boolean peek = t > 2.0f && t < 3.6f;                // shows its name once after the sunrise
         roll += ((over || peek ? 1f : 0f) - roll) * (1f - (float) Math.exp(-dt * 10f));
         if (testRoll >= 0) roll = testRoll;
