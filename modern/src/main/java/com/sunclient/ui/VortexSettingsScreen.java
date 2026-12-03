@@ -108,11 +108,14 @@ public class VortexSettingsScreen extends VortexScreen {
         }
 
         y = section("SunNet", null, x, y);
-        y = row(x, y, colW, "Party invites", "Where invites pop up in game. Accept with Y, reject with N (change in Controls).", new Control() {
+        y = row(x, y, colW, "Party invites", "Where invites pop up in game. Accept and reject keys are under Keybinds below.", new Control() {
             public void draw(float rx, float ry, float rw) { chips("invite", ClientSettings.CORNERS, s.invitePopup, rx, ry, new Pick() {
                 public void pick(String v) { s.invitePopup = v; } }); }
             public float width() { return chipsWidth(ClientSettings.CORNERS); }
         });
+
+        y = section("Keybinds", "Click a key, then press the new one. Esc cancels, Backspace clears, right click resets. Mods keep their own keys in their options.", x, y);
+        for (int i = 0; i < KEYS.length; i++) y = row(x, y, colW, KEYS[i].getName(), KEY_DESC[i], keyControl(KEYS[i]));
 
         y = section("Text", null, x, y);
         y = row(x, y, colW, "Sharp text", "Smooth Inter and Sora in Solar menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
@@ -123,6 +126,27 @@ public class VortexSettingsScreen extends VortexScreen {
     }
 
     // ------------------------------------------------------------------ layout pieces
+
+    /** Keys for Solar features that aren't mods (the mods' own keys are in their options). */
+    private static final com.sunclient.module.Setting.Key[] KEYS = {
+            new com.sunclient.module.Setting.Key("Open Solar menu", () -> com.sunclient.SunClient.MENU),
+            new com.sunclient.module.Setting.Key("HUD editor", () -> com.sunclient.SunClient.HUD_EDITOR),
+            new com.sunclient.module.Setting.Key("Accept party invite", () -> com.sunclient.SunClient.INVITE_ACCEPT),
+            new com.sunclient.module.Setting.Key("Reject party invite", () -> com.sunclient.SunClient.INVITE_REJECT),
+    };
+    private static final String[] KEY_DESC = {
+            "Opens this menu (Mods, Settings, Cosmetics, Waypoints).",
+            "Goes straight to moving your HUD.",
+            "Joins the party in the invite popup.",
+            "Turns the invite down.",
+    };
+
+    protected Control keyControl(final com.sunclient.module.Setting.Key k) {
+        return new Control() {
+            public void draw(float rx, float ry, float rw) { KeyCapture.draw(VortexSettingsScreen.this, k, rx + rw, ry); }
+            public float width() { return KeyCapture.width(k); }
+        };
+    }
 
     protected interface Control { void draw(float x, float y, float w); float width(); }
     protected interface Pick { void pick(String value); }

@@ -74,7 +74,7 @@ public abstract class Module {
     public JsonObject save() {
         JsonObject o = new JsonObject();
         o.addProperty("enabled", enabled);
-        for (Setting<?> s : settings) o.add(s.key, s.save());
+        for (Setting<?> s : settings) { JsonElement v = s.save(); if (v != null) o.add(s.key, v); }
         return o;
     }
 

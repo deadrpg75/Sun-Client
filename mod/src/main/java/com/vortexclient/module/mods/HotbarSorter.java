@@ -1,5 +1,7 @@
 package com.vortexclient.module.mods;
 
+import com.vortexclient.VortexClient;
+import com.vortexclient.module.setting.KeySetting;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.vortexclient.module.Category;
@@ -39,6 +41,7 @@ public class HotbarSorter extends Module {
         public List<String> items = new ArrayList<String>();   // registry names; if set, only these go here
     }
 
+    public final KeySetting key = add(new KeySetting("Sort key (inventory open)", VortexClient.SORT_HOTBAR));
     public final TextSetting layout = add(new TextSetting("Layout", ""));
     public final NumberSetting delay = add(new NumberSetting("Delay between moves", 80, 30, 300, 10, " ms"));
     public final BoolSetting onOpen = add(new BoolSetting("Sort when you open your inventory", false));

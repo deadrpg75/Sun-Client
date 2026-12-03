@@ -1,5 +1,7 @@
 package com.vortexclient.module.mods;
 
+import com.vortexclient.VortexClient;
+import com.vortexclient.module.setting.KeySetting;
 import com.vortexclient.gui.RenderUtil;
 import com.vortexclient.gui.Text;
 import com.vortexclient.gui.Theme;
@@ -36,6 +38,7 @@ import java.util.Locale;
  */
 public class Waypoints extends Module {
     public static Waypoints INSTANCE;
+    public final KeySetting key = add(new KeySetting("Add waypoint key", VortexClient.ADD_WAYPOINT));
     public final BoolSetting beams = add(new BoolSetting("Sun pillars", true));
     public final ModeSetting labels = add(new ModeSetting("Labels", "Smart", "Full", "Distance", "None"));
     public final BoolSetting arrows = add(new BoolSetting("Edge arrows", true));

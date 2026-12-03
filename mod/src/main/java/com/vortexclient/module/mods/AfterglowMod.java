@@ -1,5 +1,7 @@
 package com.vortexclient.module.mods;
 
+import com.vortexclient.VortexClient;
+import com.vortexclient.module.setting.KeySetting;
 import com.vortexclient.module.Category;
 import com.vortexclient.module.Module;
 import com.vortexclient.module.setting.ActionSetting;
@@ -16,6 +18,8 @@ import com.vortexclient.module.setting.NumberSetting;
 public class AfterglowMod extends Module {
     public static AfterglowMod INSTANCE;
 
+    public final KeySetting key = add(new KeySetting("Record key", VortexClient.AFTERGLOW_RECORD));
+    public final KeySetting key1 = add(new KeySetting("Save last seconds key", VortexClient.AFTERGLOW_SAVE));
     public final BoolSetting shadow = add(new BoolSetting("Shadow rewind (keep the last seconds)", true));
     public final NumberSetting length = add(new NumberSetting("Rewind length", 30, 10, 300, 10, " s"));
     public final ModeSetting fps = add(new ModeSetting("Frame rate", "60 fps", "30 fps"));

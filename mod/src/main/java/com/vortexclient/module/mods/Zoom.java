@@ -1,5 +1,6 @@
 package com.vortexclient.module.mods;
 
+import com.vortexclient.module.setting.KeySetting;
 import com.vortexclient.VortexClient;
 import com.vortexclient.module.Category;
 import com.vortexclient.module.Module;
@@ -8,6 +9,7 @@ import com.vortexclient.module.setting.NumberSetting;
 
 /** Hold the zoom key (default C) for a smooth zoom; scroll while zooming to change strength. */
 public class Zoom extends Module {
+    public final KeySetting key = add(new KeySetting("Zoom key", VortexClient.ZOOM));
     private final NumberSetting factor = add(new NumberSetting("Zoom level", 4, 2, 10, 0.5, "x"));
     private final BoolSetting smoothCamera = add(new BoolSetting("Cinematic camera", true));
     private final BoolSetting scrollToZoom = add(new BoolSetting("Scroll to adjust", true));
@@ -18,7 +20,7 @@ public class Zoom extends Module {
     private boolean zooming;
     private boolean savedSmoothCamera;
 
-    public Zoom() { super("Telescope", "Zoom: hold C to zoom in, scroll to adjust", Category.MODS, true); withId("zoom"); }
+    public Zoom() { super("Telescope", "Zoom: hold the zoom key to zoom in, scroll to adjust", Category.MODS, true); withId("zoom"); }
 
     public boolean isZooming() { return zooming; }
 
