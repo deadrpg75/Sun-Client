@@ -212,7 +212,81 @@ final class LauncherWindow {
         String shots = System.getProperty("sun.shots");
         if (shots != null) { Shots.run(this, new File(shots)); return; }
         if (Boolean.getBoolean("sun.perf")) { Shots.perf(this); return; }
+        if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
         if (!settings.tourDone) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
+    }
+
+    private volatile boolean updating;
+
+    /**
+     * Looks for a newer launcher on GitHub. manual = from Settings (always asks, reports "up to date"); otherwise a
+     * quiet check on start that skips the version the user said to skip. status gets short texts for Settings.
+     */
+    void checkForUpdates(final boolean manual, final java.util.function.Consumer<String> status) {
+        if (updating) return;
+        updating = true;
+        final Updater.Release[] found = new Updater.Release[1];
+        if (status != null) status.accept("Checking…");
+        job(new Job() {
+            public void run() throws Exception { found[0] = Updater.check(settings.betaUpdates); }
+        }, err -> {
+            updating = false;
+            if (err != null) {
+                if (status != null) status.accept("Couldn't check for updates: " + err.getMessage());
+                log.line("Update check failed: " + err);
+                return;
+            }
+            Updater.Release r = found[0];
+            if (r == null) { if (status != null) status.accept("You're on the latest version (" + VERSION + ")."); return; }
+            if (status != null) status.accept("Sun Client " + r.version + " is available.");
+            if (!manual && r.version.equals(settings.skippedUpdate)) return;
+            offerUpdate(r, status);
+        });
+    }
+
+    private void offerUpdate(final Updater.Release r, final java.util.function.Consumer<String> status) {
+        boolean inPlace = Updater.canInstall();
+        String notes = r.notes == null ? "" : r.notes.trim();
+        if (notes.length() > 600) notes = notes.substring(0, 600) + "…";
+        String msg = "You have " + VERSION + ". " + (r.prerelease ? "This is a pre-release. " : "")
+                + (inPlace ? "Sun Client downloads it (" + (r.size > 0 ? (r.size >> 20) + " MB" : "a few MB")
+                        + "), restarts and keeps your instances, worlds and settings."
+                        : "This copy can't update itself, so the release page opens to download it.")
+                + (notes.isEmpty() ? "" : "\n\n" + notes);
+        Object[] options = {inPlace ? "Update now" : "Open release page", "Skip this version", "Later"};
+        int pick = Boolean.getBoolean("sun.update.yes") ? 0 : JOptionPane.showOptionDialog(frame, msg, "Sun Client " + r.version + " is available",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, options, options[0]);
+        if (pick == 1) { settings.skippedUpdate = r.version; settings.save(); return; }
+        if (pick != 0) return;
+        if (!inPlace) { openUrl(r.page); return; }
+        if (running || launching) {
+            JOptionPane.showMessageDialog(frame, "Minecraft is running from this launcher. Quit the game, then update from Settings → Updates.", "Close the game first", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        updating = true;
+        setStatus("Downloading Sun Client " + r.version + "…", Ui.MUTED);
+        job(new Job() {
+            public void run() throws Exception {
+                File zip = Updater.download(paths, r, (done, total) -> SwingUtilities.invokeLater(() -> {
+                    String t = "Downloading Sun Client " + r.version + "… " + (total > 0 ? (done * 100 / total) + "%" : (done >> 20) + " MB");
+                    setStatus(t, Ui.MUTED);
+                    if (status != null) status.accept(t);
+                }));
+                log.line("Update " + r.version + " downloaded and verified (SHA-256 " + r.sha256 + ")");
+                Updater.installAndRestart(paths, zip);
+            }
+        }, err -> {
+            updating = false;
+            if (err != null) {
+                setStatus("Update failed: " + err.getMessage(), Ui.RED);
+                if (status != null) status.accept("Update failed: " + err.getMessage());
+                log.line("Update failed: " + err);
+                return;
+            }
+            setStatus("Restarting into Sun Client " + r.version + "…", Ui.MUTED);
+            settings.save();
+            System.exit(0);
+        });
     }
 
     /** Installs the mods of the default "Max FPS" instance (first start), in the background. */
