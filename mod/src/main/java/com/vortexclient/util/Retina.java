@@ -26,7 +26,9 @@ public final class Retina {
     public static boolean wanted() {
         if (!enabled) return false;
         if (!ClientSettings.get().lowResWorld) return true;
-        return net.minecraft.client.Minecraft.getMinecraft().theWorld == null;
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        // 2x on the title screen and while a Sun Client menu (Right Shift) is open, 1x while you play
+        return mc.theWorld == null || mc.currentScreen instanceof com.vortexclient.gui.VortexScreen;
     }
 
     /** Drawable pixels per window point, measured from the real drawable (0 = not measured yet). */

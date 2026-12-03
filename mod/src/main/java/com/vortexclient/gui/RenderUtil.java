@@ -379,6 +379,35 @@ public final class RenderUtil {
         }
     }
 
+    private static final java.util.Map<String, net.minecraft.util.ResourceLocation> ICONS = new java.util.HashMap<String, net.minecraft.util.ResourceLocation>();
+
+    /** A white Solar icon (textures/gui/icons/<key>.png, 64 px), tinted with color, size x size GUI units. */
+    public static void icon(String key, float x, float y, float size, int color) {
+        net.minecraft.util.ResourceLocation id = ICONS.get(key);
+        if (id == null) {
+            id = new net.minecraft.util.ResourceLocation("vortex", "textures/gui/icons/" + key + ".png");
+            try { Minecraft.getMinecraft().getResourceManager().getResource(id); }
+            catch (Exception e) { id = new net.minecraft.util.ResourceLocation("vortex", "textures/gui/icons/solar.png"); }
+            ICONS.put(key, id);
+        }
+        Minecraft.getMinecraft().getTextureManager().bindTexture(id);
+        GlStateManager.enableTexture2D();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.color(((color >> 16) & 0xFF) / 255f, ((color >> 8) & 0xFF) / 255f, (color & 0xFF) / 255f, ((color >>> 24) & 0xFF) / 255f);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        wr.pos(x, y + size, 0).tex(0, 1).endVertex();
+        wr.pos(x + size, y + size, 0).tex(1, 1).endVertex();
+        wr.pos(x + size, y, 0).tex(1, 0).endVertex();
+        wr.pos(x, y, 0).tex(0, 0).endVertex();
+        tess.draw();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
     /** Smooth 0..1 easing used for open/hover animations. */
     public static float approach(float current, float target, float speed) {
         return current + (target - current) * speed;

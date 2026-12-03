@@ -3,6 +3,7 @@
   "key.sunclient.menu": "Solar Mods",
   "key.sunclient.zoom": "Telescope (zoom)",
   "key.sunclient.hud": "Edit HUD",
+  "key.sunclient.waypoint": "Add waypoint",
   "key.sunclient.invite_accept": "Party invite: accept",
   "key.sunclient.invite_reject": "Party invite: reject"
 }

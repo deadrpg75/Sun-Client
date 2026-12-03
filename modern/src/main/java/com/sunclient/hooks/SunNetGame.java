@@ -50,11 +50,15 @@ public final class SunNetGame {
         String mcName = mc.getUser().getName();
         String skin = System.getProperty("sun.skin", "");
         if (skin.isEmpty()) skin = mcName;
-        String look = mcName + "|" + skin;
+        String look = mcName + "|" + skin + "|" + com.sunclient.util.Cosmetics.lookKey();
         if (!look.equals(lastLook) && net.live()) {
             lastLook = look;
             final String n = mcName, sk = skin;
-            new Thread(() -> { try { net.publish(n, sk, "none", "stand"); } catch (Exception ignored) {} }, "sunnet-publish").start();
+            final com.sunclient.config.ClientSettings cs = com.sunclient.config.ClientSettings.get();
+            final String cape = cs.cape;
+            final boolean icon = cs.nametagIcon;
+            final int color = com.sunclient.util.Cosmetics.iconColor(cs.iconColor);
+            new Thread(() -> { try { net.publishLook(n, sk, cape, "stand", icon, color); } catch (Exception ignored) {} }, "sunnet-publish").start();
         }
     }
 }

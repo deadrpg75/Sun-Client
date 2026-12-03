@@ -8,6 +8,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.state.GuiElementRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 
@@ -173,6 +174,24 @@ public final class RenderUtil {
             px = nx; py = ny;
         }
         q.submit();
+    }
+
+    private static final java.util.Map<String, Identifier> ICONS = new java.util.HashMap<>();
+
+    /** A white line icon from textures/gui/icons (a missing one falls back to the Sun mark), tinted with {@code color}. */
+    public static void icon(String key, float x, float y, float size, int color) {
+        GuiGraphics g = G;
+        if (g == null || !visible(color)) return;
+        Identifier id = ICONS.computeIfAbsent(key, k -> {
+            Identifier i = Identifier.fromNamespaceAndPath("sunclient", "textures/gui/icons/" + k + ".png");
+            return Minecraft.getInstance().getResourceManager().getResource(i).isPresent() ? i
+                    : Identifier.fromNamespaceAndPath("sunclient", "textures/gui/icons/solar.png");
+        });
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(size / 64f, size / 64f);
+        g.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, 0, 0, 64, 64, 64, 64, color);
+        g.pose().popMatrix();
     }
 
     /** One framebuffer pixel in GUI units (for soft, one-pixel edges). */

@@ -1,5 +1,5 @@
 {
-  "theme": "Sunrise",
+  "theme": "Sunset",
   "sunriseStyle": "Classic",
   "sunsetStyle": "Classic",
   "clickSound": "Soft",
@@ -12,6 +12,11 @@
   "pose": "stand",
   "spawnStyle": "respawn",
   "cape": "dawn",
+  "nametagIcon": true,
+  "othersIcons": true,
+  "othersCapes": true,
+  "iconColor": "Gold",
+  "invIcon": "Above",
   "party": [],
   "friends": [
     {
@@ -35,7 +40,8 @@
   "sharpText": true,
   "hdMenuText": true,
   "retina": true,
-  "lowResWorld": false,
+  "lowResWorld": true,
+  "borderless": true,
   "impactView": "fps",
   "invitePopup": "Top right",
   "preset": "Max FPS",

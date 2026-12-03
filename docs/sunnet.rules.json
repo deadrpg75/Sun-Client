@@ -17,6 +17,10 @@
         "sunName": { ".validate": "newData.isString() && (!data.exists() || data.val().toLowerCase() === newData.val().toLowerCase() || (newData.parent().child('nameChanged').val() === now && (!data.parent().child('nameChanged').exists() || data.parent().child('nameChanged').val() + 1209600000 <= now)))" }
       }
     },
+    "mc": {
+      ".read": "auth != null",
+      "$name": { ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" }
+    },
     "presence": {
       ".read": "auth != null",
       "$uid": { ".write": "auth != null && auth.uid === $uid" }

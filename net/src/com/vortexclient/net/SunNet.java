@@ -357,6 +357,68 @@ public final class SunNet {
         db.patch("profiles/" + session.uid, NetJson.map("mcName", mcName, "cosmetics", NetJson.map("skin", skin, "cape", cape, "pose", pose)));
     }
 
+    // ------------------------------------------------------------------ cosmetics other Sun Client players see
+
+    /** What a Sun Client player shows in game: the cape, the ☀ next to their name tag and its colour. */
+    public static final class Look {
+        public String uid = "", cape = "none";
+        public boolean icon = true;
+        public int color = 0xFFFFC44D;
+        public long fetched;
+    }
+
+    private final Map<String, Look> looks = new HashMap<String, Look>();
+    private final Set<String> lookPending = new HashSet<String>();
+    private static final long LOOK_TTL = 10 * 60 * 1000, MISS_TTL = 5 * 60 * 1000;
+
+    /**
+     * Publishes your Minecraft name and cosmetics: the profile (friends) and mc/{name} (anyone signed in who sees you
+     * in game). The first Sun Client account to use a Minecraft name keeps it.
+     */
+    public void publishLook(String mcName, String skin, String cape, String pose, boolean icon, int color) throws Exception {
+        publish(mcName, skin, cape, pose);
+        if (mcName == null || !mcName.matches("[A-Za-z0-9_]{1,16}")) return;
+        db.put("mc/" + mcName.toLowerCase(Locale.ROOT), NetJson.map("uid", session.uid, "cape", cape, "icon", icon,
+                "color", String.format("%08X", color), "t", NetJson.map(".sv", "timestamp")));
+        synchronized (looks) { looks.remove(mcName.toLowerCase(Locale.ROOT)); }
+    }
+
+    /**
+     * The look of a player by Minecraft name, or null if they aren't a Sun Client player (or it isn't known yet: the
+     * first call starts a lookup in the background and later calls return the answer, refreshed every 10 minutes).
+     */
+    public Look look(String mcName) {
+        if (mcName == null || mcName.isEmpty() || !signedIn()) return null;
+        final String key = mcName.toLowerCase(Locale.ROOT);
+        long now = System.currentTimeMillis();
+        Look l;
+        synchronized (looks) {
+            l = looks.get(key);
+            boolean stale = l == null || now - l.fetched > (l.uid.isEmpty() ? MISS_TTL : LOOK_TTL);
+            if (stale && key.matches("[a-z0-9_]{1,16}") && lookPending.size() < 8 && lookPending.add(key)) {
+                Thread t = new Thread(new Runnable() { public void run() { fetchLook(key); } }, "sunnet-look");
+                t.setDaemon(true);
+                t.start();
+            }
+        }
+        return l == null || l.uid.isEmpty() ? null : l;
+    }
+
+    private void fetchLook(String key) {
+        Look l = new Look();
+        try {
+            Map<String, Object> m = NetJson.obj(db.get("mc/" + key));
+            if (m != null) {
+                l.uid = s(m.get("uid"));
+                l.cape = s(m.get("cape"), "none");
+                l.icon = m.get("icon") == null || NetJson.bool(m.get("icon"));
+                try { l.color = (int) Long.parseLong(s(m.get("color"), "FFFFC44D"), 16); } catch (NumberFormatException ignored) {}
+            }
+        } catch (Exception ignored) {}
+        l.fetched = System.currentTimeMillis();
+        synchronized (looks) { looks.put(key, l); lookPending.remove(key); }
+    }
+
     public void setStatus(String status) throws Exception {
         db.patch("users/" + session.uid, NetJson.map("status", status));
         db.put("presence/" + session.uid, presenceValue(autoIdle && "online".equals(status) ? "idle" : status));

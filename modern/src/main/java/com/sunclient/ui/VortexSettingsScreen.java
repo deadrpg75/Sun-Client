@@ -18,11 +18,19 @@ public class VortexSettingsScreen extends VortexScreen {
     private boolean draggingVolume;
     private float volX, volW;
 
-    public VortexSettingsScreen(Screen parent) { super(parent); }
+    private final boolean menu;
+
+    public VortexSettingsScreen(Screen parent) { this(parent, false); }
+
+    /** inMenu: the Settings tab of the Right Shift menu (glass panel with the menu's tab bar). */
+    public VortexSettingsScreen(Screen parent, boolean inMenu) { super(parent); this.menu = inMenu; }
+
+    @Override protected boolean panel() { return menu; }
+    @Override protected String menuTab() { return menu ? "Settings" : null; }
 
     @Override
     protected void render(float pt) {
-        float top = header("Solar Settings", "Saved automatically");
+        float top = menu ? menuBar() : header("Solar Settings", "Saved automatically");
         float pad = pad();
         float colW = Math.min(420, width - pad * 2);
         float x = (width - colW) / 2f;
@@ -116,10 +124,10 @@ public class VortexSettingsScreen extends VortexScreen {
 
     // ------------------------------------------------------------------ layout pieces
 
-    private interface Control { void draw(float x, float y, float w); float width(); }
-    private interface Pick { void pick(String value); }
+    protected interface Control { void draw(float x, float y, float w); float width(); }
+    protected interface Pick { void pick(String value); }
 
-    private float section(String title, String note, float x, float y) {
+    protected float section(String title, String note, float x, float y) {
         Text.draw(title.toUpperCase(), x, y, 7, Text.BOLD, Theme.ACCENT);
         y += Text.height(7) + 3;
         if (note != null) {
@@ -132,9 +140,9 @@ public class VortexSettingsScreen extends VortexScreen {
     /** Impact colour for the next row (null = none of these settings changes FPS or in-game quality: green). */
     private Impact.Level rowLevel;
 
-    private float row(float x, float y, float w, String label, String desc, Control c) {
+    protected float row(float x, float y, float w, String label, String desc, Control c) {
         float h = 34;
-        Theme.card(x, y, w, h, 7, Theme.SURFACE);
+        Theme.card(x, y, w, h, 7, menu ? Theme.alpha(Theme.SURFACE, Theme.LIGHT ? 0xB0 : 0x90) : Theme.SURFACE);
         float cw = c.width();
         Impact.Level lvl = rowLevel != null ? rowLevel : Impact.Level.GOOD;
         rowLevel = null;
@@ -145,7 +153,7 @@ public class VortexSettingsScreen extends VortexScreen {
         return y + h + 6;
     }
 
-    private Control toggleControl(final String key, final boolean on, final Runnable flip) {
+    protected Control toggleControl(final String key, final boolean on, final Runnable flip) {
         return new Control() {
             public void draw(float rx, float ry, float rw) {
                 hit(rx - 4, ry - 2, 26, 20, flip);
@@ -155,13 +163,13 @@ public class VortexSettingsScreen extends VortexScreen {
         };
     }
 
-    private float chipsWidth(String[] options) {
+    protected float chipsWidth(String[] options) {
         float w = 0;
         for (String o : options) w += Text.width(o, 7, Text.SEMIBOLD) + 14 + 3;
         return w - 3;
     }
 
-    private void chips(String key, String[] options, String current, float x, float y, final Pick pick) {
+    protected void chips(String key, String[] options, String current, float x, float y, final Pick pick) {
         float cx = x;
         for (final String o : options) {
             float w = Text.width(o, 7, Text.SEMIBOLD) + 14;
