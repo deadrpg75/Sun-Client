@@ -1,9 +1,9 @@
 ; Sun Client installer (Inno Setup 6). Built from the folder that build.sh makes:
-;   iscc /DAppVersion=0.5.1 /DSource="..\..\build\windows\Sun Client" /DOutDir="..\..\build\windows" sunclient.iss
+;   iscc /DAppVersion=0.5.2 /DSource="..\..\build\windows\Sun Client" /DOutDir="..\..\build\windows" sunclient.iss
 ; Per-user install (no admin prompt) into %LOCALAPPDATA%\Programs\Sun Client. Game data stays in %APPDATA%\SunClient
 ; and is kept on uninstall.
 #ifndef AppVersion
-  #define AppVersion "0.5.1"
+  #define AppVersion "0.5.2"
 #endif
 #ifndef Source
   #define Source "..\..\build\windows\Sun Client"

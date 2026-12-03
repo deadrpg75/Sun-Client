@@ -2,7 +2,7 @@ plugins {
     java
 }
 
-version = "0.5.1"
+version = "0.5.2"
 
 // JDK 25 for the Fabric builds: $JAVA25_HOME, else macOS's java_home -v 25, else the JDK running Gradle (if it is 25+)
 fun jdk25(): String {
