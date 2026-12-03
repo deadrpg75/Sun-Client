@@ -44,7 +44,6 @@ final class LauncherWindow {
     ThemePill pill;
     Tour tour;
     NewInstanceDialog dialog;
-    private Sprite sprite;
     private final Topbar topbar;
     private final CardLayout cards = new CardLayout();
     private final JPanel pages = new JPanel(cards);
@@ -746,16 +745,6 @@ final class LauncherWindow {
 
     /** Shows or hides the switch (Settings → Sunrise / Sunset switch). */
     void updatePill() { if (placePill != null) placePill.run(); }
-
-    Sprite guideSprite() {
-        if (sprite == null) {
-            sprite = Sprite.load();
-            // older launchers cached a borrowed skin for the guide here; Sol has its own now
-            new java.io.File(paths.cache, "guide-gay_af_.png").delete();
-            new java.io.File(paths.cache, "guide-gay_af_.slim").delete();
-        }
-        return sprite;
-    }
 
     /** Where something is, for the tour (in root coordinates), or null. */
     Rectangle target(String id) {
