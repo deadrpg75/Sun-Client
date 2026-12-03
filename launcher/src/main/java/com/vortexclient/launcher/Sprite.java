@@ -11,7 +11,7 @@ import java.io.InputStream;
  * from the shoulder and hip), front view while talking, pointing, waving or jumping. Pixels stay crisp.
  */
 final class Sprite {
-    /** The guide always wears Sol's own skin (guide/skin.png, made by tools/guide-skin/SolSkin.java), never yours. */
+    /** The guides wear their own skins (guide/sol.png, guide/dusk.png, made by tools/guide-skin/GuideSkins.java). */
     volatile BufferedImage skin;
     volatile boolean slim;
 
@@ -23,19 +23,18 @@ final class Sprite {
     float wave;              // 0..1 waving amount (left arm up, swaying)
     float lift;              // jump height in skin pixels
     float breathe;           // idle phase
+    float grabDeg = -999;    // front view: both arms reach this way (tug of war), -999 = off
+    float tilt;              // lean in degrees around the feet (negative = top leans left)
 
     Sprite(BufferedImage skin, boolean slim) { this.skin = skin; this.slim = slim; }
 
-    static Sprite load() {
+    /** A guide's skin from /guide/{name}.png (classic 4-pixel arms). */
+    static Sprite load(String name) {
         BufferedImage img = null;
-        boolean slim = false;
-        try (InputStream in = Sprite.class.getResourceAsStream("/guide/skin.png")) {
+        try (InputStream in = Sprite.class.getResourceAsStream("/guide/" + name + ".png")) {
             if (in != null) img = ImageIO.read(in);
         } catch (Exception ignored) {}
-        try (InputStream in = Sprite.class.getResourceAsStream("/guide/model.txt")) {
-            if (in != null) slim = Modrinth.readAll(in).trim().equals("slim");
-        } catch (Exception ignored) {}
-        return new Sprite(img, slim);
+        return new Sprite(img, false);
     }
 
     /** Draws with the feet centred at (x, y), {@code px} screen pixels per skin pixel. */
@@ -52,6 +51,7 @@ final class Sprite {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
         float bob = walking ? Math.abs((float) Math.sin(walk)) * 0.8f : (float) Math.sin(breathe) * 0.25f;
         g.translate(x, y - (lift + bob) * px);
+        if (tilt != 0) g.rotate(Math.toRadians(tilt));
         g.scale(px, px);
         if (walking) side(g); else front(g);
         g.dispose();
@@ -77,6 +77,7 @@ final class Sprite {
         float wv = wave > 0 ? -(150 + 18 * (float) Math.sin(System.currentTimeMillis() / 110.0)) * wave : -3;
         float leftA = pointing && !pointRight ? pointDeg - 90 : 3;
         float rightA = pointRight ? pointDeg - 90 : wv;
+        if (grabDeg > -900) leftA = rightA = grabDeg - 90;
         limb(g, 44, 20, 44, 36, aw, -4 - aw, -24, leftA, true);
         limb(g, 36, 52, 52, 52, aw, 4, -24, rightA, false);
         // head + hat

@@ -55,8 +55,11 @@ final class SettingsPage extends JPanel {
         anchors.put("theme", themeR);
         c.add(themeR);
         JComponent pillR = row("Sunrise / Sunset switch", "The rounded switch in the bottom-right corner. Hide it if you'd rather pick here.",
-                new Ui.Toggle(app.settings.themeSwitch, new Consumer<Boolean>() {
-                    public void accept(Boolean on) { app.settings.themeSwitch = on; app.settings.save(); app.updatePill(); }
+                switchToggle = new Ui.Toggle(app.settings.themeSwitch, new Consumer<Boolean>() {
+                    public void accept(Boolean on) {
+                        app.settings.themeSwitch = on; app.settings.save(); app.updatePill();
+                        if (on && app.tour != null) app.tour.event("switch:on");
+                    }
                 }));
         anchors.put("switch", pillR);
         c.add(pillR);
@@ -196,6 +199,15 @@ final class SettingsPage extends JPanel {
     }
 
     /** Highlights the chip of the current theme setting. */
+    private Ui.Toggle switchToggle;
+
+    /** The corner switch was shown or hidden from elsewhere (the tour breaks it). */
+    void syncSwitch() {
+        if (switchToggle == null) return;
+        switchToggle.on = app.settings.themeSwitch;
+        switchToggle.repaint();
+    }
+
     void syncTheme() {
         String[] themes = {"Auto", "Sunrise", "Sunset"};
         for (int k = 0; k < themes.length; k++) { themeChips[k].kind = themes[k].equals(app.settings.theme) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY; themeChips[k].repaint(); }
