@@ -2,6 +2,8 @@
 
 *The Sun always comes before the moon.* (Formerly Vortex Client; renamed in 0.4.)
 
+> **Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.**
+
 There are two parts:
 
 | Part | What it is |
@@ -146,4 +148,9 @@ launcher/src/main/java/com/vortexclient/launcher/
 - Deeper FPS work: font-render caching, batched entity rendering
 - Package as a `.app` with a bundled Java 8 arm64 runtime and natives
 
-Freelook, reach displays and similar features are banned on many servers. They're left out on purpose.
+## Playing on servers
+Sun Client has no features that give an unfair advantage: freelook, reach displays and similar features are banned on many servers, so they're left out on purpose. Every server still sets its own rules, and some ban mods that are allowed elsewhere (for example hitboxes or certain HUDs). Check the rules of the server you play on and turn off anything it doesn't allow. You're responsible for following them.
+
+---
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. Minecraft is a trademark of Mojang AB.
