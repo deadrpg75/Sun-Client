@@ -4,7 +4,7 @@ import java.io.File;
 import java.io.IOException;
 
 /**
- * Vortex launcher (offline accounts only).
+ * Sun Client launcher (Microsoft accounts that own Minecraft).
  *   java -jar vortex-launcher.jar                       → window
  *   java -jar vortex-launcher.jar --nogui --username Steve [--instance id] [--java /path/to/java] [--memory 3072]
  *   java -jar vortex-launcher.jar --preview dir        → renders every page to PNG (2x) and exits
@@ -40,7 +40,9 @@ public final class Main {
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
             if (a.equals("--nogui")) gui = false;
-            else if (a.equals("--username") && i + 1 < args.length) { settings.username = args[++i]; settings.accounts.setOffline(settings.username, true, settings); }
+            else if (a.equals("--username") && i + 1 < args.length) { settings.username = args[++i];
+                if (!settings.accounts.setOffline(settings.username, true, settings))
+                    System.err.println("--username is for development only (-Dsun.devOffline=true); sign in with Microsoft to play."); }
             else if (a.equals("--java") && i + 1 < args.length) settings.javaPath = args[++i];
             else if (a.equals("--memory") && i + 1 < args.length) settings.memoryMb = Integer.parseInt(args[++i]);
             else if (a.equals("--instance") && i + 1 < args.length) settings.selectedInstance = args[++i];

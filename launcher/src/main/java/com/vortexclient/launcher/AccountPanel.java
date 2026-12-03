@@ -5,9 +5,9 @@ import java.awt.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Settings → Account: your accounts (Microsoft and one offline name), Sign in with Microsoft (device code:
- * the code is copied and microsoft.com/link opens), and the offline name, which unlocks after a Microsoft
- * account that owns Minecraft has signed in once.
+ * Settings → Account: your Microsoft accounts and Sign in with Microsoft (device code: the code is copied and
+ * microsoft.com/link opens). Only accounts that own Minecraft can play; the offline name field shows only in
+ * development (-Dsun.devOffline=true) or a build without an app ID.
  */
 final class AccountPanel extends Ui.Col {
     private final LauncherWindow app;
@@ -36,7 +36,7 @@ final class AccountPanel extends Ui.Col {
                 boolean on = sel != null && a.uuid.equals(sel.uuid);
                 boolean usable = a.microsoft() || acc.offlineAllowed();
                 chips.add(new Ui.Button(label, Icons.USER.size(13), on ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY, 34, () -> {
-                    if (!usable) { say("Offline names unlock after you sign in with a Microsoft account that owns Minecraft.", Ui.RED); return; }
+                    if (!usable) { say("Only Microsoft accounts that own Minecraft can play.", Ui.RED); return; }
                     acc.select(a, app.settings);
                     app.refresh();
                     build();
@@ -99,9 +99,6 @@ final class AccountPanel extends Ui.Col {
             r.add(name);
             r.add(new Ui.Button("Use offline", null, Ui.Button.SECONDARY, 34, use));
             add(r);
-        } else {
-            add(new Ui.Para("Offline names unlock after you sign in once with a Microsoft account that owns Minecraft.",
-                    Ui.font(Ui.REGULAR, 12.5f), Ui.MUTED, 3, 300));
         }
 
         if (!status.isEmpty()) add(new Ui.Para(status, Ui.font(Ui.REGULAR, 12.5f), statusColor, 4, 300));
@@ -140,7 +137,7 @@ final class AccountPanel extends Ui.Col {
                     app.settings.accounts.addMicrosoft(p, app.settings);
                     signing = false;
                     code = null;
-                    say("Signed in as " + p.name + ". Offline names are unlocked on this computer too.", Ui.ACCENT);
+                    say("Signed in as " + p.name + ". You're ready to play.", Ui.ACCENT);
                     app.refresh();
                     build();
                 });

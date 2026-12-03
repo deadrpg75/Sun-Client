@@ -67,6 +67,8 @@ final class FriendsPage extends JPanel {
         content.add(Ui.gap(8));
         content.add(note);
         content.add(Ui.gap(14));
+        minecraftAccount();
+        content.add(Ui.gap(12));
         SunNet net = app.net;
         if (net == null || !net.configured()) setup();
         else if (!net.signedIn()) signIn(net);
@@ -76,6 +78,23 @@ final class FriendsPage extends JPanel {
         } else signedIn(net);
         content.revalidate();
         content.repaint();
+    }
+
+    // ------------------------------------------------------------------ Minecraft account (Microsoft)
+
+    /** The Microsoft account you play with: who's signed in, or a button to Settings → Account. */
+    private void minecraftAccount() {
+        Accounts.Account a = app.settings.accounts.selected();
+        boolean ms = a != null && a.microsoft();
+        Ui.Row r = new Ui.Row(12);
+        Ui.Col who = new Ui.Col(2);
+        who.add(Ui.label(ms ? "Minecraft account: " + a.name : "Sign in with Microsoft", Ui.SEMIBOLD, 16f, Ui.TEXT));
+        who.add(Ui.label(ms ? "Signed in with Microsoft  ·  owns Minecraft: Java Edition"
+                : "Sun Client only works with a Microsoft account that owns Minecraft: Java Edition.", Ui.REGULAR, 13f, Ui.MUTED));
+        r.add(Ui.flex(who));
+        r.add(new Ui.Button(ms ? "Manage" : "Sign in with Microsoft", Icons.USER.size(14),
+                ms ? Ui.Button.SECONDARY : Ui.Button.PRIMARY, 38, () -> app.showAccount()));
+        content.add(card(r));
     }
 
     // ------------------------------------------------------------------ not set up / signed out / username

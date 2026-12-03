@@ -70,7 +70,7 @@ final class SettingsPage extends JPanel {
                 new Runnable() { public void run() { if (app.tour != null) app.tour.start(); } })));
 
         JComponent userR = row("Account", Microsoft.configured()
-                ? "Sign in with the Microsoft account you play Minecraft with. Offline names unlock after that, for LAN and testing."
+                ? "Sign in with the Microsoft account you play Minecraft with. Only accounts that own Minecraft: Java Edition can play."
                 : "Your name in game. Microsoft sign-in arrives in a later update.", new AccountPanel(app));
         anchors.put("username", userR);
         c.add(userR);
@@ -86,7 +86,7 @@ final class SettingsPage extends JPanel {
             public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
         });
-        c.add(row("Skin from", "Offline names usually have no skin. Type any Minecraft account to wear its skin in Sun Client (only you see it).", skinFrom));
+        c.add(row("Skin from", "Type any Minecraft account to wear its skin in Sun Client instead of your own (only you see it).", skinFrom));
 
         final Ui.Field cfKey = new Ui.Field(app.settings.curseforgeKey, "Paste your CurseForge API key", null);
         cfKey.setPreferredSize(new Dimension(360, 36));

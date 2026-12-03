@@ -16,7 +16,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * Needs an Azure app ("Mobile and desktop", public client flows on, personal Microsoft accounts) whose client ID
  * Mojang has approved for the Minecraft API. Set it as msClientId in launcher.properties, the sun.msClientId system
- * property, or the resource /microsoft-client-id.txt. Without one, sign-in is off and offline play works as before.
+ * property, or the resource /microsoft-client-id.txt (bundled). Playing needs a signed-in account that owns Minecraft;
+ * offline names exist only for development (-Dsun.devOffline=true) or a build with no app ID.
  */
 final class Microsoft {
     private Microsoft() {}
@@ -251,9 +252,18 @@ final class Microsoft {
         if (bearer != null) c.setRequestProperty("Authorization", "Bearer " + bearer);
         byte[] b = body.getBytes(UTF8);
         c.setFixedLengthStreamingMode(b.length);
-        OutputStream out = c.getOutputStream();
-        try { out.write(b); } finally { out.close(); }
-        return read(c);
+        try {
+            OutputStream out = c.getOutputStream();
+            try { out.write(b); } finally { out.close(); }
+            return read(c);
+        } catch (javax.net.ssl.SSLException e) {
+            throw blocked(url, e);
+        } catch (java.net.SocketException e) {
+            throw blocked(url, e);
+        } catch (java.net.SocketTimeoutException e) {
+            String host = url.replaceFirst("^https?://", "").replaceFirst("/.*$", "");
+            throw new AuthException(host + " didn't answer. Try again, or sign in on another network (your network may be blocking it).");
+        }
     }
 
     static Resp get(String url, String bearer) throws IOException {
@@ -262,7 +272,32 @@ final class Microsoft {
         c.setReadTimeout(30000);
         c.setRequestProperty("Accept", "application/json");
         if (bearer != null) c.setRequestProperty("Authorization", "Bearer " + bearer);
-        return read(c);
+        try {
+            return read(c);
+        } catch (javax.net.ssl.SSLException e) {
+            throw blocked(url, e);
+        } catch (java.net.SocketException e) {
+            throw blocked(url, e);
+        } catch (java.net.SocketTimeoutException e) {
+            String host = url.replaceFirst("^https?://", "").replaceFirst("/.*$", "");
+            throw new AuthException(host + " didn't answer. Try again, or sign in on another network (your network may be blocking it).");
+        }
+    }
+
+    /**
+     * A secure connection that fails its certificate check almost always means the network (a school or work
+     * firewall such as Sophos or Fortinet, or antivirus web protection) is opening HTTPS traffic to inspect it.
+     * Some cut the connection instead (broken pipe / reset during the handshake). The launcher never trusts
+     * such certificates: sign-in tokens would be readable by the firewall.
+     */
+    private static AuthException blocked(String url, IOException e) {
+        String host;
+        try { host = new URL(url).getHost(); } catch (IOException x) { host = url; }
+        String m = String.valueOf(e.getMessage());
+        if (m.contains("PKIX") || m.contains("certificate") || m.contains("Broken pipe") || m.contains("Connection reset"))
+            return new AuthException("Your network is intercepting the secure connection to " + host + " (a school or work firewall, "
+                    + "or antivirus web protection, e.g. Sophos). Sign in on another network, such as a phone hotspot.");
+        return new AuthException("Couldn't connect securely to " + host + ": " + m);
     }
 
     private static Resp read(HttpURLConnection c) throws IOException {
