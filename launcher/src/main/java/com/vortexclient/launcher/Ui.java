@@ -936,7 +936,7 @@ final class Ui {
 
     /** A rounded, padded menu in the launcher's palette (drawn inside the window, so the corners can be round). */
     static JPopupMenu popup() {
-        JPopupMenu menu = new JPopupMenu() {
+        final JPopupMenu menu = new JPopupMenu() {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
                 int w = getWidth(), h = getHeight();
@@ -953,7 +953,37 @@ final class Ui {
         menu.setLightWeightPopupEnabled(true);
         menu.setBorder(new EmptyBorder(6, 6, 6, 6));
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
+        // Swing puts the menu in an opaque panel (inside the window) or an opaque window (when it pokes out),
+        // which paints square corners behind the rounded card; make everything up to that window see-through
+        menu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                SwingUtilities.invokeLater(new Runnable() { public void run() { clearPopupBackground(menu); } });
+            }
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {}
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {}
+        });
         return menu;
+    }
+
+    private static void clearPopupBackground(JComponent menu) {
+        java.awt.Container c = menu.getParent();
+        while (c != null && !(c instanceof java.awt.Window)) {
+            if (c instanceof JComponent && !(c instanceof JRootPane) && !(c instanceof JLayeredPane)) {
+                ((JComponent) c).setOpaque(false);
+                c.setBackground(new Color(0, 0, 0, 0));
+            }
+            if (c instanceof JRootPane) break;
+            c = c.getParent();
+        }
+        java.awt.Window w = SwingUtilities.getWindowAncestor(menu);
+        // a heavyweight popup gets its own window: only that one is cleared, never the launcher window
+        if (w != null && w.getType() == java.awt.Window.Type.POPUP && w instanceof RootPaneContainer) {
+            try { w.setBackground(new Color(0, 0, 0, 0)); } catch (Exception ignored) {}   // needs per-pixel translucency
+            JRootPane rp = ((RootPaneContainer) w).getRootPane();
+            rp.setOpaque(false);
+            ((JComponent) rp.getContentPane()).setOpaque(false);
+        }
+        menu.repaint();
     }
 
     /** A small caps heading inside a menu. */

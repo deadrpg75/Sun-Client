@@ -45,6 +45,9 @@ public abstract class Module {
 
     public boolean isEnabled() { return enabled; }
 
+    /** The icon file name: the display name in snake_case (textures/gui/icons/<key>.png). */
+    public String iconKey() { return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", ""); }
+
     public void setEnabled(boolean value) {
         if (value == enabled) return;
         enabled = value;
@@ -52,6 +55,9 @@ public abstract class Module {
     }
 
     public void toggle() { setEnabled(!enabled); }
+
+    /** Sets the flag without onEnable / onDisable (presets put it back, then switch it properly). */
+    void setEnabledRaw(boolean value) { enabled = value; }
 
     /** Called once after the config is loaded, for modules that start enabled. */
     public void initialize() { if (enabled) onEnable(); }

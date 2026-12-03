@@ -81,6 +81,14 @@ public final class AutoShot {
             case 50: return new GuiSelectWorld(menu);
             case 51: return new GuiMultiplayer(menu);
             case 45: return new VortexMainMenu().show(2, 0, false).scrollPass(9999);
+            case 52: return new ModMenuScreen(menu);
+            case 53: return new com.vortexclient.gui.VortexSettingsScreen(menu, true);
+            case 54: return new com.vortexclient.gui.CosmeticsScreen(menu);
+            case 55: return new com.vortexclient.gui.WaypointsScreen(menu);
+            case 56: return new ModMenuScreen(menu, com.vortexclient.VortexClient.modules.zoom);
+            case 57: return new com.vortexclient.gui.VortexSettingsScreen(menu, true).scrollTo(9999);
+            case 58: com.vortexclient.gui.KeyCapture.listen(com.vortexclient.VortexClient.modules.zoom.key);
+                     return new ModMenuScreen(menu, com.vortexclient.VortexClient.modules.zoom);
             case 44: cs().cherryView = 2; cs().theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); return new VortexMainMenu().show(1, 3, false);
             default: return null;
         }
@@ -205,6 +213,22 @@ public final class AutoShot {
                     "/scoreboard players set Wins duels 12", "/scoreboard players set Losses duels 5", "/scoreboard players set Streak duels 6",
                     "/scoreboard players set www.example.org duels 0"}) mc.thePlayer.sendChatMessage(c);
         }
+        if (Boolean.getBoolean("vortex.autoshot.waypoints") && worldPhase == 0) {
+            // Waypoints in front, to the side and behind; then the Waypoints tab and the inventory's Sun Client button
+            if (worldFrames == 60) {
+                for (com.vortexclient.module.Module m : mm.all()) if (m.getId().equals("waypoints")) { savedStates.put(m, m.isEnabled()); m.setEnabled(true); }
+                int px = (int) Math.floor(mc.thePlayer.posX), py = (int) Math.floor(mc.thePlayer.posY), pz = (int) Math.floor(mc.thePlayer.posZ);
+                WaypointStore.add("Base", px + 4, py, pz + 30, false);
+                WaypointStore.add("Cherry Grove", px - 25, py, pz + 90, false);
+                WaypointStore.add("Death", px + 10, py, pz - 40, true);
+            }
+            if (worldFrames > 60) { mc.thePlayer.rotationYaw = 0; mc.thePlayer.rotationPitch = 0; }
+            if (worldFrames == 140) mc.displayGuiScreen(new com.vortexclient.gui.WaypointsScreen(null));
+            if (worldFrames == 158) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-wp-tab.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            if (worldFrames == 160) mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc.thePlayer));
+            if (worldFrames == 178) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-inventory.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            if (worldFrames == 180) mc.displayGuiScreen(null);
+        }
         if (Boolean.getBoolean("vortex.autoshot.emotes") && worldPhase == 0 && worldFrames >= 60 && !emoteTest()) return;
         if (++worldFrames < 200 + Integer.getInteger("vortex.autoshot.holdFrames", 0)) return;
         if (worldPhase == 0) {
@@ -221,6 +245,8 @@ public final class AutoShot {
             mm.crosshair.setEnabled(false);
             for (java.util.Map.Entry<com.vortexclient.module.Module, Boolean> e : savedStates.entrySet()) e.getKey().setEnabled(e.getValue());
             for (com.vortexclient.module.HudModule h : mm.hud()) if (h.getName().equals("Music")) { h.setEnabled(false); ((com.vortexclient.module.hud.MusicHud) h).showIdle.set(false); }
+            if (Boolean.getBoolean("vortex.autoshot.waypoints"))
+                for (WaypointStore.Waypoint w : new java.util.ArrayList<WaypointStore.Waypoint>(WaypointStore.here())) WaypointStore.remove(w);
             com.vortexclient.VortexClient.config.save(mm);
             com.vortexclient.config.ClientSettings.get().cherryView = 0;
             mc.shutdown();

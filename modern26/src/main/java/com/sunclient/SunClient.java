@@ -35,7 +35,7 @@ public final class SunClient implements ClientModInitializer {
     public static final String VERSION = "0.5.0";
 
     public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sunclient", "main"));
-    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT;
+    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT, WAYPOINT;
 
     @Override
     public void onInitializeClient() {
@@ -49,12 +49,19 @@ public final class SunClient implements ClientModInitializer {
         HUD_EDITOR = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.hud", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY));
         INVITE_ACCEPT = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.invite_accept", InputConstants.Type.KEYBOARD, InputConstants.KEY_Y, CATEGORY));
         INVITE_REJECT = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.invite_reject", InputConstants.Type.KEYBOARD, InputConstants.KEY_N, CATEGORY));
+        WAYPOINT = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.waypoint", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, CATEGORY));
         com.sunclient.hooks.SunNetGame.start();
 
         HudElementRegistry.attachElementAfter(VanillaHudElements.SUBTITLES, Identifier.fromNamespaceAndPath("sunclient", "hud"), HudRenderer::render);
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (g, delta) -> {
             if (!Modules.CROSSHAIR.on() || !HudRenderer.crosshairVisible()) vanilla.extractRenderState(g, delta);
             else if (!Modules.CROSSHAIR.draw(g)) vanilla.extractRenderState(g, delta);
+        });
+        HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, Identifier.fromNamespaceAndPath("sunclient", "waypoints"), (g, delta) -> {
+            if (Modules.WAYPOINTS.on() && !(Minecraft.getInstance().gui.screen() instanceof HudEditorScreen)) Modules.WAYPOINTS.draw(g);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, vanilla -> (g, delta) -> {
+            if (!Modules.SCOREBOARD.replacesVanilla()) vanilla.extractRenderState(g, delta);
         });
         HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, vanilla -> (g, delta) -> {
             if (!Modules.POTIONS.hidesVanilla()) vanilla.extractRenderState(g, delta);
@@ -71,6 +78,12 @@ public final class SunClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             ScreenEvents.afterExtract(screen).register((s, g, mx, my, d) -> com.sunclient.ui.InvitePopup.INSTANCE.draw(g, s.width, s.height, mx, my));
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(com.sunclient.ui.Mouse.button(e.button()) == 0 && com.sunclient.ui.InvitePopup.INSTANCE.click()));
+            // the sun by your inventory
+            if (com.sunclient.ui.InventoryButton.applies(screen) || screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
+                    || screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen) {
+                ScreenEvents.afterExtract(screen).register((s, g, mx, my, d) -> com.sunclient.ui.InventoryButton.draw(s, g, mx, my));
+                net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(com.sunclient.ui.Mouse.button(e.button()) == 0 && com.sunclient.ui.InventoryButton.click(s, e.x(), e.y())));
+            }
         });
 
         // Pause menu: Solar Mods and Edit HUD in a row right above "Save and Quit to Title" (which moves down a row)
@@ -95,6 +108,7 @@ public final class SunClient implements ClientModInitializer {
     private static void tick(Minecraft mc) {
         Theme.pollAuto();
         while (MENU.consumeClick()) if (mc.gui.screen() == null) mc.gui.setScreen(new HudEditorScreen(null));   // the sun first; it opens Solar Mods
+        while (WAYPOINT.consumeClick()) if (mc.gui.screen() == null && Modules.WAYPOINTS.on()) Modules.WAYPOINTS.addHere();
         while (HUD_EDITOR.consumeClick()) if (mc.gui.screen() == null) mc.gui.setScreen(new HudEditorScreen(null));
         if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();
         com.sunclient.hooks.RetinaSwitch.tick(mc);

@@ -8,7 +8,7 @@ import java.security.MessageDigest;
 import java.util.List;
 
 final class Http {
-    private static final String UA = "SunClientLauncher/0.5.0 (Minecraft launcher)";
+    private static final String UA = "SunClientLauncher/0.5.3 (Minecraft launcher)";
 
     private Http() {}
 
@@ -52,7 +52,7 @@ final class Http {
         throw new IOException("Could not download " + dest.getName() + " from any repository", last);
     }
 
-    private static InputStream open(String url) throws IOException {
+    static InputStream open(String url) throws IOException {
         String current = url;
         for (int redirects = 0; redirects < 5; redirects++) {
             HttpURLConnection c = (HttpURLConnection) new URL(current).openConnection();

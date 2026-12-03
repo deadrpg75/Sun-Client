@@ -122,4 +122,34 @@ public abstract class Setting<T> {
         @Override public JsonElement save() { return new JsonPrimitive(value); }
         @Override public void load(JsonElement e) { if (e != null && e.isJsonPrimitive()) value = e.getAsString(); }
     }
+
+    /**
+     * A key binding shown in a mod's options. The key itself lives in Minecraft's Controls (options.txt), so it is the
+     * same binding there and here and nothing is saved in config/sunclient.json.
+     */
+    public static final class Key extends Setting<String> {
+        private final java.util.function.Supplier<net.minecraft.client.KeyMapping> mapping;
+        public Key(String name, java.util.function.Supplier<net.minecraft.client.KeyMapping> mapping) { super(name, ""); this.mapping = mapping; }
+        public net.minecraft.client.KeyMapping mapping() { return mapping.get(); }
+        @Override public String get() { net.minecraft.client.KeyMapping k = mapping.get(); return k == null ? "" : k.saveString(); }
+        @Override public void set(String v) { if (v != null) bind(com.mojang.blaze3d.platform.InputConstants.getKey(v)); }
+        public void bind(com.mojang.blaze3d.platform.InputConstants.Key key) {
+            net.minecraft.client.KeyMapping k = mapping.get();
+            if (k == null) return;
+            k.setKey(key);
+            net.minecraft.client.KeyMapping.resetMapping();
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.options != null) mc.options.save();
+        }
+        public void unbind() { bind(com.mojang.blaze3d.platform.InputConstants.UNKNOWN); }
+        @Override public void reset() { net.minecraft.client.KeyMapping k = mapping.get(); if (k != null) bind(k.getDefaultKey()); }
+        public boolean unbound() { net.minecraft.client.KeyMapping k = mapping.get(); return k == null || k.isUnbound(); }
+        /** "C", "Right Shift", "Mouse 4", or "None". */
+        public String display() {
+            net.minecraft.client.KeyMapping k = mapping.get();
+            return k == null || k.isUnbound() ? "None" : k.getTranslatedKeyMessage().getString();
+        }
+        @Override public JsonElement save() { return null; }
+        @Override public void load(JsonElement e) {}
+    }
 }

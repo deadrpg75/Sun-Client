@@ -10,7 +10,7 @@ import com.sunclient.config.ClientSettings;
 
 
 /**
- * Lunar-style HUD editor. Drag an element to move it (snaps to edges, the centre and other elements;
+ * HUD editor. Drag an element to move it (snaps to edges, the centre and other elements;
  * hold Ctrl or turn Snapping off for free placement), drag any corner handle to resize, and click its
  * ≡ button for its settings. The toolbar turns elements on and off.
  */

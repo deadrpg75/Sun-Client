@@ -38,6 +38,9 @@ public final class ClientSettings {
     public String skinName = "";
     /** Lobby look (see gui.lobby.Looks): pose, spawn-in style, cape. */
     public String pose = "stand", spawnStyle = "none", cape = "none";
+    /** Cosmetics (Right Shift → Cosmetics): the sun by your name tag, its colour, the inventory button, others' icons. */
+    public boolean nametagIcon = true, othersIcons = true, othersCapes = true;
+    public String iconColor = "Gold", invIcon = "Above";
     /** Party (up to 3 others) and friends, added by share code or username. Prototype: kept on this computer. */
     public java.util.List<Member> party = new java.util.ArrayList<Member>();
     public java.util.List<Member> friends = new java.util.ArrayList<Member>();
@@ -125,6 +128,8 @@ public final class ClientSettings {
         if (pose == null) pose = "stand";
         if (spawnStyle == null) spawnStyle = "none";
         if (cape == null) cape = "none";
+        if (iconColor == null) iconColor = "Gold";
+        if (invIcon == null) invIcon = "Above";
         while (party.size() > 3) party.remove(party.size() - 1);
         return this;
     }

@@ -7,8 +7,8 @@ import org.lwjgl.system.JNI;
 import org.lwjgl.system.macosx.ObjCRuntime;
 
 /**
- * macOS Retina modes. Off: the window surface is 1x. Full: 2x. Menus only: 2x while no world is loaded (title
- * screen, lobby, menus) and 1x in a world, so in-game FPS is the same as with Retina off. The switch sets the
+ * macOS Retina modes. Off: the window surface is 1x. Full: 2x. Menus only: 2x on the title screen, lobby and
+ * Sun Client menus, and 1x while you play, so in-game FPS is the same as with Retina off. The switch sets the
  * view's wantsBestResolutionOpenGLSurface (macOS scales a 1x surface up for free) and resizes the game to match.
  */
 public final class RetinaSwitch {
@@ -29,7 +29,8 @@ public final class RetinaSwitch {
     public static boolean oneX() {
         if (!mac()) return false;
         ClientSettings s = ClientSettings.get();
-        return !s.retina || (s.lowResWorld && inWorld());
+        // Menus only: 2x on the title screen and while a Sun Client menu (Right Shift) is open, 1x while you play
+        return !s.retina || (s.lowResWorld && inWorld() && !(Minecraft.getInstance().screen instanceof com.sunclient.ui.VortexScreen));
     }
 
     public static void tick(Minecraft mc) {

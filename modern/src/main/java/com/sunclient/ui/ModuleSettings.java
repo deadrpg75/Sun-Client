@@ -85,6 +85,8 @@ final class ModuleSettings {
                     RenderUtil.circle(sx + 7, y + 25, 4.6f, col | 0xFF000000);
                     sx += 17;
                 }
+            } else if (s instanceof Setting.Key) {
+                KeyCapture.draw(sc, (Setting.Key) s, right, y + 3);
             } else if (s instanceof Setting.Text) {
                 final Setting.Text t = (Setting.Text) s;
                 float fw = Math.min(160, w * 0.6f), fx = right - fw;

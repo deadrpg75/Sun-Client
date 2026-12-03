@@ -353,6 +353,34 @@ final class Platform {
     }
 
     /** Reads one registry value with reg.exe (Windows only; null if missing). Strings come back as text, DWORDs as "0x1". */
+    private static final String GPU_PREFS = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
+    private static final String GPU_HIGH = "GpuPreference=2;";
+
+    /**
+     * Windows laptops with two GPUs run javaw.exe on the integrated one unless told otherwise. This writes the same
+     * per-program choice as Windows Settings → Display → Graphics → "High performance" for the game's Java, unless
+     * the user already picked something there. on = false removes it again (only if it is still ours).
+     */
+    static void preferDedicatedGpu(String exe, boolean on) {
+        if (!isWindows() || exe == null) return;
+        String path = new File(exe).getAbsolutePath();
+        try {
+            String cur = regQuery(GPU_PREFS, path);
+            if (on && cur == null) {
+                new ProcessBuilder("reg", "add", GPU_PREFS, "/v", path, "/t", "REG_SZ", "/d", GPU_HIGH, "/f")
+                        .redirectErrorStream(true).start().waitFor();
+            } else if (!on && GPU_HIGH.equals(cur)) {
+                new ProcessBuilder("reg", "delete", GPU_PREFS, "/v", path, "/f")
+                        .redirectErrorStream(true).start().waitFor();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /** The GPU choice Windows has for this program ("GpuPreference=2;" = high performance), or null. */
+    static String gpuPreference(String exe) {
+        return exe == null ? null : regQuery(GPU_PREFS, new File(exe).getAbsolutePath());
+    }
+
     static String regQuery(String key, String value) {
         if (!isWindows()) return null;
         try {
