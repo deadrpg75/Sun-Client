@@ -30,7 +30,7 @@ public class ClientEvents {
     @SubscribeEvent
     public void onOverlay(RenderGameOverlayEvent.Post event) {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
-        if (mc.gameSettings.showDebugInfo || mc.currentScreen instanceof HudEditorScreen) return;
+        if (mc.gameSettings.showDebugInfo || mc.currentScreen instanceof HudEditorScreen || mc.currentScreen instanceof ModMenuScreen) return;
         final net.minecraft.client.gui.ScaledResolution sr = event.resolution;
         Runnable drawHud = new Runnable() {
             public void run() {
@@ -84,6 +84,7 @@ public class ClientEvents {
     @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
         if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS) return;
+        if (mc.currentScreen instanceof ModMenuScreen || mc.currentScreen instanceof HudEditorScreen) { event.setCanceled(true); return; }   // it would show through the panel
         com.vortexclient.module.mods.Crosshair c = VortexClient.modules.crosshair;
         if (c == null || !c.isEnabled()) return;
         event.setCanceled(true);

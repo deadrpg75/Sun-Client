@@ -49,8 +49,28 @@ public class HudEditorScreen extends VortexScreen {
         }
     }
 
+    /** The part of the screen Solar Mods covers while this screen shows behind it (x, y, w, h). */
+    static float[] covered;
+
     @Override
     protected void render(float pt) {
+        if (mx == -1 && my == -1) { renderBehind(); return; }
+        MenuStyle.push();
+        try { renderEditor(); } finally { MenuStyle.pop(); }
+    }
+
+    /** Behind Solar Mods: just the HUD elements the panel doesn't cover, so nothing shows through it. */
+    private void renderBehind() {
+        Object sr = null;
+        for (HudModule m : Modules.huds()) {
+            if (!m.isEnabled() || m.getWidth(true) <= 0) continue;
+            float x = m.screenX(sr, true), y = m.screenY(sr, true), w = m.scaledWidth(true), h = m.scaledHeight(true);
+            if (covered != null && x < covered[0] + covered[2] && x + w > covered[0] && y < covered[1] + covered[3] && y + h > covered[1]) continue;
+            m.draw(sr, true);
+        }
+    }
+
+    private void renderEditor() {
         Object sr = null;
         int centre = Theme.alpha(Theme.ACCENT, 0x30);
         RenderUtil.rect(width / 2f - 0.25f, 0, 0.5f, height, centre);
@@ -71,8 +91,8 @@ public class HudEditorScreen extends VortexScreen {
                 } }, new Runnable() { public void run() { selected = m; popup = m; } });
             boolean sel = m == selected;
             float f = fade("hud" + m.getId(), over || sel);
-            RenderUtil.roundedRect(x - 2, y - 2, w + 4, h + 4, 2, Theme.alpha(Theme.ACCENT, (int) (0x10 + f * 0x20)));
-            RenderUtil.outline(x - 2, y - 2, w + 4, h + 4, sel ? 1 : 0.5f, sel ? Theme.ACCENT : Theme.alpha(Theme.ACCENT, (int) (0x50 + f * 0x80)));
+            RenderUtil.roundedRect(x - 2, y - 2, w + 4, h + 4, 2, Theme.alpha(0x000000, (int) (0x30 + f * 0x20)));
+            RenderUtil.roundedOutline(x - 2, y - 2, w + 4, h + 4, 2, sel ? 1 : 0.5f, sel ? Theme.ACCENT : RenderUtil.lerpColor(0x50FFFFFF, Theme.ACCENT, f));
             m.draw(sr, true);
         }
 
@@ -82,83 +102,53 @@ public class HudEditorScreen extends VortexScreen {
         }
 
         if (selected != null && selected.isEnabled()) selectionControls(sr, selected);
-        if (dragging == null && resizing == null && popup == null && !elementsOpen) sun();
+        if (dragging == null && resizing == null && popup == null && !elementsOpen) centre();
         toolbar();
         if (elementsOpen) elementsPanel();
         if (popup != null) settingsPopup(sr, popup);
     }
 
-    // ------------------------------------------------------------------ the sun button (opens Solar Mods)
+    // ------------------------------------------------------------------ the middle: logo and buttons
 
-    private float sunRoll;          // 0 = resting, 1 = hovered (pill open)
-    private long sunLast;
-    /** Screenshot tests: forces the hover state (0..1); -1 = follow the mouse. */
+    /** Screenshot tests: 0..1 forces the MODS button's hover; -1 = follow the mouse. */
     public static float testRoll = -1;
 
-    /**
-     * A glass button in the middle with the Sun Client mark (the sun half risen over the horizon). Hovering opens it
-     * into a pill to the right: the sun rises, "Solar Mods" slides in and the Horizon beam lights up under it.
-     * Everything is timed off the clock, so it moves at the frame rate (60+ FPS), and it is sized in screen points.
-     */
-    private void sun() {
-        float k = VortexScreen.PANEL_POINTS / RenderUtil.pointsPerUnit();
-        float cx = width / 2f, cy = height / 2f, R = 17 * k, H = R * 2, km = k * 1.2f;   // km: the mark's scale
-        float ts = 9 * k;
-        String label = "Solar Mods";
-        float extra = Text.width(label, ts, Text.SEMIBOLD) + 16 * k;
-
-        long now = System.nanoTime();
-        float dt = sunLast == 0 ? 0 : Math.min(0.1f, (now - sunLast) / 1e9f);
-        sunLast = now;
-        float e = ease(sunRoll);
-        float pw = H + extra * e, px = cx - pw / 2f;          // the pill stays centred as it opens
-        boolean over = hit(px, cy - R, pw, H, new Runnable() {
-            public void run() { mc.gui.setScreen(new ModMenuScreen(HudEditorScreen.this)); } });
-        sunRoll += ((over ? 1f : 0f) - sunRoll) * (1f - (float) Math.exp(-dt * 11f));
-        if (testRoll >= 0) sunRoll = testRoll;
-        e = ease(sunRoll);
-        pw = H + extra * e;
-        px = cx - pw / 2f;
-        float mx = px + R;                                    // the mark sits in the pill's left end
-        float t = (System.nanoTime() % 600_000_000_000L) / 1e9f;
-
-        int body = Theme.alpha(Theme.SURFACE_HI, 0xFF);
-        // pill: soft shadow, then two crisp round ends and the middle
-        RenderUtil.roundedRect(px, cy - R + 1.4f * k, pw, H, R, Theme.LIGHT ? 0x22000000 : 0x55000000);
-        RenderUtil.disc(px + R, cy, R, body, body);
-        if (pw > H) RenderUtil.rect(px + R, cy - R, pw - H, H, body);
-        RenderUtil.disc(px + pw - R, cy, R, body, body);
-        RenderUtil.ring(px + R, cy, R - Math.max(0.5f, 0.5f * k), R, 0x00000000, Theme.alpha(Theme.ACCENT, (int) (0xC0 * (1 - e))));
-
-        // the mark: sun rising over the horizon, reflection shimmering under it
-        float hy = cy + 2.2f * km, r = 6.2f * km;
-        float sy = hy + r * 0.12f - r * 0.5f * e + 0.35f * km * (float) Math.sin(t * 2.0);
-        RenderUtil.ring(mx, sy, r, r * 1.6f, Theme.alpha(Theme.SUN_A, 0x40 + (int) (0x50 * e)), Theme.alpha(Theme.SUN_A, 0));
-        RenderUtil.disc(mx, sy, r, Theme.SUN_A, Theme.SUN_B);
-        RenderUtil.rect(mx - r * 1.65f, hy, r * 3.3f, r * 1.05f, body);                 // the sea hides the lower half
-        float lw = 16 * km * (0.86f + 0.14f * e);
-        RenderUtil.roundedRect(mx - lw / 2f, hy - 0.55f * km, lw, 1.1f * km, 0.55f * km, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, e));
-        float sh = (float) Math.sin(t * 3.1);
-        float w1 = 9 * km * (1 + 0.12f * sh), w2 = 4.6f * km * (1 - 0.12f * sh);
-        RenderUtil.roundedRect(mx - w1 / 2f, hy + 2.3f * km, w1, 0.9f * km, 0.45f * km, Theme.alpha(Theme.SUN_B, 0xB0));
-        RenderUtil.roundedRect(mx - w2 / 2f, hy + 4.4f * km, w2, 0.8f * km, 0.4f * km, Theme.alpha(Theme.SUN_B, 0x70));
-
-        // label slides in from under the mark
-        float ta = Math.max(0, Math.min(1, (e - 0.3f) / 0.6f));
-        if (ta > 0) {
-            float tx = mx + R - 1 * k - (1 - ta) * 6 * k;
-            Text.draw(label, tx, cy - Text.height(ts) / 2f, ts, Text.SEMIBOLD, Theme.alpha(Theme.INK, (int) (0xFF * ta)));
+    /** The Sun Client logo over Appearance | MODS | Settings, sized in screen points (same at any GUI scale). */
+    private void centre() {
+        float k = 1.5f * VortexScreen.PANEL_POINTS / RenderUtil.pointsPerUnit();
+        k = Math.min(k, Math.min(width / 300f, height / 190f));
+        float cx = width / 2f, cy = height / 2f;
+        MenuStyle.mark(cx, cy - 36 * k, 17 * k);
+        float ts = 13 * k, gap = 4 * k;
+        float w1 = Text.width("SUN", ts, Text.DISPLAY), w2 = Text.width("CLIENT", ts, Text.DISPLAY_LIGHT);
+        float tx = cx - (w1 + gap + w2) / 2f, ty = cy - 19 * k;
+        for (int i = 0; i < 2; i++) {          // a soft shadow, so it reads over bright sky
+            float o = i == 0 ? 0.6f * k : 0;
+            Text.draw("SUN", tx + o, ty + o, ts, Text.DISPLAY, i == 0 ? 0x70000000 : 0xFFFFFFFF);
+            Text.draw("CLIENT", tx + w1 + gap + o, ty + o, ts, Text.DISPLAY_LIGHT, i == 0 ? 0x70000000 : 0xFFFFFFFF);
         }
-        // Horizon beam under the open pill
-        if (e > 0.02f) RenderUtil.beam(px + R * 0.6f, cy + R + 3.5f * k, (pw - R * 1.2f), Theme.alpha(Theme.ACCENT, (int) (0xFF * e)));
-
-        if (e < 0.99f && mc.level != null) {
-            String hint = "Drag your HUD to move it";
-            Text.centered(hint, cx, cy + R + 9 * k, 6.5f * k, Text.MEDIUM, Theme.alpha(Theme.LIGHT ? Theme.INK_SOFT : 0xFFFFFFFF, (int) (0xC0 * (1 - e))));
-        }
+        float h = 28 * k, mw = 104 * k, g = 4 * k, y = cy + 6 * k, x = cx - mw / 2f - g - h;
+        float f = glass("look", x, y, h, h, k, new Runnable() { public void run() { mc.gui.setScreen(new ModMenuScreen(HudEditorScreen.this).show(1)); } });
+        ModIcons.draw("hit_color", x + h / 2f, y + h / 2f, 6 * k, RenderUtil.lerpColor(0xFFDDE0E4, 0xFFFFFFFF, f));
+        x += h + g;
+        glass("mods", x, y, mw, h, k, new Runnable() { public void run() { mc.gui.setScreen(new ModMenuScreen(HudEditorScreen.this)); } });
+        Text.centered("MODS", cx, y + (h - Text.height(10 * k)) / 2f, 10 * k, Text.SEMIBOLD, 0xFFFFFFFF);
+        x += mw + g;
+        f = glass("settings", x, y, h, h, k, new Runnable() { public void run() { mc.gui.setScreen(new VortexSettingsScreen(HudEditorScreen.this)); } });
+        RenderUtil.push();
+        RenderUtil.translate(x + h / 2f, y + h / 2f);
+        RenderUtil.scale(1.4f * k, 1.4f * k);
+        Icons.sliders(0, 0, RenderUtil.lerpColor(0xFFDDE0E4, 0xFFFFFFFF, f));
+        RenderUtil.pop();
     }
 
-    private static float ease(float x) { float u = 1 - x; return 1 - u * u * u; }      // ease-out cubic
+    private float glass(String key, float x, float y, float w, float h, float k, Runnable action) {
+        boolean over = hit(x, y, w, h, action);
+        float f = fade("glass" + key, over || ("mods".equals(key) && testRoll > 0));
+        RenderUtil.roundedRect(x, y, w, h, 5 * k, RenderUtil.lerpColor(MenuStyle.background(), Theme.alpha(RenderUtil.lerpColor(0xFF000000 | MenuStyle.rgb(), 0xFFFFFFFF, 0.18f), 0xC8), f));
+        RenderUtil.roundedOutline(x, y, w, h, 5 * k, 0.8f * k, RenderUtil.lerpColor(0x55FFFFFF, Theme.ACCENT, f));
+        return f;
+    }
 
     /** Name tag, ≡ settings button and the resize handle around the selected element. */
     private void selectionControls(Object sr, final HudModule m) {
@@ -174,7 +164,7 @@ public class HudEditorScreen extends VortexScreen {
         if (bx < x - 2 + lw + 3) bx = x - 2 + lw + 3;
         bx = Math.min(bx, width - 15);
         boolean mo = hit(bx, by, 13, 11, new Runnable() { public void run() { popup = popup == m ? null : m; elementsOpen = false; } });
-        Theme.card(bx, by, 13, 11, 5.5f, mo || popup == m ? Theme.ACCENT : Theme.SURFACE_HI);
+        Theme.card(bx, by, 13, 11, 5.5f, mo || popup == m ? Theme.ACCENT : 0xFF2A2D33);
         Icons.menu(bx + 6.5f, by + 5.5f, mo || popup == m ? 0xFFFFFFFF : Theme.INK);
 
         // a resize handle on every corner; dragging one keeps the opposite corner in place
@@ -195,7 +185,7 @@ public class HudEditorScreen extends VortexScreen {
                     anchorX = (c & 1) == 1 ? x : x + w;            // the opposite corner stays put
                     anchorY = (c & 2) == 2 ? y : y + h;
                 } });
-            RenderUtil.roundedRect(hx, hy, 8, 8, 2.5f, ro || active ? Theme.ACCENT : Theme.SURFACE_HI);
+            RenderUtil.roundedRect(hx, hy, 8, 8, 2.5f, ro || active ? Theme.ACCENT : 0xFF2A2D33);
             RenderUtil.outline(hx, hy, 8, 8, 0.5f, Theme.ACCENT);
             if (ro || active) Icons.resize(hx + 4, hy + 4, 0xFFFFFFFF);
         }
@@ -209,7 +199,7 @@ public class HudEditorScreen extends VortexScreen {
         total += 8 - 4;
         float x = (width - total) / 2f, y = height - 54;   // above the hotbar row, where the armour HUD sits
         hit(x, y, total, 22, null);
-        Theme.card(x, y, total, 22, 11, Theme.alpha(Theme.SURFACE_HI, 0xF0));
+        MenuStyle.popup(x, y, total, 22, 6);
         float bx = x + 4;
         Runnable[] actions = {
                 new Runnable() { public void run() { elementsOpen = !elementsOpen; popup = null; } },
@@ -230,7 +220,7 @@ public class HudEditorScreen extends VortexScreen {
         float h = 26 + Modules.huds().size() * rowH + 6;
         float x = (width - w) / 2f, y = height - 34 - h;
         hit(x, y, w, h, null);
-        Theme.card(x, y, w, h, 9, Theme.SURFACE_HI);
+        MenuStyle.popup(x, y, w, h, 7);
         Text.draw("HUD elements", x + 12, y + 9, 8.5f, Text.BOLD, Theme.INK_STRONG);
         float ry = y + 26;
         for (final HudModule m : Modules.huds()) {
@@ -251,7 +241,7 @@ public class HudEditorScreen extends VortexScreen {
         x = Math.max(6, Math.min(width - w - 6, x));
         float y = Math.max(6, Math.min(height - 40 - h, ey - 10));
         hit(x, y, w, h, null);
-        Theme.card(x, y, w, h, 9, Theme.SURFACE_HI);
+        MenuStyle.popup(x, y, w, h, 7);
         Text.draw(m.getName(), x + 12, y + 10, 10, Text.BOLD, Theme.INK_STRONG);
         boolean co = hit(x + w - 20, y + 7, 14, 14, new Runnable() { public void run() { popup = null; } });
         Icons.close(x + w - 13, y + 14, co ? Theme.ACCENT : Theme.INK_SOFT);

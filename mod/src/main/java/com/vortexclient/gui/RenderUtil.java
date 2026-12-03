@@ -55,7 +55,7 @@ public final class RenderUtil {
         wr.pos(x + w / 2f, y + h / 2f, 0).endVertex();
         // corners: bottom-right, top-right, top-left, bottom-left (angles decreasing, y points down)
         float[][] centers = {{x + w - r, y + h - r}, {x + w - r, y + r}, {x + r, y + r}, {x + r, y + h - r}};
-        int seg = r < 1 ? 1 : 6;
+        int seg = r < 1 ? 1 : r < 8 ? 6 : 12;
         for (int c = 0; c < 4; c++) {
             double start = Math.toRadians(90 - c * 90);
             for (int i = 0; i <= seg; i++) {
@@ -209,6 +209,66 @@ public final class RenderUtil {
             ix = nx; iy = ny; ox = mx; oy = my;
         }
         smoothEnd();
+    }
+
+    /** Stroked line through the points {x0, y0, x1, y1, ...} with soft one-pixel edges, in one draw call. */
+    public static void poly(float[] v, boolean closed, float t, int color) {
+        int n = v.length / 2;
+        if (n < 2) return;
+        float f = pixel() / clipScale * 0.75f, h = Math.max(f * 0.3f, t / 2f - f * 0.4f), o = h + f;
+        int clear = color & 0x00FFFFFF;
+        // one normal per point (mitred), so translucent strokes never overlap themselves
+        float[] nx = new float[n], ny = new float[n];
+        for (int i = 0; i < n; i++) {
+            int a = i == 0 ? (closed ? n - 1 : 0) : i - 1, b = i == n - 1 ? (closed ? 0 : n - 1) : i + 1;
+            float[] d1 = dir(v, a, i), d2 = dir(v, i, b);
+            if (d1 == null) d1 = d2;
+            if (d2 == null) d2 = d1;
+            if (d1 == null) return;
+            float mx = -(d1[1] + d2[1]), my = d1[0] + d2[0], len = (float) Math.sqrt(mx * mx + my * my);
+            if (len < 0.05f) { mx = -d1[1]; my = d1[0]; len = 1; }
+            mx /= len; my /= len;
+            float k = 1f / Math.max(0.5f, mx * -d1[1] + my * d1[0]);
+            nx[i] = mx * k; ny[i] = my * k;
+        }
+        WorldRenderer wr = smoothBegin();
+        for (int i = 0; i < (closed ? n : n - 1); i++) {
+            int j = (i + 1) % n;
+            strip(wr, v, nx, ny, i, j, -h, h, color, color);
+            strip(wr, v, nx, ny, i, j, h, o, color, clear);
+            strip(wr, v, nx, ny, i, j, -o, -h, clear, color);
+        }
+        smoothEnd();
+    }
+
+    private static float[] dir(float[] v, int a, int b) {
+        float x = v[b * 2] - v[a * 2], y = v[b * 2 + 1] - v[a * 2 + 1], l = (float) Math.sqrt(x * x + y * y);
+        return l < 1e-5f ? null : new float[]{x / l, y / l};
+    }
+
+    private static void strip(WorldRenderer wr, float[] v, float[] nx, float[] ny, int i, int j, float a, float b, int ca, int cb) {
+        float ax = v[i * 2] + nx[i] * a, ay = v[i * 2 + 1] + ny[i] * a, bx = v[i * 2] + nx[i] * b, by = v[i * 2 + 1] + ny[i] * b;
+        float cx = v[j * 2] + nx[j] * b, cy = v[j * 2 + 1] + ny[j] * b, dx = v[j * 2] + nx[j] * a, dy = v[j * 2 + 1] + ny[j] * a;
+        vtx(wr, ax, ay, ca); vtx(wr, bx, by, cb); vtx(wr, cx, cy, cb);
+        vtx(wr, ax, ay, ca); vtx(wr, cx, cy, cb); vtx(wr, dx, dy, ca);
+    }
+
+    /** Border of a rounded rectangle, {@code t} thick, centred on its edge. */
+    public static void roundedOutline(float x, float y, float w, float h, float r, float t, int color) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.max(0.01f, Math.min(r, Math.min(w, h) / 2f));
+        int seg = r < 1 ? 2 : r < 8 ? 6 : 12;
+        float[] v = new float[(seg + 1) * 8];
+        float[][] m = {{x + w - r, y + r}, {x + w - r, y + h - r}, {x + r, y + h - r}, {x + r, y + r}};
+        int k = 0;
+        for (int c = 0; c < 4; c++) {
+            for (int i = 0; i <= seg; i++) {
+                double a = Math.toRadians(-90 + c * 90 + 90.0 * i / seg);
+                v[k++] = m[c][0] + (float) Math.cos(a) * r;
+                v[k++] = m[c][1] + (float) Math.sin(a) * r;
+            }
+        }
+        poly(v, true, t, color);
     }
 
     /** Triangle with a colour per corner. */
@@ -383,4 +443,9 @@ public final class RenderUtil {
     public static float approach(float current, float target, float speed) {
         return current + (target - current) * speed;
     }
+
+    public static void push() { GlStateManager.pushMatrix(); }
+    public static void pop() { GlStateManager.popMatrix(); }
+    public static void translate(float x, float y) { GlStateManager.translate(x, y, 0); }
+    public static void scale(float x, float y) { GlStateManager.scale(x, y, 1f); }
 }

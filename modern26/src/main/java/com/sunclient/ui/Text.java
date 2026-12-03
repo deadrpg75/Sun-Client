@@ -64,8 +64,8 @@ public final class Text {
         int b = base(size);
         float k = size / b;
         RenderUtil.G.pose().pushMatrix();
-        // TrueType glyphs sit on a baseline about 0.8 em below the top; nudge so y is the top of the line box
-        RenderUtil.G.pose().translate(x, y + size * (sora(weight) ? 0.18f : 0.14f));
+        // Minecraft puts every font's baseline 7 units down whatever its size; move it to about 1 em below the line's top
+        RenderUtil.G.pose().translate(x, y + size * (sora(weight) ? 1.04f : 1f) - 7 * k);
         RenderUtil.G.pose().scale(k, k);
         RenderUtil.G.text(mc(), comp(s, weight, b), 0, 0, color, false);
         RenderUtil.G.pose().popMatrix();

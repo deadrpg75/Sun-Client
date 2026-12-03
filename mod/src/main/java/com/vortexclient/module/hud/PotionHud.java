@@ -137,7 +137,8 @@ public class PotionHud extends HudModule {
                 GlStateManager.enableBlend();
                 GlStateManager.color(1f, 1f, 1f, alpha);
                 mc.getTextureManager().bindTexture(INVENTORY);
-                mc.ingameGUI.drawTexturedModalRect(iconX, iconY, (idx % 8) * 18, 198 + (idx / 8) * 18, 18, 18);
+                // at depth 0: ingameGUI draws at -90, which the card behind would hide
+                net.minecraft.client.gui.Gui.drawModalRectWithCustomSizedTexture(iconX, iconY, (idx % 8) * 18, 198 + (idx / 8) * 18, 18, 18, 256, 256);
             }
             int a = Math.max(4, Math.round(alpha * 255)) << 24;
             int nameColor = colored.on() ? lighten(p.getLiquidColor()) : 0xFFFFFF;
