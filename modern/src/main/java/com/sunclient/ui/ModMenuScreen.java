@@ -1,19 +1,19 @@
 package com.sunclient.ui;
 
 import net.minecraft.client.gui.screens.Screen;
-import com.sunclient.module.HudModule;
 import com.sunclient.module.Module;
 import com.sunclient.module.Modules;
-import com.sunclient.module.Setting;
+import com.sunclient.module.PresetFiles;
 import com.sunclient.config.ClientSettings;
 
-
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Vortex Mods (also Right Shift): category tabs, search, a card per module with an on/off switch and a
- * ≡ button for its settings, and the HUD editor.
+ * Solar Mods, the first tab of the Right Shift menu: presets down the left (setups, HUD layouts and your own, with
+ * save / import / export), category chips and search, and a glass card per mod with its icon, Options and an
+ * Enabled / Disabled bar.
  */
 public class ModMenuScreen extends VortexScreen {
     private static final String[] TABS = {"All", "HUD", "Mods", "Performance"};
@@ -21,16 +21,22 @@ public class ModMenuScreen extends VortexScreen {
     private String query = "";
     private Module open;
     private final ModuleSettings settings = new ModuleSettings();
+    /** Typing a name for "Save": null when not naming. */
+    private String naming;
+    private static String userPreset = "";
+    private String note = "";
+    private long noteUntil;
+    private float sideScroll;
 
     public ModMenuScreen(Screen parent) { super(parent); }
-
-    /** A card over the HUD editor (its sun opens this), the same physical size at any GUI scale. */
-    @Override protected boolean panel() { return true; }
 
     public ModMenuScreen(Screen parent, Module open) {
         super(parent);
         this.open = open;
     }
+
+    @Override protected boolean panel() { return true; }
+    @Override protected String menuTab() { return "Mods"; }
 
     private List<Module> visible() {
         List<Module> out = new ArrayList<Module>();
@@ -42,7 +48,6 @@ public class ModMenuScreen extends VortexScreen {
             if (!q.isEmpty() && !m.getName().toLowerCase().contains(q) && !m.getDescription().toLowerCase().contains(q)) continue;
             out.add(m);
         }
-        // best first for the chosen view (stable, so the usual order stays within a colour)
         final boolean qv = quality();
         java.util.Collections.sort(out, new java.util.Comparator<Module>() {
             public int compare(Module a, Module b) { return Integer.compare(Impact.rank(a, qv), Impact.rank(b, qv)); }
@@ -52,223 +57,244 @@ public class ModMenuScreen extends VortexScreen {
 
     static boolean quality() { return "quality".equals(ClientSettings.get().impactView); }
 
-    private String note = "";
-    private long noteUntil;
+    private void toast(String s) { note = s; noteUntil = System.currentTimeMillis() + 5000; }
 
-    /** "Max FPS | Max quality" switch: which colours and sort order the cards use. */
-    private float viewSwitch(float right, float y) {
-        String[] opts = {"Max FPS", "Max quality"};
-        float x = right;
-        for (int i = opts.length - 1; i >= 0; i--) x -= Text.width(opts[i], 7, Text.SEMIBOLD) + 14;
-        x -= 4;
-        float x0 = x;
-        RenderUtil.roundedRect(x - 2, y, right - x + 2, 16, 8, Theme.alpha(Theme.SURFACE, 0xC0));
-        for (int i = 0; i < opts.length; i++) {
-            final String v = i == 0 ? "fps" : "quality";
-            float w = Text.width(opts[i], 7, Text.SEMIBOLD) + 14;
-            boolean sel = v.equals(ClientSettings.get().impactView);
-            boolean over = hit(x, y + 1, w, 14, new Runnable() { public void run() {
-                ClientSettings.get().impactView = v; ClientSettings.get().persist(); } });
-            if (sel || over) RenderUtil.roundedRect(x, y + 1, w, 14, 7, sel ? Theme.ACCENT : Theme.SURFACE_HI);
-            Text.centered(opts[i], x + w / 2f, y + 1 + (14 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
-            x += w;
-        }
-        return x0;
-    }
-
-    /**
-     * The three setups as one bar: Max FPS | Balanced | Max quality. Clicking applies that preset (Vortex mods,
-     * video, OptiFine, Retina) and switches the card colours to match. Returns the y below it.
-     */
-    private float presetBar(float x, float y, float w) {
-        String[] names = Setups.ALL;
-        String[] subs = {"Highest frame rate for PvP", "Good looks, still high FPS", "Best picture, lower FPS"};
-        String[] views = {"fps", "balanced", "quality"};
-        int[] dots = {Impact.GREEN, Impact.YELLOW, Impact.RED};
-        String current = ClientSettings.get().impactView;
-        float gap = 6, sw = (w - gap * 2) / 3f, h = 34;
-        for (int i = 0; i < 3; i++) {
-            final String p = names[i];
-            float sx = x + i * (sw + gap);
-            boolean sel = views[i].equals(current);
-            boolean over = hit(sx, y, sw, h, new Runnable() { public void run() {
-                String n = Setups.apply(p);
-                note = p + " applied: video, OptiFine and Solar settings changed" + (n != null ? ". " + n : ".");
-                noteUntil = System.currentTimeMillis() + 5000;
-            } });
-            float f = fade("preset" + i, over);
-            Theme.card(sx, y, sw, h, 8, sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
-            RenderUtil.circle(sx + 13, y + 11, 3f, sel ? 0xFFFFFFFF : dots[i]);
-            Text.draw(p, sx + 22, y + 6, 9.5f, Text.BOLD, sel ? 0xFFFFFFFF : Theme.INK_STRONG);
-            Text.draw(Text.trim(subs[i], sw - 30, 7, Text.REGULAR), sx + 22, y + 20, 7, Text.REGULAR, sel ? 0xE6FFFFFF : Theme.INK_SOFT);
-        }
-        y += h + 6;
-        // legend for the colours on the cards
-        boolean q = quality();
-        String[] words = q ? new String[]{"Best quality", "Some loss", "Lower quality"} : new String[]{"No FPS cost", "Small cost", "Costs FPS"};
-        float lx = x;
-        for (int i = 0; i < 3; i++) {
-            RenderUtil.circle(lx + 3, y + 4.5f, 2.2f, dots[i]);
-            Text.draw(words[i], lx + 8, y + 4.5f - Text.height(6.5f) / 2f, 6.5f, Text.MEDIUM, Theme.INK_SOFT);
-            lx += Text.width(words[i], 6.5f, Text.MEDIUM) + 18;
-        }
-        if (System.currentTimeMillis() < noteUntil)
-            Text.draw(note, lx + 6, y + 4.5f - Text.height(7) / 2f, 7, Text.SEMIBOLD, Theme.ACCENT);
-        return y + 12;
-    }
-
-    /** HUD presets (Minimalist, PvP, SMP, …): they only arrange HUD elements. Returns the y below. */
-    private float kitRow(float x, float y, float w) {
-        Text.draw("HUD PRESETS", x, y + (16 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, Theme.ACCENT);
-        float bx = x + Text.width("HUD PRESETS", 6.5f, Text.BOLD) + 8;
-        String active = com.sunclient.config.Config.hudPreset;
-        for (final com.sunclient.module.Presets.Kit k : com.sunclient.module.Presets.HUD) {
-            float cw = Text.width(k.name, 7.5f, Text.SEMIBOLD) + 22;
-            if (bx + cw > x + w) break;
-            boolean sel = k.name.equals(active);
-            boolean over = hit(bx, y, cw, 16, new Runnable() { public void run() {
-                com.sunclient.module.Presets.applyHud(k.name);
-                note = k.name + ": " + k.about;
-                noteUntil = System.currentTimeMillis() + 5000;
-            } });
-            float f = fade("kit" + k.name, over);
-            RenderUtil.roundedRect(bx, y, cw, 16, 8, sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.alpha(Theme.SURFACE, 0xC0), Theme.SURFACE_HI, f));
-            RenderUtil.circle(bx + 8, y + 8, 2.4f, sel ? 0xFFFFFFFF : k.a);
-            Text.draw(k.name, bx + 14, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
-            bx += cw + 4;
-        }
-        return y + 22;
-    }
-
-    /** Preset buttons and the colour legend. Returns the y below them. */
-    private float presetRow(float x, float y, float right) {
-        Text.draw("PRESETS", x, y + (16 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, Theme.ACCENT);
-        float bx = x + Text.width("PRESETS", 6.5f, Text.BOLD) + 8;
-        int[] dots = {Impact.GREEN, Impact.YELLOW, Impact.RED};
-        for (int i = 0; i < Setups.ALL.length; i++) {
-            final String p = Setups.ALL[i];
-            float w = Text.width(p, 7.5f, Text.SEMIBOLD) + 26;
-            button("preset" + i, p, bx, y, w, 16, false, new Runnable() { public void run() {
-                String n = Setups.apply(p);
-                note = p + " applied" + (n != null ? ". " + n : "");
-                noteUntil = System.currentTimeMillis() + 4000;
-            } });
-            RenderUtil.circle(bx + 8, y + 8, 2.4f, dots[i]);
-            bx += w + 4;
-        }
-        // legend, right aligned
-        boolean q = quality();
-        String[] words = q ? new String[]{"Best", "Some loss", "Lower quality"} : new String[]{"No cost", "Small cost", "Costs FPS"};
-        float lx = right;
-        for (int i = words.length - 1; i >= 0; i--) {
-            float w = Text.width(words[i], 6.5f, Text.MEDIUM);
-            lx -= w;
-            if (lx < bx + 8) break;
-            Text.draw(words[i], lx, y + (16 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.INK_SOFT);
-            RenderUtil.circle(lx - 5, y + 8, 2.2f, dots[i]);
-            lx -= 14;
-        }
-        if (System.currentTimeMillis() < noteUntil)
-            Text.draw(note, x, y + 19, 7, Text.SEMIBOLD, Theme.ACCENT);
-        return y + (System.currentTimeMillis() < noteUntil ? 32 : 22);
-    }
+    // ------------------------------------------------------------------ layout
 
     @Override
     protected void render(float pt) {
-        int on = 0;
-        for (Module m : Modules.all()) if (m.isEnabled()) on++;
-        float top = header("Solar Mods", on + " of " + Modules.all().size() + " on");
-        float pad = pad();
+        float top = menuBar();
+        float sideW = 124, sx = 10, mainX = sx + sideW + 10, mainW = width - mainX - 10;
+        sidebar(sx, top, sideW, height - top - 10);
+        if (open != null) renderSettings(mainX, top, mainW);
+        else grid(mainX, top, mainW);
+        if (System.currentTimeMillis() < noteUntil) {
+            float w = Math.min(mainW - 20, Text.width(note, 7, Text.SEMIBOLD) + 24), x = mainX + (mainW - w) / 2f, y = height - 30;
+            Theme.card(x, y, w, 16, 8, Theme.alpha(Theme.INK_STRONG, 0xE8));
+            Text.centered(Text.trim(note, w - 16, 7, Text.SEMIBOLD), x + w / 2f, y + (16 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, Theme.LIGHT ? 0xFFFFFFFF : Theme.BG_TOP);
+        }
+    }
 
-        // HUD editor, top right
-        float ew = Text.width("Solar HUD", 7.5f, Text.SEMIBOLD) + 30;
-        button("hud", "Solar HUD", width - pad - ew, pad, ew, 16, true, new Runnable() {
-            public void run() { if (parent instanceof HudEditorScreen) back(); else mc.setScreen(new HudEditorScreen(ModMenuScreen.this)); } });
+    // ------------------------------------------------------------------ presets sidebar
 
+    private void sidebar(float x, float y, float w, float h) {
+        RenderUtil.roundedRect(x, y, w, h, 9, Theme.alpha(Theme.SURFACE_LO, Theme.LIGHT ? 0x70 : 0x60));
+        float bottomH = naming != null ? 64 : 48;
+        float listBottom = y + h - bottomH;
+        pushClip(x, y, w, listBottom - y);
+        float cy = y + 8 - sideScroll;
+        cy = sideTitle("SETUP", x, cy);
+        String view = ClientSettings.get().impactView;
+        String[] views = {"fps", "balanced", "quality"};
+        int[] dots = {Impact.GREEN, Impact.YELLOW, Impact.RED};
+        for (int i = 0; i < Setups.ALL.length; i++) {
+            final String p = Setups.ALL[i];
+            cy = sideRow("set" + i, p, dots[i], views[i].equals(view), x, cy, w, () -> {
+                String n = Setups.apply(p);
+                toast(p + " applied" + (n != null ? ". " + n : ""));
+            }, null);
+        }
+        cy = sideTitle("HUD LAYOUT", x, cy + 4);
+        for (final com.sunclient.module.Presets.Kit k : com.sunclient.module.Presets.HUD) {
+            cy = sideRow("hud" + k.name, k.name, k.a, k.name.equals(com.sunclient.config.Config.hudPreset), x, cy, w, () -> {
+                com.sunclient.module.Presets.applyHud(k.name);
+                userPreset = "";
+                toast(k.name + ": " + k.about);
+            }, null);
+        }
+        cy = sideTitle("YOUR PRESETS", x, cy + 4);
+        List<String> mine = PresetFiles.list();
+        if (mine.isEmpty()) {
+            for (String line : Text.wrap("Save your setup, or import one a friend sent you.", w - 20, 6.5f, Text.REGULAR)) {
+                Text.draw(line, x + 10, cy, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+                cy += Text.height(6.5f) + 1;
+            }
+        }
+        for (final String name : mine) {
+            cy = sideRow("my" + name, name, Theme.ACCENT, name.equals(userPreset), x, cy, w, () -> {
+                try {
+                    int n = PresetFiles.apply(name);
+                    userPreset = name;
+                    toast(name + " applied (" + n + " mods)");
+                } catch (Exception e) { toast("Couldn't read " + name + ": " + e.getMessage()); }
+            }, () -> {
+                PresetFiles.delete(name);
+                if (name.equals(userPreset)) userPreset = "";
+                toast(name + " deleted");
+            });
+        }
+        float contentH = cy + sideScroll - (y + 8);
+        popClip();
+        if (hover(x, y, w, listBottom - y) && contentH > listBottom - y - 8) {
+            // the wheel scrolls the sidebar while the mouse is over it (see onScroll)
+            sideMax = contentH - (listBottom - y - 8);
+        } else sideMax = Math.max(0, contentH - (listBottom - y - 8));
+        sideScroll = Math.max(0, Math.min(sideMax, sideScroll));
+        overSidebar = hover(x, y, w, listBottom - y);
 
-        if (open != null) { renderSettings(top, pad); return; }
+        // save / import / export, then Edit HUD layout
+        float by = listBottom + 4;
+        if (naming != null) {
+            Theme.card(x + 6, by, w - 12, 14, 5, Theme.SURFACE);
+            float tw = Text.draw(Text.trim(naming, w - 28, 7, Text.MEDIUM), x + 11, by + (14 - Text.height(7)) / 2f, 7, Text.MEDIUM, Theme.INK);
+            if (naming.isEmpty()) Text.draw("Preset name", x + 11, by + (14 - Text.height(7)) / 2f, 7, Text.REGULAR, Theme.INK_FAINT);
+            if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(x + 12 + tw, by + 3, 0.8f, 8, Theme.ACCENT);
+            by += 17;
+        }
+        float bw = (w - 12 - 6) / 3f;
+        String[] labels = {naming != null ? "Save" : "Save", "Import", "Export"};
+        String[] icons = {"save", "import", "export"};
+        Runnable[] acts = {this::saveClicked, this::importClicked, this::exportClicked};
+        for (int i = 0; i < 3; i++) {
+            float bx = x + 6 + i * (bw + 3);
+            boolean over = hit(bx, by, bw, 18, acts[i]);
+            float f = fade("pb" + i, over);
+            RenderUtil.roundedRect(bx, by, bw, 18, 5, RenderUtil.lerpColor(Theme.alpha(Theme.SURFACE, 0x90), Theme.SURFACE_HI, f));
+            RenderUtil.icon(icons[i], bx + bw / 2f - 4, by + 2, 8, RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, f));
+            Text.centered(labels[i], bx + bw / 2f, by + 10.5f, 5.5f, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK_SOFT, Theme.ACCENT, f));
+        }
+        by += 22;
+        button("edithud", "EDIT HUD LAYOUT", x + 6, by, w - 12, 15, true, () -> {
+            if (parent instanceof HudEditorScreen) back(); else mc.setScreen(new HudEditorScreen(parent));
+        });
+    }
 
-        // tabs + search
-        float x = pad, y = top;
+    private float sideMax;
+    private boolean overSidebar;
+
+    private float sideTitle(String t, float x, float y) {
+        Text.draw(t, x + 10, y, 6, Text.BOLD, Theme.ACCENT);
+        return y + Text.height(6) + 4;
+    }
+
+    private float sideRow(String key, String label, int dot, boolean sel, float x, float y, float w, Runnable act, final Runnable delete) {
+        float h = 15, rx = x + 4, rw = w - 8;
+        boolean over = hit(rx, y, rw, h, act);
+        float f = fade(key, over);
+        if (sel) RenderUtil.roundedRect(rx, y, rw, h, 5, Theme.alpha(Theme.ACCENT, 0x40));
+        else if (f > 0.02f) RenderUtil.roundedRect(rx, y, rw, h, 5, Theme.alpha(Theme.SURFACE_HI, (int) (0xA0 * f)));
+        if (sel) RenderUtil.roundedRect(rx, y + 3, 2, h - 6, 1, Theme.ACCENT);
+        RenderUtil.circle(rx + 9, y + h / 2f, 2.3f, dot);
+        Text.draw(Text.trim(label, rw - 30, 7.5f, Text.SEMIBOLD), rx + 16, y + (h - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD,
+                sel ? Theme.INK_STRONG : Theme.INK);
+        if (delete != null && over) {
+            boolean dx = hit(rx + rw - 14, y + 2, 12, h - 4, delete);
+            Icons.close(rx + rw - 8, y + h / 2f, dx ? Theme.DANGER : Theme.INK_SOFT);
+        }
+        return y + h + 1;
+    }
+
+    @Override
+    protected void onScroll(int dir) {
+        if (overSidebar && open == null) { sideScroll = Math.max(0, Math.min(sideMax, sideScroll + dir * 18 * Math.max(0.1f, Math.min(6f, wheelLines)))); return; }
+        super.onScroll(dir);
+    }
+
+    private void saveClicked() {
+        if (naming == null) { naming = userPreset.isEmpty() ? PresetFiles.freeName("My preset") : userPreset; return; }
+        if (naming.trim().isEmpty()) return;
+        try {
+            userPreset = PresetFiles.save(naming);
+            toast("Saved \"" + userPreset + "\"");
+        } catch (Exception e) { toast("Couldn't save: " + e.getMessage()); }
+        naming = null;
+    }
+
+    private void importClicked() {
+        toast("Choose a ." + PresetFiles.EXT + " file…");
+        Thread t = new Thread(() -> {
+            File f = com.sunclient.util.FilePick.choose("Import a Sun Client preset", PresetFiles.EXT);
+            mc.execute(() -> {
+                if (f == null) { toast("Import cancelled"); return; }
+                try {
+                    userPreset = PresetFiles.importFile(f);
+                    toast("Imported and applied \"" + userPreset + "\"");
+                } catch (Exception e) { toast("That file isn't a Sun Client preset"); }
+            });
+        }, "Sun Client preset import");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void exportClicked() {
+        try {
+            File f = PresetFiles.export(userPreset.isEmpty() ? "My Sun Client setup" : userPreset);
+            com.sunclient.util.FilePick.reveal(f);
+            toast("Exported to Downloads: " + f.getName());
+        } catch (Exception e) { toast("Couldn't export: " + e.getMessage()); }
+    }
+
+    // ------------------------------------------------------------------ mods grid
+
+    private void grid(float x, float y, float w) {
+        float cx = x;
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
-            float w = Text.width(TABS[i], 7.5f, Text.SEMIBOLD) + 18;
+            String label = TABS[i].toUpperCase();
+            float cw = Text.width(label, 6.5f, Text.BOLD) + 16;
             boolean sel = tab == i;
-            boolean over = hit(x, y, w, 16, new Runnable() { public void run() { tab = idx; scrollTarget = 0; } });
+            boolean over = hit(cx, y, cw, 15, () -> { tab = idx; scrollTarget = 0; });
             float f = fade("tab" + i, over);
-            RenderUtil.roundedRect(x, y, w, 16, 8, sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.alpha(Theme.SURFACE, 0xA0), Theme.SURFACE_HI, f));
-            Text.centered(TABS[i], x + w / 2f, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
-            x += w + 4;
+            RenderUtil.roundedRect(cx, y, cw, 15, 5, sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.alpha(Theme.SURFACE, 0x80), Theme.SURFACE_HI, f));
+            Text.centered(label, cx + cw / 2f, y + (15 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, sel ? 0xFFFFFFFF : Theme.INK);
+            cx += cw + 4;
         }
-        float sw = Math.min(150, width - x - pad - 8), sx = width - pad - sw;
+        float sw = Math.min(130, x + w - cx - 8), sx = x + w - sw;
         if (sw > 60) {
-            Theme.card(sx, y, sw, 16, 8, Theme.SURFACE);
-            Icons.search(sx + 10, y + 8, Theme.INK_SOFT);
-            if (query.isEmpty()) Text.draw("Search", sx + 22, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.REGULAR, Theme.INK_FAINT);
-            float qw = Text.draw(query, sx + 19, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.MEDIUM, Theme.INK);
-            if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(sx + 20 + qw, y + 3.5f, 0.8f, 9, Theme.ACCENT);
+            RenderUtil.roundedRect(sx, y, sw, 15, 5, Theme.alpha(Theme.SURFACE, 0x90));
+            Icons.search(sx + 9, y + 7.5f, Theme.INK_SOFT);
+            if (query.isEmpty()) Text.draw("Search", sx + 19, y + (15 - Text.height(7)) / 2f, 7, Text.REGULAR, Theme.INK_FAINT);
+            float qw = Text.draw(query, sx + 18, y + (15 - Text.height(7)) / 2f, 7, Text.MEDIUM, Theme.INK);
+            if (naming == null && (System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(sx + 19 + qw, y + 3, 0.8f, 9, Theme.ACCENT);
         }
 
-        // presets + legend, then the grid
-        float gy = kitRow(pad, presetBar(pad, y + 22, width - pad * 2), width - pad * 2) + 4, gh = height - gy - 6;
-        float gap = 8, gw = width - pad * 2;
-        int cols = Math.max(1, Math.min(4, (int) ((gw + gap) / (150 + gap))));
-        float cw = (gw - gap * (cols - 1)) / cols, ch = 66;
+        float gy = y + 22, gh = height - gy - 10, gap = 7;
+        int cols = Math.max(2, Math.min(5, (int) ((w + gap) / (112 + gap))));
+        float cw = (w - gap * (cols - 1)) / cols, ch = 90;
         List<Module> mods = visible();
-        clip(0, gy - 2, width, gh + 2);
+        clip(x - 2, gy - 2, w + 4, gh + 4);
         for (int i = 0; i < mods.size(); i++) {
-            float cx = pad + (i % cols) * (cw + gap);
-            float cy = gy + (i / cols) * (ch + gap) - scroll;
-            card(mods.get(i), cx, cy, cw, ch);
+            float kx = x + (i % cols) * (cw + gap);
+            float ky = gy + (i / cols) * (ch + gap) - scroll;
+            if (ky > gy + gh || ky + ch < gy) continue;
+            card(mods.get(i), kx, ky, cw, ch);
         }
         unclip();
         int rows = (mods.size() + cols - 1) / cols;
-        scrollMax = Math.max(0, rows * (ch + gap) - gh);
-        if (mods.isEmpty()) Text.centered("No mods match \"" + query + "\"", width / 2f, gy + 30, 8, Text.MEDIUM, Theme.INK_SOFT);
+        scrollMax = Math.max(0, rows * (ch + gap) - gap - gh);
+        if (mods.isEmpty()) Text.centered("No mods match \"" + query + "\"", x + w / 2f, gy + 30, 8, Text.MEDIUM, Theme.INK_SOFT);
     }
 
     private void card(final Module m, float x, float y, float w, float h) {
-        boolean over = hit(x, y, w, h, new Runnable() { public void run() { m.toggle(); save(); } },
-                new Runnable() { public void run() { openSettings(m); } });
-        float f = fade("card" + m.getId(), over);
-        Theme.card(x, y, w, h, 8, RenderUtil.lerpColor(Theme.SURFACE, Theme.SURFACE_HI, f));
-
-        int dot = m.tab().equals("HUD") ? Theme.ACCENT : m.tab().equals("Mods") ? 0xFF5E8FB3 : Theme.OK;
-        RenderUtil.circle(x + 13, y + 13, 2.4f, dot);
-        Text.draw(Text.trim(m.getName(), w - 50, 9, Text.BOLD), x + 20, y + 7, 9, Text.BOLD, Theme.INK_STRONG);
-
-        float ty = y + 22;
-        int lines = 0;
-        for (String line : Text.wrap(m.getDescription(), w - 22, 7, Text.REGULAR)) {
-            if (++lines > 2) break;
-            Text.draw(line, x + 11, ty, 7, Text.REGULAR, Theme.INK_SOFT);
-            ty += Text.height(7) + 1;
-        }
-
-        // settings (≡) and the switch
-        if (!m.getSettings().isEmpty()) {
-            boolean so = hit(x + w - 26, y + 5, 18, 16, new Runnable() { public void run() { openSettings(m); } });
-            if (so) RenderUtil.roundedRect(x + w - 26, y + 5, 18, 16, 5, Theme.SURFACE_LO);
-            Icons.menu(x + w - 17, y + 13, so ? Theme.ACCENT : Theme.INK_SOFT);
-        }
         boolean on = m.isEnabled();
-        Text.draw(on ? "On" : "Off", x + 11, y + h - 15, 7.5f, Text.SEMIBOLD, on ? Theme.ACCENT : Theme.INK_FAINT);
-        // FPS / quality effect of having it on
+        boolean over = hit(x, y, w, h - 36, () -> { m.toggle(); save(); }, () -> openSettings(m));
+        float f = fade("card" + m.getId(), over || hover(x, y, w, h));
+        RenderUtil.roundedRect(x, y, w, h, 8, RenderUtil.lerpColor(Theme.alpha(Theme.SURFACE, Theme.LIGHT ? 0x9C : 0x80), Theme.alpha(Theme.SURFACE_HI, 0xD0), f));
+        RenderUtil.roundedRect(x + 8, y, w - 16, 0.6f, 0.3f, Theme.alpha(0xFFFFFF, 0x38));      // top edge light, glass
+
+        int ink = Theme.LIGHT ? Theme.INK_STRONG : 0xFFFFFFFF;
+        float is = 22 + 2 * f;
+        RenderUtil.icon(m.iconKey(), x + w / 2f - is / 2f, y + 11 - f, is, on ? ink : Theme.alpha(ink, 0x70));
+        Text.centered(Text.trim(m.getName(), w - 12, 8, Text.SEMIBOLD), x + w / 2f, y + 38, 8, Text.SEMIBOLD, on ? Theme.INK_STRONG : Theme.INK_SOFT);
+
+        // FPS / quality effect of having it on: a dot in the corner
         Impact.Level lvl = Impact.module(m, quality());
-        int ic = Impact.color(lvl);
-        String il = Impact.label(lvl, quality());
-        float ix = x + 11 + Text.width("Off", 7.5f, Text.SEMIBOLD) + 9;
-        float iw = Text.width(il, 6.5f, Text.SEMIBOLD) + 14;
-        if (ix + iw < x + w - 34) {
-            RenderUtil.roundedRect(ix, y + h - 16.5f, iw, 11, 5.5f, Theme.alpha(ic, 0x30));
-            RenderUtil.circle(ix + 5.5f, y + h - 11, 2f, ic);
-            Text.draw(il, ix + 10, y + h - 16.5f + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.LIGHT ? Theme.INK : ic);
-        }
-        Theme.toggle(x + w - 29, y + h - 16, on, fade("on" + m.getId(), on));
-        if (m instanceof com.sunclient.module.mods.Crosshair) {
-            float ps = h - 30;
-            crosshairPreview((com.sunclient.module.mods.Crosshair) m, x + w - 32 - ps, y + 22, ps, ps - 8);
-        }
+        RenderUtil.circle(x + w - 8, y + 8, 2.2f, Impact.color(lvl));
+
+        // Options and the Enabled / Disabled bar
+        float bx = x + 6, bw = w - 12;
+        boolean has = !m.getSettings().isEmpty();
+        boolean oo = has && hit(bx, y + h - 35, bw, 14, () -> openSettings(m));
+        float of = fade("opt" + m.getId(), oo);
+        RenderUtil.roundedRect(bx, y + h - 35, bw, 14, 4, RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x14), Theme.alpha(Theme.ACCENT, 0x50), of));
+        Text.centered("OPTIONS", x + w / 2f, y + h - 35 + (14 - Text.height(6)) / 2f, 6, Text.BOLD,
+                has ? RenderUtil.lerpColor(Theme.INK, Theme.ACCENT, of) : Theme.INK_FAINT);
+        boolean so = hit(bx, y + h - 19, bw, 14, () -> { m.toggle(); save(); });
+        float sf = fade("st" + m.getId(), so);
+        float onf = fade("on" + m.getId(), on);
+        int bar = RenderUtil.lerpColor(0xFFD9534F, 0xFF3FB26A, onf);
+        RenderUtil.roundedRect(bx, y + h - 19, bw, 14, 4, Theme.alpha(bar, 0xC8 + (int) (0x37 * sf)));
+        Text.centered(on ? "ENABLED" : "DISABLED", x + w / 2f, y + h - 19 + (14 - Text.height(6)) / 2f, 6, Text.BOLD, 0xFFFFFFFF);
     }
 
     /** The crosshair at its real in-game size over a sky/grass backdrop and a dark one. */
@@ -288,25 +314,29 @@ public class ModMenuScreen extends VortexScreen {
         scrollTarget = scroll = 0;
     }
 
-    private void renderSettings(float top, float pad) {
+    private void renderSettings(float x, float y, float w) {
         final Module m = open;
-        float w = Math.min(380, width - pad * 2), x = (width - w) / 2f, y = top;
-        boolean bo = hit(x, y, 70, 16, new Runnable() { public void run() { open = null; scrollTarget = scroll = 0; save(); } });
-        Icons.arrowLeft(x + 5, y + 8, bo ? Theme.ACCENT : Theme.INK_SOFT);
-        Text.draw("All mods", x + 12, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, bo ? Theme.ACCENT : Theme.INK_SOFT);
-        y += 22;
+        boolean bo = hit(x, y, 70, 15, () -> { open = null; scrollTarget = scroll = 0; save(); });
+        Icons.arrowLeft(x + 5, y + 7.5f, bo ? Theme.ACCENT : Theme.INK_SOFT);
+        Text.draw("All mods", x + 12, y + (15 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, bo ? Theme.ACCENT : Theme.INK_SOFT);
+        y += 21;
 
-        float viewTop = y, viewH = height - y - 6;
+        float viewTop = y, viewH = height - y - 10;
         boolean xhair = m instanceof com.sunclient.module.mods.Crosshair;
         float previewH = xhair ? 70 : 0;
         float contentH = 56 + previewH + ModuleSettings.height(m) + 40;
-        clip(0, viewTop, width, viewH);
+        clip(x - 2, viewTop, w + 4, viewH);
         float cy = y - scroll;
-        Theme.card(x, cy, w, contentH, 10, Theme.SURFACE);
-        Text.draw(m.getName(), x + 16, cy + 12, 13, Text.BOLD, Theme.INK_STRONG);
-        Text.draw(Text.trim(m.getDescription(), w - 80, 7.5f, Text.REGULAR), x + 16, cy + 12 + Text.height(13) + 2, 7.5f, Text.REGULAR, Theme.INK_SOFT);
-        hit(x + w - 40, cy + 12, 30, 18, new Runnable() { public void run() { m.toggle(); } });
-        Theme.toggle(x + w - 34, cy + 16, m.isEnabled(), fade("open" + m.getId(), m.isEnabled()));
+        RenderUtil.roundedRect(x, cy, w, contentH, 10, Theme.alpha(Theme.SURFACE, Theme.LIGHT ? 0xB0 : 0x90));
+        int ink = Theme.LIGHT ? Theme.INK_STRONG : 0xFFFFFFFF;
+        RenderUtil.icon(m.iconKey(), x + 14, cy + 12, 22, ink);
+        Text.draw(m.getName(), x + 44, cy + 11, 13, Text.BOLD, Theme.INK_STRONG);
+        Text.draw(Text.trim(m.getDescription(), w - 110, 7.5f, Text.REGULAR), x + 44, cy + 11 + Text.height(13) + 2, 7.5f, Text.REGULAR, Theme.INK_SOFT);
+        final boolean on = m.isEnabled();
+        float tw = 64;
+        boolean to = hit(x + w - tw - 14, cy + 14, tw, 15, () -> { m.toggle(); save(); });
+        RenderUtil.roundedRect(x + w - tw - 14, cy + 14, tw, 15, 4, Theme.alpha(on ? 0xFF3FB26A : 0xFFD9534F, to ? 0xFF : 0xD0));
+        Text.centered(on ? "ENABLED" : "DISABLED", x + w - tw / 2f - 14, cy + 14 + (15 - Text.height(6)) / 2f, 6, Text.BOLD, 0xFFFFFFFF);
         if (xhair) crosshairPreview((com.sunclient.module.mods.Crosshair) m, x + 16, cy + 48, w - 32, previewH - 10);
         float after = settings.draw(this, m, x + 16, cy + 48 + previewH, w - 32);
         unclip();
@@ -317,13 +347,20 @@ public class ModMenuScreen extends VortexScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
+        if (naming != null) {
+            if (key == Keyboard.KEY_ESCAPE) naming = null;
+            else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) saveClicked();
+            else if (key == Keyboard.KEY_BACK) { if (!naming.isEmpty()) naming = naming.substring(0, naming.length() - 1); }
+            else if (c >= 32 && c != 127 && naming.length() < 32) naming += c;
+            return;
+        }
         if (key == Keyboard.KEY_ESCAPE) {
             if (open != null) { open = null; scrollTarget = scroll = 0; save(); }
             else back();
             return;
         }
         if (key != 0 && key == net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(com.sunclient.SunClient.MENU).getValue()
-                && (parent == null || parent instanceof HudEditorScreen) && mc.level != null) { mc.setScreen(null); return; }
+                && mc.level != null) { mc.setScreen(null); return; }
         if (open != null) return;
         if (key == Keyboard.KEY_BACK) { if (!query.isEmpty()) query = query.substring(0, query.length() - 1); }
         else if (c >= 32 && c < 127 && query.length() < 24) query += c;

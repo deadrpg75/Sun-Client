@@ -18,7 +18,7 @@ KEEP = {
     'mixin/render/ScreenEffectRendererMixin.java', 'mixin/render/GameRendererMixin.java', 'mixin/render/LivingEntityRendererMixin.java',
     'mixin/gui/AbstractButtonMixin.java', 'mixin/gui/AbstractSliderButtonMixin.java', 'mixin/gui/ScreenThemeMixin.java',
     'mixin/gui/EditBoxMixin.java', 'mixin/gui/SelectionListMixin.java', 'mixin/gui/TooltipMixin.java',
-    'util/AutoTest.java', 'SunClient.java', 'mixin/gui/TabButtonMixin.java',
+    'util/AutoTest.java', 'SunClient.java', 'mixin/gui/TabButtonMixin.java', 'module/mods/MotionBlur.java',
 }
 
 SUBS = [

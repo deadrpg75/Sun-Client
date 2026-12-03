@@ -463,7 +463,7 @@ final class Dialogs {
         final Object[] result = new Object[1];
 
         Ui.Card card = new Ui.Card(new BorderLayout());
-        card.fill = Ui.SURFACE;
+        card.fill = Ui.SURFACE_SOLID;          // solid: the page behind must not show through a dialog
         card.stroke = Ui.BORDER_STRONG;
         card.radius = 12;
         Ui.Col col = new Ui.Col(0, 22, 24, 20, 24);

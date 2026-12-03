@@ -184,6 +184,68 @@ public final class BasicHuds {
         }
     }
 
+    public static final class BiomeHud extends TextHud {
+        public BiomeHud() { super("biome", "Biome", "The biome you're standing in.", false, 0.994, 0.19, 1, 0); }
+        @Override protected long refreshMs() { return 500; }
+        @Override protected String value(boolean preview) {
+            Player p = mc().player;
+            if (p == null || mc().level == null) return "Cherry Grove";
+            Holder<Biome> h = mc().level.getBiome(p.blockPosition());
+            return h.unwrapKey().map(k -> pretty(k.identifier().getPath())).orElse("");
+        }
+    }
+
+    /** How far you are from the build limit (top, or a limit you set for a server's map); red when close. */
+    public static final class HeightLimit extends TextHud {
+        final Setting.Num warn = add(new Setting.Num("Warn within", 5, 1, 30, 1).suffix(" blocks"));
+        final Setting.Num custom = add(new Setting.Num("Custom limit", 0, 0, 320, 1).help("0 = the world's build limit; set it for maps with a lower one (e.g. Bed Wars)"));
+        final Setting.Bool onlyNear = add(new Setting.Bool("Only when close", false));
+        final Setting.Color warnColor = add(new Setting.Color("Warning colour", 0xFFFF5555));
+        private boolean close;
+        public HeightLimit() { super("height_limit", "Height limit", "Blocks left before the build limit.", false, 0.5, 0.18, 0.5, 0); }
+        @Override protected long refreshMs() { return 100; }
+        @Override protected int textColor() { return close ? warnColor.argb() : super.textColor(); }
+        @Override protected String value(boolean preview) {
+            Player p = mc().player;
+            if (p == null || mc().level == null) { close = false; return "Height limit: 12 blocks"; }
+            int top = custom.get() > 0 ? (int) Math.round(custom.get()) : mc().level.getMaxY();
+            int left = top - p.blockPosition().getY();
+            close = left <= warn.get();
+            if (onlyNear.on() && !close) return preview ? "Height limit: " + left + " blocks" : "";
+            return left <= 0 ? "At the height limit" : "Height limit: " + left + (left == 1 ? " block" : " blocks");
+        }
+    }
+
+    /** Splash healing potions you carry (Pot PvP). */
+    public static final class PotionCounter extends TextHud {
+        final Setting.Choice count = add(new Setting.Choice("Count", "Healing", "Healing", "All splash", "All potions"));
+        public PotionCounter() { super("potion_counter", "Potion counter", "How many healing potions you have left.", false, 0.994, 0.23, 1, 0); }
+        @Override protected long refreshMs() { return 200; }
+        @Override protected String value(boolean preview) {
+            Player p = mc().player;
+            if (p == null) return "14 pots";
+            int n = 0;
+            net.minecraft.world.entity.player.Inventory inv = p.getInventory();
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                net.minecraft.world.item.ItemStack st = inv.getItem(i);
+                if (st.isEmpty()) continue;
+                boolean splash = st.is(net.minecraft.world.item.Items.SPLASH_POTION);
+                boolean potion = splash || st.is(net.minecraft.world.item.Items.POTION) || st.is(net.minecraft.world.item.Items.LINGERING_POTION);
+                if (!potion) continue;
+                if (count.is("All potions")) { n += st.getCount(); continue; }
+                if (!splash) continue;
+                if (count.is("All splash")) { n += st.getCount(); continue; }
+                net.minecraft.world.item.alchemy.PotionContents c = st.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
+                if (c == null) continue;
+                boolean heal = false;
+                for (net.minecraft.world.effect.MobEffectInstance e : c.getAllEffects())
+                    if (e.getEffect().is(net.minecraft.world.effect.MobEffects.INSTANT_HEALTH)) heal = true;
+                if (heal) n += st.getCount();
+            }
+            return n + (n == 1 ? " pot" : " pots");
+        }
+    }
+
     static String cap(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
 
     static String pretty(String path) {
