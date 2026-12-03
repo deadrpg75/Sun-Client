@@ -16,11 +16,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * Needs an Azure app ("Mobile and desktop", public client flows on, personal Microsoft accounts) whose client ID
  * Mojang has approved for the Minecraft API. Set it as msClientId in launcher.properties, the sun.msClientId system
- * property, or the resource /microsoft-client-id.txt (bundled). Playing needs a signed-in account that owns Minecraft;
- * offline names exist only for development (-Dsun.devOffline=true) or a build with no app ID.
+ * property, or the resource /microsoft-client-id.txt (bundled). Until Mojang approves the app ID, offline names stay
+ * available ({@link #APPROVED}); after that, playing needs a signed-in account that owns Minecraft.
  */
 final class Microsoft {
     private Microsoft() {}
+
+    /**
+     * Mojang has approved the bundled app ID for Minecraft sign-in. While false, offline names work for everyone;
+     * set it to true in the release that follows the approval (the updater delivers it), and offline names go away.
+     */
+    static final boolean APPROVED = false;
 
     static final String DEVICE_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";
     static final String TOKEN_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
@@ -171,7 +177,7 @@ final class Microsoft {
         Resp mc = post("https://api.minecraftservices.com/authentication/login_with_xbox", Json.write(mbody), null, false);
         Map<String, Object> mj = mc.json();
         if (mc.code == 403 || (mc.body != null && mc.body.contains("Invalid app registration")))
-            throw new AuthException("Mojang hasn't approved this launcher's app ID for Minecraft sign-in yet.");
+            throw new AuthException("Microsoft sign-in isn't open for Sun Client yet (waiting for Mojang's approval). Play with an offline name until then.");
         if (mc.code != 200 || mj == null || mj.get("access_token") == null)
             throw new AuthException("Minecraft sign-in failed (HTTP " + mc.code + "). Try again in a minute.");
         Profile p = new Profile();

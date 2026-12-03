@@ -9,7 +9,7 @@ There are two parts:
 | `mod/` | A Forge 1.8.9 + Mixin mod: HUD elements, PvP quality-of-life mods, FPS tweaks, and a Right Shift HUD editor. |
 | `launcher/` | A zero-dependency Java launcher. It downloads 1.8.9, Forge and the assets, signs you in with **Microsoft**, and runs the game on native arm64 Java. |
 
-Playing needs a Microsoft account that owns Minecraft: Java Edition (Settings → Account → Sign in with Microsoft). Offline names are for development only (`-Dsun.devOffline=true`).
+Playing will need a Microsoft account that owns Minecraft: Java Edition (Settings → Account → Sign in with Microsoft). Until Mojang approves the sign-in, offline names work.
 
 ---
 

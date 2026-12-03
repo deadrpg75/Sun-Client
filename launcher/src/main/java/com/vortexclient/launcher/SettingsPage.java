@@ -69,7 +69,9 @@ final class SettingsPage extends JPanel {
         c.add(row("Guided tour", "Walk through the launcher again with your guide.", new Ui.Button("Take the tour", null, Ui.Button.SECONDARY, 34,
                 new Runnable() { public void run() { if (app.tour != null) app.tour.start(); } })));
 
-        JComponent userR = row("Account", Microsoft.configured()
+        JComponent userR = row("Account", Microsoft.configured() && !Microsoft.APPROVED
+                ? "Your name in game. Microsoft sign-in is waiting for Mojang's approval; until then, play with an offline name."
+                : Microsoft.configured()
                 ? "Sign in with the Microsoft account you play Minecraft with. Only accounts that own Minecraft: Java Edition can play."
                 : "Your name in game. Microsoft sign-in arrives in a later update.", new AccountPanel(app));
         anchors.put("username", userR);

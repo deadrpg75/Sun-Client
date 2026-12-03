@@ -42,7 +42,7 @@ public final class Main {
             if (a.equals("--nogui")) gui = false;
             else if (a.equals("--username") && i + 1 < args.length) { settings.username = args[++i];
                 if (!settings.accounts.setOffline(settings.username, true, settings))
-                    System.err.println("--username is for development only (-Dsun.devOffline=true); sign in with Microsoft to play."); }
+                    System.err.println("Offline names are off now that Microsoft sign-in is open; sign in with Microsoft to play."); }
             else if (a.equals("--java") && i + 1 < args.length) settings.javaPath = args[++i];
             else if (a.equals("--memory") && i + 1 < args.length) settings.memoryMb = Integer.parseInt(args[++i]);
             else if (a.equals("--instance") && i + 1 < args.length) settings.selectedInstance = args[++i];
