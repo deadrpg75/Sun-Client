@@ -8,7 +8,7 @@ import net.minecraft.client.gui.Gui;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lunar-style text box: centred lines on a translucent background. */
+/** Text box: centred lines on a translucent background. */
 public abstract class TextHud extends HudModule {
     private static final int PAD = 4;
 

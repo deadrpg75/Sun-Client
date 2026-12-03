@@ -71,7 +71,7 @@ public final class Modules {
     public static final Mods.OwnNametag NAMETAG = add(new Mods.OwnNametag().named("Own Name Tag", "Shows your name tag in third person (F5)"));
     public static final Mods.HandView HAND = add(new Mods.HandView().named("Hand View", "Size and position of the item in your hand"));
 
-    // ---- added with the Right Shift menu redesign (Lunar's list)
+    // ---- more HUDs and mods
     public static final BasicHuds.BiomeHud BIOME = add(new BasicHuds.BiomeHud().named("Biome", "The biome you're standing in"));
     public static final BasicHuds.HeightLimit HEIGHT_LIMIT = add(new BasicHuds.HeightLimit().named("Height Limit", "Blocks left before the build limit, red when you're close"));
     public static final BasicHuds.PotionCounter POTION_COUNTER = add(new BasicHuds.PotionCounter().named("Potion Counter", "How many healing potions you have left"));
