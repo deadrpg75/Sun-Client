@@ -1,51 +1,36 @@
 {
-  "theme": "Sunrise",
+  "theme": "Sunset",
   "sunriseStyle": "Classic",
   "sunsetStyle": "Classic",
   "clickSound": "Soft",
   "uiVolume": 100,
   "menuMusic": true,
-  "skinSource": "Custom file",
+  "skinSource": "Online",
   "showSkin": true,
   "spinSkin": true,
   "skinName": "",
   "pose": "stand",
   "spawnStyle": "respawn",
   "cape": "dawn",
+  "nametagIcon": true,
+  "othersIcons": true,
+  "othersCapes": true,
+  "iconColor": "Gold",
+  "invIcon": "Above",
   "party": [],
-  "friends": [
-    {
-      "name": "gay_af_",
-      "skin": "gay_af_",
-      "pose": "stand",
-      "cape": "none",
-      "leader": false,
-      "added": 1795676220775
-    }
-  ],
+  "friends": [],
   "unlocked": [],
-  "best": {
-    "flappy_2": 9,
-    "sprint": 484,
-    "flappy_3": 5
-  },
+  "best": {},
   "youLead": true,
   "titlePhoto": "Cherry Grove",
   "cherryView": 2,
   "sharpText": true,
   "hdMenuText": true,
   "retina": true,
-  "lowResWorld": false,
+  "lowResWorld": true,
+  "borderless": true,
   "impactView": "fps",
   "invitePopup": "Top right",
   "preset": "Max FPS",
-  "crosshairPacksAsked": [
-    "Godbridge Crosshair Overlay#6fe4db6",
-    "!              Bedless Noob 200k [128x]#1dcc513c",
-    "Absolute16#b6a19da7",
-    "!     Moonveil [16x]#d87d625c",
-    "!   Hurtin FPS [EHUFA EDIT]#54183faf",
-    "!  aquari#d94cef8e",
-    "! Sky Blue#882927de"
-  ]
+  "crosshairPacksAsked": []
 }

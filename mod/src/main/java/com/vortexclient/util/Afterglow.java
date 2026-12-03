@@ -54,7 +54,7 @@ public final class Afterglow {
     static File dir() { return new File(Minecraft.getMinecraft().mcDataDir, "recordings"); }
 
     public static void openFolder() {
-        try { dir().mkdirs(); new ProcessBuilder("open", dir().getAbsolutePath()).start(); } catch (Exception ignored) {}
+        OS.openFolder(dir());
     }
 
     private static String stamp() { return new SimpleDateFormat("yyyy-MM-dd HH-mm-ss").format(new Date()); }
@@ -70,7 +70,8 @@ public final class Afterglow {
 
     public static void toggleRecording() {
         AfterglowMod m = AfterglowMod.INSTANCE;
-        if (m == null || !m.isEnabled() || !MacNative.ok()) { say("Turn on Afterglow in Solar Mods first"); return; }
+        if (!MacNative.ok()) { say("Afterglow recording is macOS only for now"); return; }
+        if (m == null || !m.isEnabled()) { say("Turn on Afterglow in Solar Mods first"); return; }
         if (record != 0) {
             long h = record;
             record = 0;

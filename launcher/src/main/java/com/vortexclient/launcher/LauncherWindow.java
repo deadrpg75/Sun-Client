@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.5.0";
+    static final String VERSION = "0.5.3";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -44,7 +44,6 @@ final class LauncherWindow {
     ThemePill pill;
     Tour tour;
     NewInstanceDialog dialog;
-    private Sprite sprite;
     private final Topbar topbar;
     private final CardLayout cards = new CardLayout();
     private final JPanel pages = new JPanel(cards);
@@ -212,7 +211,81 @@ final class LauncherWindow {
         String shots = System.getProperty("sun.shots");
         if (shots != null) { Shots.run(this, new File(shots)); return; }
         if (Boolean.getBoolean("sun.perf")) { Shots.perf(this); return; }
+        if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
         if (!settings.tourDone) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
+    }
+
+    private volatile boolean updating;
+
+    /**
+     * Looks for a newer launcher on GitHub. manual = from Settings (always asks, reports "up to date"); otherwise a
+     * quiet check on start that skips the version the user said to skip. status gets short texts for Settings.
+     */
+    void checkForUpdates(final boolean manual, final java.util.function.Consumer<String> status) {
+        if (updating) return;
+        updating = true;
+        final Updater.Release[] found = new Updater.Release[1];
+        if (status != null) status.accept("Checking…");
+        job(new Job() {
+            public void run() throws Exception { found[0] = Updater.check(settings.betaUpdates); }
+        }, err -> {
+            updating = false;
+            if (err != null) {
+                if (status != null) status.accept("Couldn't check for updates: " + err.getMessage());
+                log.line("Update check failed: " + err);
+                return;
+            }
+            Updater.Release r = found[0];
+            if (r == null) { if (status != null) status.accept("You're on the latest version (" + VERSION + ")."); return; }
+            if (status != null) status.accept("Sun Client " + r.version + " is available.");
+            if (!manual && r.version.equals(settings.skippedUpdate)) return;
+            offerUpdate(r, status);
+        });
+    }
+
+    private void offerUpdate(final Updater.Release r, final java.util.function.Consumer<String> status) {
+        boolean inPlace = Updater.canInstall();
+        String notes = r.notes == null ? "" : r.notes.trim();
+        if (notes.length() > 600) notes = notes.substring(0, 600) + "…";
+        String msg = "You have " + VERSION + ". " + (r.prerelease ? "This is a pre-release. " : "")
+                + (inPlace ? "Sun Client downloads it (" + (r.size > 0 ? (r.size >> 20) + " MB" : "a few MB")
+                        + "), restarts and keeps your instances, worlds and settings."
+                        : "This copy can't update itself, so the release page opens to download it.")
+                + (notes.isEmpty() ? "" : "\n\n" + notes);
+        Object[] options = {inPlace ? "Update now" : "Open release page", "Skip this version", "Later"};
+        int pick = Boolean.getBoolean("sun.update.yes") ? 0 : JOptionPane.showOptionDialog(frame, msg, "Sun Client " + r.version + " is available",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, options, options[0]);
+        if (pick == 1) { settings.skippedUpdate = r.version; settings.save(); return; }
+        if (pick != 0) return;
+        if (!inPlace) { openUrl(r.page); return; }
+        if (running || launching) {
+            JOptionPane.showMessageDialog(frame, "Minecraft is running from this launcher. Quit the game, then update from Settings → Updates.", "Close the game first", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        updating = true;
+        setStatus("Downloading Sun Client " + r.version + "…", Ui.MUTED);
+        job(new Job() {
+            public void run() throws Exception {
+                File zip = Updater.download(paths, r, (done, total) -> SwingUtilities.invokeLater(() -> {
+                    String t = "Downloading Sun Client " + r.version + "… " + (total > 0 ? (done * 100 / total) + "%" : (done >> 20) + " MB");
+                    setStatus(t, Ui.MUTED);
+                    if (status != null) status.accept(t);
+                }));
+                log.line("Update " + r.version + " downloaded and verified (SHA-256 " + r.sha256 + ")");
+                Updater.installAndRestart(paths, zip);
+            }
+        }, err -> {
+            updating = false;
+            if (err != null) {
+                setStatus("Update failed: " + err.getMessage(), Ui.RED);
+                if (status != null) status.accept("Update failed: " + err.getMessage());
+                log.line("Update failed: " + err);
+                return;
+            }
+            setStatus("Restarting into Sun Client " + r.version + "…", Ui.MUTED);
+            settings.save();
+            System.exit(0);
+        });
     }
 
     /** Installs the mods of the default "Max FPS" instance (first start), in the background. */
@@ -280,7 +353,12 @@ final class LauncherWindow {
 
     private void setDockIcon() {
         BufferedImage icon = renderIcon(512);
-        frame.setIconImage(icon);
+        // Windows picks 16/32 px for the title bar and 32/48/256 for the taskbar and Alt-Tab: give it real sizes
+        java.util.List<Image> sizes = new java.util.ArrayList<Image>();
+        for (int n : new int[]{16, 20, 24, 32, 40, 48, 64, 128, 256}) sizes.add(icon.getScaledInstance(n, n, Image.SCALE_SMOOTH));
+        sizes.add(icon);
+        frame.setIconImages(sizes);
+        if (!Platform.isMac()) return;
         try { // java.awt.Taskbar is Java 9+; call it reflectively to stay Java 8 compatible
             Class<?> tb = Class.forName("java.awt.Taskbar");
             Object bar = tb.getMethod("getTaskbar").invoke(null);
@@ -392,6 +470,12 @@ final class LauncherWindow {
         ov.run(680);
     }
 
+    /** Settings, scrolled to Account (Sign in with Microsoft). */
+    void showAccount() {
+        show("settings");
+        SwingUtilities.invokeLater(new Runnable() { public void run() { settingsPage.anchor("username"); } });
+    }
+
     void show(String name) {
         final String prev = page;
         boolean animate = frame != null && frame.isShowing() && !prev.equals(name);
@@ -401,6 +485,7 @@ final class LauncherWindow {
         cards.show(pages, name);
         sidebar.highlight();
         if (name.equals("instances")) instancesPage.rebuild();
+        if (name.equals("friends") && friendsPage != null) friendsPage.rebuild();
         if (tour != null) tour.event("page:" + name);
         if (before != null) {
             root.validate();
@@ -487,6 +572,12 @@ final class LauncherWindow {
         if (problem != null) {
             setStatus(problem, Ui.RED);
             if (problem.contains("Java")) show("settings");
+            return;
+        }
+        Accounts.Account acc = settings.accounts.selected();
+        if ((acc == null || !acc.microsoft()) && !settings.accounts.offlineAllowed()) {
+            setStatus("Sign in with a Microsoft account that owns Minecraft to play.", Ui.RED);
+            showAccount();
             return;
         }
         settings.save();
@@ -584,17 +675,25 @@ final class LauncherWindow {
 
     private Process caffeinate;
 
-    /** While the screensaver runs, keep the display awake (macOS caffeinate), if you said yes once. */
+    /** While the screensaver runs, keep the display awake (macOS caffeinate, Windows SetThreadExecutionState), if you said yes once. */
     private void keepAwake() {
         if ("ask".equals(settings.caffeinate)) {
-            boolean yes = Dialogs.confirm(frame, "Keep your Mac awake?",
-                    "While the screensaver is on, Sun Client can stop the display from going to sleep (using macOS's caffeinate). "
+            boolean yes = Dialogs.confirm(frame, Platform.isMac() ? "Keep your Mac awake?" : "Keep your PC awake?",
+                    "While the screensaver is on, Sun Client can stop the display from going to sleep. "
                             + "It stops as soon as you leave the screensaver. You can change this in Settings.", "Keep awake");
             settings.caffeinate = yes ? "yes" : "no";
             settings.save();
         }
         if (!"yes".equals(settings.caffeinate) || caffeinate != null) return;
-        try { caffeinate = new ProcessBuilder("/usr/bin/caffeinate", "-d", "-i").start(); }
+        try {
+            if (Platform.isMac()) caffeinate = new ProcessBuilder("/usr/bin/caffeinate", "-d", "-i").start();
+            else if (Platform.isWindows()) {
+                // ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED, held by this helper until it is stopped
+                String ps = "Add-Type -Name P -Namespace W -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);';"
+                        + "[void][W.P]::SetThreadExecutionState(0x80000003); while ($true) { Start-Sleep -Seconds 30 }";
+                caffeinate = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps).start();
+            }
+        }
         catch (Exception e) { log.line("Couldn't keep the display awake: " + e.getMessage()); }
     }
 
@@ -647,14 +746,6 @@ final class LauncherWindow {
     /** Shows or hides the switch (Settings → Sunrise / Sunset switch). */
     void updatePill() { if (placePill != null) placePill.run(); }
 
-    Sprite guideSprite() {
-        if (sprite == null) {
-            sprite = Sprite.load();
-            sprite.refresh(paths.cache, () -> { if (tour != null) tour.repaint(); });
-        }
-        return sprite;
-    }
-
     /** Where something is, for the tour (in root coordinates), or null. */
     Rectangle target(String id) {
         Rectangle r = null;
@@ -691,7 +782,7 @@ final class LauncherWindow {
 
     /** What the window shows in {@code area} (root coordinates), background included. */
     private BufferedImage snapshotArea(Rectangle area) {
-        int s = Math.max(1, Ui.scale(root));
+        double s = Ui.scale(root);
         BufferedImage img = Ui.layer(root, area.width, area.height, false);
         Graphics2D g = img.createGraphics();
         g.scale(s, s);
@@ -703,8 +794,8 @@ final class LauncherWindow {
     }
 
     static BufferedImage snapshot(JComponent c) {
-        int s = Math.max(1, Ui.scale(c));
-        BufferedImage img = new BufferedImage(Math.max(1, c.getWidth() * s), Math.max(1, c.getHeight() * s), BufferedImage.TYPE_INT_ARGB);
+        double s = Ui.scale(c);
+        BufferedImage img = new BufferedImage(Math.max(1, (int) Math.ceil(c.getWidth() * s)), Math.max(1, (int) Math.ceil(c.getHeight() * s)), BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.scale(s, s);
         c.paint(g);
@@ -751,14 +842,36 @@ final class LauncherWindow {
 
     void openUrl(String url) {
         try { Desktop.getDesktop().browse(new URI(url)); }
-        catch (Exception e) { try { new ProcessBuilder("/usr/bin/open", url).start(); } catch (Exception ignored) { log.line("Could not open " + url); } }
+        catch (Exception e) { try { Platform.browse(url); } catch (Exception ignored) { log.line("Could not open " + url); } }
     }
 
-    /** A macOS notification (Notification Center). The first one makes macOS ask whether Sun Client may notify. */
+    /** A system notification: Notification Center on macOS, a tray balloon / toast on Windows. */
     void notifyMac(String title, String body) {
+        if (!Platform.isMac()) { trayNotify(title, body); return; }
         String esc = body.replace("\\", "").replace("\"", "'"), t = title.replace("\"", "'");
         try { new ProcessBuilder("/usr/bin/osascript", "-e", "display notification \"" + esc + "\" with title \"Sun Client\" subtitle \"" + t + "\" sound name \"Glass\"").start(); }
         catch (Exception ignored) {}
+    }
+
+    private java.awt.TrayIcon tray;
+    private volatile String trayTitle = "";
+
+    /** Windows / Linux: a notification through the system tray (Windows shows it as a toast). Clicking it opens Sun Client. */
+    private synchronized void trayNotify(String title, String body) {
+        try {
+            if (!java.awt.SystemTray.isSupported()) return;
+            if (tray == null) {
+                tray = new java.awt.TrayIcon(renderIcon(64), "Sun Client");
+                tray.setImageAutoSize(true);
+                tray.addActionListener(e -> SwingUtilities.invokeLater(() -> {
+                    if (frame != null) { frame.setVisible(true); frame.setState(Frame.NORMAL); frame.toFront(); }
+                    if (trayTitle.toLowerCase(java.util.Locale.ROOT).contains("invite")) show("friends");
+                }));
+                java.awt.SystemTray.getSystemTray().add(tray);
+            }
+            trayTitle = title;
+            tray.displayMessage(title, body, java.awt.TrayIcon.MessageType.NONE);
+        } catch (Exception ignored) {}
     }
 
     /** Accept / Reject / Snooze from a party invite notification (or a click on it: show the Friends page). */

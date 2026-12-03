@@ -26,17 +26,25 @@ import java.util.List;
  */
 public class ScoreboardHud extends HudModule {
     public static ScoreboardHud INSTANCE;
-    private static final int PAD = 2;
 
-    public final NumberSetting textOpacity = add(new NumberSetting("Text opacity", 100, 10, 100, 5, "%"));
+    public final BoolSetting numbers = add(new BoolSetting("Score numbers", false));
+    public final BoolSetting showTitle = add(new BoolSetting("Title", true));
     public final ColorSetting titleColor = add(new ColorSetting("Title color", 0xFFFFFFFF));
-    public final BoolSetting background = add(new BoolSetting("Background", true));
-    public final NumberSetting backgroundOpacity = add(new NumberSetting("Background opacity", 40, 0, 100, 5, "%"));
-    public final BoolSetting numbers = add(new BoolSetting("Red numbers", true));
+    public final BoolSetting hideAddress = add(new BoolSetting("Hide server address", false));
+    public final NumberSetting textOpacity = add(new NumberSetting("Text opacity", 100, 10, 100, 5, "%"));
     public final BoolSetting shadow = add(new BoolSetting("Text shadow", false));
+    public final BoolSetting background = add(new BoolSetting("Background", true));
+    public final ColorSetting backgroundColor = add(new ColorSetting("Background color", 0xFF000000));
+    public final NumberSetting backgroundOpacity = add(new NumberSetting("Background opacity", 40, 0, 100, 5, "%"));
+    public final NumberSetting titleOpacity = add(new NumberSetting("Title bar opacity", 46, 0, 100, 1, "%"));
+    public final BoolSetting border = add(new BoolSetting("Border", false));
+    public final ColorSetting borderColor = add(new ColorSetting("Border color", 0xFFFFFFFF));
+    public final NumberSetting radius = add(new NumberSetting("Rounded corners", 0, 0, 8, 1, "px"));
+    public final NumberSetting padding = add(new NumberSetting("Padding", 2, 0, 8, 1, "px"));
+    public final NumberSetting spacing = add(new NumberSetting("Line spacing", 0, 0, 4, 1, "px"));
 
     public ScoreboardHud() {
-        super("Scoreboard", "Server sidebar at full opacity; move, scale and restyle it", true, 1.0f, 0.36f);
+        super("Scoreboard", "Resize and move the scoreboard, hide the score numbers, and restyle it", true, 1.0f, 0.36f);
         INSTANCE = this;
     }
 
@@ -78,49 +86,70 @@ public class ScoreboardHud extends HudModule {
             ScorePlayerTeam t = sb.getPlayersTeam(s.getPlayerName());
             out.add(new String[]{ScorePlayerTeam.formatPlayerName(t, s.getPlayerName()), String.valueOf(s.getScorePoints())});
         }
+        if (hideAddress.on() && out.size() > 1 && address(out.get(out.size() - 1)[0])) out.remove(out.size() - 1);
         return out;
     }
+
+    private static boolean address(String line) {
+        return EnumChatFormatting.getTextWithoutFormattingCodes(line).replaceAll("[^A-Za-z0-9.-]", "").matches("(?i)[a-z0-9-]+(\\.[a-z0-9-]+)+");
+    }
+
+    private int first() { return showTitle.on() ? 0 : 1; }
+
+    private int lineHeight() { return font().FONT_HEIGHT + spacing.getInt(); }
 
     @Override
     public int getWidth(boolean editing) {
         List<String[]> rows = rows(editing);
-        if (rows == null) return 0;
-        int w = font().getStringWidth(rows.get(0)[0]);
+        if (rows == null || rows.size() <= first()) return 0;
+        int w = showTitle.on() ? font().getStringWidth(rows.get(0)[0]) : 0;
         for (int i = 1; i < rows.size(); i++) {
             int line = font().getStringWidth(rows.get(i)[0]);
             if (numbers.on()) line += font().getStringWidth(": " + rows.get(i)[1]);
             w = Math.max(w, line);
         }
-        return w + PAD * 2;
+        return w + padding.getInt() * 2;
     }
 
     @Override
     public int getHeight(boolean editing) {
         List<String[]> rows = rows(editing);
-        return rows == null ? 0 : rows.size() * font().FONT_HEIGHT + PAD;
+        return rows == null ? 0 : (rows.size() - first()) * lineHeight() + padding.getInt();
     }
 
     @Override
     public void render(boolean editing) {
         List<String[]> rows = rows(editing);
         if (rows == null) return;
-        int w = getWidth(editing), lh = font().FONT_HEIGHT;
-        int bgA = (int) Math.round(backgroundOpacity.get() * 2.55);
-        if (background.on() && bgA > 0) {
-            int titleA = Math.min(255, bgA + 16);
-            Gui.drawRect(0, 0, w, lh + 1, titleA << 24);
-            Gui.drawRect(0, lh + 1, w, rows.size() * lh + PAD, bgA << 24);
+        int w = getWidth(editing), h = getHeight(editing), lh = lineHeight(), pad = padding.getInt();
+        float r = radius.getFloat();
+        if (background.on()) {
+            int rgb = backgroundColor.argb() & 0xFFFFFF;
+            int body = ((int) Math.round(backgroundOpacity.get() * 2.55) << 24) | rgb, top = ((int) Math.round(titleOpacity.get() * 2.55) << 24) | rgb;
+            int bar = showTitle.on() ? lh + pad / 2 : 0;
+            if (r <= 0) {
+                if (bar > 0) Gui.drawRect(0, 0, w, bar, top);
+                Gui.drawRect(0, bar, w, h, body);
+            } else {
+                com.vortexclient.gui.RenderUtil.roundedRect(0, 0, w, h, r, body);
+                int extra = (top >>> 24) - (body >>> 24);
+                if (bar > 0 && extra > 2) com.vortexclient.gui.RenderUtil.roundedRect(0, 0, w, bar, Math.min(r, bar / 2f), (extra << 24) | rgb);
+            }
         }
+        if (border.on()) com.vortexclient.gui.RenderUtil.roundedOutline(0, 0, w, h, r, 1, borderColor.argb());
+        com.vortexclient.util.HudState.clean();
         int alpha = Math.max(26, (int) Math.round(textOpacity.get() * 2.55)) << 24;
-        String title = rows.get(0)[0];
-        int titleRgb = titleColor.argb() & 0xFFFFFF;
-        font().drawString(title, (w - font().getStringWidth(title)) / 2f, 1, alpha | titleRgb, shadow.on());
-        int y = lh + 1;
+        int y = showTitle.on() ? 1 + pad / 4 : pad / 2;
+        if (showTitle.on()) {
+            String title = rows.get(0)[0];
+            font().drawString(title, (w - font().getStringWidth(title)) / 2f, y, alpha | (titleColor.argb() & 0xFFFFFF), shadow.on());
+            y = lh + pad / 2;
+        }
         for (int i = 1; i < rows.size(); i++) {
-            font().drawString(rows.get(i)[0], PAD, y, alpha | 0xFFFFFF, shadow.on());
+            font().drawString(rows.get(i)[0], pad, y, alpha | 0xFFFFFF, shadow.on());
             if (numbers.on()) {
                 String pts = EnumChatFormatting.RED + rows.get(i)[1];
-                font().drawString(pts, w - PAD - font().getStringWidth(pts), y, alpha | 0xFFFFFF, shadow.on());
+                font().drawString(pts, w - pad - font().getStringWidth(pts), y, alpha | 0xFFFFFF, shadow.on());
             }
             y += lh;
         }

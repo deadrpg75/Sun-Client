@@ -42,6 +42,7 @@ public class VortexClient {
     public static final KeyBinding INVENTORY_HUD = new KeyBinding("Inventory HUD: show / hide", Keyboard.KEY_I, NAME);
     public static final KeyBinding INVITE_ACCEPT = new KeyBinding("Party invite: accept", Keyboard.KEY_Y, NAME);
     public static final KeyBinding INVITE_REJECT = new KeyBinding("Party invite: reject", Keyboard.KEY_N, NAME);
+    public static final KeyBinding ADD_WAYPOINT = new KeyBinding("Waypoints: add one here", Keyboard.KEY_J, NAME);
     public static final KeyBinding SORT_HOTBAR = new KeyBinding("Sundial: sort hotbar (inventory open)", Keyboard.KEY_NONE, NAME);
 
     public static ModuleManager modules;
@@ -62,6 +63,7 @@ public class VortexClient {
         ClientRegistry.registerKeyBinding(MUSIC_PREV);
         ClientRegistry.registerKeyBinding(INVITE_ACCEPT);
         ClientRegistry.registerKeyBinding(INVITE_REJECT);
+        ClientRegistry.registerKeyBinding(ADD_WAYPOINT);
 
         com.vortexclient.gui.Theme.applySaved();
         modules = new ModuleManager();
@@ -76,6 +78,7 @@ public class VortexClient {
         // On 1.8.9 tick/input events may live on the FML bus; registering twice is ignored if they are the same bus.
         FMLCommonHandler.instance().bus().register(events);
         MinecraftForge.EVENT_BUS.register(com.vortexclient.gui.InvitePopup.INSTANCE);
+        MinecraftForge.EVENT_BUS.register(com.vortexclient.gui.NameTagIcons.INSTANCE);
         FMLCommonHandler.instance().bus().register(com.vortexclient.gui.InvitePopup.INSTANCE);
         com.vortexclient.util.MacActivity.begin();
         // offer crosshairs from resource packs for the Vortex library (checked after every resource reload)
@@ -130,8 +133,11 @@ public class VortexClient {
                             if (!server.equals(lastServer)) { lastServer = server; net.setInGame(true, server); net.beatNow(); }
                             com.vortexclient.config.ClientSettings s = com.vortexclient.config.ClientSettings.get();
                             String skin = com.vortexclient.util.SkinManager.wearing();
-                            String look = mc.getSession().getUsername() + "|" + skin + "|" + s.cape + "|" + s.pose;
-                            if (!look.equals(lastLook) && net.live()) { lastLook = look; net.publish(mc.getSession().getUsername(), skin, s.cape, s.pose); }
+                            String look = mc.getSession().getUsername() + "|" + skin + "|" + s.pose + "|" + com.vortexclient.util.Cosmetics.lookKey();
+                            if (!look.equals(lastLook) && net.live()) {
+                                lastLook = look;
+                                net.publishLook(mc.getSession().getUsername(), skin, s.cape, s.pose, s.nametagIcon, com.vortexclient.util.Cosmetics.iconColor(s.iconColor));
+                            }
                         } catch (Exception ignored) {}
                         try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
                     }

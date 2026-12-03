@@ -59,9 +59,24 @@ public final class ModIcons {
     private static void bolt() { p(true, 2, -9, -6, 1.5f, -0.5f, 1.5f, -2, 9, 6, -2, 0.5f, -2); }
 
     /** {@code half}: half the icon's size in GUI units. */
+    public static void draw(com.sunclient.module.Module m, float x, float y, float half, int color) {
+        fallback = m.iconKey();
+        draw(m.getId(), x, y, half, color);
+    }
+
+    private static String fallback = "solar";
+
     public static void draw(String id, float x, float y, float half, int color) {
         cx = x; cy = y; s = half / 10f; c = color;
-        if (has(id, "fps_boost")) bolt();
+        if (id.equals("ui_lock")) { box(-6, -1, 12, 9, 1.5f); p(false, -3.5f, -1, -3.5f, -4.5f, -2, -7, 0, -7.8f, 2, -7, 3.5f, -4.5f, 3.5f, -1); dot(0, 3.5f, 1.4f); }
+        else if (id.equals("ui_unlock")) { box(-6, -1, 12, 9, 1.5f); p(false, -3.5f, -1, -3.5f, -4.5f, -2, -7, 0, -7.8f, 2, -7, 3.4f, -5); dot(0, 3.5f, 1.4f); }
+        else if (id.equals("ui_eye") || id.equals("ui_eye_off")) {
+            p(true, -9, 0, -6, -3.6f, -2.5f, -5.4f, 0, -5.8f, 2.5f, -5.4f, 6, -3.6f, 9, 0, 6, 3.6f, 2.5f, 5.4f, 0, 5.8f, -2.5f, 5.4f, -6, 3.6f);
+            circle(0, 0, 2.4f);
+            if (id.equals("ui_eye_off")) p(false, -8, -8, 8, 8);
+        }
+        else if (id.equals("ui_trash")) { p(false, -7.5f, -5.5f, 7.5f, -5.5f); p(false, -2.5f, -5.5f, -2.5f, -8, 2.5f, -8, 2.5f, -5.5f); p(true, -5.8f, -5.5f, 5.8f, -5.5f, 5, 8.2f, -5, 8.2f); p(false, -1.8f, -1.8f, -1.8f, 4.6f); p(false, 1.8f, -1.8f, 1.8f, 4.6f); }
+        else if (has(id, "fps_boost")) bolt();
         else if (id.equals("fps")) { arc(0, 3, 8.5f, 180, 360); p(false, 0, 3, 4, -2.5f); dot(0, 3, 1.6f); p(false, -8.5f, 6, 8.5f, 6); }
         else if (id.equals("cps")) { box(-5.5f, -8.5f, 11, 17, 5.5f); p(false, 0, -8, 0, -2); }
         else if (has(id, "keystrokes")) { box(-2.75f, -8, 5.5f, 5.5f, 1.2f); box(-9.3f, -0.8f, 5.5f, 5.5f, 1.2f); box(-2.75f, -0.8f, 5.5f, 5.5f, 1.2f); box(3.8f, -0.8f, 5.5f, 5.5f, 1.2f); fill(-6, 7, 12, 1.5f, 0.7f); }
@@ -83,7 +98,7 @@ public final class ModIcons {
         else if (has(id, "pack")) { box(-8, -3, 16, 11, 1.2f); p(true, -9, -7.5f, 9, -7.5f, 9, -3, -9, -3); p(false, -2.5f, 1, 2.5f, 1); }
         else if (has(id, "scoreboard")) { box(-8, -8, 16, 16, 1.8f); for (int i = 0; i < 3; i++) { fill(-5, -4.6f + i * 4, 5, 1.4f, 0.6f); fill(3, -4.6f + i * 4, 2, 1.4f, 0.6f); } }
         else if (has(id, "inventory")) for (int i = 0; i < 9; i++) box(-8.5f + (i % 3) * 6, -8.5f + (i / 3) * 6, 5, 5, 1);
-        else if (has(id, "item_counter") || has(id, "totem")) { box(-8, -8, 12, 12, 1.5f); p(false, 6.5f, -3, 8, -3, 8, 8, -3, 8, -3, 6.5f); }
+        else if (has(id, "totem")) { box(-8, -8, 12, 12, 1.5f); p(false, 6.5f, -3, 8, -3, 8, 8, -3, 8, -3, 6.5f); }
         else if (has(id, "cooldown")) { arc(0, 0, 8, -90, 200); p(false, 0, -4.5f, 0, 0, 4, 0); }
         else if (id.equals("zoom")) { circle(-1.8f, -1.8f, 6.2f); p(false, 2.8f, 2.8f, 8.5f, 8.5f); }
         else if (has(id, "fullbright")) { circle(0, 0, 3.8f); for (int i = 0; i < 8; i++) { double a = Math.PI / 4 * i; float x1 = (float) Math.cos(a), y1 = (float) Math.sin(a); p(false, x1 * 6.5f, y1 * 6.5f, x1 * 9, y1 * 9); } }
@@ -107,7 +122,7 @@ public final class ModIcons {
         else if (has(id, "particles")) { for (int[] a : new int[][]{{0, 0, 6}, {-6, -6, 3}, {6, 5, 3}}) { p(false, a[0], a[1] - a[2], a[0], a[1] + a[2]); p(false, a[0] - a[2], a[1], a[0] + a[2], a[1]); } }
         else if (has(id, "nametag")) { box(-9, -5, 18, 10, 2); fill(-5, -0.7f, 10, 1.4f, 0.7f); }
         else if (has(id, "hand_view")) { p(true, -3, 8.5f, -7, 2, -5, 1, -3, 3, -3, -8, -0.5f, -8, -0.5f, -2, 6.5f, -0.5f, 6, 5, 4, 8.5f); }
-        else Icons.blocks(x, y, color);
+        else RenderUtil.icon(fallback, x - half, y - half, half * 2, color);
     }
 
     private static boolean has(String id, String part) { return id.contains(part); }

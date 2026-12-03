@@ -103,7 +103,7 @@
     "background": true,
     "album_art": true,
     "album_name": true,
-    "show_when_nothing_plays": true,
+    "show_when_nothing_plays": false,
     "bar_color": "#FFFFFFFF",
     "x": 0.008163265,
     "y": 0.6996753
@@ -201,6 +201,52 @@
     "x": 1.0,
     "y": 0.36
   },
+  "biome": {
+    "enabled": true,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "x": 0.995,
+    "y": 0.3
+  },
+  "height_limit": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "warn_within": 5.0,
+    "custom_limit": 0.0,
+    "only_when_close": false,
+    "x": 0.5,
+    "y": 0.16
+  },
+  "potion_counter": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "count": "Healing",
+    "x": 0.995,
+    "y": 0.36
+  },
+  "item_counter": {
+    "enabled": false,
+    "scale": 1.0,
+    "background": true,
+    "brackets": false,
+    "text_shadow": true,
+    "text_color": "#FFFFFFFF",
+    "items": "golden_apple,ender_pearl,arrow",
+    "hide_when_none": false,
+    "x": 0.005,
+    "y": 0.62
+  },
   "toggle_sprint": {
     "enabled": true,
     "scale": 1.0,
@@ -220,7 +266,7 @@
     "scroll_to_adjust": true
   },
   "fullbright": {
-    "enabled": true
+    "enabled": false
   },
   "crosshair": {
     "enabled": true,
@@ -232,9 +278,9 @@
     "length": 7.0,
     "gap": 3.0,
     "thickness": 2.0,
-    "pixel_art_scale": 1.0,
-    "art": "32:00000000000000000000000000000000000000000000000000000000000000000000000000078000001ce0000030300000201000006318007fc78ff87fc78ff8006318000020100000303000001ce000000780000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    "library": "[{\"style\":\"Pixel art\",\"color\":-1.0,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":1.0,\"art\":\"32:0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000078000000fc000001ce000003870000070380000e01c0000c00c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"name\":\"Godbridge Crosshair Overlay\"},{\"style\":\"Pixel art\",\"color\":-1.0,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":3.0,\"art\":\"16:00000000000001000100010000001d7000000100010001000000000000000000\",\"name\":\"Absolute16\"},{\"style\":\"Pixel art\",\"color\":-1,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":1.0,\"art\":\"32:00000000000000000000000000000000000000000000000000000000000000000000000000078000001ce0000030300000201000006318007fc78ff87fc78ff8006318000020100000303000001ce000000780000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"name\":\"!   Hurtin FPS [EHUFA EDIT]\"}]"
+    "pixel_art_scale": 3.0,
+    "art": "16:0000000000000000008006b0049000000eb80000049006b00080000000000000",
+    "library": "[{\"style\":\"Pixel art\",\"color\":-1.0,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":1.0,\"art\":\"32:0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000078000000fc000001ce000003870000070380000e01c0000c00c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"name\":\"Godbridge Crosshair Overlay\"},{\"style\":\"Pixel art\",\"color\":-1.0,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":3.0,\"art\":\"16:00000000000001000100010000001d7000000100010001000000000000000000\",\"name\":\"Absolute16\"},{\"style\":\"Pixel art\",\"color\":-1.0,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":1.0,\"art\":\"32:00000000000000000000000000000000000000000000000000000000000000000000000000078000001ce0000030300000201000006318007fc78ff87fc78ff8006318000020100000303000001ce000000780000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"name\":\"!   Hurtin FPS [EHUFA EDIT]\"},{\"style\":\"Pixel art\",\"color\":-1,\"opacity\":100.0,\"outline\":false,\"invert\":true,\"length\":7.0,\"gap\":3.0,\"thickness\":2.0,\"pixelSize\":3.0,\"art\":\"16:0000000000000000008006b0049000000eb80000049006b00080000000000000\",\"name\":\"!  aquari\"}]"
   },
   "target_crosshair": {
     "enabled": true,
@@ -321,7 +367,7 @@
     "lower_by": 30.0
   },
   "time_changer": {
-    "enabled": false,
+    "enabled": true,
     "time": "Night",
     "exact_time_hour_with_time_exact_": 12.25
   },
@@ -368,6 +414,29 @@
     "enabled": true,
     "background": true,
     "show_through_blocks": false
+  },
+  "waypoints": {
+    "enabled": true,
+    "sun_pillars": true,
+    "labels": "Smart",
+    "edge_arrows": true,
+    "max_distance": 0.0,
+    "death_waypoints": true,
+    "label_size": 100.0
+  },
+  "motion_blur": {
+    "enabled": false,
+    "strength": 3.0
+  },
+  "particle_changer": {
+    "enabled": false,
+    "multiplier": 2.0,
+    "crits_on_every_hit": true,
+    "sharpness_on_every_hit": false
+  },
+  "nick_hider": {
+    "enabled": false,
+    "nickname": "You"
   },
   "fps_boost": {
     "enabled": true,

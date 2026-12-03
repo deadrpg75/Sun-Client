@@ -8,6 +8,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 
@@ -82,26 +83,50 @@ public final class RenderUtil {
         q.submit();
     }
 
+    /** Rounded rectangle with a soft one-pixel edge. */
     public static void roundedRect(float x, float y, float w, float h, float r, int color) {
         if (w <= 0 || h <= 0 || !visible(color)) return;
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
         if (r < 0.3f) { rect(x, y, w, h, color); return; }
-        float[][] centers = {{x + w - r, y + h - r}, {x + w - r, y + r}, {x + r, y + r}, {x + r, y + h - r}};
-        int seg = r < 1.5f ? 3 : r < 4 ? 5 : r < 8 ? 8 : 12;
-        float cx = x + w / 2f, cy = y + h / 2f;
+        float f = Math.min(pixel() / poseScale(), Math.min(w, h) / 2f), in = f / 2f;
+        int seg = r < 1.5f ? 3 : r < 8 ? 6 : 12, clear = color & 0x00FFFFFF;
         Quads q = new Quads();
-        float px = 0, py = 0;
-        boolean first = true;
-        for (int c = 0; c < 4; c++) {
-            double start = Math.toRadians(90 - c * 90);
-            for (int i = 0; i <= seg; i++) {
-                double a = start - (Math.PI / 2) * i / seg;
-                float nx = centers[c][0] + (float) Math.cos(a) * r, ny = centers[c][1] + (float) Math.sin(a) * r;
-                if (!first) q.tri(cx, cy, px, py, nx, ny, color);
-                px = nx; py = ny; first = false;
+        float cx = x + w / 2f, cy = y + h / 2f, px = 0, py = 0, ox = 0, oy = 0;
+        for (int k = 0; k <= 4 * (seg + 1); k++) {
+            int c = (k / (seg + 1)) % 4, i = k % (seg + 1);
+            float mx = c == 0 || c == 1 ? x + w - r : x + r, my = c == 0 || c == 3 ? y + r : y + h - r;
+            double an = Math.toRadians(-90 + c * 90 + 90.0 * i / seg);
+            float cs = (float) Math.cos(an), sn = (float) Math.sin(an);
+            float nx = mx + cs * (r - in), ny = my + sn * (r - in), ex = mx + cs * (r + in), ey = my + sn * (r + in);
+            if (k > 0) {
+                q.tri(cx, cy, px, py, nx, ny, color);
+                q.quad(px, py, color, ox, oy, clear, ex, ey, clear, nx, ny, color);
             }
+            px = nx; py = ny; ox = ex; oy = ey;
         }
-        q.tri(cx, cy, px, py, centers[0][0], centers[0][1] + r, color);
+        q.submit();
+    }
+
+    private static float poseScale() { return Math.max(0.05f, G == null ? 1f : Math.abs(G.pose().m00())); }
+
+    /** The bright edge of a glass box: light from the top left, so the rim shines there and at the bottom right. */
+    public static void glassRim(float x, float y, float w, float h, float r, float t, float strength) {
+        r = Math.max(0.01f, Math.min(r, Math.min(w, h) / 2f));
+        int seg = 12;
+        Quads q = new Quads();
+        float px = 0, py = 0, ox = 0, oy = 0;
+        int pc = 0;
+        for (int k = 0; k <= 4 * (seg + 1); k++) {
+            int c = (k / (seg + 1)) % 4, i = k % (seg + 1);
+            float mx = c == 0 || c == 1 ? x + w - r : x + r, my = c == 0 || c == 3 ? y + r : y + h - r;
+            double an = Math.toRadians(-90 + c * 90 + 90.0 * i / seg);
+            float cs = (float) Math.cos(an), sn = (float) Math.sin(an);
+            float shine = Math.abs(cs * -0.55f + sn * -0.83f);
+            int col = ((int) (255 * strength * (0.22f + 0.78f * shine * shine * shine)) << 24) | 0xFFFFFF;
+            float nx = mx + cs * (r - t), ny = my + sn * (r - t), ex = mx + cs * r, ey = my + sn * r;
+            if (k > 0) q.quad(px, py, pc & 0xFFFFFF, ox, oy, pc, ex, ey, col, nx, ny, col & 0xFFFFFF);
+            px = nx; py = ny; ox = ex; oy = ey; pc = col;
+        }
         q.submit();
     }
 
@@ -161,18 +186,24 @@ public final class RenderUtil {
         q.submit();
     }
 
-    public static void circle(float cx, float cy, float r, int color) {
-        if (!visible(color) || r <= 0) return;
-        int seg = r < 2 ? 12 : r < 6 ? 20 : 32;
-        Quads q = new Quads();
-        float px = cx + r, py = cy;
-        for (int i = 1; i <= seg; i++) {
-            double a = Math.PI * 2 * i / seg;
-            float nx = cx + (float) Math.cos(a) * r, ny = cy + (float) Math.sin(a) * r;
-            q.tri(cx, cy, px, py, nx, ny, color);
-            px = nx; py = ny;
-        }
-        q.submit();
+    public static void circle(float cx, float cy, float r, int color) { roundedRect(cx - r, cy - r, r * 2, r * 2, r, color); }
+
+    private static final java.util.Map<String, Identifier> ICONS = new java.util.HashMap<>();
+
+    /** A white line icon from textures/gui/icons (a missing one falls back to the Sun mark), tinted with {@code color}. */
+    public static void icon(String key, float x, float y, float size, int color) {
+        GuiGraphicsExtractor g = G;
+        if (g == null || !visible(color)) return;
+        Identifier id = ICONS.computeIfAbsent(key, k -> {
+            Identifier i = Identifier.fromNamespaceAndPath("sunclient", "textures/gui/icons/" + k + ".png");
+            return Minecraft.getInstance().getResourceManager().getResource(i).isPresent() ? i
+                    : Identifier.fromNamespaceAndPath("sunclient", "textures/gui/icons/solar.png");
+        });
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(size / 64f, size / 64f);
+        g.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, 0, 0, 64, 64, 64, 64, color);
+        g.pose().popMatrix();
     }
 
     /** One framebuffer pixel in GUI units (for soft, one-pixel edges). */

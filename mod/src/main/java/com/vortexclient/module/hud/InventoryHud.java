@@ -1,5 +1,6 @@
 package com.vortexclient.module.hud;
 
+import com.vortexclient.module.setting.KeySetting;
 import com.vortexclient.VortexClient;
 import com.vortexclient.gui.RenderUtil;
 import com.vortexclient.module.HudModule;
@@ -20,6 +21,7 @@ public class InventoryHud extends HudModule {
     public static InventoryHud INSTANCE;
     private static final int SLOT = 18, PAD = 4;
 
+    public final KeySetting key = add(new KeySetting("Show / hide key", VortexClient.INVENTORY_HUD));
     public final ModeSetting show = add(new ModeSetting("Show", "Toggle with key", "Hold key", "Always on"));
     private final ModeSetting background = add(new ModeSetting("Background", "Dark", "Slots only", "None"));
     private final BoolSetting hotbar = add(new BoolSetting("Include hotbar", false));
@@ -28,7 +30,7 @@ public class InventoryHud extends HudModule {
     private boolean toggled;
 
     public InventoryHud() {
-        super("Inventory HUD", "Shows your inventory while you play (key: Controls > Inventory HUD)", true, 0.5f, 0.02f);
+        super("Inventory HUD", "Shows your inventory while you play (key in its options)", true, 0.5f, 0.02f);
         INSTANCE = this;
     }
 

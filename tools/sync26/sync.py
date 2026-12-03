@@ -18,7 +18,8 @@ KEEP = {
     'mixin/render/ScreenEffectRendererMixin.java', 'mixin/render/GameRendererMixin.java', 'mixin/render/LivingEntityRendererMixin.java',
     'mixin/gui/AbstractButtonMixin.java', 'mixin/gui/AbstractSliderButtonMixin.java', 'mixin/gui/ScreenThemeMixin.java',
     'mixin/gui/EditBoxMixin.java', 'mixin/gui/SelectionListMixin.java', 'mixin/gui/TooltipMixin.java',
-    'util/AutoTest.java', 'SunClient.java', 'mixin/gui/TabButtonMixin.java',
+    'util/AutoTest.java', 'SunClient.java', 'mixin/gui/TabButtonMixin.java', 'module/mods/MotionBlur.java',
+    'hooks/HudAlpha.java', 'module/hud/ScoreboardHud.java', 'mixin/gui/GuiRenderStateMixin.java', 'mixin/gui/GuiRendererMixin.java',
 }
 
 SUBS = [
@@ -50,6 +51,8 @@ SUBS = [
     (r'new PlayerModel\((mc\.getEntityModels\(\)\.bakeLayer\(ModelLayers\.\w+\)), (true|false)\)',
      r'new Model.Simple(\1, net.minecraft.client.renderer.rendertype.RenderTypes::entityTranslucent)'),
     (r'\.displayClientMessage\(([^;]*?), false\);', r'.sendSystemMessage(\1);'),
+    (r'\.displayClientMessage\(([^;]*?), true\);', r'.sendOverlayMessage(\1);'),
+    (r'\.getMainCamera\(\)', '.mainCamera()'),
     (r'getChat\(\)\.addMessage\(', 'getChat().addClientSystemMessage('),
     (r'parent\.render\(g, -1, -1, pt\)', 'parent.extractRenderState(g, -1, -1, pt)'),
     # mouse buttons: 26.x reports SDL numbers

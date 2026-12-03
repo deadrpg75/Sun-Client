@@ -37,7 +37,15 @@ public abstract class MixinPlayerSkin {
     private void vortex$cape(CallbackInfoReturnable<ResourceLocation> cir) {
         ResourceLocation r = null;
         if (mine()) r = Capes.texture(ClientSettings.get().cape);
-        else { ClientSettings.Member m = known(); if (m != null) r = Capes.texture(m.cape); }
+        else {
+            ClientSettings.Member m = known();
+            if (m != null) r = Capes.texture(m.cape);
+            // any other Sun Client player (looked up through SunNet)
+            if (r == null) {
+                String c = com.vortexclient.util.Cosmetics.capeOf(((AbstractClientPlayer) (Object) this).getName());
+                if (c != null) r = Capes.texture(c);
+            }
+        }
         if (r != null) cir.setReturnValue(r);
     }
 

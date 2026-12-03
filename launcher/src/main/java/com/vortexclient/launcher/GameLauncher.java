@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/** Builds the java command line and starts the game with an offline account. */
+/** Builds the java command line and starts the game with the selected Microsoft or offline account. */
 final class GameLauncher {
     static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
@@ -20,9 +20,15 @@ final class GameLauncher {
     }
 
     static List<String> command(Paths paths, Installer.Result install, Settings s, Instance instance) {
+        return command(paths, install, s.runtimeJava(), s, instance);
+    }
+
+    static List<String> command(Paths paths, Installer.Result install, String java, Settings s, Instance instance) {
         int memory = instance.memoryMb > 0 ? instance.memoryMb : s.memoryMb;
+        Accounts.Session ses = session(s);
         List<String> cmd = new ArrayList<String>();
-        cmd.add(s.runtimeJava());
+        cmd.add(Platform.gameJava(java));
+        Platform.preferDedicatedGpu(Platform.gameJava(java), s.dedicatedGpu);
         cmd.add("-Xms" + Math.min(memory, 1024) + "M");
         cmd.add("-Xmx" + memory + "M");
         // Low-pause GC flags that work on Java 8 and smooth out frame-time spikes.
@@ -35,6 +41,11 @@ final class GameLauncher {
         cmd.add("-XX:G1HeapRegionSize=16M");
         cmd.add("-XX:+DisableExplicitGC");
         if (Platform.isMac()) cmd.add("-Xdock:name=Sun Client");
+        if (Platform.isWindows()) {
+            // Mojang's flag: Intel's driver picks its fast path for a process called javaw.exe with this in its arguments
+            cmd.add("-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump");
+            cmd.add("-Dfile.encoding=UTF-8");        // Java 8 would use the ANSI code page for configs and chat logs
+        }
         cmd.add("-Djava.library.path=" + paths.natives.getAbsolutePath());
         cmd.add("-Dfml.ignoreInvalidMinecraftCertificates=true");
         cmd.add("-Dfml.ignorePatchDiscrepancies=true");
@@ -53,15 +64,15 @@ final class GameLauncher {
         cmd.add("net.minecraft.launchwrapper.Launch");
 
         String[] game = {
-                "--username", s.username,
+                "--username", ses.name,
                 "--version", Installer.MC_VERSION + "-forge",
                 "--gameDir", instance.dir.getAbsolutePath(),
                 "--assetsDir", paths.assets.getAbsolutePath(),
                 "--assetIndex", install.assetIndex,
-                "--uuid", offlineUuid(s.username),
-                "--accessToken", "0",
+                "--uuid", ses.uuid,
+                "--accessToken", ses.token,
                 "--userProperties", "{}",
-                "--userType", "legacy",
+                "--userType", ses.online() ? "msa" : "legacy",
                 "--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker",
         };
         for (String a : game) cmd.add(a);
@@ -74,6 +85,7 @@ final class GameLauncher {
      */
     static List<String> modernCommand(Paths paths, ModernInstaller.Result r, String java, Settings s, Instance instance) {
         int memory = instance.memoryMb > 0 ? instance.memoryMb : s.memoryMb;
+        Accounts.Session ses = session(s);
         java.util.Map<String, String> vars = new java.util.HashMap<String, String>();
         StringBuilder cp = new StringBuilder();
         for (File f : r.classpath) {
@@ -84,21 +96,22 @@ final class GameLauncher {
         vars.put("natives_directory", r.natives.getAbsolutePath());
         vars.put("launcher_name", "sunclient");
         vars.put("launcher_version", LauncherWindow.VERSION);
-        vars.put("auth_player_name", s.username);
+        vars.put("auth_player_name", ses.name);
         vars.put("version_name", r.versionName);
         vars.put("game_directory", instance.dir.getAbsolutePath());
         vars.put("assets_root", paths.assets.getAbsolutePath());
         vars.put("assets_index_name", r.assetIndex);
-        vars.put("auth_uuid", offlineUuid(s.username));
-        vars.put("auth_access_token", "0");
+        vars.put("auth_uuid", ses.uuid);
+        vars.put("auth_access_token", ses.token);
         vars.put("clientid", "0");
         vars.put("auth_xuid", "0");
-        vars.put("user_type", "legacy");
+        vars.put("user_type", ses.online() ? "msa" : "legacy");
         vars.put("version_type", "release");
         vars.put("user_properties", "{}");
 
         List<String> cmd = new ArrayList<String>();
-        cmd.add(java);
+        cmd.add(Platform.gameJava(java));
+        Platform.preferDedicatedGpu(Platform.gameJava(java), s.dedicatedGpu);
         cmd.add("-Xms" + Math.min(memory, 2048) + "M");
         cmd.add("-Xmx" + memory + "M");
         cmd.add("-XX:+UseG1GC");
@@ -116,6 +129,10 @@ final class GameLauncher {
         cmd.add("-XX:+DisableExplicitGC");
         cmd.add("-XX:+AlwaysActAsServerClassMachine");
         if (Platform.isMac()) cmd.add("-Xdock:name=Sun Client");
+        if (Platform.isWindows()) {        // Java 21 still prints in the console code page on Windows; the launcher reads UTF-8
+            cmd.add("-Dstdout.encoding=UTF-8");
+            cmd.add("-Dstderr.encoding=UTF-8");
+        }
         cmd.add("-Dsun.data=" + paths.base.getAbsolutePath());
         if (s.skinName != null && VALID_NAME.matcher(s.skinName).matches()) cmd.add("-Dsun.skin=" + s.skinName);
         for (String a : r.jvmArgs) cmd.add(fill(a, vars));
@@ -146,21 +163,47 @@ final class GameLauncher {
      * Installs whatever the instance's version needs and starts it: Forge 1.8.9 on Java 8, or Fabric on the
      * modern version's Java (found or downloaded by Runtimes). Returns the game's exit code.
      */
+    /** The account to launch with (set by launch(); offline from the username otherwise, e.g. in tests). */
+    static Accounts.Session session(Settings s) {
+        return s.session != null ? s.session : Accounts.Session.offline(s.username);
+    }
+
     static int launch(Paths paths, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
+        s.session = s.accounts.session(s, log);
         GameVersion v = instance.game();
         Addons.installBundledMod(instance, log);
         if (!v.modern()) {
-            Platform.JavaInfo info = Platform.inspect(s.runtimeJava());
+            String java = legacyJava(paths, s, log);
+            Platform.JavaInfo info = Platform.inspect(java);
             log.line("Using " + info);
             if (!info.isJava8()) throw new IllegalStateException("Forge 1.8.9 needs Java 8, this is Java " + info.version);
             Installer.Result result = new Installer(paths, log).install(info);
-            return run(paths, result, s, instance, log, onStarted);
+            return start(paths, command(paths, result, java, s, instance), s, instance, log, onStarted);
         }
         String java = Runtimes.java(paths, v.java, log);
         Platform.JavaInfo info = Platform.inspect(java);
         log.line("Using " + info);
         ModernInstaller.Result r = new ModernInstaller(paths, v, log).install(info.isArm64());
         return runModern(paths, r, java, s, instance, log, onStarted);
+    }
+
+    /**
+     * Java 8 for 1.8.9. macOS: the one in Settings (x86_64 or native arm64). Windows / Linux: the one in Settings if it
+     * is a 64-bit Java 8, otherwise Sun Client's own Temurin 8 (downloaded once into runtimes/java-8).
+     */
+    static String legacyJava(Paths paths, Settings s, Installer.Log log) throws IOException {
+        String java = s.runtimeJava();
+        if (Platform.isMac()) return java;
+        if (Platform.runnable(java)) {
+            try {
+                Platform.JavaInfo info = Platform.inspect(java);
+                if (info.isJava8() && info.is64Bit()) return java;
+                log.line("Skipping " + java + " (" + info + "): 1.8.9 needs a 64-bit Java 8");
+            } catch (IOException e) {
+                log.line("Skipping " + java + ": " + e.getMessage());
+            }
+        }
+        return Runtimes.java(paths, 8, log);
     }
 
     /** Starts a modern (Fabric) instance. */
@@ -177,7 +220,13 @@ final class GameLauncher {
         if (s.syncSettings && !instance.ownSettings) SettingsSync.pull(paths, instance, log);
         instance.lastPlayed = System.currentTimeMillis();
         instance.save();
-        log.line("Launching " + instance.name + " as " + s.username + " (offline)…");
+        Accounts.Session ses = session(s);
+        log.line("Launching " + instance.name + " as " + ses.name + (ses.online() ? " (Microsoft account)…" : " (offline)…"));
+        if (Platform.isWindows()) {
+            String gpu = Platform.gpuPreference(cmd.get(0));
+            log.line("Graphics for " + cmd.get(0) + ": " + ("GpuPreference=2;".equals(gpu) ? "high performance (dedicated GPU)"
+                    : "GpuPreference=1;".equals(gpu) ? "power saving (integrated GPU)" : "chosen by Windows"));
+        }
         Process p = new ProcessBuilder(cmd).directory(instance.dir).redirectErrorStream(true).start();
         if (onStarted != null) onStarted.run();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));

@@ -38,6 +38,9 @@ public final class ClientSettings {
     public String skinName = "";
     /** Lobby look (see gui.lobby.Looks): pose, spawn-in style, cape. */
     public String pose = "stand", spawnStyle = "none", cape = "none";
+    /** Cosmetics (Right Shift → Cosmetics): the sun by your name tag, its colour, the inventory button, others' icons. */
+    public boolean nametagIcon = true, othersIcons = true, othersCapes = true;
+    public String iconColor = "Gold", invIcon = "Above";
     /** Party (up to 3 others) and friends, added by share code or username. Prototype: kept on this computer. */
     public java.util.List<Member> party = new java.util.ArrayList<Member>();
     public java.util.List<Member> friends = new java.util.ArrayList<Member>();
@@ -62,11 +65,16 @@ public final class ClientSettings {
     public boolean sharpText = true;      // Inter in Vortex menus; off = Minecraft's pixel font
     public boolean hdMenuText = true;     // Minecraft's menus use the sharp font too
     public boolean retina = true;         // full-resolution rendering on Retina Macs (applies on restart)
-    public boolean lowResWorld = true;    // with retina: "Menus only" = 2x only while no world is loaded, 1x in game (full FPS)
+    public boolean lowResWorld = true;
+    public boolean borderless = true;     // Windows: fullscreen as a borderless window (fast Alt-Tab) instead of exclusive mode    // with retina: "Menus only" = 2x only while no world is loaded, 1x in game (full FPS)
     /** Vortex Mods colour view: "fps" (green = more FPS) or "quality" (green = best picture). */
     public String impactView = "fps";
     /** Solar Mods background: "Translucent" or "Semi-solid", an opacity (percent) for each, and a tint (see gui.MenuStyle). */
     public String menuBackground = "Translucent", menuTint = "Graphite";
+    /** Liquid glass panels, the sunrise when the HUD editor opens, and what Solar Mods remembers. */
+    public boolean liquidGlass = true, sunIntro = true, rememberSearch = true, reopenMenu = true;
+    public String lastMenu = "", menuQuery = "", menuMod = "";
+    public int menuChip = 0;
     public int menuTranslucent = 62, menuSolid = 92;
     /** Where SunNet party invites pop up in game (one of CORNERS). */
     public String invitePopup = "Top right";
@@ -127,6 +135,8 @@ public final class ClientSettings {
         if (pose == null) pose = "stand";
         if (spawnStyle == null) spawnStyle = "none";
         if (cape == null) cape = "none";
+        if (iconColor == null) iconColor = "Gold";
+        if (invIcon == null) invIcon = "Above";
         while (party.size() > 3) party.remove(party.size() - 1);
         return this;
     }

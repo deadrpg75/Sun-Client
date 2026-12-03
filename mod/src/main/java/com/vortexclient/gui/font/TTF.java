@@ -59,8 +59,7 @@ public final class TTF {
     public static float screenZoom = 1f;
 
     public static TTF get(String weight, float size) {
-        float z = Math.round(screenZoom * 4f) / 4f;
-        if (z < 1f) z = 1f;
+        float z = screenZoom > 1f ? Math.round(screenZoom * 4f) / 4f : Math.max(0.25f, Math.round(screenZoom * 64f) / 64f);
         String key = weight + "@" + size + "x" + z;
         TTF f = CACHE.get(key);
         if (f == null) CACHE.put(key, f = new TTF(weight, size, z));

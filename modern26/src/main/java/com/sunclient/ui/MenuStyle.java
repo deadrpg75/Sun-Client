@@ -51,9 +51,23 @@ public final class MenuStyle {
                 Theme.INK, Theme.INK_STRONG, Theme.INK_SOFT, Theme.INK_FAINT};
         savedLight = Theme.LIGHT;
         Theme.BG_TOP = 0xFF000000 | rgb();
-        Theme.SURFACE = 0x14FFFFFF; Theme.SURFACE_HI = 0x2CFFFFFF; Theme.SURFACE_LO = 0x20FFFFFF; Theme.LINE = 0xFF50555E;
+        int base = 0xFF000000 | rgb();       // tinted, so pages that set their own opacity stay dark
+        Theme.SURFACE = Theme.alpha(RenderUtil.lerpColor(base, 0xFFFFFFFF, 0.12f), 0x80);
+        Theme.SURFACE_HI = Theme.alpha(RenderUtil.lerpColor(base, 0xFFFFFFFF, 0.30f), 0xA0);
+        Theme.SURFACE_LO = Theme.alpha(RenderUtil.lerpColor(base, 0xFFFFFFFF, 0.18f), 0x90); Theme.LINE = 0xFF50555E;
         Theme.INK = 0xFFE4E7EB; Theme.INK_STRONG = 0xFFFFFFFF; Theme.INK_SOFT = 0xFFB4B9C1; Theme.INK_FAINT = 0xFF868C96;
         Theme.LIGHT = false;
+    }
+
+    /** After Theme.apply in the middle of a menu frame (the theme previews): the menu's colours again. */
+    public static void refresh() {
+        if (saved == null) return;
+        int[] keep = saved;
+        boolean light = savedLight;
+        saved = null;
+        push();
+        saved = keep;
+        savedLight = light;
     }
 
     public static void pop() {
@@ -70,10 +84,20 @@ public final class MenuStyle {
         RenderUtil.roundedOutline(x + 0.25f, y + 0.25f, w - 0.5f, h - 0.5f, r, 0.5f, border);
     }
 
+    /** A glass box: liquid glass when it's on, else a plain tinted box with a border. */
+    public static void glass(float x, float y, float w, float h, float r, int tint) {
+        if (!Glass.draw(x, y, w, h, r, tint)) box(x, y, w, h, r, tint, 0x38FFFFFF);
+    }
+
+    /** The Solar Mods panel. */
+    static void panel(float w, float h) {
+        glass(0, 0, w, h, 14, background());
+    }
+
     /** Pop-ups and bars over the HUD: the chosen tint, solid enough to read over anything. */
     public static void popup(float x, float y, float w, float h, float r) {
         RenderUtil.roundedRect(x, y + 1.5f, w, h, r, 0x40000000);
-        box(x, y, w, h, r, Theme.alpha(rgb(), Math.max(0xEC, Math.round(opacity() * 2.55f))), 0x30FFFFFF);
+        glass(x, y, w, h, r, Theme.alpha(rgb(), Glass.on() ? Math.max(0xB8, Math.round(opacity() * 2.55f)) : Math.max(0xEC, Math.round(opacity() * 2.55f))));
     }
 
     /** The Sun Client mark: a half-risen sun over the horizon, {@code r} its radius. */

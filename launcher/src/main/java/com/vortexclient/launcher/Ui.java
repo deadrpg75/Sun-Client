@@ -71,9 +71,14 @@ final class Ui {
         return new Color[]{TEXT, TEXT_2, MUTED, FAINT, ACCENT, ACCENT_TEXT, GOLD, RED, PRIMARY_FG};
     }
 
-    /** "Auto" follows macOS (Dark mode = Sunset). */
+    /** "Auto" follows the system (macOS Dark mode / Windows "app mode" Dark = Sunset). */
     static String resolveTheme(String setting) {
         if ("Sunrise".equals(setting) || "Sunset".equals(setting)) return setting;
+        if (Platform.isWindows()) {
+            Boolean light = Platform.windowsLightTheme();
+            return light == null || !light ? "Sunset" : "Sunrise";
+        }
+        if (!Platform.isMac()) return "Sunset";
         try {
             Process p = new ProcessBuilder("/usr/bin/defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
             byte[] b = new byte[64];
@@ -931,7 +936,7 @@ final class Ui {
 
     /** A rounded, padded menu in the launcher's palette (drawn inside the window, so the corners can be round). */
     static JPopupMenu popup() {
-        JPopupMenu menu = new JPopupMenu() {
+        final JPopupMenu menu = new JPopupMenu() {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
                 int w = getWidth(), h = getHeight();
@@ -948,7 +953,37 @@ final class Ui {
         menu.setLightWeightPopupEnabled(true);
         menu.setBorder(new EmptyBorder(6, 6, 6, 6));
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
+        // Swing puts the menu in an opaque panel (inside the window) or an opaque window (when it pokes out),
+        // which paints square corners behind the rounded card; make everything up to that window see-through
+        menu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                SwingUtilities.invokeLater(new Runnable() { public void run() { clearPopupBackground(menu); } });
+            }
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {}
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {}
+        });
         return menu;
+    }
+
+    private static void clearPopupBackground(JComponent menu) {
+        java.awt.Container c = menu.getParent();
+        while (c != null && !(c instanceof java.awt.Window)) {
+            if (c instanceof JComponent && !(c instanceof JRootPane) && !(c instanceof JLayeredPane)) {
+                ((JComponent) c).setOpaque(false);
+                c.setBackground(new Color(0, 0, 0, 0));
+            }
+            if (c instanceof JRootPane) break;
+            c = c.getParent();
+        }
+        java.awt.Window w = SwingUtilities.getWindowAncestor(menu);
+        // a heavyweight popup gets its own window: only that one is cleared, never the launcher window
+        if (w != null && w.getType() == java.awt.Window.Type.POPUP && w instanceof RootPaneContainer) {
+            try { w.setBackground(new Color(0, 0, 0, 0)); } catch (Exception ignored) {}   // needs per-pixel translucency
+            JRootPane rp = ((RootPaneContainer) w).getRootPane();
+            rp.setOpaque(false);
+            ((JComponent) rp.getContentPane()).setOpaque(false);
+        }
+        menu.repaint();
     }
 
     /** A small caps heading inside a menu. */
@@ -1187,7 +1222,7 @@ final class Ui {
 
     // ------------------------------------------------------------------ images
 
-    /** Async, disk-cached image loader for Modrinth icons. Converts WebP with macOS's sips. */
+    /** Async, disk-cached image loader for Modrinth icons. Converts WebP with sips (macOS) or the WPF decoder (Windows). */
     static final class Images {
         private static final ExecutorService POOL = Executors.newFixedThreadPool(4, new ThreadFactory() {
             public Thread newThread(Runnable r) { Thread t = new Thread(r, "vortex-images"); t.setDaemon(true); return t; }
@@ -1235,8 +1270,39 @@ final class Ui {
                 raw.delete();
                 return png.isFile() ? ImageIO.read(png) : null;
             }
+            if (img == null && Platform.isWindows() && webpToPng(raw, png)) {
+                raw.delete();
+                return ImageIO.read(png);
+            }
             if (img != null) { ImageIO.write(img, "png", png); raw.delete(); }
             return img;
+        }
+
+        /** Windows: WebP through WPF's decoder (the system WebP codec, built into Windows 10 1809+ / 11). */
+        private static final java.util.concurrent.Semaphore PS = new java.util.concurrent.Semaphore(2);
+
+        static boolean webpToPng(File in, File out) {
+            String script = "Add-Type -AssemblyName PresentationCore;"
+                    + "$f=[IO.File]::OpenRead($env:SUN_IN);"
+                    + "try{$d=[Windows.Media.Imaging.BitmapDecoder]::Create($f,'None','OnLoad')}finally{$f.Close()};"
+                    + "$e=New-Object Windows.Media.Imaging.PngBitmapEncoder;$e.Frames.Add($d.Frames[0]);"
+                    + "$o=[IO.File]::Create($env:SUN_OUT);try{$e.Save($o)}finally{$o.Close()}";
+            try {
+                PS.acquire();
+                try {
+                    ProcessBuilder pb = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script)
+                            .redirectErrorStream(true);
+                    pb.environment().put("SUN_IN", in.getAbsolutePath());
+                    pb.environment().put("SUN_OUT", out.getAbsolutePath());
+                    Process p = pb.start();
+                    Http.copy(p.getInputStream(), new java.io.ByteArrayOutputStream());
+                    return p.waitFor() == 0 && out.isFile() && out.length() > 0;
+                } finally {
+                    PS.release();
+                }
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         /** Crops to fill w×h and scales with repeated halving for a clean downscale. */
@@ -1281,12 +1347,11 @@ final class Ui {
         g2.setClip(old);
     }
 
-    /** Device pixel scale of the screen the component is on (2 on Retina). */
     /** An off-screen image for {@code c} at device resolution (w x h logical px), cheap to blit. */
     static BufferedImage layer(Component c, int w, int h, boolean alpha) {
-        int s = Math.max(1, scale(c));
+        double s = scale(c);
         GraphicsConfiguration gc = c.getGraphicsConfiguration();
-        int iw = Math.max(1, w * s), ih = Math.max(1, h * s);
+        int iw = Math.max(1, (int) Math.ceil(w * s)), ih = Math.max(1, (int) Math.ceil(h * s));
         BufferedImage img = gc != null ? gc.createCompatibleImage(iw, ih, alpha ? Transparency.TRANSLUCENT : Transparency.OPAQUE)
                 : new BufferedImage(iw, ih, alpha ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_RGB);
         return img;
@@ -1295,7 +1360,7 @@ final class Ui {
     /** Graphics for a {@link #layer}, scaled so you draw in logical px. */
     static Graphics2D layerGraphics(BufferedImage img, Component c) {
         Graphics2D g = smooth(img.getGraphics());
-        int s = Math.max(1, scale(c));
+        double s = scale(c);
         g.scale(s, s);
         return g;
     }
@@ -1310,16 +1375,21 @@ final class Ui {
         g2.setTransform(t);
     }
 
-    static int scale(Component c) {
+    /** Device pixels per logical px: 2 on Retina, 1.25 / 1.5 / 1.75 with Windows display scaling, 1 on a plain screen. */
+    /** Screenshot mode (Shots) paints at 2x whatever the screen is: layers must match. 0 = the screen's own scale. */
+    static volatile double forcedScale = 0;
+
+    static double scale(Component c) {
+        if (forcedScale > 0) return forcedScale;
         try {
             GraphicsConfiguration gc = c.getGraphicsConfiguration();
-            if (gc != null) {
-                double s = gc.getDefaultTransform().getScaleX();
-                if (s > 1) return (int) Math.ceil(s);
-            }
+            if (gc != null) return Math.max(1, gc.getDefaultTransform().getScaleX());
         } catch (Throwable ignored) {}
-        return 2; // assume Retina; downscaled icons still look sharp on 1x
+        return 2; // not on screen yet: assume Retina; downscaled icons still look sharp on 1x
     }
+
+    /** {@code n} logical px in whole device pixels (icon sizes). */
+    static int px(Component c, int n) { return (int) Math.ceil(n * scale(c)); }
 
     /** Placeholder tile with the first letter, for projects without an icon. */
     static void paintInitial(Graphics2D g2, String title, float x, float y, float size, float r) {

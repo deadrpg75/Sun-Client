@@ -52,6 +52,10 @@ public abstract class VortexScreen extends Screen {
     protected static final float PANEL_POINTS = 1.6f, PANEL_W = 660, PANEL_H = 390;
     private float panelX, panelY, panelW = PANEL_W, panelH = PANEL_H;
 
+    /** Layout units → real GUI coordinates (for things drawn without the pose, like the 3D skin). */
+    protected float realX(float x) { return panelX + x * ui; }
+    protected float realY(float y) { return panelY + y * ui; }
+
     /** The panel's layout size for this window: PANEL_W x PANEL_H units, shrunk to fit with a margin. */
     private void layoutPanel(int realW, int realH) {
         ui = PANEL_POINTS / RenderUtil.pointsPerUnit();
@@ -59,12 +63,17 @@ public abstract class VortexScreen extends Screen {
         panelH = Math.min(PANEL_H, realH / ui - 24);
         panelX = (realW - panelW * ui) / 2f;
         panelY = (realH - panelH * ui) / 2f;
+        float sf = (float) mc.getWindow().getGuiScale();
+        panelX = Math.round(panelX * sf) / sf;       // on whole pixels, so text and lines are sharp
+        panelY = Math.round(panelY * sf) / sf;
+        if (inMenu()) com.sunclient.config.ClientSettings.get().lastMenu = menuTab();
     }
 
     /** What shows behind the panel: the screen it was opened from (the HUD editor), or the world. */
     protected void drawUnder(GuiGraphics g, float pt) {
         if (parent != null) {
             // the screen behind may never have been shown at this size (opened straight into the panel)
+            if (inMenu() && !(parent instanceof HudEditorScreen)) { if (mc.level == null) drawBackdrop(); return; }
             if (parent.width != width || parent.height != height) parent.init(width, height);
             parent.render(g, -1, -1, pt);
             RenderUtil.G = g;
@@ -95,17 +104,19 @@ public abstract class VortexScreen extends Screen {
         height = panel() ? Math.round(panelH) : Math.round(realH / ui);
         mx = (int) ((mouseX - panelX) / ui);
         my = (int) ((mouseY - panelY) / ui);
+        if (panel()) MenuStyle.push();
         try {
             stepScroll();
             if (panel()) {
                 // clicks outside the card close it
                 hits.add(new Object[]{new float[]{-10000, -10000, 30000, 30000}, (Runnable) this::back, null});
                 hits.add(new Object[]{new float[]{0, 0, width, height}, null, null});
-                MenuStyle.box(0, 0, width, height, 10, MenuStyle.background(), 0x38FFFFFF);
+                MenuStyle.panel(width, height);
                 RenderUtil.scissor(0, 0, width, height);
             } else drawBackdrop();
             render(partialTicks);
         } finally {
+            MenuStyle.pop();
             width = realW; height = realH;
             g.pose().popMatrix();
             RenderUtil.resetScissor();
@@ -175,6 +186,7 @@ public abstract class VortexScreen extends Screen {
 
     private boolean click(MouseButtonEvent e) {
         int button = e.button();
+        if (KeyCapture.active()) { KeyCapture.mouse(button, e.button()); return true; }
         if (button == 0) mouseDown = true;
         for (int i = hits.size() - 1; i >= 0; i--) {
             Object[] h = hits.get(i);
@@ -222,11 +234,16 @@ public abstract class VortexScreen extends Screen {
     protected float wheelLines = 1;
     private long scrollLast;
 
+    /** Test hook: scroll to {@code y} (clamped to the end) once the screen knows its height. */
+    public VortexScreen scrollTo(float y) { pendingScroll = y; return this; }
+    private float pendingScroll = -1;
+
     /** Scrolls by the wheel's real amount, so trackpads glide and a mouse notch is 28 units. */
     protected void onScroll(int dir) { scrollTarget += dir * 28 * Math.max(0.05f, Math.min(8f, wheelLines)); }
 
     /** Eases {@code scroll} towards its target on the clock (same feel at 60 or 1000 FPS). */
     private void stepScroll() {
+        if (pendingScroll >= 0 && scrollMax > 0) { scrollTarget = scroll = Math.min(scrollMax, pendingScroll); pendingScroll = -1; }
         scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
         long now = System.nanoTime();
         float dt = scrollLast == 0 ? 0.016f : Math.min(0.1f, (now - scrollLast) / 1e9f);
@@ -240,6 +257,7 @@ public abstract class VortexScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
+        if (KeyCapture.active()) { KeyCapture.key(e.key(), com.mojang.blaze3d.platform.InputConstants.getKey(e)); return true; }
         if (editing != null) {
             String v = editing.get();
             if (e.key() == Keyboard.KEY_BACK && !v.isEmpty()) editing.set(v.substring(0, v.length() - 1));
@@ -268,12 +286,61 @@ public abstract class VortexScreen extends Screen {
 
     @Override public boolean shouldCloseOnEsc() { return false; }
 
-    protected void back() { mc.setScreen(parent); }
+    protected void back() {
+        // the Right Shift menu closes to the game, so the next Right Shift can bring the same page back
+        if (inMenu() && mc.level != null && parent instanceof HudEditorScreen && ((VortexScreen) parent).parent == null
+                && com.sunclient.config.ClientSettings.get().reopenMenu) { mc.setScreen(null); return; }
+        mc.setScreen(parent);
+    }
 
     @Override
     public boolean isPauseScreen() { return mc.level != null && parent != null; }
 
     // ------------------------------------------------------------------ pieces
+
+    // ------------------------------------------------------------------ the Right Shift menu (Solar menu)
+
+    /** Screens of the Solar menu (Right Shift) return their tab: "Mods", "Settings", "Cosmetics" or "Waypoints". */
+    protected String menuTab() { return null; }
+
+    public final boolean inMenu() { return menuTab() != null; }
+
+    /** The menu's top bar: Sun Client mark, the tabs and close. Returns the y where content starts. */
+    protected float menuBar() {
+        MenuStyle.mark(22, 21, 7);
+        float ty = (38 - Text.height(10)) / 2f, sw = Text.width("SUN", 10, Text.DISPLAY);
+        Text.draw("SUN", 37, ty, 10, Text.DISPLAY, Theme.INK_STRONG);
+        Text.draw("CLIENT", 40 + sw, ty, 10, Text.DISPLAY_LIGHT, Theme.INK_STRONG);
+        final String current = menuTab();
+        float total = -4, left = 40 + sw + Text.width("CLIENT", 10, Text.DISPLAY_LIGHT) + 12, right = width - 38, pad = 24;
+        for (String t : SolarMenu.TABS) total += Text.width(t.toUpperCase(), 7, Text.SEMIBOLD) + 4;
+        pad = Math.max(8, Math.min(24, (right - left - total) / SolarMenu.TABS.length));
+        total += pad * SolarMenu.TABS.length;
+        float x = Math.max(left, Math.min((width - total) / 2f, right - total));
+        for (final String t : SolarMenu.TABS) {
+            String label = t.toUpperCase();
+            float w = Text.width(label, 7, Text.SEMIBOLD) + pad;
+            chip("mtab" + t, label, x, 10, w, 18, t.equals(current), Theme.ACCENT, new Runnable() { public void run() {
+                if (!t.equals(current)) SolarMenu.open(t, parent); } });
+            x += w + 4;
+        }
+        boolean over = hit(width - 30, 10, 18, 18, new Runnable() { public void run() { back(); } });
+        float f = fade("mclose", over);
+        MenuStyle.box(width - 30, 10, 18, 18, 4, RenderUtil.lerpColor(Theme.SURFACE, MenuStyle.OFF, f), 0x24FFFFFF);
+        Icons.close(width - 21, 19, Theme.INK_STRONG);
+        RenderUtil.rect(0.5f, 38, width - 1, 0.5f, 0x2CFFFFFF);
+        return 50;
+    }
+
+    /** Small button; the selected one is tinted with {@code fill}. */
+    protected boolean chip(String key, String label, float x, float y, float w, float h, boolean sel, int fill, Runnable action) {
+        boolean over = hit(x, y, w, h, action);
+        float f = fade(key, over);
+        MenuStyle.box(x, y, w, h, 4, sel ? Theme.alpha(fill, 0x58) : RenderUtil.lerpColor(0x0CFFFFFF, Theme.SURFACE_HI, f),
+                sel ? fill : RenderUtil.lerpColor(0x24FFFFFF, 0x60FFFFFF, f));
+        Text.centered(label, x + w / 2f, y + (h - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : RenderUtil.lerpColor(Theme.INK_SOFT, 0xFFFFFFFF, f));
+        return over;
+    }
 
     /** Back pill + title + optional subtitle at the top. Returns the y where content can start. */
     protected float header(String title, String subtitle) {

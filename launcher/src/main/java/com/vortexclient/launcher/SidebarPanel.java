@@ -89,7 +89,7 @@ final class SidebarPanel extends JComponent {
     /** Where the light is now, in device pixels. */
     private Point lightPos(int h) {
         double t = System.currentTimeMillis() / 16000.0 * Math.PI * 2;
-        int s = Math.max(1, Ui.scale(this));
+        double s = Ui.scale(this);
         return new Point((int) Math.round(W * (0.5 + 0.45 * Math.sin(t)) * s), (int) Math.round(h * (0.38 + 0.28 * Math.sin(t * 0.7 + 1)) * s));
     }
 
@@ -223,7 +223,8 @@ final class SidebarPanel extends JComponent {
             g2.fill(new Ellipse2D.Float(x + 44, pyy + 42, 7, 7));
             g2.setColor(soft);
             g2.drawString(("dnd".equals(st) ? "Do not disturb" : "idle".equals(st) ? "Idle" : "offline".equals(st) ? "Appears offline" : "Online") + "  ·  Friends", x + 55, pyy + 50);
-        } else g2.drawString(net != null && net.configured() ? "Sign in  ·  Friends" : "Offline account", x + 44, pyy + 50);
+        } else g2.drawString(net != null && net.configured() ? "Sign in  ·  Friends"
+                : app.settings.accounts.selected() != null && app.settings.accounts.selected().microsoft() ? "Microsoft account" : app.settings.accounts.offlineAllowed() ? "Offline account" : "Not signed in", x + 44, pyy + 50);
         regions.put("profile", new Rectangle(14, pyy + 12, w - 28, 46));
         g2.setFont(Ui.font(Ui.SEMIBOLD, 9.5f));
         g2.setColor(faint);

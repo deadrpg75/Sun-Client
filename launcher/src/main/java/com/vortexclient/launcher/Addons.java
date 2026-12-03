@@ -39,7 +39,7 @@ final class Addons {
 
     /** The newest finished OptiFine 1.8.9 jar in ~/Downloads, or null. */
     static File downloadedOptifine() {
-        File[] files = new File(System.getProperty("user.home"), "Downloads").listFiles();
+        File[] files = Platform.downloadsDir().listFiles();
         File best = null;
         if (files != null) for (File f : files) {
             String n = f.getName().toLowerCase();

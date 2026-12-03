@@ -31,6 +31,10 @@ public final class AutoTest {
 
     private static final boolean ON = Boolean.getBoolean("sunclient.autotest");
     private static int step, wait;
+    private static final com.sunclient.module.Module[] TEST_MODS = {com.sunclient.module.Modules.WAYPOINTS, com.sunclient.module.Modules.BIOME,
+            com.sunclient.module.Modules.HEIGHT_LIMIT, com.sunclient.module.Modules.POTION_COUNTER, com.sunclient.module.Modules.NAMETAG};
+    private static boolean[] testWas;
+    private static final java.util.List<WaypointStore.Waypoint> testWps = new java.util.ArrayList<>();
     private static long stepStart;
     private static final List<Integer> samples = new ArrayList<>();
     private static final StringBuilder report = new StringBuilder();
@@ -47,10 +51,11 @@ public final class AutoTest {
             case 2: return lobby.show(3);
             case 3: return lobby.show(4);
             case 4: return HubScreen.settings(lobby);
-            case 5: return new VortexSettingsScreen(lobby);
+            case 5: return new VortexSettingsScreen(lobby).scrollTo(9999);   // the Keybinds section at the end
             case 6: return HubScreen.mods(lobby);
             case 7: return new ModMenuScreen(lobby);
-            case 8: return new ModMenuScreen(lobby, com.sunclient.module.Modules.KEYSTROKES);
+            case 8: com.sunclient.ui.KeyCapture.listen(com.sunclient.module.Modules.ZOOM.key);   // a key pill listening
+                    return new ModMenuScreen(lobby, com.sunclient.module.Modules.ZOOM);
             case 9: return new HudEditorScreen(lobby);
             case 10: return new FabricModsScreen(lobby);
             default: return new net.minecraft.client.gui.screens.options.OptionsScreen(lobby, Minecraft.getInstance().options);
@@ -135,16 +140,85 @@ public final class AutoTest {
                 if (after(2)) { mc.setScreen(new ModMenuScreen(new HudEditorScreen(null))); step++; }
                 break;
             case 11:
-                if (after(20)) { shot(mc, "05_mods_world"); mc.setScreen(new HudEditorScreen(null)); step++; }
+                if (after(60)) { shot(mc, "05_mods_world"); mc.setScreen(new HudEditorScreen(null)); step++; }
                 break;
             case 12:
-                if (after(20)) { shot(mc, "06_hud_editor"); HudEditorScreen.testRoll = 1; step = 31; }
+                if (after(20)) { shot(mc, "06_hud_editor"); HudEditorScreen.testRoll = 1; HudEditorScreen.testIntro = 5; step = 31; }
                 break;
             case 31:
-                if (after(20)) { shot(mc, "07_sun_hover"); HudEditorScreen.testRoll = -1; mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30; }
+                if (after(40)) { shot(mc, "07_sun_hover"); HudEditorScreen.testIntro = 1.2f; mc.setScreen(new HudEditorScreen(null)); step = 60; }
+                break;
+            case 60:
+                if (after(30)) {
+                    shot(mc, "07b_clouds");
+                    HudEditorScreen.testRoll = -1; HudEditorScreen.testIntro = -1;
+                    com.sunclient.module.Modules.SCOREBOARD.setEnabled(true);
+                    com.sunclient.module.Modules.KEYSTROKES.hidden = true;
+                    com.sunclient.module.Modules.KEYSTROKES.locked = true;
+                    for (com.sunclient.module.HudModule h : com.sunclient.module.Modules.huds()) if (h.getId().equals("armor") || h.getId().equals("inventory_hud")) { h.setEnabled(true); h.opacity.set(40.0); }
+                    mc.setScreen(new HudEditorScreen(null, com.sunclient.module.Modules.KEYSTROKES).closePopup()); step = 61;
+                }
+                break;
+            case 61:
+                if (after(30)) { shot(mc, "07c_selected"); mc.setScreen(new ModMenuScreen(new HudEditorScreen(null)).show(1)); step = 62; }
+                break;
+            case 62:
+                if (after(30)) { shot(mc, "07d_appearance"); mc.setScreen(com.sunclient.ui.SolarMenu.screen("Settings", new HudEditorScreen(null))); step = 63; }
+                break;
+            case 63:
+                if (after(30)) { shot(mc, "07e_settings"); mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30; }
                 break;
             case 30:
-                if (after(20)) { shot(mc, "08_pause"); mc.setScreen(null); step = 13; kitIndex = 0; }
+                if (after(20)) { shot(mc, "08_pause"); mc.setScreen(null); step = 40; }
+                break;
+            case 40: { // waypoints in the world and the newer HUDs
+                if (wait == 0) {
+                    testWas = new boolean[TEST_MODS.length];
+                    for (int i = 0; i < TEST_MODS.length; i++) { testWas[i] = TEST_MODS[i].on(); TEST_MODS[i].setEnabled(true); }
+                    net.minecraft.core.BlockPos b = mc.player.blockPosition();
+                    // facing yaw 135 looks towards -x, -z
+                    testWps.add(WaypointStore.add("Base", b.getX() - 16, b.getY(), b.getZ() - 12, false));
+                    testWps.add(WaypointStore.add("Cherry Grove", b.getX() - 70, b.getY() + 4, b.getZ() - 40, false));
+                    testWps.add(WaypointStore.add("Death", b.getX() - 30, b.getY(), b.getZ() - 110, true));
+                    testWps.add(WaypointStore.add("Village", b.getX() + 300, b.getY(), b.getZ() + 200, false));
+                }
+                mc.player.setYRot(135);
+                mc.player.setXRot(5);
+                if (after(30)) { shot(mc, "09_waypoints_world"); mc.setScreen(com.sunclient.ui.SolarMenu.screen("Mods", null)); step++; }
+                break;
+            }
+            case 41:
+                if (after(20)) { shot(mc, "10_menu_mods"); mc.setScreen(com.sunclient.ui.SolarMenu.screen("Settings", null)); step++; }
+                break;
+            case 42:
+                if (after(20)) { shot(mc, "11_menu_settings"); mc.setScreen(com.sunclient.ui.SolarMenu.screen("Cosmetics", null)); step++; }
+                break;
+            case 43:
+                if (after(20)) { shot(mc, "12_menu_cosmetics"); mc.setScreen(com.sunclient.ui.SolarMenu.screen("Waypoints", null)); step++; }
+                break;
+            case 44:
+                if (after(20)) { shot(mc, "13_menu_waypoints"); mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)); step++; }
+                break;
+            case 45:
+                if (after(20)) {
+                    shot(mc, "14_inventory");
+                    mc.setScreen(null);
+                    mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                    step++;
+                }
+                break;
+            case 46:
+                mc.player.setYRot(135);
+                mc.player.setXRot(10);
+                if (after(30)) {
+                    shot(mc, "15_nametag");
+                    mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                    for (int i = 0; i < TEST_MODS.length; i++) TEST_MODS[i].setEnabled(testWas[i]);
+                    for (WaypointStore.Waypoint w : testWps) WaypointStore.remove(w);
+                    testWps.clear();
+                    com.sunclient.config.Config.save();
+                    step = 13; kitIndex = 0;
+                }
                 break;
             case 13: // every kit's HUD
                 if (!"false".equals(System.getProperty("sunclient.autotest.kits")) && kitIndex < Presets.ALL.size()) {

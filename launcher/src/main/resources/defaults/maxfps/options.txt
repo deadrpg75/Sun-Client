@@ -1,11 +1,11 @@
 invertYMouse:false
 mouseSensitivity:0.5
 fov:1.0
-gamma:100.0
+gamma:1.0
 saturation:0.0
 renderDistance:8
 guiScale:2
-particles:0
+particles:2
 bobView:false
 anaglyph3d:false
 maxFps:260
@@ -14,7 +14,7 @@ difficulty:2
 fancyGraphics:false
 ao:0
 renderClouds:false
-resourcePacks:["highhh"]
+resourcePacks:["!   §4Hurtin §fFPS §8[EHUFA EDIT].zip"]
 incompatibleResourcePacks:[]
 chatVisibility:0
 chatColors:true
@@ -102,6 +102,7 @@ key_Music: next song:0
 key_Music: previous song:0
 key_Party invite: accept:21
 key_Party invite: reject:49
+key_Waypoints: add one here:36
 key_key.entityculling.toggle:-1
 soundCategory_master:1.0
 soundCategory_music:0.0
