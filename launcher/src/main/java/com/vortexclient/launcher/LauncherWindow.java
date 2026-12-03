@@ -397,6 +397,12 @@ final class LauncherWindow {
         ov.run(680);
     }
 
+    /** Settings, scrolled to Account (Sign in with Microsoft). */
+    void showAccount() {
+        show("settings");
+        SwingUtilities.invokeLater(new Runnable() { public void run() { settingsPage.anchor("username"); } });
+    }
+
     void show(String name) {
         final String prev = page;
         boolean animate = frame != null && frame.isShowing() && !prev.equals(name);
@@ -406,6 +412,7 @@ final class LauncherWindow {
         cards.show(pages, name);
         sidebar.highlight();
         if (name.equals("instances")) instancesPage.rebuild();
+        if (name.equals("friends") && friendsPage != null) friendsPage.rebuild();
         if (tour != null) tour.event("page:" + name);
         if (before != null) {
             root.validate();
@@ -492,6 +499,12 @@ final class LauncherWindow {
         if (problem != null) {
             setStatus(problem, Ui.RED);
             if (problem.contains("Java")) show("settings");
+            return;
+        }
+        Accounts.Account acc = settings.accounts.selected();
+        if ((acc == null || !acc.microsoft()) && !settings.accounts.offlineAllowed()) {
+            setStatus("Sign in with a Microsoft account that owns Minecraft to play.", Ui.RED);
+            showAccount();
             return;
         }
         settings.save();

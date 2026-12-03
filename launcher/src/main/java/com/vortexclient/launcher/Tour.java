@@ -104,7 +104,7 @@ final class Tour extends JComponent {
                 "Type a name and press Create instance, or carry on and make one later.",
                 "created", null).primary("Later"));
         steps.add(new Step("settings:username", "Your account",
-                Microsoft.configured() ? "Sign in with the Microsoft account you play Minecraft with. Offline names unlock after that."
+                Microsoft.configured() ? "Sign in with the Microsoft account you play Minecraft with. You need it to play."
                         : "Your name in game. Change it any time.",
                 null, null).page("settings").closeDialog());
         steps.add(new Step("settings:memory", "Default memory",
