@@ -750,7 +750,9 @@ final class LauncherWindow {
     Sprite guideSprite() {
         if (sprite == null) {
             sprite = Sprite.load();
-            sprite.refresh(paths.cache, () -> { if (tour != null) tour.repaint(); });
+            // older launchers cached a borrowed skin for the guide here; Sol has its own now
+            new java.io.File(paths.cache, "guide-gay_af_.png").delete();
+            new java.io.File(paths.cache, "guide-gay_af_.slim").delete();
         }
         return sprite;
     }

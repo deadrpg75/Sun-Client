@@ -4,7 +4,7 @@
 The launcher creates this instance on first start (see launcher Instances.createDefault). Run after changing
 Final, or let the launcher build do it (it runs this script when the Final folder exists on this Mac):
     python3 tools/default-instance/sync.py [path to the Final instance]
-Copied: options.txt (minus last server / language), optionsof.txt, config/vortex.json, vortex-client.json,
+Copied: options.txt (minus last server / language), optionsof.txt, config/vortex.json, vortex-client.json (minus personal data),
 entityculling.json, phosphor.json, and mods.json = the Modrinth projects whose jars are enabled in Final.
 OptiFine can't be redistributed, so it is listed as "optifine" and the launcher offers its one-click install.
 """
@@ -33,8 +33,18 @@ def options(text):
 
 copy("options.txt", options)
 copy("optionsof.txt")
-for c in ("vortex.json", "vortex-client.json", "entityculling.json", "phosphor.json"):
+# Solar settings minus the owner's own stuff: friends, party, minigame scores, unlocks, skin choice, packs asked about.
+PERSONAL = {"friends": [], "party": [], "best": {}, "unlocked": [], "crosshairPacksAsked": [],
+            "skinSource": "Online", "skinName": "", "youLead": True}
+
+def client_settings(text):
+    d = json.loads(text)
+    d.update(PERSONAL)
+    return json.dumps(d, indent=2) + "\n"
+
+for c in ("vortex.json", "entityculling.json", "phosphor.json"):
     copy(os.path.join("config", c))
+copy(os.path.join("config", "vortex-client.json"), client_settings)
 
 mods = []
 meta = json.load(open(os.path.join(src, "instance.json")))
