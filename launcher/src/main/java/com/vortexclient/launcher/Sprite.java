@@ -11,8 +11,7 @@ import java.io.InputStream;
  * from the shoulder and hip), front view while talking, pointing, waving or jumping. Pixels stay crisp.
  */
 final class Sprite {
-    /** The guide always wears gay_af_'s skin (never yours): looked up online, cached, bundled copy as fallback. */
-    static final String GUIDE = "gay_af_";
+    /** The guide always wears Sol's own skin (guide/skin.png, made by tools/guide-skin/SolSkin.java), never yours. */
     volatile BufferedImage skin;
     volatile boolean slim;
 
@@ -26,53 +25,6 @@ final class Sprite {
     float breathe;           // idle phase
 
     Sprite(BufferedImage skin, boolean slim) { this.skin = skin; this.slim = slim; }
-
-    /**
-     * Looks up the guide's current skin from Mojang in the background (cached for a day in {@code cacheDir});
-     * {@code onUpdate} runs on the Swing thread when a newer skin arrived.
-     */
-    void refresh(final java.io.File cacheDir, final Runnable onUpdate) {
-        final java.io.File png = new java.io.File(cacheDir, "guide-" + GUIDE + ".png"), thin = new java.io.File(cacheDir, "guide-" + GUIDE + ".slim");
-        if (png.isFile()) {
-            try { BufferedImage img = ImageIO.read(png); if (img != null) { skin = img; slim = thin.isFile(); } } catch (Exception ignored) {}
-            if (System.currentTimeMillis() - png.lastModified() < 24L * 3600 * 1000) return;
-        }
-        Thread t = new Thread(() -> {
-            for (int attempt = 0; attempt < 4; attempt++) {
-                if (attempt > 0) { try { Thread.sleep(30000L * attempt); } catch (InterruptedException e) { return; } }
-                if (fetchGuide(cacheDir, png, thin, onUpdate)) return;
-            }
-        }, "guide-skin");
-        t.setDaemon(true);
-        t.start();
-    }
-
-    private boolean fetchGuide(java.io.File cacheDir, java.io.File png, java.io.File thin, Runnable onUpdate) {
-        {
-            try {
-                java.util.Map<String, Object> prof = Json.obj(Json.parse(Http.getString("https://api.minecraftservices.com/minecraft/profile/lookup/name/" + GUIDE)));
-                String id = Json.str(prof.get("id"));
-                java.util.Map<String, Object> session = Json.obj(Json.parse(Http.getString("https://sessionserver.mojang.com/session/minecraft/profile/" + id)));
-                String b64 = Json.str(Json.obj(Json.arr(session.get("properties")).get(0)).get("value"));
-                String tex = new String(java.util.Base64.getDecoder().decode(b64), java.nio.charset.StandardCharsets.UTF_8);
-                java.util.Map<String, Object> skinObj = Json.obj(Json.obj(Json.obj(Json.parse(tex)).get("textures")).get("SKIN"));
-                boolean isSlim = skinObj.get("metadata") != null && "slim".equals(Json.str(Json.obj(skinObj.get("metadata")).get("model")));
-                cacheDir.mkdirs();
-                java.io.File tmp = new java.io.File(cacheDir, "guide-" + GUIDE + ".new.png");
-                tmp.delete();
-                Http.download(Json.str(skinObj.get("url")), tmp, null);
-                final BufferedImage img = ImageIO.read(tmp);
-                if (img == null || img.getWidth() != 64) { tmp.delete(); return false; }
-                png.delete();
-                tmp.renameTo(png);
-                if (isSlim) thin.createNewFile(); else thin.delete();
-                javax.swing.SwingUtilities.invokeLater(() -> { skin = img; slim = isSlim; if (onUpdate != null) onUpdate.run(); });
-                return true;
-            } catch (Exception e) {
-                return false;          // offline or Mojang unreachable: the cached or bundled skin stays
-            }
-        }
-    }
 
     static Sprite load() {
         BufferedImage img = null;
