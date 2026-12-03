@@ -77,6 +77,8 @@ public abstract class VortexScreen extends Screen {
         Theme.pollAuto();
         realW = width; realH = height;
         if (panel()) {
+            layoutPanel(realW, realH);
+            HudEditorScreen.covered = new float[]{panelX, panelY, panelW * ui, panelH * ui};
             drawUnder(g, partialTicks);
             hits.clear();
             layoutPanel(realW, realH);
@@ -99,8 +101,7 @@ public abstract class VortexScreen extends Screen {
                 // clicks outside the card close it
                 hits.add(new Object[]{new float[]{-10000, -10000, 30000, 30000}, (Runnable) this::back, null});
                 hits.add(new Object[]{new float[]{0, 0, width, height}, null, null});
-                RenderUtil.roundedRect(1, 3, width, height, 14, 0x40000000);
-                Theme.card(0, 0, width, height, 14, Theme.alpha(Theme.BG_TOP, 0xF6));
+                MenuStyle.box(0, 0, width, height, 10, MenuStyle.background(), 0x38FFFFFF);
                 RenderUtil.scissor(0, 0, width, height);
             } else drawBackdrop();
             render(partialTicks);

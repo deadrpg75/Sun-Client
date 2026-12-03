@@ -82,6 +82,9 @@ public final class AutoShot {
             case 51: return new GuiMultiplayer(menu);
             case 45: return new VortexMainMenu().show(2, 0, false).scrollPass(9999);
             case 44: cs().cherryView = 2; cs().theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); return new VortexMainMenu().show(1, 3, false);
+            case 52: return new ModMenuScreen(menu).show(1);
+            case 53: cs().menuBackground = "Semi-solid"; return new ModMenuScreen(new com.vortexclient.gui.HudEditorScreen(menu));
+            case 54: cs().menuBackground = "Translucent"; return new ModMenuScreen(new com.vortexclient.gui.HudEditorScreen(menu));
             default: return null;
         }
     }
@@ -136,6 +139,27 @@ public final class AutoShot {
     }
     private boolean inWorldTest, savedPause = true;
     private final java.util.Map<com.vortexclient.module.Module, Boolean> savedStates = new java.util.LinkedHashMap<com.vortexclient.module.Module, Boolean>();
+
+    private int menuStep;
+    private long menuAt;
+
+    /** HUD editor and Solar Mods over a world, one screenshot each, then quits (run on a copy of the instance). */
+    private void menuTest() {
+        long now = System.currentTimeMillis();
+        if (now < menuAt) return;
+        if (menuStep > 0) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "menu-" + menuStep + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+        com.vortexclient.gui.HudEditorScreen hud = new com.vortexclient.gui.HudEditorScreen(null);
+        switch (++menuStep) {
+            case 1: mc.displayGuiScreen(hud); break;
+            case 2: mc.displayGuiScreen(new ModMenuScreen(hud)); break;
+            case 3: cs().menuBackground = "Semi-solid"; mc.displayGuiScreen(new ModMenuScreen(hud)); break;
+            case 4: mc.displayGuiScreen(new ModMenuScreen(hud).show(1)); break;
+            case 5: cs().menuBackground = "Translucent"; mc.displayGuiScreen(new ModMenuScreen(hud, com.vortexclient.VortexClient.modules.crosshair)); break;
+            case 6: mc.displayGuiScreen(new com.vortexclient.gui.HudEditorScreen(null, com.vortexclient.VortexClient.modules.hud().get(2))); break;
+            default: mc.shutdown();
+        }
+        menuAt = now + 2500;
+    }
 
     /** Flat creative world: crosshair and music widget in game, then the pause menu. Test only. */
     private void worldTest() {
@@ -206,6 +230,7 @@ public final class AutoShot {
                     "/scoreboard players set www.example.org duels 0"}) mc.thePlayer.sendChatMessage(c);
         }
         if (Boolean.getBoolean("vortex.autoshot.emotes") && worldPhase == 0 && worldFrames >= 60 && !emoteTest()) return;
+        if (Boolean.getBoolean("vortex.autoshot.menu") && worldFrames >= 120 && (menuAt > 0 || (menuAt = System.currentTimeMillis() + 6000) > 0)) { menuTest(); return; }
         if (++worldFrames < 200 + Integer.getInteger("vortex.autoshot.holdFrames", 0)) return;
         if (worldPhase == 0) {
             if (Boolean.getBoolean("vortex.autoshot.newMods") && Afterglow.recording()) { Afterglow.toggleRecording(); Afterglow.saveShadow(); }

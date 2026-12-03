@@ -65,6 +65,9 @@ public final class ClientSettings {
     public boolean lowResWorld = true;    // with retina: "Menus only" = 2x only while no world is loaded, 1x in game (full FPS)
     /** Vortex Mods colour view: "fps" (green = more FPS) or "quality" (green = best picture). */
     public String impactView = "fps";
+    /** Solar Mods background: "Translucent" or "Semi-solid", an opacity (percent) for each, and a tint (see gui.MenuStyle). */
+    public String menuBackground = "Translucent", menuTint = "Graphite";
+    public int menuTranslucent = 62, menuSolid = 92;
     /** Where SunNet party invites pop up in game (one of CORNERS). */
     public String invitePopup = "Top right";
     public static final String[] CORNERS = {"Top left", "Top right", "Bottom left", "Bottom right"};

@@ -21,6 +21,8 @@ public abstract class VortexScreen extends GuiScreen {
     private final List<Object[]> hits = new ArrayList<Object[]>();   // {float[] rect, Runnable left, Runnable right}
     private final Map<String, Float> fades = new HashMap<String, Float>();
     protected int mx, my;
+    /** Left mouse button held. */
+    protected boolean mouseDown;
     protected float scroll, scrollTarget, scrollMax;
 
     protected VortexScreen(GuiScreen parent) { this.parent = parent; }
@@ -46,6 +48,7 @@ public abstract class VortexScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         stepScroll();
+        mouseDown = Mouse.isButtonDown(0);
         if (!panel()) {
             hits.clear();
             mx = mouseX;
@@ -55,13 +58,15 @@ public abstract class VortexScreen extends GuiScreen {
             GlStateManager.color(1f, 1f, 1f, 1f);
             return;
         }
-        drawUnder(partialTicks);
-        hits.clear();
         int realW = width, realH = height;
         ui = PANEL_POINTS / RenderUtil.pointsPerUnit();
         float pw = Math.min(PANEL_W, realW / ui - 24), ph = Math.min(PANEL_H, realH / ui - 24);
         panelX = (realW - pw * ui) / 2f;
         panelY = (realH - ph * ui) / 2f;
+        HudEditorScreen.covered = new float[]{panelX, panelY, pw * ui, ph * ui};
+        drawUnder(partialTicks);
+        org.lwjgl.opengl.GL11.glClear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);
+        hits.clear();
         RenderUtil.rect(0, 0, realW, realH, Theme.LIGHT ? 0x40000000 : 0x60000000);
         GlStateManager.pushMatrix();
         GlStateManager.translate(panelX, panelY, 0);
@@ -75,8 +80,7 @@ public abstract class VortexScreen extends GuiScreen {
             // clicks outside the card close it
             hits.add(new Object[]{new float[]{-10000, -10000, 30000, 30000}, new Runnable() { public void run() { back(); } }, null});
             hits.add(new Object[]{new float[]{0, 0, width, height}, null, null});
-            RenderUtil.roundedRect(1, 3, width, height, 14, 0x40000000);
-            Theme.card(0, 0, width, height, 14, Theme.alpha(Theme.BG_TOP, 0xF6));
+            drawPanel();
             render(partialTicks);
         } finally {
             width = realW;
@@ -87,6 +91,9 @@ public abstract class VortexScreen extends GuiScreen {
             GlStateManager.color(1f, 1f, 1f, 1f);
         }
     }
+
+    /** The panel's background. */
+    protected void drawPanel() { MenuStyle.box(0, 0, width, height, 10, MenuStyle.background(), 0x38FFFFFF); }
 
     /** Themed backdrop, or a tint over the world in game. */
     protected void drawBackdrop() {

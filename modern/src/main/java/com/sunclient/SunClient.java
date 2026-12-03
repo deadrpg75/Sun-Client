@@ -54,6 +54,7 @@ public final class SunClient implements ClientModInitializer {
 
         HudElementRegistry.attachElementAfter(VanillaHudElements.SUBTITLES, Identifier.fromNamespaceAndPath("sunclient", "hud"), HudRenderer::render);
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (g, delta) -> {
+            if (Minecraft.getInstance().screen instanceof ModMenuScreen || Minecraft.getInstance().screen instanceof HudEditorScreen) return;   // it would show through the panel
             if (!Modules.CROSSHAIR.on() || !HudRenderer.crosshairVisible()) vanilla.render(g, delta);
             else if (!Modules.CROSSHAIR.draw(g)) vanilla.render(g, delta);
         });

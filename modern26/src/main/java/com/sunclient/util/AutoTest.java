@@ -132,7 +132,7 @@ public final class AutoTest {
                 if (after(20)) { shot(mc, "04_world_hud"); step++; }
                 break;
             case 10:
-                if (after(2)) { mc.gui.setScreen(new ModMenuScreen(null)); step++; }
+                if (after(2)) { mc.gui.setScreen(new ModMenuScreen(new HudEditorScreen(null))); step++; }
                 break;
             case 11:
                 if (after(20)) { shot(mc, "05_mods_world"); mc.gui.setScreen(new HudEditorScreen(null)); step++; }

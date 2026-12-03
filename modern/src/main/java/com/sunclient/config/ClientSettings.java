@@ -21,6 +21,9 @@ public final class ClientSettings {
 
     /** "Auto" (macOS light / dark), "Sunrise" or "Sunset". */
     public String theme = "Auto";
+    /** Solar Mods background: "Translucent" or "Semi-solid", an opacity (percent) for each, and a tint (see ui.MenuStyle). */
+    public String menuBackground = "Translucent", menuTint = "Graphite";
+    public int menuTranslucent = 62, menuSolid = 92;
     /** Where SunNet party invites pop up in game (one of CORNERS). */
     public String invitePopup = "Top right";
     public static final String[] CORNERS = {"Top left", "Top right", "Bottom left", "Bottom right"};
