@@ -29,8 +29,9 @@ public final class RetinaSwitch {
     public static boolean oneX() {
         if (!mac()) return false;
         ClientSettings s = ClientSettings.get();
-        // Menus only: 2x on the title screen and while a Sun Client menu (Right Shift) is open, 1x while you play
-        return !s.retina || (s.lowResWorld && inWorld() && !(Minecraft.getInstance().screen instanceof com.sunclient.ui.VortexScreen));
+        // Menus only: 2x on the title screen, 1x once a world is loaded, menus included (switching while a menu
+        // opened resized the game and its GUI scale under the menu)
+        return !s.retina || (s.lowResWorld && inWorld());
     }
 
     public static void tick(Minecraft mc) {

@@ -21,14 +21,15 @@ public final class Retina {
 
     /**
      * Whether the drawable should be 2x right now: Retina on, and with "Menus only" just while no world is
-     * loaded (see MacFullscreen.frameStart).
+     * loaded (see MacFullscreen.frameStart). In a world it stays 1x, menus included: switching while a menu opens
+     * resized the game and its GUI scale under the menu.
      */
     public static boolean wanted() {
         if (!enabled) return false;
         if (!ClientSettings.get().lowResWorld) return true;
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
-        // 2x on the title screen and while a Sun Client menu (Right Shift) is open, 1x while you play
-        return mc.theWorld == null || mc.currentScreen instanceof com.vortexclient.gui.VortexScreen;
+        // 2x on the title screen and in its menus, 1x once a world is loaded
+        return mc.theWorld == null;
     }
 
     /** Drawable pixels per window point, measured from the real drawable (0 = not measured yet). */

@@ -39,6 +39,11 @@ final class HomePage extends JPanel {
     final class Hero extends JComponent {
         private final Map<String, BufferedImage> scenes = new HashMap<String, BufferedImage>();
         final Map<String, Rectangle> regions = new HashMap<String, Rectangle>();
+        /** In focus mode PLAY shows while the mouse moves and fades out 5 s after it stops. */
+        private final Anim.Value peek = new Anim.Value(0, this);
+        private long movedAt;
+        private static final long PEEK_MS = 5000;
+
         private final Anim.Value playHover = new Anim.Value(0, this), chipHover = new Anim.Value(0, this),
                 focusHover = new Anim.Value(0, this), press = new Anim.Value(0, this), intro = new Anim.Value(0, this);
         private String over = "";
@@ -117,7 +122,11 @@ final class HomePage extends JPanel {
             double s = Ui.scale(this);
             int dx = (int) Math.round(Math.sin(t * Math.PI * 2) * DRIFT * s), dy = (int) Math.round(Math.cos(t * Math.PI * 2) * DRIFT * 0.5 * s);
             if (dx != lastDx || dy != lastDy) { lastDx = dx; lastDy = dy; repaint(); return; }
-            if (app.focus.get() > 0.01f) { repaint(); return; }       // the screensaver pans
+            if (app.focus.get() > 0.01f) {                         // the screensaver pans
+                if (peek.target() > 0.5f && now - movedAt > PEEK_MS && !"play".equals(over)) peek.to(0, 700);
+                repaint();
+                return;
+            }
             Rectangle p = regions.get("play");                 // PLAY's glow breathes
             if (p != null) repaint(p.x - 70, p.y - 60, p.width + 140, p.height + 130);
             Rectangle st = regions.get("status");
@@ -127,7 +136,13 @@ final class HomePage extends JPanel {
         Hero() {
             setOpaque(true);
             MouseAdapter m = new MouseAdapter() {
-                @Override public void mouseMoved(MouseEvent e) { hover(e.getPoint()); }
+                @Override public void mouseMoved(MouseEvent e) {
+                    if (app.focus.target() > 0.5f) {
+                        movedAt = System.currentTimeMillis();
+                        if (peek.target() < 0.5f) peek.to(1, 260);
+                    }
+                    hover(e.getPoint());
+                }
                 @Override public void mouseExited(MouseEvent e) { hover(new Point(-1, -1)); }
                 @Override public void mousePressed(MouseEvent e) { if ("play".equals(over)) press.to(1, 90); }
                 @Override public void mouseReleased(MouseEvent e) {
@@ -157,7 +172,7 @@ final class HomePage extends JPanel {
             for (String id : new String[]{"play", "chip", "focus"}) {
                 Rectangle r = regions.get(id);
                 if (r != null && r.contains(p)) {
-                    if (!"play".equals(id) && app.focus.get() > 0.5f) continue;     // hidden in focus mode
+                    if (app.focus.get() > 0.5f && (!"play".equals(id) || peek.get() < 0.3f)) continue;   // hidden in focus mode, PLAY until the mouse moves
                     return id;
                 }
             }
@@ -311,9 +326,9 @@ final class HomePage extends JPanel {
             g2.setColor(soft);
             g2.drawString(sub, w / 2f - fm.stringWidth(sub) / 2f, cy - 18 + up);
 
-            // ---- PLAY (always visible; in focus mode it moves to the exact centre)
+            // ---- PLAY (in focus mode it moves to the exact centre and shows while the mouse moves)
             g2.setComposite(base);
-            alpha(g2, Anim.clamp(in * 1.6f - 0.3f) * (1 - focus));          // the screensaver hides PLAY too
+            alpha(g2, Anim.clamp(in * 1.6f - 0.3f) * Math.max(1 - focus, focus * peek.get()));   // the screensaver shows PLAY while the mouse moves
             float ph = 58, pw = 236, hv = playHover.get(), pr = press.get();
             float py = (cy + 8) * (1 - focus) + (h / 2f - ph / 2f) * focus - hv * 2 + pr * 1.5f + up * 0.6f;
             float px = w / 2f - pw / 2f;
