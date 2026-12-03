@@ -28,6 +28,7 @@ final class GameLauncher {
         Accounts.Session ses = session(s);
         List<String> cmd = new ArrayList<String>();
         cmd.add(Platform.gameJava(java));
+        Platform.preferDedicatedGpu(Platform.gameJava(java), s.dedicatedGpu);
         cmd.add("-Xms" + Math.min(memory, 1024) + "M");
         cmd.add("-Xmx" + memory + "M");
         // Low-pause GC flags that work on Java 8 and smooth out frame-time spikes.
@@ -110,6 +111,7 @@ final class GameLauncher {
 
         List<String> cmd = new ArrayList<String>();
         cmd.add(Platform.gameJava(java));
+        Platform.preferDedicatedGpu(Platform.gameJava(java), s.dedicatedGpu);
         cmd.add("-Xms" + Math.min(memory, 2048) + "M");
         cmd.add("-Xmx" + memory + "M");
         cmd.add("-XX:+UseG1GC");
@@ -220,6 +222,11 @@ final class GameLauncher {
         instance.save();
         Accounts.Session ses = session(s);
         log.line("Launching " + instance.name + " as " + ses.name + (ses.online() ? " (Microsoft account)…" : " (offline)…"));
+        if (Platform.isWindows()) {
+            String gpu = Platform.gpuPreference(cmd.get(0));
+            log.line("Graphics for " + cmd.get(0) + ": " + ("GpuPreference=2;".equals(gpu) ? "high performance (dedicated GPU)"
+                    : "GpuPreference=1;".equals(gpu) ? "power saving (integrated GPU)" : "chosen by Windows"));
+        }
         Process p = new ProcessBuilder(cmd).directory(instance.dir).redirectErrorStream(true).start();
         if (onStarted != null) onStarted.run();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));

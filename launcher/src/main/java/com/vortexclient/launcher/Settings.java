@@ -23,6 +23,8 @@ final class Settings {
     boolean tourDone;
     /** Updates: also offer pre-releases (every Sun Client release is one for now). */
     boolean betaUpdates = true;
+    /** Windows: run the game on the dedicated GPU (per-program Windows graphics preference for its Java). */
+    boolean dedicatedGpu = true;
     /** Version the user chose to skip in the update prompt ("" = none). */
     String skippedUpdate = "";
     /** Show this account's skin in game (offline names often have none); "" = your username's. */
@@ -83,6 +85,7 @@ final class Settings {
             }
             notificationsAsked = Boolean.parseBoolean(p.getProperty("notificationsAsked", "false"));
             tourDone = Boolean.parseBoolean(p.getProperty("tourDone", String.valueOf(tourDone)));
+            dedicatedGpu = Boolean.parseBoolean(p.getProperty("dedicatedGpu", String.valueOf(dedicatedGpu)));
             betaUpdates = Boolean.parseBoolean(p.getProperty("betaUpdates", String.valueOf(betaUpdates)));
             skippedUpdate = p.getProperty("skippedUpdate", skippedUpdate);
             msClientId = p.getProperty("msClientId", msClientId);
@@ -104,6 +107,7 @@ final class Settings {
         p.setProperty("theme", theme);
         p.setProperty("themeSwitch", String.valueOf(themeSwitch));
         p.setProperty("tourDone", String.valueOf(tourDone));
+        p.setProperty("dedicatedGpu", String.valueOf(dedicatedGpu));
         p.setProperty("betaUpdates", String.valueOf(betaUpdates));
         p.setProperty("skippedUpdate", skippedUpdate);
         p.setProperty("skinName", skinName);
