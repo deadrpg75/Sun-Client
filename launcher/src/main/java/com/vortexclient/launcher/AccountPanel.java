@@ -6,8 +6,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Settings → Account: your Microsoft accounts and Sign in with Microsoft (device code: the code is copied and
- * microsoft.com/link opens). Only accounts that own Minecraft can play; the offline name field shows only in
- * development (-Dsun.devOffline=true) or a build without an app ID.
+ * microsoft.com/link opens). The offline name field shows while offline play is allowed (Accounts.offlineAllowed:
+ * until Mojang approves the app ID, in development, or in a build without an app ID).
  */
 final class AccountPanel extends Ui.Col {
     private final LauncherWindow app;
@@ -99,6 +99,9 @@ final class AccountPanel extends Ui.Col {
             r.add(name);
             r.add(new Ui.Button("Use offline", null, Ui.Button.SECONDARY, 34, use));
             add(r);
+            if (!Microsoft.APPROVED && Microsoft.configured())
+                add(new Ui.Para("Offline names work until Microsoft sign-in opens for Sun Client. After that, you'll need a Microsoft account that owns Minecraft.",
+                        Ui.font(Ui.REGULAR, 12.5f), Ui.MUTED, 3, 300));
         }
 
         if (!status.isEmpty()) add(new Ui.Para(status, Ui.font(Ui.REGULAR, 12.5f), statusColor, 4, 300));

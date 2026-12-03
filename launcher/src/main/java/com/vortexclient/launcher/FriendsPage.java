@@ -90,6 +90,7 @@ final class FriendsPage extends JPanel {
         Ui.Col who = new Ui.Col(2);
         who.add(Ui.label(ms ? "Minecraft account: " + a.name : "Sign in with Microsoft", Ui.SEMIBOLD, 16f, Ui.TEXT));
         who.add(Ui.label(ms ? "Signed in with Microsoft  ·  owns Minecraft: Java Edition"
+                : app.settings.accounts.offlineAllowed() ? "Microsoft sign-in is opening soon. Until then you can play with an offline name in Settings → Account."
                 : "Sun Client only works with a Microsoft account that owns Minecraft: Java Edition.", Ui.REGULAR, 13f, Ui.MUTED));
         r.add(Ui.flex(who));
         r.add(new Ui.Button(ms ? "Manage" : "Sign in with Microsoft", Icons.USER.size(14),

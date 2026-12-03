@@ -8,9 +8,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Accounts (accounts.json, readable only by you): Microsoft accounts that own Minecraft. Only those can play.
- * Offline names exist only for development (-Dsun.devOffline=true, used by the test scripts) or in a build with
- * no Microsoft app ID; otherwise old offline entries are dropped when the file loads.
+ * Accounts (accounts.json, readable only by you): Microsoft accounts that own Minecraft, plus one offline name while
+ * offline play is allowed: until Mojang approves the app ID (Microsoft.APPROVED) and no Microsoft sign-in has worked
+ * on this computer yet, in a build without an app ID, or with -Dsun.devOffline=true (test scripts). Once offline play
+ * is off, old offline entries are dropped when the file loads.
  */
 final class Accounts {
     static final String MICROSOFT = "microsoft", OFFLINE = "offline";
@@ -45,7 +46,7 @@ final class Accounts {
     private final File file;
     final List<Account> list = new ArrayList<Account>();
     String selected = "";
-    /** A Microsoft account that owns Minecraft has signed in here at least once (kept in the file; unlocks nothing). */
+    /** A Microsoft account that owns Minecraft has signed in here, which also proves the app ID is approved. */
     boolean verified;
 
     Accounts(Paths paths) {
@@ -55,7 +56,7 @@ final class Accounts {
     // ------------------------------------------------------------------ queries
 
     boolean offlineAllowed() {
-        return !Microsoft.configured() || Boolean.getBoolean("sun.devOffline");
+        return !Microsoft.configured() || Boolean.getBoolean("sun.devOffline") || (!Microsoft.APPROVED && !verified);
     }
 
     Account selected() {
