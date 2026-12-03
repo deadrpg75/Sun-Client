@@ -108,3 +108,14 @@ tasks.register<Exec>("windows") {
     environment("JAVA_RUN", File(System.getProperty("java.home"), "bin/java").absolutePath)
     commandLine("bash", file("packaging/windows/build.sh").absolutePath, jar.absolutePath, out.absolutePath, project.version.toString())
 }
+
+// ./gradlew :launcher:macZip  ->  build/release/SunClient-<version>-macos-arm64.zip of the installed Sun Client.app,
+// the file the in-app updater (Updater.java) downloads on macOS. Upload it to the GitHub release with the Windows zip.
+tasks.register<Exec>("macZip") {
+    group = "distribution"
+    description = "Zips /Applications/Sun Client.app for a GitHub release"
+    dependsOn("app")
+    val out = layout.buildDirectory.file("release/SunClient-${project.version}-macos-arm64.zip").get().asFile
+    doFirst { out.parentFile.mkdirs(); out.delete() }
+    commandLine("/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", "/Applications/Sun Client.app", out.absolutePath)
+}

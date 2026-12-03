@@ -52,7 +52,7 @@ final class Http {
         throw new IOException("Could not download " + dest.getName() + " from any repository", last);
     }
 
-    private static InputStream open(String url) throws IOException {
+    static InputStream open(String url) throws IOException {
         String current = url;
         for (int redirects = 0; redirects < 5; redirects++) {
             HttpURLConnection c = (HttpURLConnection) new URL(current).openConnection();

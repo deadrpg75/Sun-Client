@@ -171,6 +171,16 @@ final class SettingsPage extends JPanel {
         }));
         c.add(row("Background", "Any screenshot works. A high-resolution one looks best.", bg));
 
+        final JLabel updState = Ui.label("Version " + LauncherWindow.VERSION, Ui.REGULAR, 12.5f, Ui.MUTED);
+        Ui.Row upd = new Ui.Row(8);
+        upd.add(new Ui.Button("Check for updates", null, Ui.Button.SECONDARY, 34, new Runnable() {
+            public void run() { app.checkForUpdates(true, t -> updState.setText(t)); }
+        }));
+        upd.add(updState);
+        c.add(row("Updates", "Sun Client looks for a newer version on start and asks before installing it. Your instances, worlds and settings stay.", upd));
+        c.add(row("Include pre-releases", "Also offer test builds published before a full release.", new Ui.Toggle(app.settings.betaUpdates,
+                on -> { app.settings.betaUpdates = on; app.settings.skippedUpdate = ""; app.settings.save(); })));
+
         c.add(row("Data folder", app.paths.base.getAbsolutePath(), new Ui.Button("Open", Icons.FOLDER.size(15), Ui.Button.SECONDARY, 34,
                 new Runnable() { public void run() { app.openFolder(app.paths.base); } })));
 
