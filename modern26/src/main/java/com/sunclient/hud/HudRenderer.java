@@ -19,7 +19,7 @@ public final class HudRenderer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() == null) com.sunclient.ui.InvitePopup.INSTANCE.draw(g, g.guiWidth(), g.guiHeight(), -1, -1);
         if (mc.gui.hud.isHidden() || mc.player == null) return;
-        if (mc.gui.screen() instanceof HudEditorScreen || mc.gui.screen() instanceof com.sunclient.ui.ModMenuScreen) return;           // the editor draws them itself
+        if (mc.gui.screen() instanceof HudEditorScreen || (mc.gui.screen() instanceof com.sunclient.ui.VortexScreen && ((com.sunclient.ui.VortexScreen) mc.gui.screen()).inMenu())) return;           // the editor draws them itself
         if (mc.getDebugOverlay().showDebugScreen()) return;
         if (huds == null) huds = Modules.huds();
         com.sunclient.ui.RenderUtil.G = g;

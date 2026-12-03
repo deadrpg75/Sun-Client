@@ -10,7 +10,7 @@ import org.lwjgl.input.Keyboard;
 import java.io.IOException;
 
 /**
- * Lunar-style HUD editor. Drag an element to move it (snaps to edges, the centre and other elements;
+ * HUD editor. Drag an element to move it (snaps to edges, the centre and other elements;
  * hold Ctrl or turn Snapping off for free placement), drag any corner handle to resize, and click its
  * ≡ button for its settings. The toolbar turns elements on and off.
  */
@@ -33,6 +33,9 @@ public class HudEditorScreen extends VortexScreen {
         super(parent);
         selected = popup = m;
     }
+
+    /** Screenshot tests: selected, without its settings. */
+    public HudEditorScreen closePopup() { popup = null; return this; }
 
     @Override
     protected void drawBackdrop() {
@@ -81,7 +84,7 @@ public class HudEditorScreen extends VortexScreen {
             boolean over = hit(x - 2, y - 2, w + 4, h + 4, new Runnable() {
                 public void run() {
                     selected = m;
-                    dragging = m;
+                    if (!m.locked) dragging = m;
                     dragOffX = mx - x;
                     dragOffY = my - y;
                     if (popup != null && popup != m) popup = null;
@@ -100,95 +103,221 @@ public class HudEditorScreen extends VortexScreen {
             if (guideY != null) RenderUtil.rect(0, guideY - 0.5f, width, 1, Theme.ACCENT);
         }
 
+        Glass.capture();
+        com.vortexclient.config.ClientSettings.get().lastMenu = "";
         org.lwjgl.opengl.GL11.glClear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);   // items are drawn raised: keep them under the pop-ups
         if (selected != null && selected.isEnabled()) selectionControls(sr, selected);
-        if (dragging == null && resizing == null && popup == null && !elementsOpen) centre();
+        if (dragging == null && resizing == null && selected == null && popup == null && !elementsOpen) centre();
         toolbar();
         if (elementsOpen) elementsPanel();
         if (popup != null) settingsPopup(sr, popup);
     }
 
-    // ------------------------------------------------------------------ the middle: logo and buttons
+    // ------------------------------------------------------------------ the middle: sunrise, logo and buttons
 
-    /** Screenshot tests: 0..1 forces the MODS button's hover; -1 = follow the mouse. */
+    /** Screenshot tests: 0..1 forces the Solar Mods button open; -1 = follow the mouse. */
     public static float testRoll = -1;
+    /** Screenshot tests: seconds into the sunrise; -1 = the clock. */
+    public static float testIntro = -1;
+    private long introStart, rollLast;
+    private float roll;
 
-    /** The Sun Client logo over Appearance | MODS | Settings, sized in screen points (same at any GUI scale). */
+    private static float ease(float x) { float u = 1 - Math.max(0, Math.min(1, x)); return 1 - u * u * u; }
+
+    private static float span(float t, float from, float to) { return Math.max(0, Math.min(1, (t - from) / (to - from))); }
+
+    /**
+     * The sun rises out of the middle of the screen while two clouds part left and right and fade away; then the name
+     * and Appearance | Solar Mods | Settings appear. The Solar Mods button is a small pill that slides open on hover.
+     */
     private void centre() {
+        long now = System.nanoTime();
+        if (introStart == 0) introStart = now;
+        float t = testIntro >= 0 ? testIntro : com.vortexclient.config.ClientSettings.get().sunIntro ? (now - introStart) / 1e9f : 99;
+        float dt = rollLast == 0 ? 0 : Math.min(0.1f, (now - rollLast) / 1e9f);
+        rollLast = now;
         float k = 1.5f * VortexScreen.PANEL_POINTS / RenderUtil.pointsPerUnit();
-        k = Math.min(k, Math.min(width / 300f, height / 190f));
-        float cx = width / 2f, cy = height / 2f;
-        MenuStyle.mark(cx, cy - 36 * k, 17 * k);
-        float ts = 13 * k, gap = 4 * k;
-        float w1 = Text.width("SUN", ts, Text.DISPLAY), w2 = Text.width("CLIENT", ts, Text.DISPLAY_LIGHT);
-        float tx = cx - (w1 + gap + w2) / 2f, ty = cy - 19 * k;
-        for (int i = 0; i < 2; i++) {          // a soft shadow, so it reads over bright sky
-            float o = i == 0 ? 0.6f * k : 0;
-            Text.draw("SUN", tx + o, ty + o, ts, Text.DISPLAY, i == 0 ? 0x70000000 : 0xFFFFFFFF);
-            Text.draw("CLIENT", tx + w1 + gap + o, ty + o, ts, Text.DISPLAY_LIGHT, i == 0 ? 0x70000000 : 0xFFFFFFFF);
+        k = Math.min(k, Math.min(width / 320f, height / 200f));
+        float cx = width / 2f, cy = height / 2f, hy = cy - 30 * k, r = 19 * k;
+
+        // sun: up from below the horizon line, only its part above the line shows
+        float rise = ease(span(t, 0.1f, 1.5f)), sy = hy + r * 1.25f * (1 - rise);
+        RenderUtil.scissor(cx - r * 2, hy - r * 3, r * 4, r * 3);
+        RenderUtil.ring(cx, sy, r, r * 1.7f, Theme.alpha(Theme.SUN_A, (int) (0x48 * rise)), Theme.alpha(Theme.SUN_A, 0));
+        RenderUtil.disc(cx, sy, r, Theme.SUN_A, Theme.SUN_B);
+        RenderUtil.endScissor();
+        float line = r * 3.1f * ease(span(t, 0f, 0.7f));
+        RenderUtil.roundedRect(cx - line / 2f, hy, line, 1.8f * k, 0.9f * k, 0xFFFFFFFF);
+        for (int i = 0; i < 2; i++) {
+            float lw = r * (1.8f - 0.8f * i) * rise * (1 + 0.04f * (float) Math.sin(now / 4e8 + i * 2));
+            RenderUtil.roundedRect(cx - lw / 2f, hy + (5 + 4.6f * i) * k, lw, 1.7f * k, 0.85f * k, Theme.alpha(Theme.SUN_B, 0xD0 - i * 0x48));
         }
-        float h = 28 * k, mw = 104 * k, g = 4 * k, y = cy + 6 * k, x = cx - mw / 2f - g - h;
-        float f = glass("look", x, y, h, h, k, new Runnable() { public void run() { mc.displayGuiScreen(new ModMenuScreen(HudEditorScreen.this).show(1)); } });
-        ModIcons.draw("hit_color", x + h / 2f, y + h / 2f, 6 * k, RenderUtil.lerpColor(0xFFDDE0E4, 0xFFFFFFFF, f));
-        x += h + g;
-        glass("mods", x, y, mw, h, k, new Runnable() { public void run() { mc.displayGuiScreen(new ModMenuScreen(HudEditorScreen.this)); } });
-        Text.centered("MODS", cx, y + (h - Text.height(10 * k)) / 2f, 10 * k, Text.SEMIBOLD, 0xFFFFFFFF);
-        x += mw + g;
-        f = glass("settings", x, y, h, h, k, new Runnable() { public void run() { mc.displayGuiScreen(new VortexSettingsScreen(HudEditorScreen.this)); } });
+        // clouds
+        float part = span(t, 0.5f, 2.1f), gone = 1 - span(t, 0.9f, 2.1f);
+        if (gone > 0.01f) {
+            float move = part * part * (3 - 2 * part) * 78 * k;
+            cloud(cx - 13 * k - move, hy - 4 * k, 1.05f * k, gone, false);
+            cloud(cx + 13 * k + move, hy + 1 * k, 0.95f * k, gone, true);
+        }
+
+        float name = ease(span(t, 1.2f, 1.9f)), btn = ease(span(t, 1.6f, 2.2f));
+        if (name > 0.02f) {
+            float ts = 13 * k, gap = 4 * k;
+            float w1 = Text.width("SUN", ts, Text.DISPLAY), w2 = Text.width("CLIENT", ts, Text.DISPLAY_LIGHT);
+            float tx = cx - (w1 + gap + w2) / 2f, ty = cy - 18 * k + 4 * k * (1 - name);
+            for (int i = 0; i < 2; i++) {
+                float o = i == 0 ? 0.6f * k : 0;
+                int c = i == 0 ? Theme.alpha(0, (int) (0x70 * name)) : Theme.alpha(0xFFFFFF, (int) (0xFF * name));
+                Text.draw("SUN", tx + o, ty + o, ts, Text.DISPLAY, c);
+                Text.draw("CLIENT", tx + w1 + gap + o, ty + o, ts, Text.DISPLAY_LIGHT, c);
+            }
+        }
+        if (btn <= 0.02f) return;
+
+        // the buttons: Appearance | (sun) Solar Mods | Settings
+        float h = 28 * k, g = 4 * k, y = cy + 6 * k + 6 * k * (1 - btn), ls = 9.5f * k;
+        String label = "Solar Mods";
+        float compact = 46 * k, full = 34 * k + Text.width(label, ls, Text.SEMIBOLD) + 14 * k;
+        float e = ease(roll), mw = compact + (full - compact) * e;
+        boolean live = btn > 0.6f;
+        boolean over = live && hit(cx - mw / 2f, y, mw, h, new Runnable() { public void run() { mc.displayGuiScreen(new ModMenuScreen(HudEditorScreen.this)); } });
+        boolean peek = t > 2.0f && t < 3.6f;                // shows its name once after the sunrise
+        roll += ((over || peek ? 1f : 0f) - roll) * (1f - (float) Math.exp(-dt * 10f));
+        if (testRoll >= 0) roll = testRoll;
+        e = ease(roll);
+        mw = compact + (full - compact) * e;
+        float mx0 = cx - mw / 2f;
+        button("mods", mx0, y, mw, h, k, btn, over || testRoll > 0);
+        float mr = 5.6f * k, mcx = mx0 + compact / 2f - 6 * k * e, mcy = y + h / 2f + 2 * k;
+        float lift = mr * 0.3f * e;
+        RenderUtil.scissor(mcx - mr * 2, mcy - mr * 2.4f, mr * 4, mr * 2.4f);
+        RenderUtil.disc(mcx, mcy + mr * 0.15f - lift, mr, RenderUtil.withAlpha(Theme.SUN_A, btn), RenderUtil.withAlpha(Theme.SUN_B, btn));
+        RenderUtil.endScissor();
+        RenderUtil.roundedRect(mcx - mr * 1.5f, mcy, mr * 3, 1.1f * k, 0.55f * k, Theme.alpha(0xFFFFFF, (int) (0xFF * btn)));
+        RenderUtil.roundedRect(mcx - mr * 0.8f, mcy + 2.7f * k, mr * 1.6f, 0.9f * k, 0.45f * k, Theme.alpha(Theme.SUN_B, (int) (0xC0 * btn)));
+        float ta = span(e, 0.3f, 0.95f) * btn;
+        if (ta > 0.02f) {
+            RenderUtil.scissor(mx0, y, mw, h);
+            Text.draw(label, mx0 + 34 * k - 8 * k * (1 - ta), y + (h - Text.height(ls)) / 2f, ls, Text.SEMIBOLD, Theme.alpha(0xFFFFFF, (int) (0xFF * ta)));
+            RenderUtil.endScissor();
+        }
+        if (e > 0.02f) RenderUtil.beam(mx0 + 10 * k, y + h + 2.6f * k, mw - 20 * k, Theme.alpha(Theme.ACCENT, (int) (0xFF * e * btn)));
+
+        float x = mx0 - g - h;
+        boolean lo = live && hit(x, y, h, h, new Runnable() { public void run() { SolarMenu.open("Appearance", HudEditorScreen.this); } });
+        button("look", x, y, h, h, k, btn, lo);
+        ModIcons.draw("hit_color", x + h / 2f, y + h / 2f, 6 * k, Theme.alpha(0xFFFFFF, (int) (0xF0 * btn)));
+        x = mx0 + mw + g;
+        boolean so = live && hit(x, y, h, h, new Runnable() { public void run() { SolarMenu.open("Settings", HudEditorScreen.this); } });
+        button("settings", x, y, h, h, k, btn, so);
         RenderUtil.push();
         RenderUtil.translate(x + h / 2f, y + h / 2f);
         RenderUtil.scale(1.4f * k, 1.4f * k);
-        Icons.sliders(0, 0, RenderUtil.lerpColor(0xFFDDE0E4, 0xFFFFFFFF, f));
+        Icons.sliders(0, 0, Theme.alpha(0xFFFFFF, (int) (0xF0 * btn)));
         RenderUtil.pop();
     }
 
-    private float glass(String key, float x, float y, float w, float h, float k, Runnable action) {
-        boolean over = hit(x, y, w, h, action);
-        float f = fade("glass" + key, over || ("mods".equals(key) && testRoll > 0));
-        RenderUtil.roundedRect(x, y, w, h, 5 * k, RenderUtil.lerpColor(MenuStyle.background(), Theme.alpha(RenderUtil.lerpColor(0xFF000000 | MenuStyle.rgb(), 0xFFFFFFFF, 0.18f), 0xC8), f));
-        RenderUtil.roundedOutline(x, y, w, h, 5 * k, 0.8f * k, RenderUtil.lerpColor(0x55FFFFFF, Theme.ACCENT, f));
-        return f;
+    /** A soft cloud of round puffs. */
+    private void cloud(float x, float y, float k, float a, boolean flip) {
+        float[][] puffs = {{-21, 4, 9}, {-12, -1, 12}, {0, -6, 15}, {12, -1, 12.5f}, {22, 4, 9}, {-6, 5, 11}, {7, 5, 11}};
+        for (int pass = 0; pass < 2; pass++)
+            for (float[] f : puffs) {
+                float px = x + (flip ? -f[0] : f[0]) * k, py = y + f[1] * k + (pass == 0 ? 2 * k : 0), pr = f[2] * k;
+                int c = pass == 0 ? 0xD9DCE8 : 0xFFFFFF;
+                RenderUtil.disc(px, py, pr * 0.62f, Theme.alpha(c, (int) ((pass == 0 ? 0xA0 : 0xF0) * a)), Theme.alpha(c, (int) ((pass == 0 ? 0x60 : 0xC8) * a)));
+                RenderUtil.ring(px, py, pr * 0.62f, pr, Theme.alpha(c, (int) ((pass == 0 ? 0x60 : 0xC8) * a)), Theme.alpha(c, 0));
+            }
     }
 
-    /** Name tag, ≡ settings button and the resize handle around the selected element. */
+    private void button(String key, float x, float y, float w, float h, float k, float a, boolean over) {
+        float f = fade("glass" + key, over);
+        int tint = RenderUtil.lerpColor(MenuStyle.background(), Theme.alpha(RenderUtil.lerpColor(0xFF000000 | MenuStyle.rgb(), 0xFFFFFFFF, 0.2f), 0xB0), f);
+        if (a > 0.98f) MenuStyle.glass(x, y, w, h, 9 * k, tint);
+        else RenderUtil.roundedRect(x, y, w, h, 9 * k, RenderUtil.withAlpha(tint, a));
+        RenderUtil.roundedOutline(x, y, w, h, 9 * k, 0.6f * k, RenderUtil.withAlpha(RenderUtil.lerpColor(0x40FFFFFF, Theme.ACCENT, f), a));
+    }
+
+    // ------------------------------------------------------------------ the selected element
+
+    private boolean opacityDrag;
+    private float opX, opW;
+
+    /**
+     * The size handle sits on one corner, the one facing the middle of the screen (an element at the bottom left has it
+     * at its top right). Under the element: opacity, lock, hide, delete and settings.
+     */
     private void selectionControls(ScaledResolution sr, final HudModule m) {
         final int x = m.screenX(sr, true), y = m.screenY(sr, true), w = m.scaledWidth(true), h = m.scaledHeight(true);
-        String label = m.getName() + "  ·  " + Math.round(m.getScale() * 100) + "%";
-        float lw = Text.width(label, 6.5f, Text.SEMIBOLD) + 10;
-        float ly = y - 15 < 2 ? y + h + 4 : y - 15;
-        RenderUtil.roundedRect(x - 2, ly, lw, 11, 5.5f, Theme.ACCENT);
-        Text.draw(label, x + 3, ly + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, 0xFFFFFFFF);
+        final boolean right = x + w / 2f < width / 2f, bottom = y + h / 2f < height / 2f;
 
-        // ≡ settings
-        float bx = x + w - 10, by = ly;
-        if (bx < x - 2 + lw + 3) bx = x - 2 + lw + 3;
-        bx = Math.min(bx, width - 15);
-        boolean mo = hit(bx, by, 13, 11, new Runnable() { public void run() { popup = popup == m ? null : m; elementsOpen = false; } });
-        Theme.card(bx, by, 13, 11, 5.5f, mo || popup == m ? Theme.ACCENT : 0xFF2A2D33);
-        Icons.menu(bx + 6.5f, by + 5.5f, mo || popup == m ? 0xFFFFFFFF : Theme.INK);
+        float bw = 168, bh = 20;
+        boolean below = y + h + 6 + bh < height - 4;
+        float bx = Math.max(4, Math.min(width - bw - 4, x + w / 2f - bw / 2f));
+        float by = below ? y + h + 7 : Math.max(4, y - 7 - bh);
+        hit(bx, by, bw, bh, null);
+        MenuStyle.popup(bx, by, bw, bh, 8);
 
-        // a resize handle on every corner; dragging one keeps the opposite corner in place
-        for (int corner = 0; corner < 4; corner++) {
-            final int c = corner;
-            boolean right = (c & 1) == 1, bottom = (c & 2) == 2;
-            float hx = (right ? x + w + 2 : x - 2) - 4, hy = (bottom ? y + h + 2 : y - 2) - 4;
-            hx = Math.max(0, Math.min(width - 8, hx));        // keep handles on screen at the edges
-            hy = Math.max(0, Math.min(height - 8, hy));
-            boolean active = resizing == m && resizeCorner == c;
-            boolean ro = hit(hx - 2, hy - 2, 12, 12, new Runnable() {
-                public void run() {
-                    resizing = m;
-                    resizeCorner = c;
-                    resizeStartScale = m.getScale();
-                    resizeStartW = Math.max(1, m.scaledWidth(true));
-                    resizeStartH = Math.max(1, m.scaledHeight(true));
-                    anchorX = (c & 1) == 1 ? x : x + w;            // the opposite corner stays put
-                    anchorY = (c & 2) == 2 ? y : y + h;
-                } });
-            RenderUtil.roundedRect(hx, hy, 8, 8, 2.5f, ro || active ? Theme.ACCENT : 0xFF2A2D33);
-            RenderUtil.outline(hx, hy, 8, 8, 0.5f, Theme.ACCENT);
-            if (ro || active) Icons.resize(hx + 4, hy + 4, 0xFFFFFFFF);
+        // opacity
+        opX = bx + 10;
+        opW = 48;
+        if (!mouseDown) opacityDrag = false;
+        if (opacityDrag) m.opacity.setFraction(Math.max(0, Math.min(1, (mx - opX) / opW)));
+        hit(opX - 5, by + 1, opW + 10, bh - 2, new Runnable() { public void run() { opacityDrag = mouseDown = true; } });
+        float of = (float) m.opacity.fraction();
+        RenderUtil.roundedRect(opX, by + bh / 2f - 1, opW, 2, 1, 0x50FFFFFF);
+        RenderUtil.roundedRect(opX, by + bh / 2f - 1, Math.max(0.5f, opW * of), 2, 1, Theme.ACCENT);
+        RenderUtil.circle(opX + opW * of, by + bh / 2f, 3.4f, 0xFFFFFFFF);
+        Text.draw(Math.round(m.opacity.getFloat()) + "%", opX + opW + 6, by + (bh - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.INK);
+
+        String[] icons = {m.locked ? "ui_lock" : "ui_unlock", m.hidden ? "ui_eye_off" : "ui_eye", "ui_trash", ""};
+        String[] tips = {m.locked ? "Unlock" : "Lock in place", m.hidden ? "Show" : "Hide", "Remove from HUD", "Settings"};
+        Runnable[] acts = {
+                new Runnable() { public void run() { m.locked = !m.locked; } },
+                new Runnable() { public void run() { m.hidden = !m.hidden; } },
+                new Runnable() { public void run() { m.setEnabled(false); selected = null; popup = null; } },
+                new Runnable() { public void run() { popup = popup == m ? null : m; elementsOpen = false; } } };
+        for (int i = 0; i < 4; i++) {
+            float ix = bx + bw - 4 - (4 - i) * 19;
+            boolean o = hit(ix, by + 2, 17, 16, acts[i]);
+            boolean act = i == 0 && m.locked || i == 1 && m.hidden || i == 3 && popup == m;
+            float f = fade("act" + i, o);
+            if (act || f > 0.02f) RenderUtil.roundedRect(ix, by + 2, 17, 16, 5, act ? Theme.alpha(Theme.ACCENT, 0x90) : Theme.alpha(i == 2 ? MenuStyle.OFF : 0xFFFFFF, (int) ((i == 2 ? 0xFF : 0x38) * f)));
+            if (i == 3) Icons.sliders(ix + 8.5f, by + 10, 0xFFFFFFFF);
+            else ModIcons.draw(icons[i], ix + 8.5f, by + 10, 4.8f, 0xFFFFFFFF);
+            if (o) {
+                float tw = Text.width(tips[i], 6.5f, Text.SEMIBOLD) + 12, tx = Math.max(2, Math.min(width - tw - 2, ix + 8.5f - tw / 2f));
+                float ty = below ? by + bh + 3 : by - 14;
+                RenderUtil.roundedRect(tx, ty, tw, 11, 4, 0xF0101216);
+                Text.centered(tips[i], tx + tw / 2f, ty + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, 0xFFFFFFFF);
+            }
         }
+
+        // name tag on the other side of the element
+        String label = m.getName() + "  ·  " + Math.round(m.getScale() * 100) + "%" + (m.locked ? "  ·  Locked" : "") + (m.hidden ? "  ·  Hidden" : "");
+        float lw = Text.width(label, 6.5f, Text.SEMIBOLD) + 12, lx = Math.max(2, Math.min(width - lw - 2, x + w / 2f - lw / 2f));
+        float ly = below ? y - 17 : y + h + 6;
+        if (below && ly < 2) ly = by + bh + 16;
+        if (!below && ly + 11 > height - 2) ly = by - 28;
+        RenderUtil.roundedRect(lx, ly, lw, 11, 5.5f, Theme.ACCENT);
+        Text.centered(label, lx + lw / 2f, ly + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, 0xFFFFFFFF);
+
+        if (m.locked) return;
+        final int c = (right ? 1 : 0) | (bottom ? 2 : 0);
+        float hx = Math.max(0, Math.min(width - 9, (right ? x + w + 2 : x - 2) - 4.5f));
+        float hy = Math.max(0, Math.min(height - 9, (bottom ? y + h + 2 : y - 2) - 4.5f));
+        boolean active = resizing == m;
+        boolean ro = hit(hx - 3, hy - 3, 15, 15, new Runnable() {
+            public void run() {
+                resizing = m;
+                resizeCorner = c;
+                resizeStartScale = m.getScale();
+                resizeStartW = Math.max(1, m.scaledWidth(true));
+                resizeStartH = Math.max(1, m.scaledHeight(true));
+                anchorX = right ? x : x + w;               // the opposite corner stays put
+                anchorY = bottom ? y : y + h;
+            } });
+        RenderUtil.circle(hx + 4.5f, hy + 4.5f, 5.2f, ro || active ? Theme.ACCENT : 0xFFFFFFFF);
+        RenderUtil.circle(hx + 4.5f, hy + 4.5f, 4.2f, ro || active ? 0xFFFFFFFF : Theme.ACCENT);
     }
 
     private void toolbar() {
@@ -204,7 +333,7 @@ public class HudEditorScreen extends VortexScreen {
         Runnable[] actions = {
                 new Runnable() { public void run() { elementsOpen = !elementsOpen; popup = null; } },
                 new Runnable() { public void run() { snapping = !snapping; } },
-                new Runnable() { public void run() { for (HudModule m : VortexClient.modules.hud()) m.resetPosition(); } },
+                new Runnable() { public void run() { for (HudModule m : VortexClient.modules.hud()) if (!m.locked) m.resetPosition(); } },
                 new Runnable() { public void run() { back(); } },
         };
         for (int i = 0; i < labels.length; i++) {
@@ -224,7 +353,7 @@ public class HudEditorScreen extends VortexScreen {
         Text.draw("HUD elements", x + 12, y + 9, 8.5f, Text.BOLD, Theme.INK_STRONG);
         float ry = y + 26;
         for (final HudModule m : VortexClient.modules.hud()) {
-            boolean over = hit(x + 4, ry, w - 8, rowH, new Runnable() { public void run() { m.toggle(); if (!m.isEnabled() && selected == m) selected = null; } });
+            boolean over = hit(x + 4, ry, w - 8, rowH, new Runnable() { public void run() { m.toggle(); if (!m.isEnabled()) { if (selected == m) selected = null; } else selected = m; } });
             if (over) RenderUtil.roundedRect(x + 4, ry, w - 8, rowH, 5, Theme.SURFACE_LO);
             Text.draw(m.getName(), x + 12, ry + (rowH - Text.height(7.5f)) / 2f, 7.5f, Text.MEDIUM, Theme.INK);
             Theme.toggle(x + w - 30, ry + 4, m.isEnabled(), fade("el" + m.getId(), m.isEnabled()));
@@ -334,7 +463,7 @@ public class HudEditorScreen extends VortexScreen {
     @Override
     protected void onScroll(int dir) {
         if (popup != null) { super.onScroll(dir); return; }
-        if (selected != null) selected.scale.set(selected.scale.get() + (dir < 0 ? 0.05 : -0.05));
+        if (selected != null && !selected.locked) selected.scale.set(selected.scale.get() + (dir < 0 ? 0.05 : -0.05));
     }
 
     @Override
@@ -345,7 +474,7 @@ public class HudEditorScreen extends VortexScreen {
             return;
         }
         if (selected != null && (key == Keyboard.KEY_DELETE || key == Keyboard.KEY_BACK)) { selected.setEnabled(false); selected = null; popup = null; }
-        if (selected != null && key == Keyboard.KEY_R) selected.resetPosition();
+        if (selected != null && !selected.locked && key == Keyboard.KEY_R) selected.resetPosition();
         if (key == VortexClient.OPEN_MENU.getKeyCode()) mc.displayGuiScreen(null);
     }
 

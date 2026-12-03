@@ -6,6 +6,7 @@ import com.sunclient.module.hud.InventoryHud;
 import com.sunclient.module.hud.ItemHuds;
 import com.sunclient.module.hud.Keystrokes;
 import com.sunclient.module.hud.MusicHud;
+import com.sunclient.module.hud.ScoreboardHud;
 import com.sunclient.module.mods.Crosshair;
 import com.sunclient.module.mods.Mods;
 
@@ -42,7 +43,7 @@ public final class Modules {
     public static final BasicHuds.Day DAY = add(new BasicHuds.Day().named("Day Counter", "Days passed in this world"));
     public static final BasicHuds.PackDisplay PACK = add(new BasicHuds.PackDisplay().named("Pack Display", "Name of your resource pack"));
     public static final Mods.ToggleSprint TOGGLE_SPRINT = add(new Mods.ToggleSprint());
-    public static final Mods.Telescope ZOOM = add(new Mods.Telescope().named("Telescope", "Zoom: hold C to zoom in, scroll to adjust"));
+    public static final Mods.Telescope ZOOM = add(new Mods.Telescope().named("Telescope", "Zoom: hold the zoom key to zoom in, scroll to adjust"));
     public static final Mods.Daylight FULLBRIGHT = add(new Mods.Daylight().named("Daylight", "Fullbright: see clearly in the dark"));
     public static final Crosshair CROSSHAIR = add(new Crosshair().named("Crosshair", "Custom crosshair: styles, colour, gap, outline and Focal Point"));
     public static final Mods.HitColor HIT_COLOR = add(new Mods.HitColor().named("Sunburn", "Hit colour: the tint enemies flash when you hit them, with your colour and opacity"));
@@ -69,6 +70,15 @@ public final class Modules {
     public static final BasicHuds.SprintStatus SPRINT = add(new BasicHuds.SprintStatus().named("Sprint Status", "Shows when you sprint or sneak, and if it's toggled"));
     public static final Mods.OwnNametag NAMETAG = add(new Mods.OwnNametag().named("Own Name Tag", "Shows your name tag in third person (F5)"));
     public static final Mods.HandView HAND = add(new Mods.HandView().named("Hand View", "Size and position of the item in your hand"));
+
+    // ---- more HUDs and mods
+    public static final BasicHuds.BiomeHud BIOME = add(new BasicHuds.BiomeHud().named("Biome", "The biome you're standing in"));
+    public static final BasicHuds.HeightLimit HEIGHT_LIMIT = add(new BasicHuds.HeightLimit().named("Height Limit", "Blocks left before the build limit, red when you're close"));
+    public static final BasicHuds.PotionCounter POTION_COUNTER = add(new BasicHuds.PotionCounter().named("Potion Counter", "How many healing potions you have left"));
+    public static final ScoreboardHud SCOREBOARD = add(new ScoreboardHud().named("Scoreboard", "Resize and move the scoreboard, hide the score numbers, and restyle it"));
+    public static final com.sunclient.module.mods.Waypoints WAYPOINTS = add(new com.sunclient.module.mods.Waypoints());
+    public static final com.sunclient.module.mods.MotionBlur MOTION_BLUR = add(new com.sunclient.module.mods.MotionBlur());
+    public static final com.sunclient.module.mods.NickHider NICK_HIDER = add(new com.sunclient.module.mods.NickHider());
 
     private static <M extends Module> M add(M m) { ALL.add(m); return m; }
 

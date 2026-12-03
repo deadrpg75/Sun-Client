@@ -21,12 +21,17 @@ public abstract class HudModule extends Module {
     public void resetPosition() { x = x0; y = y0; ax = ax0; ay = ay0; ox = oy = 0; scale.set(1.0); com.sunclient.config.Config.dirty(); }
     public float getScale() { return scale.f(); }
     public final Setting.Num scale;
+    /** How solid the whole element is. */
+    public final Setting.Num opacity;
+    /** HUD editor: locked = can't be moved or resized; hidden = not shown in game, faint in the editor. Both keep its place. */
+    public boolean locked, hidden;
 
     protected HudModule(String id, String name, String description, boolean defaultOn, double x, double y, double ax, double ay) {
         super(id, name, description, Category.HUD, defaultOn);
         this.x = x; this.y = y; this.ax = ax; this.ay = ay;
         this.x0 = x; this.y0 = y; this.ax0 = ax; this.ay0 = ay;
         scale = add(new Setting.Num("Scale", 1.0, 0.5, 2.5, 0.05));
+        opacity = add(new Setting.Num("Opacity", 100, 10, 100, 1).suffix("%"));
     }
 
     /** Size in GUI units before scaling. */
@@ -60,13 +65,15 @@ public abstract class HudModule extends Module {
     }
 
     public final void draw(GuiGraphics g, int sw, int sh, boolean preview) {
-        if (!preview && empty()) return;
+        if (!preview && (hidden || empty())) return;
         int[] r = rect(sw, sh);
         float s = scale.f();
         g.pose().pushMatrix();
         g.pose().translate(r[0], r[1]);
         if (s != 1f) g.pose().scale(s, s);
-        render(g, preview);
+        float before = com.sunclient.hooks.HudAlpha.value;
+        com.sunclient.hooks.HudAlpha.value = before * opacity.f() / 100f * (hidden ? 0.45f : 1f);
+        try { render(g, preview); } finally { com.sunclient.hooks.HudAlpha.value = before; }
         g.pose().popMatrix();
     }
 
@@ -87,6 +94,7 @@ public abstract class HudModule extends Module {
         JsonObject o = super.save();
         o.addProperty("x", round(x)); o.addProperty("y", round(y));
         o.addProperty("ax", ax); o.addProperty("ay", ay);
+        o.addProperty("locked", locked); o.addProperty("hidden", hidden);
         o.addProperty("ox", ox); o.addProperty("oy", oy);
         return o;
     }
@@ -98,6 +106,8 @@ public abstract class HudModule extends Module {
         if (o.has("y")) y = o.get("y").getAsDouble();
         if (o.has("ax")) ax = o.get("ax").getAsDouble();
         if (o.has("ay")) ay = o.get("ay").getAsDouble();
+        if (o.has("locked")) locked = o.get("locked").getAsBoolean();
+        if (o.has("hidden")) hidden = o.get("hidden").getAsBoolean();
         ox = o.has("ox") ? o.get("ox").getAsInt() : 0;
         oy = o.has("oy") ? o.get("oy").getAsInt() : 0;
     }

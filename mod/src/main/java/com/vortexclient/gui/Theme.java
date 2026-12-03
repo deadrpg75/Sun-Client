@@ -53,15 +53,9 @@ public final class Theme {
     }
 
     private static boolean readMacDark() {
-        try {
-            Process p = new ProcessBuilder("/usr/bin/defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
-            byte[] b = new byte[64];
-            int n = p.getInputStream().read(b);
-            p.waitFor();
-            return n > 0 && new String(b, 0, n).trim().equalsIgnoreCase("Dark");
-        } catch (Exception e) {
-            return macDark == null || macDark;
-        }
+        // macOS appearance / Windows app mode; other systems keep Sunset
+        if (!com.vortexclient.util.OS.isMac() && !com.vortexclient.util.OS.isWindows()) return true;
+        return com.vortexclient.util.OS.systemDark();
     }
 
     /** Client tick: re-applies Auto when macOS switched between light and dark. */

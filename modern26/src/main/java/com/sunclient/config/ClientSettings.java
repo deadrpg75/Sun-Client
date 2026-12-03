@@ -23,6 +23,10 @@ public final class ClientSettings {
     public String theme = "Auto";
     /** Solar Mods background: "Translucent" or "Semi-solid", an opacity (percent) for each, and a tint (see ui.MenuStyle). */
     public String menuBackground = "Translucent", menuTint = "Graphite";
+    /** Liquid glass panels, the sunrise when the HUD editor opens, and what Solar Mods remembers. */
+    public boolean liquidGlass = true, sunIntro = true, rememberSearch = true, reopenMenu = true;
+    public String lastMenu = "", menuQuery = "", menuMod = "";
+    public int menuChip = 0;
     public int menuTranslucent = 62, menuSolid = 92;
     /** Where SunNet party invites pop up in game (one of CORNERS). */
     public String invitePopup = "Top right";
@@ -50,6 +54,9 @@ public final class ClientSettings {
     public boolean fpsInTitle = false;
     public boolean welcomed = false;
     public String pose = "stand", cape = "none", spawnStyle = "none";
+    /** Cosmetics (Right Shift → Cosmetics): the ☀ by your name tag, its colour, the inventory button, others' icons. */
+    public boolean nametagIcon = true, othersIcons = true, othersCapes = true;
+    public String iconColor = "Gold", invIcon = "Above";
 
     public boolean hudInter() { return "Inter".equals(hudFont); }
     public int hudRound() { return Math.max(0, Math.min(8, hudRadius)); }

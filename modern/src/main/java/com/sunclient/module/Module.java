@@ -48,6 +48,8 @@ public abstract class Module {
     public boolean isEnabled() { return enabled; }
     public java.util.List<Setting<?>> getSettings() { return settings; }
     /** The Solar Mods tab: HUD, Mods or Performance (the 1.8.9 categories). */
+    /** Icon file in textures/gui/icons: the display name in snake case (the same on every version). */
+    public String iconKey() { return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", ""); }
     public String tab() { return category == Category.HUD ? "HUD" : "Mods"; }
 
     public void setEnabled(boolean on) {
@@ -72,7 +74,7 @@ public abstract class Module {
     public JsonObject save() {
         JsonObject o = new JsonObject();
         o.addProperty("enabled", enabled);
-        for (Setting<?> s : settings) o.add(s.key, s.save());
+        for (Setting<?> s : settings) { JsonElement v = s.save(); if (v != null) o.add(s.key, v); }
         return o;
     }
 

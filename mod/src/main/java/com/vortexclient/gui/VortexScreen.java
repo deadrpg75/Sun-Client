@@ -41,6 +41,9 @@ public abstract class VortexScreen extends GuiScreen {
     /** What shows behind the panel: the screen it was opened from (the HUD editor). */
     protected void drawUnder(float pt) {
         if (parent == null) { drawBackdrop(); return; }
+        // the Right Shift menu over the lobby: just the scene behind the glass, not the lobby's own buttons and text
+        if (inMenu() && mc.theWorld == null && parent instanceof VortexMainMenu) { Scenery.draw(0, 0, width, height, 0.55f); return; }
+        if (inMenu() && !(parent instanceof HudEditorScreen)) { if (mc.theWorld == null) drawBackdrop(); return; }
         if (parent.width != width || parent.height != height) parent.setWorldAndResolution(mc, width, height);
         parent.drawScreen(-1, -1, pt);
     }
@@ -63,10 +66,15 @@ public abstract class VortexScreen extends GuiScreen {
         float pw = Math.min(PANEL_W, realW / ui - 24), ph = Math.min(PANEL_H, realH / ui - 24);
         panelX = (realW - pw * ui) / 2f;
         panelY = (realH - ph * ui) / 2f;
+        int sf = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
+        panelX = Math.round(panelX * sf) / (float) sf;       // on whole pixels, so text and lines are sharp
+        panelY = Math.round(panelY * sf) / (float) sf;
+        if (inMenu()) com.vortexclient.config.ClientSettings.get().lastMenu = menuTab();
         HudEditorScreen.covered = new float[]{panelX, panelY, pw * ui, ph * ui};
         drawUnder(partialTicks);
         org.lwjgl.opengl.GL11.glClear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);
         hits.clear();
+        Glass.capture();
         RenderUtil.rect(0, 0, realW, realH, Theme.LIGHT ? 0x40000000 : 0x60000000);
         GlStateManager.pushMatrix();
         GlStateManager.translate(panelX, panelY, 0);
@@ -76,13 +84,18 @@ public abstract class VortexScreen extends GuiScreen {
         height = Math.round(ph);
         mx = (int) ((mouseX - panelX) / ui);
         my = (int) ((mouseY - panelY) / ui);
+        float zoom = com.vortexclient.gui.font.TTF.screenZoom;
+        com.vortexclient.gui.font.TTF.screenZoom = ui;      // text rasterised at the size it really shows
+        MenuStyle.push();
         try {
             // clicks outside the card close it
             hits.add(new Object[]{new float[]{-10000, -10000, 30000, 30000}, new Runnable() { public void run() { back(); } }, null});
             hits.add(new Object[]{new float[]{0, 0, width, height}, null, null});
-            drawPanel();
+            MenuStyle.panel(width, height);
             render(partialTicks);
         } finally {
+            MenuStyle.pop();
+            com.vortexclient.gui.font.TTF.screenZoom = zoom;
             width = realW;
             height = realH;
             RenderUtil.clipTransform(0, 0, 1f);
@@ -92,8 +105,54 @@ public abstract class VortexScreen extends GuiScreen {
         }
     }
 
-    /** The panel's background. */
-    protected void drawPanel() { MenuStyle.box(0, 0, width, height, 10, MenuStyle.background(), 0x38FFFFFF); }
+    /** Layout units → real GUI coordinates (for things drawn outside the panel's transform). */
+    protected float realX(float x) { return panelX + x * ui; }
+    protected float realY(float y) { return panelY + y * ui; }
+    protected float uiScale() { return ui; }
+
+    // ------------------------------------------------------------------ the Right Shift menu (Solar menu)
+
+    /** Screens of the Solar menu (Right Shift) return their tab: "Mods", "Settings", "Cosmetics" or "Waypoints". */
+    protected String menuTab() { return null; }
+
+    public final boolean inMenu() { return menuTab() != null; }
+
+    /** The menu's top bar: Sun Client mark, the tabs and close. Returns the y where content starts. */
+    protected float menuBar() {
+        MenuStyle.mark(22, 21, 7);
+        float ty = (38 - Text.height(10)) / 2f, sw = Text.width("SUN", 10, Text.DISPLAY);
+        Text.draw("SUN", 37, ty, 10, Text.DISPLAY, Theme.INK_STRONG);
+        Text.draw("CLIENT", 40 + sw, ty, 10, Text.DISPLAY_LIGHT, Theme.INK_STRONG);
+        final String current = menuTab();
+        float total = -4, left = 40 + sw + Text.width("CLIENT", 10, Text.DISPLAY_LIGHT) + 12, right = width - 38, pad = 24;
+        for (String t : SolarMenu.TABS) total += Text.width(t.toUpperCase(), 7, Text.SEMIBOLD) + 4;
+        pad = Math.max(8, Math.min(24, (right - left - total) / SolarMenu.TABS.length));
+        total += pad * SolarMenu.TABS.length;
+        float x = Math.max(left, Math.min((width - total) / 2f, right - total));
+        for (final String t : SolarMenu.TABS) {
+            String label = t.toUpperCase();
+            float w = Text.width(label, 7, Text.SEMIBOLD) + pad;
+            chip("mtab" + t, label, x, 10, w, 18, t.equals(current), Theme.ACCENT, new Runnable() { public void run() {
+                if (!t.equals(current)) SolarMenu.open(t, parent); } });
+            x += w + 4;
+        }
+        boolean over = hit(width - 30, 10, 18, 18, new Runnable() { public void run() { back(); } });
+        float f = fade("mclose", over);
+        MenuStyle.box(width - 30, 10, 18, 18, 4, RenderUtil.lerpColor(Theme.SURFACE, MenuStyle.OFF, f), 0x24FFFFFF);
+        Icons.close(width - 21, 19, Theme.INK_STRONG);
+        RenderUtil.rect(0.5f, 38, width - 1, 0.5f, 0x2CFFFFFF);
+        return 50;
+    }
+
+    /** Small button; the selected one is tinted with {@code fill}. */
+    protected boolean chip(String key, String label, float x, float y, float w, float h, boolean sel, int fill, Runnable action) {
+        boolean over = hit(x, y, w, h, action);
+        float f = fade(key, over);
+        MenuStyle.box(x, y, w, h, 4, sel ? Theme.alpha(fill, 0x58) : RenderUtil.lerpColor(0x0CFFFFFF, Theme.SURFACE_HI, f),
+                sel ? fill : RenderUtil.lerpColor(0x24FFFFFF, 0x60FFFFFF, f));
+        Text.centered(label, x + w / 2f, y + (h - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : RenderUtil.lerpColor(Theme.INK_SOFT, 0xFFFFFFFF, f));
+        return over;
+    }
 
     /** Themed backdrop, or a tint over the world in game. */
     protected void drawBackdrop() {
@@ -135,6 +194,8 @@ public abstract class VortexScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+        // a key setting is listening: a side / middle button becomes the key, left / right click cancels
+        if (KeyCapture.active()) { KeyCapture.mouse(button); return; }
         if (panel()) { mouseX = (int) ((mouseX - panelX) / ui); mouseY = (int) ((mouseY - panelY) / ui); }
         for (int i = hits.size() - 1; i >= 0; i--) {
             Object[] h = hits.get(i);
@@ -152,6 +213,16 @@ public abstract class VortexScreen extends GuiScreen {
 
     protected void onEmptyClick(int mouseX, int mouseY, int button) {}
 
+    /** While a key setting listens, every key goes to it (Esc included), not to the screen. */
+    @Override
+    public void handleKeyboardInput() throws IOException {
+        if (KeyCapture.active()) {
+            if (Keyboard.getEventKeyState()) KeyCapture.key(Keyboard.getEventKey() == 0 ? Keyboard.getEventCharacter() + 256 : Keyboard.getEventKey());
+            return;
+        }
+        super.handleKeyboardInput();
+    }
+
     @Override
     public void handleMouseInput() throws IOException {
         super.handleMouseInput();
@@ -163,11 +234,17 @@ public abstract class VortexScreen extends GuiScreen {
     protected float wheelLines = 1;
     private long scrollLast;
 
+    /** Test hook: scroll to {@code y} (clamped to the end) once the screen knows its height. */
+    public VortexScreen scrollTo(float y) { pendingScroll = y; return this; }
+    private float pendingScroll = -1;
+
     /** Scrolls by the wheel's real amount, so trackpads glide and a mouse notch is 28 units. */
+
     protected void onScroll(int dir) { scrollTarget += dir * 28 * Math.max(0.05f, Math.min(8f, wheelLines)); }
 
     /** Eases {@code scroll} towards its target on the clock (same feel at 60 or 1000 FPS). */
     private void stepScroll() {
+        if (pendingScroll >= 0 && scrollMax > 0) { scrollTarget = scroll = Math.min(scrollMax, pendingScroll); pendingScroll = -1; }
         scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
         long now = System.nanoTime();
         float dt = scrollLast == 0 ? 0.016f : Math.min(0.1f, (now - scrollLast) / 1e9f);
@@ -181,7 +258,12 @@ public abstract class VortexScreen extends GuiScreen {
         if (keyCode == Keyboard.KEY_ESCAPE) back();
     }
 
-    protected void back() { mc.displayGuiScreen(parent); }
+    protected void back() {
+        // the Right Shift menu closes to the game, so the next Right Shift can bring the same page back
+        if (inMenu() && mc.theWorld != null && parent instanceof HudEditorScreen && ((VortexScreen) parent).parent == null
+                && com.vortexclient.config.ClientSettings.get().reopenMenu) { mc.displayGuiScreen(null); return; }
+        mc.displayGuiScreen(parent);
+    }
 
     @Override
     public boolean doesGuiPauseGame() { return mc.theWorld != null && parent != null; }

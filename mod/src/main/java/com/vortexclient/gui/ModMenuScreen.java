@@ -3,9 +3,11 @@ package com.vortexclient.gui;
 import com.vortexclient.VortexClient;
 import com.vortexclient.module.Category;
 import com.vortexclient.module.Module;
+import com.vortexclient.module.PresetFiles;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +17,6 @@ import java.util.List;
  * on / off). The Appearance page sets the panel's background: translucent or semi-solid, opacity and tint.
  */
 public class ModMenuScreen extends VortexScreen {
-    private static final String[] PAGES = {"MODS", "APPEARANCE", "SETTINGS"};
     private static final String[] TABS = {"ALL", "ON", "HUD", "MODS", "PERFORMANCE"};
     private static final float HEAD = 38, SIDE = 136, PAD = 12;
     private int page, tab;
@@ -26,23 +27,27 @@ public class ModMenuScreen extends VortexScreen {
     private long noteUntil;
     private final ModuleSettings settings = new ModuleSettings();
 
-    public ModMenuScreen(GuiScreen parent) { super(parent); }
+    public ModMenuScreen(GuiScreen parent) {
+        super(parent);
+        com.vortexclient.config.ClientSettings s = com.vortexclient.config.ClientSettings.get();
+        if (s.rememberSearch && s.menuQuery != null) query = s.menuQuery;
+        if (s.reopenMenu) {
+            tab = Math.max(0, Math.min(TABS.length - 1, s.menuChip));
+            for (Module m : VortexClient.modules.all()) if (m.getId().equals(s.menuMod)) open = m;
+        }
+    }
 
     public ModMenuScreen(GuiScreen parent, Module open) {
         super(parent);
         this.open = open;
     }
 
+    @Override protected String menuTab() { return page == 1 ? "Appearance" : "Mods"; }
+
     /** Opens on a page: 0 mods, 1 appearance. */
     public ModMenuScreen show(int page) { this.page = page; return this; }
 
     @Override protected boolean panel() { return true; }
-
-    @Override
-    protected void drawUnder(float pt) {
-        if (parent instanceof HudEditorScreen) super.drawUnder(pt);
-        else if (mc.theWorld == null) drawBackdrop();
-    }
 
     private List<Module> visible() {
         List<Module> out = new ArrayList<Module>();
@@ -62,89 +67,145 @@ public class ModMenuScreen extends VortexScreen {
 
     @Override
     protected void render(float pt) {
-        MenuStyle.push();
-        try {
             hint = "";
-            header();
+            menuBar();
             sidebar();
             float x = SIDE + PAD * 2, w = width - x - PAD;
             if (page == 1) appearance(x, HEAD + 12, w);
             else if (open != null) options(x, HEAD + 12, w);
             else mods(x, HEAD + 12, w);
-        } finally { MenuStyle.pop(); }
-    }
-
-    private void header() {
-        MenuStyle.mark(PAD + 10, 21, 7);
-        float tx = PAD + 25, ty = (HEAD - Text.height(10)) / 2f;
-        float sw = Text.width("SUN", 10, Text.DISPLAY);
-        Text.draw("SUN", tx, ty, 10, Text.DISPLAY, Theme.INK_STRONG);
-        Text.draw("CLIENT", tx + sw + 3, ty, 10, Text.DISPLAY_LIGHT, Theme.INK_STRONG);
-        float total = -5;
-        for (String p : PAGES) total += Text.width(p, 7, Text.SEMIBOLD) + 24 + 5;
-        float x = (width - total) / 2f;
-        for (int i = 0; i < PAGES.length; i++) {
-            final int idx = i;
-            float w = Text.width(PAGES[i], 7, Text.SEMIBOLD) + 24;
-            chip("page" + i, PAGES[i], x, 10, w, 18, page == i, Theme.ACCENT, new Runnable() { public void run() {
-                if (idx == 2) { mc.displayGuiScreen(new VortexSettingsScreen(ModMenuScreen.this)); return; }
-                page = idx;
-                open = null;
-                scroll = scrollTarget = scrollMax = 0;
-            } });
-            x += w + 5;
-        }
-        boolean over = hit(width - PAD - 18, 10, 18, 18, new Runnable() { public void run() { back(); } });
-        float f = fade("close", over);
-        MenuStyle.box(width - PAD - 18, 10, 18, 18, 4, RenderUtil.lerpColor(Theme.SURFACE, MenuStyle.OFF, f), 0x24FFFFFF);
-        Icons.close(width - PAD - 9, 19, Theme.INK_STRONG);
-        RenderUtil.rect(0.5f, HEAD, width - 1, 0.5f, 0x2CFFFFFF);
-    }
-
-    /** Small square-ish button; selected ones are filled with {@code fill}. */
-    private boolean chip(String key, String label, float x, float y, float w, float h, boolean sel, int fill, Runnable action) {
-        boolean over = hit(x, y, w, h, action);
-        float f = fade(key, over);
-        MenuStyle.box(x, y, w, h, 4, sel ? Theme.alpha(fill, 0x48) : RenderUtil.lerpColor(0x0CFFFFFF, Theme.SURFACE_HI, f),
-                sel ? fill : RenderUtil.lerpColor(0x24FFFFFF, 0x60FFFFFF, f));
-        Text.centered(label, x + w / 2f, y + (h - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : RenderUtil.lerpColor(Theme.INK_SOFT, 0xFFFFFFFF, f));
-        return over;
     }
 
     private void sidebar() {
         RenderUtil.rect(SIDE + PAD, HEAD + 0.5f, 0.5f, height - HEAD - 1, 0x2CFFFFFF);
-        float x = PAD, w = SIDE - PAD + 2, y = HEAD + 12;
+        final float x = PAD, w = SIDE - PAD + 2, top = HEAD + 8;
+        float bottom = height - PAD - 22, tools = bottom - 24 - (naming != null ? 20 : 0);
         String[] names = com.vortexclient.module.Presets.ALL;
         final String[] views = {"fps", "balanced", "quality"};
         final String[] subs = {"Highest frame rate for PvP", "Good looks, still high FPS", "Best picture, lower FPS"};
         int[] dots = {com.vortexclient.module.Impact.GREEN, com.vortexclient.module.Impact.YELLOW, com.vortexclient.module.Impact.RED};
-        int rows = names.length + com.vortexclient.module.HudPresets.ALL.size();
-        float bottom = height - PAD - 22;
-        float rh = Math.max(11, Math.min(20, (bottom - 10 - y - 40) / rows));
-        Text.draw("PERFORMANCE", x + 1, y, 6.5f, Text.SEMIBOLD, Theme.INK_FAINT);
-        y += 13;
+        float rh = 18, y = top + 4 - sideScroll;
+        clip(x - 2, top, w + 4, tools - top - 4);
+        y = sideTitle("PERFORMANCE", x, y);
         for (int i = 0; i < names.length; i++) {
             final String p = names[i];
             if (row("pf" + i, p, x, y, w, rh, views[i].equals(com.vortexclient.config.ClientSettings.get().impactView), dots[i], new Runnable() { public void run() {
                 String n = com.vortexclient.module.Presets.apply(p);
-                note = p + " applied" + (n != null ? ". " + n : "");
-                noteUntil = System.currentTimeMillis() + 5000;
+                toast(p + " applied" + (n != null ? ". " + n : ""));
             } })) hint = subs[i] + ". Changes video and Solar settings.";
             y += rh;
         }
-        y += 12;
-        Text.draw("HUD PRESETS", x + 1, y, 6.5f, Text.SEMIBOLD, Theme.INK_FAINT);
-        y += 13;
+        y = sideTitle("HUD PRESETS", x, y + 8);
         for (final com.vortexclient.module.HudPresets.Preset p : com.vortexclient.module.HudPresets.ALL) {
             if (row("hp" + p.name, p.name, x, y, w, rh, p.name.equals(com.vortexclient.module.HudPresets.active), p.color, new Runnable() { public void run() {
-                com.vortexclient.module.HudPresets.apply(p); } })) hint = p.about;
+                com.vortexclient.module.HudPresets.apply(p); userPreset = ""; } })) hint = p.about;
             y += rh;
         }
+        y = sideTitle("YOUR PRESETS", x, y + 8);
+        List<String> mine = PresetFiles.list();
+        if (mine.isEmpty()) {
+            Text.draw("Save your setup below", x + 1, y, 6.5f, Text.REGULAR, Theme.INK_FAINT);
+            y += 12;
+        }
+        for (final String name : mine) {
+            boolean over = row("my" + name, Text.trim(name, w - 36, 7.5f, Text.MEDIUM), x, y, w, rh, name.equals(userPreset), Theme.ACCENT, new Runnable() { public void run() {
+                try {
+                    int n = PresetFiles.apply(name);
+                    userPreset = name;
+                    toast(name + " applied (" + n + " mods)");
+                } catch (Exception e) { toast("Couldn't read " + name); }
+            } });
+            if (over) {
+                boolean dx = hit(x + w - 16, y + 2, 14, rh - 4, new Runnable() { public void run() {
+                    PresetFiles.delete(name);
+                    if (name.equals(userPreset)) userPreset = "";
+                    toast(name + " deleted");
+                } });
+                Icons.close(x + w - 9, y + rh / 2f, dx ? Theme.DANGER : Theme.INK_SOFT);
+            }
+            y += rh;
+        }
+        unclip();
+        sideMax = Math.max(0, y + sideScroll - (tools - 6));
+        sideScroll = Math.max(0, Math.min(sideMax, sideScroll));
+        overSidebar = hover(x, top, w, tools - top);
+
+        float by = tools;
+        if (naming != null) {
+            MenuStyle.box(x, by, w, 16, 4, 0x38000000, Theme.ACCENT);
+            float ty = by + (16 - Text.height(7)) / 2f;
+            float tw = Text.draw(Text.trim(naming, w - 14, 7, Text.MEDIUM), x + 5, ty, 7, Text.MEDIUM, Theme.INK);
+            if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(x + 6 + tw, by + 3.5f, 0.7f, 9, Theme.INK_SOFT);
+            by += 20;
+        }
+        String[] labels = {"SAVE", "IMPORT", "EXPORT"};
+        Runnable[] acts = {this::saveClicked, this::importClicked, this::exportClicked};
+        float bw = (w - 6) / 3f;
+        for (int i = 0; i < 3; i++) {
+            final Runnable act = acts[i];
+            boolean over = hit(x + i * (bw + 3), by, bw, 18, act);
+            float f = fade("pb" + i, over);
+            MenuStyle.box(x + i * (bw + 3), by, bw, 18, 4, RenderUtil.lerpColor(0x0CFFFFFF, Theme.SURFACE_HI, f), RenderUtil.lerpColor(0x24FFFFFF, 0x60FFFFFF, f));
+            Text.centered(labels[i], x + i * (bw + 3) + bw / 2f, by + (18 - Text.height(6)) / 2f, 6, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK_SOFT, 0xFFFFFFFF, f));
+        }
         boolean over = hit(x, bottom, w, 22, new Runnable() { public void run() {
-            if (parent instanceof HudEditorScreen) back(); else mc.displayGuiScreen(new HudEditorScreen(ModMenuScreen.this)); } });
+            mc.displayGuiScreen(parent instanceof HudEditorScreen ? parent : new HudEditorScreen(parent)); } });
         float f = fade("edit", over);
         MenuStyle.box(x, bottom, w, 22, 4, Theme.alpha(Theme.ACCENT, 0x58 + (int) (0x50 * f)), Theme.ACCENT);
         Text.centered("EDIT HUD LAYOUT", x + w / 2f, bottom + (22 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, 0xFFFFFFFF);
+    }
+
+    /** Typing a preset name: null when not naming. */
+    private String naming;
+    private static String userPreset = "";
+    private float sideScroll, sideMax;
+    private boolean overSidebar;
+
+    private float sideTitle(String t, float x, float y) {
+        Text.draw(t, x + 1, y, 6.5f, Text.SEMIBOLD, Theme.INK_FAINT);
+        return y + 13;
+    }
+
+    private void toast(String t) { note = t; noteUntil = System.currentTimeMillis() + 5000; }
+
+    @Override
+    protected void onScroll(int dir) {
+        if (overSidebar) { sideScroll = Math.max(0, Math.min(sideMax, sideScroll + dir * 18 * Math.max(0.1f, Math.min(6f, wheelLines)))); return; }
+        super.onScroll(dir);
+    }
+
+    private void saveClicked() {
+        if (naming == null) { naming = userPreset.isEmpty() ? PresetFiles.freeName("My preset") : userPreset; return; }
+        if (naming.trim().isEmpty()) return;
+        try {
+            userPreset = PresetFiles.save(naming);
+            toast("Saved \"" + userPreset + "\"");
+        } catch (Exception e) { toast("Couldn't save: " + e.getMessage()); }
+        naming = null;
+    }
+
+    private void importClicked() {
+        toast("Choose a ." + PresetFiles.EXT + " file…");
+        Thread t = new Thread(() -> {
+            File f = com.vortexclient.util.FilePick.choose("Import a Sun Client preset", PresetFiles.EXT);
+            mc.addScheduledTask(() -> {
+                if (f == null) { toast("Import cancelled"); return; }
+                try {
+                    userPreset = PresetFiles.importFile(f);
+                    toast("Imported and applied \"" + userPreset + "\"");
+                } catch (Exception e) { toast("That file isn't a Sun Client preset"); }
+            });
+        }, "Sun Client preset import");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void exportClicked() {
+        try {
+            File f = PresetFiles.export(userPreset.isEmpty() ? "My Sun Client setup" : userPreset);
+            com.vortexclient.util.FilePick.reveal(f);
+            toast("Exported to Downloads: " + f.getName());
+        } catch (Exception e) { toast("Couldn't export: " + e.getMessage()); }
     }
 
     private boolean row(String key, String label, float x, float y, float w, float h, boolean sel, int dot, Runnable action) {
@@ -172,8 +233,12 @@ public class ModMenuScreen extends VortexScreen {
             Icons.search(sx + 10, y + 8.5f, Theme.INK_SOFT);
             float ty = y + (17 - Text.height(7.5f)) / 2f;
             if (query.isEmpty()) Text.draw("Search", sx + 20, ty, 7.5f, Text.REGULAR, Theme.INK_FAINT);
-            float qw = Text.draw(Text.trim(query, sw - 28, 7.5f, Text.MEDIUM), sx + 20, ty, 7.5f, Text.MEDIUM, Theme.INK);
-            if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(sx + 20 + qw, y + 4, 0.7f, 9, Theme.INK_SOFT);
+            float qw = Text.draw(Text.trim(query, sw - 40, 7.5f, Text.MEDIUM), sx + 20, ty, 7.5f, Text.MEDIUM, Theme.INK);
+            if (naming == null && (System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(sx + 20 + qw, y + 4, 0.7f, 9, Theme.INK_SOFT);
+            if (!query.isEmpty()) {
+                boolean cx = hit(sx + sw - 16, y + 1, 15, 15, new Runnable() { public void run() { query = ""; scroll = scrollTarget = 0; } });
+                Icons.close(sx + sw - 9, y + 8.5f, cx ? 0xFFFFFFFF : Theme.INK_SOFT);
+            }
         }
         float gy = y + 25, foot = 20, gh = height - gy - foot, gap = 8, ch = 88, bar = 7;
         float gw = w0 - bar;
@@ -222,7 +287,7 @@ public class ModMenuScreen extends VortexScreen {
         com.vortexclient.module.Impact.Level lvl = com.vortexclient.module.Impact.module(m, quality());
         RenderUtil.circle(x + 9, y + 9, 2, com.vortexclient.module.Impact.color(lvl));
         int ink = on ? 0xFFFFFFFF : RenderUtil.lerpColor(0xFFA9AEB6, 0xFFFFFFFF, f);
-        ModIcons.draw(m.getId(), x + w / 2f, y + 20, 9.5f, ink);
+        ModIcons.draw(m, x + w / 2f, y + 20, 9.5f, ink);
         Text.centered(Text.trim(m.getName(), w - 12, 8.5f, Text.MEDIUM), x + w / 2f, y + 35.5f, 8.5f, Text.MEDIUM, ink);
         if (over) hint = m.getDescription() + "  ·  " + com.vortexclient.module.Impact.label(lvl, quality());
 
@@ -271,7 +336,7 @@ public class ModMenuScreen extends VortexScreen {
         Text.draw("All mods", x + 13, y + (17 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, RenderUtil.lerpColor(Theme.INK_SOFT, 0xFFFFFFFF, f));
         y += 24;
         MenuStyle.box(x, y, w, 40, 6, 0x30000000, 0x24FFFFFF);
-        ModIcons.draw(m.getId(), x + 22, y + 20, 9, 0xFFFFFFFF);
+        ModIcons.draw(m, x + 22, y + 20, 9, 0xFFFFFFFF);
         float bw = 74, bx = x + w - bw - 10;
         Text.draw(m.getName(), x + 42, y + 9, 10.5f, Text.SEMIBOLD, Theme.INK_STRONG);
         Text.draw(Text.trim(m.getDescription(), bx - x - 50, 7, Text.REGULAR), x + 42, y + 24, 7, Text.REGULAR, Theme.INK_SOFT);
@@ -292,11 +357,14 @@ public class ModMenuScreen extends VortexScreen {
 
     private void appearance(float x, float y, float w) {
         final com.vortexclient.config.ClientSettings s = com.vortexclient.config.ClientSettings.get();
+        float viewTop = y - 2, viewH = height - PAD - viewTop;
+        clip(x - 2, viewTop, w + 4, viewH);
+        y -= scroll;
         Text.draw("Menu background", x, y, 11, Text.SEMIBOLD, Theme.INK_STRONG);
         Text.draw("How Solar Mods and the HUD editor look. Changes show right away.", x, y + 16, 7, Text.REGULAR, Theme.INK_SOFT);
         y += 34;
         String[] about = {"The game shows through", "A nearly solid colour"};
-        float gap = 8, cw = (w - gap) / 2f, ch = 74;
+        float gap = 8, cw = (w - gap) / 2f, ch = 62;
         for (int i = 0; i < 2; i++) {
             final String b = MenuStyle.BACKGROUNDS[i];
             float cx = x + i * (cw + gap);
@@ -305,15 +373,15 @@ public class ModMenuScreen extends VortexScreen {
             float f = fade("bg" + i, over);
             MenuStyle.box(cx, y, cw, ch, 6, RenderUtil.lerpColor(0x30000000, 0x1EFFFFFF, f), sel ? Theme.ACCENT : RenderUtil.lerpColor(0x24FFFFFF, 0x58FFFFFF, f));
             // preview: a bit of sky and grass with a small panel on it
-            float px = cx + 6, py = y + 6, pw = cw - 12, ph = 40;
+            float px = cx + 6, py = y + 6, pw = cw - 12, ph = 28;
             RenderUtil.gradient(px, py, pw, ph * 0.6f, 0xFF7FB0E8, 0xFFB8D4F0);
             RenderUtil.gradient(px, py + ph * 0.6f, pw, ph * 0.4f, 0xFF6E9A4E, 0xFF4F7536);
-            MenuStyle.box(px + pw * 0.2f, py + 5, pw * 0.6f, ph - 10, 3, Theme.alpha(MenuStyle.rgb(), i == 0 ? Math.round(s.menuTranslucent * 2.55f) : Math.round(s.menuSolid * 2.55f)), 0x40FFFFFF);
-            Text.draw(b, cx + 8, y + 49, 8, Text.SEMIBOLD, Theme.INK_STRONG);
-            Text.draw(about[i], cx + 8, y + 60, 6.5f, Text.REGULAR, Theme.INK_SOFT);
-            if (sel) Icons.check(cx + cw - 12, y + 59, Theme.ACCENT);
+            MenuStyle.box(px + pw * 0.2f, py + 4, pw * 0.6f, ph - 8, 3, Theme.alpha(MenuStyle.rgb(), i == 0 ? Math.round(s.menuTranslucent * 2.55f) : Math.round(s.menuSolid * 2.55f)), 0x40FFFFFF);
+            Text.draw(b, cx + 8, y + 37, 8, Text.SEMIBOLD, Theme.INK_STRONG);
+            Text.draw(about[i], cx + 8, y + 48, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+            if (sel) Icons.check(cx + cw - 12, y + 47, Theme.ACCENT);
         }
-        y += ch + 14;
+        y += ch + 10;
 
         // opacity of the chosen background
         Text.draw("Opacity", x, y + 2, 8, Text.SEMIBOLD, Theme.INK);
@@ -332,6 +400,7 @@ public class ModMenuScreen extends VortexScreen {
         float tx = x + 80;
         for (final String t : MenuStyle.TINTS) {
             float tw = Text.width(t, 7, Text.SEMIBOLD) + 28;
+            if (tx + tw > x + w) { tx = x + 80; y += 22; }
             boolean sel = t.equals(s.menuTint);
             boolean over = hit(tx, y, tw, 18, new Runnable() { public void run() { s.menuTint = t; s.save(); } });
             float f = fade("tint" + t, over);
@@ -341,25 +410,55 @@ public class ModMenuScreen extends VortexScreen {
             Text.draw(t, tx + 19, y + (18 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK_SOFT);
             tx += tw + 4;
         }
-        y += 32;
-        if (y + 18 < height - 8) {
+        y += 28;
+        String[] tl = {"Liquid glass", "Sunrise intro", "Remember search", "Reopen last page"};
+        String[] td = {"Panels bend and blur what's behind them", "The sun and clouds when Right Shift opens the logo screen",
+                "Keeps the words you searched for", "Right Shift brings back the page you left"};
+        boolean[] on = {s.liquidGlass, s.sunIntro, s.rememberSearch, s.reopenMenu};
+        float rw = (w - 8) / 2f;
+        for (int i = 0; i < 4; i++) {
+            final int k = i;
+            float rx = x + (i % 2) * (rw + 8), ry = y + (i / 2) * 36;
+            boolean ov = hit(rx, ry, rw, 30, new Runnable() { public void run() {
+                if (k == 0) s.liquidGlass = !s.liquidGlass;
+                else if (k == 1) s.sunIntro = !s.sunIntro;
+                else if (k == 2) s.rememberSearch = !s.rememberSearch;
+                else s.reopenMenu = !s.reopenMenu;
+                s.save();
+            } });
+            float f = fade("look" + i, ov);
+            MenuStyle.box(rx, ry, rw, 30, 5, RenderUtil.lerpColor(0x24000000, 0x1EFFFFFF, f), 0x24FFFFFF);
+            Text.draw(tl[i], rx + 9, ry + 5, 8, Text.SEMIBOLD, Theme.INK_STRONG);
+            Text.draw(Text.trim(td[i], rw - 44, 6.5f, Text.REGULAR), rx + 9, ry + 17.5f, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+            Theme.toggle(rx + rw - 27, ry + 10, on[i], fade("lookon" + i, on[i]));
+        }
+        y += 78;
+        {
             float bw = 110;
             chip("resetlook", "RESET TO DEFAULT", x, y, bw, 18, false, Theme.ACCENT, new Runnable() { public void run() {
-                s.menuBackground = "Translucent"; s.menuTint = "Graphite"; s.menuTranslucent = 62; s.menuSolid = 92; s.save(); } });
+                s.menuBackground = "Translucent"; s.menuTint = "Graphite"; s.liquidGlass = s.sunIntro = s.rememberSearch = s.reopenMenu = true; s.menuTranslucent = 62; s.menuSolid = 92; s.save(); } });
         }
-        scrollMax = 0;
+        unclip();
+        scrollMax = Math.max(0, y + 24 + scroll - (viewTop + viewH));
     }
 
     private void save() { VortexClient.config.save(VortexClient.modules); }
 
     @Override
     protected void keyTyped(char c, int key) throws IOException {
+        if (naming != null) {
+            if (key == Keyboard.KEY_ESCAPE) naming = null;
+            else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) saveClicked();
+            else if (key == Keyboard.KEY_BACK) { if (!naming.isEmpty()) naming = naming.substring(0, naming.length() - 1); }
+            else if (c >= 32 && c != 127 && naming.length() < 32) naming += c;
+            return;
+        }
         if (key == Keyboard.KEY_ESCAPE) {
             if (open != null) { open = null; scrollTarget = scroll = 0; save(); }
             else back();
             return;
         }
-        if (key == VortexClient.OPEN_MENU.getKeyCode() && (parent == null || parent instanceof HudEditorScreen) && mc.theWorld != null) { mc.displayGuiScreen(null); return; }
+        if (key == VortexClient.OPEN_MENU.getKeyCode() && mc.theWorld != null) { mc.displayGuiScreen(null); return; }
         if (open != null || page != 0) return;
         if (key == Keyboard.KEY_BACK) { if (!query.isEmpty()) query = query.substring(0, query.length() - 1); }
         else if (c >= 32 && c < 127 && query.length() < 24) query += c;
@@ -368,7 +467,14 @@ public class ModMenuScreen extends VortexScreen {
     }
 
     @Override
-    public void onGuiClosed() { save(); }
+    public void onGuiClosed() {
+        com.vortexclient.config.ClientSettings s = com.vortexclient.config.ClientSettings.get();
+        s.menuQuery = s.rememberSearch ? query : "";
+        s.menuChip = tab;
+        s.menuMod = open != null ? open.getId() : "";
+        s.save();
+        save();
+    }
 
     @Override
     public boolean doesGuiPauseGame() { return false; }

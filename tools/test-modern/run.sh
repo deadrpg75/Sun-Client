@@ -16,7 +16,7 @@ DF="$DATA/config/dynamic_fps.json"
 [ -f "$DF" ] && ! grep -q "^{\"enabled\": false}$" "$DF" && cp "$DF" "$DF.testbak"
 mkdir -p "$DATA/config"; echo '{"enabled": false}' > "$DF"
 rm -f "$DATA"/screenshots/sunclient-*.png "$DATA/sunclient-bench.txt"
-JAVA_TOOL_OPTIONS="-Dsunclient.autotest=true $*" "$JAVA_HOME/bin/java" -jar launcher/build/libs/sun-client-launcher-0.5.0.jar --nogui --instance "$ID" > "$LOG" 2>&1
+JAVA_TOOL_OPTIONS="-Dsunclient.autotest=true $*" "$JAVA_HOME/bin/java" -Dsun.devOffline=true -jar launcher/build/libs/sun-client-launcher-0.5.0.jar --nogui --instance "$ID" > "$LOG" 2>&1
 CODE=$?
 if [ -f "$DF.testbak" ]; then mv "$DF.testbak" "$DF"; else rm -f "$DF"; fi
 echo "exit $CODE"; cat "$DATA/sunclient-bench.txt" 2>/dev/null

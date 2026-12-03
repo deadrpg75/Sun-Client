@@ -4,5 +4,6 @@
   "key.sunclient.zoom": "Telescope (zoom)",
   "key.sunclient.hud": "Edit HUD",
   "key.sunclient.invite_accept": "Party invite: accept",
-  "key.sunclient.invite_reject": "Party invite: reject"
+  "key.sunclient.invite_reject": "Party invite: reject",
+  "key.sunclient.waypoint": "Add waypoint"
 }

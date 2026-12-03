@@ -52,8 +52,18 @@ public final class Theme {
         return macDark;
     }
 
+    /** macOS Dark appearance, or Windows "app mode" Dark (other systems: Sunset). */
     private static boolean readMacDark() {
+        String os = System.getProperty("os.name", "");
         try {
+            if (os.startsWith("Windows")) {
+                Process p = new ProcessBuilder("reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                        "/v", "AppsUseLightTheme").redirectErrorStream(true).start();
+                String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                p.waitFor();
+                return !out.contains("AppsUseLightTheme") || out.trim().endsWith("0x0");
+            }
+            if (!os.startsWith("Mac")) return true;
             Process p = new ProcessBuilder("/usr/bin/defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
             byte[] b = new byte[64];
             int n = p.getInputStream().read(b);

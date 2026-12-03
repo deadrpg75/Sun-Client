@@ -27,10 +27,15 @@ import org.lwjgl.input.Keyboard;
 public class ClientEvents {
     private final Minecraft mc = Minecraft.getMinecraft();
 
+    /** One of the Right Shift menu's pages is open (they draw the HUD themselves, around the panel). */
+    private boolean inMenu() {
+        return mc.currentScreen instanceof com.vortexclient.gui.VortexScreen && ((com.vortexclient.gui.VortexScreen) mc.currentScreen).inMenu();
+    }
+
     @SubscribeEvent
     public void onOverlay(RenderGameOverlayEvent.Post event) {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
-        if (mc.gameSettings.showDebugInfo || mc.currentScreen instanceof HudEditorScreen || mc.currentScreen instanceof ModMenuScreen) return;
+        if (mc.gameSettings.showDebugInfo || mc.currentScreen instanceof HudEditorScreen || inMenu()) return;
         final net.minecraft.client.gui.ScaledResolution sr = event.resolution;
         Runnable drawHud = new Runnable() {
             public void run() {
@@ -45,6 +50,10 @@ public class ClientEvents {
         // cache only in game with no menu open (menus make the music player clickable, which needs live drawing)
         boolean cache = perf != null && perf.isEnabled() && perf.hudCache.on() && mc.currentScreen == null;
         com.vortexclient.util.HudState.clean();
+        if (com.vortexclient.module.mods.Waypoints.INSTANCE != null) {
+            com.vortexclient.module.mods.Waypoints.INSTANCE.draw(sr);
+            com.vortexclient.util.HudState.clean();
+        }
         if (cache) com.vortexclient.util.HudCache.render(sr, perf.hudRefresh.getInt(), drawHud);
         else drawHud.run();
         com.vortexclient.util.HudState.clean();
@@ -84,7 +93,7 @@ public class ClientEvents {
     @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
         if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS) return;
-        if (mc.currentScreen instanceof ModMenuScreen || mc.currentScreen instanceof HudEditorScreen) { event.setCanceled(true); return; }   // it would show through the panel
+        if (inMenu() || mc.currentScreen instanceof HudEditorScreen) { event.setCanceled(true); return; }   // it would show through the panel
         com.vortexclient.module.mods.Crosshair c = VortexClient.modules.crosshair;
         if (c == null || !c.isEnabled()) return;
         event.setCanceled(true);
@@ -111,7 +120,7 @@ public class ClientEvents {
         if (mc.currentScreen != null || !Keyboard.getEventKeyState()) return;
         int key = Keyboard.getEventKey();
         if (key == VortexClient.OPEN_MENU.getKeyCode() && key != Keyboard.KEY_NONE) {
-            mc.displayGuiScreen(new com.vortexclient.gui.HudEditorScreen(null));   // the sun first; it opens Solar Mods
+            mc.displayGuiScreen(com.vortexclient.gui.SolarMenu.start());   // the sun first; it opens Solar Mods
         }
         if (key == Keyboard.KEY_NONE) return;
         if (key == VortexClient.MINIGAMES.getKeyCode() && !Keyboard.isRepeatEvent()) {
@@ -124,6 +133,8 @@ public class ClientEvents {
         }
         if (key == VortexClient.INVENTORY_HUD.getKeyCode() && !Keyboard.isRepeatEvent()
                 && com.vortexclient.module.hud.InventoryHud.INSTANCE != null) com.vortexclient.module.hud.InventoryHud.INSTANCE.onKey();
+        if (key == VortexClient.ADD_WAYPOINT.getKeyCode() && !Keyboard.isRepeatEvent() && mc.thePlayer != null
+                && com.vortexclient.module.mods.Waypoints.INSTANCE != null) com.vortexclient.module.mods.Waypoints.INSTANCE.addHere();
         if (key == VortexClient.MUSIC_PLAY.getKeyCode()) com.vortexclient.util.NowPlaying.togglePlay();
         else if (key == VortexClient.MUSIC_NEXT.getKeyCode()) com.vortexclient.util.NowPlaying.next();
         else if (key == VortexClient.MUSIC_PREV.getKeyCode()) com.vortexclient.util.NowPlaying.previous();
@@ -161,6 +172,12 @@ public class ClientEvents {
     @SubscribeEvent
     public void onMouseInputPre(GuiScreenEvent.MouseInputEvent.Pre event) {
         menuScope(event.gui, true);
+        // the sun button by the inventory
+        if (com.vortexclient.gui.InventoryButton.applies(event.gui) && org.lwjgl.input.Mouse.getEventButton() == 0 && org.lwjgl.input.Mouse.getEventButtonState()) {
+            int ix = com.vortexclient.util.Retina.px(org.lwjgl.input.Mouse.getEventX()) * event.gui.width / mc.displayWidth;
+            int iy = event.gui.height - com.vortexclient.util.Retina.px(org.lwjgl.input.Mouse.getEventY()) * event.gui.height / mc.displayHeight - 1;
+            if (com.vortexclient.gui.InventoryButton.click(event.gui, ix, iy)) { event.setCanceled(true); return; }
+        }
         // "+ Crosshair" on the resource pack screen
         if (event.gui instanceof net.minecraft.client.gui.GuiScreenResourcePacks && org.lwjgl.input.Mouse.getEventButton() == 0
                 && org.lwjgl.input.Mouse.getEventButtonState()) {
@@ -293,6 +310,10 @@ public class ClientEvents {
             packCrosshairButtons((net.minecraft.client.gui.GuiScreenResourcePacks) event.gui, event.mouseX, event.mouseY);
         if (event.gui instanceof net.minecraft.client.gui.inventory.GuiInventory)
             sundialButton((net.minecraft.client.gui.inventory.GuiInventory) event.gui, event.mouseX, event.mouseY);
+        if (com.vortexclient.gui.InventoryButton.applies(event.gui)) {
+            com.vortexclient.gui.InventoryButton.draw(event.gui, event.mouseX, event.mouseY);
+            restoreGuiState();
+        }
         if (event.gui instanceof net.minecraft.client.gui.GuiChat && com.vortexclient.module.mods.ChatTweaks.INSTANCE != null)
             com.vortexclient.module.mods.ChatTweaks.INSTANCE.drawOverlay((net.minecraft.client.gui.GuiChat) event.gui, event.mouseX, event.mouseY);
         menuScope(event.gui, false);

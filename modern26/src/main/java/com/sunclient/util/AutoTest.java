@@ -47,10 +47,11 @@ public final class AutoTest {
             case 2: return lobby.show(3);
             case 3: return lobby.show(4);
             case 4: return HubScreen.settings(lobby);
-            case 5: return new VortexSettingsScreen(lobby);
+            case 5: return new VortexSettingsScreen(lobby).scrollTo(9999);   // the Keybinds section at the end
             case 6: return HubScreen.mods(lobby);
             case 7: return new ModMenuScreen(lobby);
-            case 8: return new ModMenuScreen(lobby, com.sunclient.module.Modules.KEYSTROKES);
+            case 8: com.sunclient.ui.KeyCapture.listen(com.sunclient.module.Modules.ZOOM.key);   // a key pill listening
+                    return new ModMenuScreen(lobby, com.sunclient.module.Modules.ZOOM);
             case 9: return new HudEditorScreen(lobby);
             case 10: return new FabricModsScreen(lobby);
             default: return new net.minecraft.client.gui.screens.options.OptionsScreen(lobby, Minecraft.getInstance().options);
@@ -138,8 +139,32 @@ public final class AutoTest {
                 if (after(20)) { shot(mc, "05_mods_world"); mc.gui.setScreen(new HudEditorScreen(null)); step++; }
                 break;
             case 12:
-                if (after(20)) { shot(mc, "06_hud_editor"); mc.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30; }
+                if (after(20)) { shot(mc, "06_hud_editor"); HudEditorScreen.testRoll = 1; HudEditorScreen.testIntro = 5; step = 31; }
                 break;
+            case 31:
+                if (after(40)) { shot(mc, "07_sun_hover"); HudEditorScreen.testIntro = 1.2f; mc.gui.setScreen(new HudEditorScreen(null)); step = 60; }
+                break;
+            case 60:
+                if (after(30)) {
+                    shot(mc, "07b_clouds");
+                    HudEditorScreen.testRoll = -1; HudEditorScreen.testIntro = -1;
+                    com.sunclient.module.Modules.SCOREBOARD.setEnabled(true);
+                    com.sunclient.module.Modules.KEYSTROKES.hidden = true;
+                    com.sunclient.module.Modules.KEYSTROKES.locked = true;
+                    for (com.sunclient.module.HudModule h : com.sunclient.module.Modules.huds()) if (h.getId().equals("armor") || h.getId().equals("inventory_hud")) { h.setEnabled(true); h.opacity.set(40.0); }
+                    mc.gui.setScreen(new HudEditorScreen(null, com.sunclient.module.Modules.KEYSTROKES).closePopup()); step = 61;
+                }
+                break;
+            case 61:
+                if (after(30)) { shot(mc, "07c_selected"); mc.gui.setScreen(new ModMenuScreen(new HudEditorScreen(null)).show(1)); step = 62; }
+                break;
+            case 62:
+                if (after(30)) { shot(mc, "07d_appearance"); mc.gui.setScreen(com.sunclient.ui.SolarMenu.screen("Settings", new HudEditorScreen(null))); step = 63; }
+                break;
+            case 63:
+                if (after(30)) { shot(mc, "07e_settings"); step = 69; }
+                break;
+            case 69: step = 12; mc.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30;  break;
             case 30:
                 if (after(20)) { shot(mc, "08_pause"); mc.gui.setScreen(null); step = 13; kitIndex = 0; }
                 break;

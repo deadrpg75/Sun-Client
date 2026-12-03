@@ -201,11 +201,17 @@ public class VortexMainMenu extends GuiScreen {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    Process p = new ProcessBuilder("/usr/bin/osascript", "-e",
-                            "POSIX path of (choose file of type {\"public.png\"} with prompt \"Choose a Minecraft skin (64 x 64 PNG)\")").start();
-                    java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
-                    String path = r.readLine();
-                    p.waitFor();
+                    String path;
+                    if (com.vortexclient.util.OS.isWindows()) {
+                        File f = com.vortexclient.util.OS.pickPngWindows("Choose a Minecraft skin (64 x 64 PNG)");
+                        path = f == null ? null : f.getAbsolutePath();
+                    } else {
+                        Process p = new ProcessBuilder("/usr/bin/osascript", "-e",
+                                "POSIX path of (choose file of type {\"public.png\"} with prompt \"Choose a Minecraft skin (64 x 64 PNG)\")").start();
+                        java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+                        path = r.readLine();
+                        p.waitFor();
+                    }
                     if (path == null || path.trim().isEmpty()) return;
                     BufferedImage img = ImageIO.read(new File(path.trim()));
                     if (img == null || img.getWidth() != 64 || (img.getHeight() != 64 && img.getHeight() != 32)) { say("That PNG isn't a 64 x 64 skin"); return; }
@@ -684,7 +690,7 @@ public class VortexMainMenu extends GuiScreen {
         switch (lockerCat) {
             case 0: {   // skin
                 final String me = mc.getSession().getUsername();
-                String[][] opts = {{"own", "Your account", me}, {"classic", "Classic", "Steve or Alex"}, {"file", "Custom file", "A PNG from your Mac"}};
+                String[][] opts = {{"own", "Your account", me}, {"classic", "Classic", "Steve or Alex"}, {"file", "Custom file", com.vortexclient.util.OS.isMac() ? "A PNG from your Mac" : "A PNG from your PC"}};
                 for (int i = 0; i < 3; i++) {
                     final int k = i;
                     final float tx = cx + i * (tw + gap), ty = cy;

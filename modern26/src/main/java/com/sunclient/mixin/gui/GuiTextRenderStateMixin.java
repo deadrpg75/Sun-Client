@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(GuiTextRenderState.class)
 public abstract class GuiTextRenderStateMixin {
     @ModifyVariable(method = "<init>", at = @At("HEAD"), argsOnly = true, ordinal = 2)
-    private static int sun$color(int color) { return MenuTheme.remap(color); }
+    private static int sun$color(int color) { return com.sunclient.hooks.HudAlpha.color(MenuTheme.remap(color)); }
 
     @ModifyVariable(method = "<init>", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private static boolean sun$shadow(boolean shadow) {

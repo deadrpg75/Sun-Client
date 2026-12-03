@@ -44,26 +44,40 @@ public final class RenderUtil {
         roundedRect(x, y, w, h, 0, color);
     }
 
-    /** Rounded rectangle. Vertices go in the same order as Gui.drawRect so culling never hides it. */
+    /** Rounded rectangle with a soft one-pixel edge. */
     public static void roundedRect(float x, float y, float w, float h, float r, int color) {
-        if (w <= 0 || h <= 0) return;
+        if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
+        if (r < 0.3f) { flat(x, y, w, h, color); return; }
+        float f = Math.min(pixel() / clipScale, Math.min(w, h) / 2f), in = f / 2f;
+        int seg = r < 1.5f ? 3 : r < 8 ? 6 : 12, clear = color & 0x00FFFFFF;
+        WorldRenderer wr = smoothBegin();
+        float cx = x + w / 2f, cy = y + h / 2f, px = 0, py = 0, ox = 0, oy = 0;
+        for (int k = 0; k <= 4 * (seg + 1); k++) {
+            int c = (k / (seg + 1)) % 4, i = k % (seg + 1);
+            float mx = c == 0 || c == 1 ? x + w - r : x + r, my = c == 0 || c == 3 ? y + r : y + h - r;
+            double an = Math.toRadians(-90 + c * 90 + 90.0 * i / seg);
+            float cs = (float) Math.cos(an), sn = (float) Math.sin(an);
+            float nx = mx + cs * (r - in), ny = my + sn * (r - in), ex = mx + cs * (r + in), ey = my + sn * (r + in);
+            if (k > 0) {
+                vtx(wr, cx, cy, color); vtx(wr, px, py, color); vtx(wr, nx, ny, color);
+                vtx(wr, px, py, color); vtx(wr, ox, oy, clear); vtx(wr, ex, ey, clear);
+                vtx(wr, px, py, color); vtx(wr, ex, ey, clear); vtx(wr, nx, ny, color);
+            }
+            px = nx; py = ny; ox = ex; oy = ey;
+        }
+        smoothEnd();
+    }
+
+    private static void flat(float x, float y, float w, float h, int color) {
         begin(color);
         Tessellator tess = Tessellator.getInstance();
         WorldRenderer wr = tess.getWorldRenderer();
-        wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION);
-        wr.pos(x + w / 2f, y + h / 2f, 0).endVertex();
-        // corners: bottom-right, top-right, top-left, bottom-left (angles decreasing, y points down)
-        float[][] centers = {{x + w - r, y + h - r}, {x + w - r, y + r}, {x + r, y + r}, {x + r, y + h - r}};
-        int seg = r < 1 ? 1 : r < 8 ? 6 : 12;
-        for (int c = 0; c < 4; c++) {
-            double start = Math.toRadians(90 - c * 90);
-            for (int i = 0; i <= seg; i++) {
-                double a = start - (Math.PI / 2) * i / seg;
-                wr.pos(centers[c][0] + Math.cos(a) * r, centers[c][1] + Math.sin(a) * r, 0).endVertex();
-            }
-        }
-        wr.pos(centers[0][0] + Math.cos(Math.PI / 2) * r, centers[0][1] + Math.sin(Math.PI / 2) * r, 0).endVertex();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
+        wr.pos(x, y + h, 0).endVertex();
+        wr.pos(x + w, y + h, 0).endVertex();
+        wr.pos(x + w, y, 0).endVertex();
+        wr.pos(x, y, 0).endVertex();
         tess.draw();
         end();
     }
@@ -134,22 +148,17 @@ public final class RenderUtil {
         end();
     }
 
-    public static void circle(float cx, float cy, float r, int color) {
-        begin(color);
-        Tessellator tess = Tessellator.getInstance();
-        WorldRenderer wr = tess.getWorldRenderer();
-        wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION);
-        wr.pos(cx, cy, 0).endVertex();
-        for (int i = 0; i <= 24; i++) {
-            double a = Math.PI * 2 * (24 - i) / 24.0;
-            wr.pos(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0).endVertex();
-        }
-        tess.draw();
-        end();
-    }
+    public static void circle(float cx, float cy, float r, int color) { roundedRect(cx - r, cy - r, r * 2, r * 2, r, color); }
 
     /** One framebuffer pixel in GUI units (for soft, one-pixel edges). */
-    private static float pixel() { return 1f / Math.max(1, new ScaledResolution(Minecraft.getMinecraft()).getScaleFactor()); }
+    private static float pixel() {
+        Minecraft mc = Minecraft.getMinecraft();
+        int key = mc.displayWidth * 31 + mc.displayHeight * 7 + mc.gameSettings.guiScale;
+        if (key != pixelKey) { pixelKey = key; pixelSize = 1f / Math.max(1, new ScaledResolution(mc).getScaleFactor()); }
+        return pixelSize;
+    }
+    private static int pixelKey = Integer.MIN_VALUE;
+    private static float pixelSize = 1f;
 
     private static WorldRenderer smoothBegin() {
         GlStateManager.enableBlend();
@@ -387,6 +396,10 @@ public final class RenderUtil {
 
     public static void clipTransform(float x, float y, float scale) { clipX = x; clipY = y; clipScale = scale; }
 
+    static float clipX() { return clipX; }
+    static float clipY() { return clipY; }
+    static float clipScale() { return clipScale; }
+
     public static void scissor(float x, float y, float w, float h) {
         Minecraft mc = Minecraft.getMinecraft();
         int sf = new ScaledResolution(mc).getScaleFactor();
@@ -437,6 +450,35 @@ public final class RenderUtil {
             float t0 = k / (float) segs, mid = Math.abs(t0 + 0.5f / segs - 0.5f) * 2;
             rect(x + w * t0, y - 0.35f, w / segs + 0.2f, 0.7f, withAlpha(color, Math.max(0f, 1f - mid * mid)));
         }
+    }
+
+    private static final java.util.Map<String, net.minecraft.util.ResourceLocation> ICONS = new java.util.HashMap<String, net.minecraft.util.ResourceLocation>();
+
+    /** A white Solar icon (textures/gui/icons/<key>.png, 64 px), tinted with color, size x size GUI units. */
+    public static void icon(String key, float x, float y, float size, int color) {
+        net.minecraft.util.ResourceLocation id = ICONS.get(key);
+        if (id == null) {
+            id = new net.minecraft.util.ResourceLocation("vortex", "textures/gui/icons/" + key + ".png");
+            try { Minecraft.getMinecraft().getResourceManager().getResource(id); }
+            catch (Exception e) { id = new net.minecraft.util.ResourceLocation("vortex", "textures/gui/icons/solar.png"); }
+            ICONS.put(key, id);
+        }
+        Minecraft.getMinecraft().getTextureManager().bindTexture(id);
+        GlStateManager.enableTexture2D();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.color(((color >> 16) & 0xFF) / 255f, ((color >> 8) & 0xFF) / 255f, (color & 0xFF) / 255f, ((color >>> 24) & 0xFF) / 255f);
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        wr.pos(x, y + size, 0).tex(0, 1).endVertex();
+        wr.pos(x + size, y + size, 0).tex(1, 1).endVertex();
+        wr.pos(x + size, y, 0).tex(1, 0).endVertex();
+        wr.pos(x, y, 0).tex(0, 0).endVertex();
+        tess.draw();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1f, 1f, 1f, 1f);
     }
 
     /** Smooth 0..1 easing used for open/hover animations. */

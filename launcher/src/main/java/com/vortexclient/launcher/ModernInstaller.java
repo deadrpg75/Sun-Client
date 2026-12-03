@@ -66,6 +66,10 @@ final class ModernInstaller {
             // macOS natives come as natives-macos (Intel) and natives-macos-arm64: only take this machine's
             if (name.endsWith(":natives-macos") && arm64) continue;
             if (name.endsWith(":natives-macos-arm64") && !arm64) continue;
+            // Windows: natives-windows (x64), natives-windows-arm64, natives-windows-x86 all share one rule
+            if (name.endsWith(":natives-windows") && arm64) continue;
+            if (name.endsWith(":natives-windows-arm64") && !arm64) continue;
+            if (name.endsWith(":natives-windows-x86")) continue;
             Map<String, Object> downloads = Json.obj(lib.get("downloads"));
             Map<String, Object> artifact = downloads == null ? null : Json.obj(downloads.get("artifact"));
             if (artifact == null || !seen.add(key(name))) continue;
@@ -169,29 +173,8 @@ final class ModernInstaller {
         }
     }
 
-    /**
-     * Mojang rules: allowed if the last matching rule says "allow". Evaluated for this Mac. Feature rules (demo,
-     * custom resolution, quick play) only match when Sun Client sets that feature, which it never does.
-     */
+    /** Mojang rules for this machine (see Platform.rulesAllow); Sun Client only runs 64-bit Java. */
     static boolean rulesAllow(List<Object> rules, boolean arm64) {
-        if (rules == null || rules.isEmpty()) return true;
-        boolean allowed = false;
-        String osName = Platform.isMac() ? "osx" : System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win") ? "windows" : "linux";
-        for (Object o : rules) {
-            Map<String, Object> rule = Json.obj(o);
-            boolean matches = true;
-            Map<String, Object> os = Json.obj(rule.get("os"));
-            if (os != null) {
-                if (os.get("name") != null && !osName.equals(os.get("name"))) matches = false;
-                if (os.get("arch") != null) {
-                    String want = Json.str(os.get("arch"));
-                    boolean is = want.equals("x86") ? false : want.equals("arm64") || want.equals("aarch64") ? arm64 : !arm64;
-                    if (!is) matches = false;
-                }
-            }
-            if (rule.get("features") != null) matches = false;
-            if (matches) allowed = "allow".equals(rule.get("action"));
-        }
-        return allowed;
+        return Platform.rulesAllow(rules, arm64, false);
     }
 }

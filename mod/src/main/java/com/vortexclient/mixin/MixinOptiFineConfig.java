@@ -19,13 +19,15 @@ public abstract class MixinOptiFineConfig {
     @Redirect(method = {"checkDisplaySettings", "checkDisplayMode"}, require = 0, remap = false,
             at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;setResizable(Z)V", remap = false))
     private static void vortex$setResizable(boolean resizable) {
-        if (!MacFullscreen.isMac()) Display.setResizable(resizable);
+        // macOS: aborts off the main thread; Windows borderless: would put a resize frame back on the window
+        if (!MacFullscreen.isMac() && !com.vortexclient.util.WinFullscreen.isOn()) Display.setResizable(resizable);
     }
 
     @Redirect(method = "checkDisplayMode", require = 0, remap = false,
             at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;setFullscreen(Z)V", remap = false))
     private static void vortex$setFullscreen(boolean fullscreen) throws org.lwjgl.LWJGLException {
         if (MacFullscreen.isMac()) MacFullscreen.set(fullscreen);
+        else if (com.vortexclient.util.WinFullscreen.active()) com.vortexclient.util.WinFullscreen.set(fullscreen);
         else Display.setFullscreen(fullscreen);
     }
 }

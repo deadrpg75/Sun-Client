@@ -9,7 +9,11 @@ import net.minecraft.client.renderer.GlStateManager;
 public abstract class HudModule extends Module {
     public float x, y;
     private final float defaultX, defaultY;
-    public final NumberSetting scale = add(new NumberSetting("Scale", 1, 0.5, 3, 0.1, "x"));
+    public final NumberSetting scale = add(new NumberSetting("Scale", 1, 0.5, 3, 0.05, "x"));
+    /** How solid the whole element is. */
+    public final NumberSetting opacity = add(new NumberSetting("Opacity", 100, 10, 100, 1, "%"));
+    /** HUD editor: locked = can't be moved or resized; hidden = not shown in game, faint in the editor. Both keep its place. */
+    public boolean locked, hidden;
 
     protected HudModule(String name, String description, boolean enabledByDefault, float x, float y) {
         this(name, description, Category.HUD, enabledByDefault, x, y);
@@ -68,8 +72,14 @@ public abstract class HudModule extends Module {
         try { drawInner(sr, editing); } finally { com.vortexclient.gui.Theme.hdHud = prevFont; }
     }
 
-    private void drawInner(ScaledResolution sr, boolean editing) {
-        if (getWidth(editing) <= 0) return;
+    private void drawInner(final ScaledResolution sr, final boolean editing) {
+        if (getWidth(editing) <= 0 || (hidden && !editing)) return;
+        float a = opacity.getFloat() / 100f * (hidden ? 0.45f : 1f);
+        if (a > 0.995f) { drawElement(sr, editing); return; }
+        com.vortexclient.util.HudLayer.draw(a, new Runnable() { public void run() { drawElement(sr, editing); } });
+    }
+
+    private void drawElement(ScaledResolution sr, boolean editing) {
         com.vortexclient.util.HudState.clean();
         GlStateManager.pushMatrix();
         GlStateManager.translate(screenX(sr, editing), screenY(sr, editing), 0);
@@ -83,6 +93,8 @@ public abstract class HudModule extends Module {
         super.save(o);
         o.addProperty("x", x);
         o.addProperty("y", y);
+        o.addProperty("locked", locked);
+        o.addProperty("hidden", hidden);
     }
 
     @Override
@@ -90,6 +102,8 @@ public abstract class HudModule extends Module {
         super.load(o);
         if (o.has("x")) x = o.get("x").getAsFloat();
         if (o.has("y")) y = o.get("y").getAsFloat();
+        if (o.has("locked")) locked = o.get("locked").getAsBoolean();
+        if (o.has("hidden")) hidden = o.get("hidden").getAsBoolean();
     }
 
     protected static int clamp(int v, int min, int max) { return v < min ? min : (v > max ? max : v); }

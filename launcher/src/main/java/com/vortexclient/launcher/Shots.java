@@ -39,6 +39,7 @@ final class Shots {
     }
 
     static void run(final LauncherWindow app, final File dir) {
+        Ui.forcedScale = 2;               // the shots are 2x PNGs, also on a 1x screen
         Thread t = new Thread(() -> {
             try {
                 dir.mkdirs();
@@ -93,6 +94,7 @@ final class Shots {
                     }
                     System.exit(0);
                 }
+                app.settings.caffeinate = "no";   // focus mode would otherwise stop on the keep-awake question
                 for (String theme : new String[]{"Sunset", "Sunrise"}) {
                     on(() -> { app.settings.theme = theme; app.switchTheme(theme); app.show("home"); });
                     pause(1600);
@@ -128,12 +130,18 @@ final class Shots {
                 on(() -> app.tour.start());
                 pause(3200);
                 shot(app, dir, "tour-01-welcome");
-                int[] stops = {1, 3, 4, 8, 9, 14, 15};
+                int[] stops = {1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 22, 23};
                 for (int s : stops) {
                     final int k = s;
-                    if (s == 8) { on(() -> app.show("instances")); pause(500); on(app::createInstance); pause(700); }
-                    if (s == 9) { on(() -> app.dialog.choose(1)); pause(600); }
+                    if (s == 16) { on(() -> app.show("instances")); pause(500); on(app::createInstance); pause(700); }
+                    if (s == 17) { on(() -> app.dialog.choose(1)); pause(600); }
                     on(() -> app.tour.jump(k));
+                    if (s == 6) {   // the tug of war: mid-pull, then just after the switch snaps
+                        pause(3000); shot(app, dir, "tour-07-tug");
+                        pause(1650); shot(app, dir, "tour-07-snap");
+                        pause(1500);
+                        continue;
+                    }
                     pause(2600);
                     shot(app, dir, "tour-" + String.format("%02d", k + 1));
                 }

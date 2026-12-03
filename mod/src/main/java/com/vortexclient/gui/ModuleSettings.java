@@ -84,6 +84,8 @@ final class ModuleSettings {
                     RenderUtil.circle(sx + 7, y + 25, 4.6f, col | 0xFF000000);
                     sx += 17;
                 }
+            } else if (s instanceof com.vortexclient.module.setting.KeySetting) {
+                KeyCapture.draw(sc, (com.vortexclient.module.setting.KeySetting) s, right, y + 3);
             } else if (s instanceof ActionSetting) {
                 final ActionSetting a = (ActionSetting) s;
                 float bw = Text.width(a.getButtonLabel(), 7.5f, Text.SEMIBOLD) + 20;
