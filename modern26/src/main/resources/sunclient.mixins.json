@@ -30,7 +30,13 @@
     "render.LivingEntityRendererMixin",
     "render.OverlayTextureMixin",
     "render.ScreenEffectRendererMixin",
-    "render.TntRendererMixin"
+    "render.TntRendererMixin",
+    "ContainerScreenAccess",
+    "PlayerTabOverlayMixin",
+    "render.EntityRendererMixin",
+    "render.GameRendererPostMixin"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

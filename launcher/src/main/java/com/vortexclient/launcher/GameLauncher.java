@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/** Builds the java command line and starts the game with an offline account. */
+/** Builds the java command line and starts the game with the selected Microsoft or offline account. */
 final class GameLauncher {
     static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
@@ -25,8 +25,10 @@ final class GameLauncher {
 
     static List<String> command(Paths paths, Installer.Result install, String java, Settings s, Instance instance) {
         int memory = instance.memoryMb > 0 ? instance.memoryMb : s.memoryMb;
+        Accounts.Session ses = session(s);
         List<String> cmd = new ArrayList<String>();
         cmd.add(Platform.gameJava(java));
+        Platform.preferDedicatedGpu(Platform.gameJava(java), s.dedicatedGpu);
         cmd.add("-Xms" + Math.min(memory, 1024) + "M");
         cmd.add("-Xmx" + memory + "M");
         // Low-pause GC flags that work on Java 8 and smooth out frame-time spikes.
@@ -62,15 +64,15 @@ final class GameLauncher {
         cmd.add("net.minecraft.launchwrapper.Launch");
 
         String[] game = {
-                "--username", s.username,
+                "--username", ses.name,
                 "--version", Installer.MC_VERSION + "-forge",
                 "--gameDir", instance.dir.getAbsolutePath(),
                 "--assetsDir", paths.assets.getAbsolutePath(),
                 "--assetIndex", install.assetIndex,
-                "--uuid", offlineUuid(s.username),
-                "--accessToken", "0",
+                "--uuid", ses.uuid,
+                "--accessToken", ses.token,
                 "--userProperties", "{}",
-                "--userType", "legacy",
+                "--userType", ses.online() ? "msa" : "legacy",
                 "--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker",
         };
         for (String a : game) cmd.add(a);
@@ -83,6 +85,7 @@ final class GameLauncher {
      */
     static List<String> modernCommand(Paths paths, ModernInstaller.Result r, String java, Settings s, Instance instance) {
         int memory = instance.memoryMb > 0 ? instance.memoryMb : s.memoryMb;
+        Accounts.Session ses = session(s);
         java.util.Map<String, String> vars = new java.util.HashMap<String, String>();
         StringBuilder cp = new StringBuilder();
         for (File f : r.classpath) {
@@ -93,21 +96,22 @@ final class GameLauncher {
         vars.put("natives_directory", r.natives.getAbsolutePath());
         vars.put("launcher_name", "sunclient");
         vars.put("launcher_version", LauncherWindow.VERSION);
-        vars.put("auth_player_name", s.username);
+        vars.put("auth_player_name", ses.name);
         vars.put("version_name", r.versionName);
         vars.put("game_directory", instance.dir.getAbsolutePath());
         vars.put("assets_root", paths.assets.getAbsolutePath());
         vars.put("assets_index_name", r.assetIndex);
-        vars.put("auth_uuid", offlineUuid(s.username));
-        vars.put("auth_access_token", "0");
+        vars.put("auth_uuid", ses.uuid);
+        vars.put("auth_access_token", ses.token);
         vars.put("clientid", "0");
         vars.put("auth_xuid", "0");
-        vars.put("user_type", "legacy");
+        vars.put("user_type", ses.online() ? "msa" : "legacy");
         vars.put("version_type", "release");
         vars.put("user_properties", "{}");
 
         List<String> cmd = new ArrayList<String>();
         cmd.add(Platform.gameJava(java));
+        Platform.preferDedicatedGpu(Platform.gameJava(java), s.dedicatedGpu);
         cmd.add("-Xms" + Math.min(memory, 2048) + "M");
         cmd.add("-Xmx" + memory + "M");
         cmd.add("-XX:+UseG1GC");
@@ -159,7 +163,13 @@ final class GameLauncher {
      * Installs whatever the instance's version needs and starts it: Forge 1.8.9 on Java 8, or Fabric on the
      * modern version's Java (found or downloaded by Runtimes). Returns the game's exit code.
      */
+    /** The account to launch with (set by launch(); offline from the username otherwise, e.g. in tests). */
+    static Accounts.Session session(Settings s) {
+        return s.session != null ? s.session : Accounts.Session.offline(s.username);
+    }
+
     static int launch(Paths paths, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
+        s.session = s.accounts.session(s, log);
         GameVersion v = instance.game();
         Addons.installBundledMod(instance, log);
         if (!v.modern()) {
@@ -210,7 +220,13 @@ final class GameLauncher {
         if (s.syncSettings && !instance.ownSettings) SettingsSync.pull(paths, instance, log);
         instance.lastPlayed = System.currentTimeMillis();
         instance.save();
-        log.line("Launching " + instance.name + " as " + s.username + " (offline)…");
+        Accounts.Session ses = session(s);
+        log.line("Launching " + instance.name + " as " + ses.name + (ses.online() ? " (Microsoft account)…" : " (offline)…"));
+        if (Platform.isWindows()) {
+            String gpu = Platform.gpuPreference(cmd.get(0));
+            log.line("Graphics for " + cmd.get(0) + ": " + ("GpuPreference=2;".equals(gpu) ? "high performance (dedicated GPU)"
+                    : "GpuPreference=1;".equals(gpu) ? "power saving (integrated GPU)" : "chosen by Windows"));
+        }
         Process p = new ProcessBuilder(cmd).directory(instance.dir).redirectErrorStream(true).start();
         if (onStarted != null) onStarted.run();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));

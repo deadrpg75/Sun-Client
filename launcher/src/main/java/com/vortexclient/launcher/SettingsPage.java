@@ -69,33 +69,11 @@ final class SettingsPage extends JPanel {
         c.add(row("Guided tour", "Walk through the launcher again with your guide.", new Ui.Button("Take the tour", null, Ui.Button.SECONDARY, 34,
                 new Runnable() { public void run() { if (app.tour != null) app.tour.start(); } })));
 
-        final Ui.Field user = new Ui.Field(app.settings.username, "Username", Icons.USER);
-        user.setPreferredSize(new Dimension(260, 36));
-        final Runnable saveUser = new Runnable() {
-            public void run() {
-                String n = user.getText().trim();
-                if (!GameLauncher.VALID_NAME.matcher(n).matches()) { app.setStatus("Username must be 3–16 letters, numbers or _", Ui.RED); return; }
-                if (n.equals(app.settings.username)) return;
-                app.settings.username = n;
-                app.settings.save();
-                app.refresh();
-            }
-        };
-        user.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            void typed() {
-                String n = user.getText().trim();
-                if (GameLauncher.VALID_NAME.matcher(n).matches() && !n.equals(app.settings.username)) {
-                    app.settings.username = n;
-                    app.settings.save();
-                }
-            }
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { typed(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
-        });
-        user.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { saveUser.run(); app.refresh(); } });
-        user.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { saveUser.run(); } });
-        JComponent userR = row("Username", "Offline account name used in game. Your skin and name tag follow it.", user);
+        JComponent userR = row("Account", Microsoft.configured() && !Microsoft.APPROVED
+                ? "Your name in game. Microsoft sign-in is waiting for Mojang's approval; until then, play with an offline name."
+                : Microsoft.configured()
+                ? "Sign in with the Microsoft account you play Minecraft with. Only accounts that own Minecraft: Java Edition can play."
+                : "Your name in game. Microsoft sign-in arrives in a later update.", new AccountPanel(app));
         anchors.put("username", userR);
         c.add(userR);
 
@@ -110,7 +88,7 @@ final class SettingsPage extends JPanel {
             public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
         });
-        c.add(row("Skin from", "Offline names usually have no skin. Type any Minecraft account to wear its skin in Sun Client (only you see it).", skinFrom));
+        c.add(row("Skin from", "Type any Minecraft account to wear its skin in Sun Client instead of your own (only you see it).", skinFrom));
 
         final Ui.Field cfKey = new Ui.Field(app.settings.curseforgeKey, "Paste your CurseForge API key", null);
         cfKey.setPreferredSize(new Dimension(360, 36));
@@ -171,6 +149,8 @@ final class SettingsPage extends JPanel {
                     public void accept(Boolean on) { app.settings.syncSettings = on; app.settings.save(); }
                 })));
 
+        if (Platform.isWindows()) c.add(row("Use the dedicated graphics card", "Laptops with two GPUs run Java on the slower built-in one unless told otherwise. On: Sun Client sets Windows' graphics preference for the game to High performance (unless you picked one yourself in Windows Settings → Display → Graphics).",
+                new Ui.Toggle(app.settings.dedicatedGpu, on -> { app.settings.dedicatedGpu = on; app.settings.save(); })));
         c.add(row("Hide while playing", "Hide the launcher while the game is running.", new Ui.Toggle(app.settings.hideWhilePlaying, new Consumer<Boolean>() {
             public void accept(Boolean on) { app.settings.hideWhilePlaying = on; app.settings.save(); }
         })));
@@ -194,6 +174,16 @@ final class SettingsPage extends JPanel {
             }
         }));
         c.add(row("Background", "Any screenshot works. A high-resolution one looks best.", bg));
+
+        final JLabel updState = Ui.label("Version " + LauncherWindow.VERSION, Ui.REGULAR, 12.5f, Ui.MUTED);
+        Ui.Row upd = new Ui.Row(8);
+        upd.add(new Ui.Button("Check for updates", null, Ui.Button.SECONDARY, 34, new Runnable() {
+            public void run() { app.checkForUpdates(true, t -> updState.setText(t)); }
+        }));
+        upd.add(updState);
+        c.add(row("Updates", "Sun Client looks for a newer version on start and asks before installing it. Your instances, worlds and settings stay.", upd));
+        c.add(row("Include pre-releases", "Also offer test builds published before a full release.", new Ui.Toggle(app.settings.betaUpdates,
+                on -> { app.settings.betaUpdates = on; app.settings.skippedUpdate = ""; app.settings.save(); })));
 
         c.add(row("Data folder", app.paths.base.getAbsolutePath(), new Ui.Button("Open", Icons.FOLDER.size(15), Ui.Button.SECONDARY, 34,
                 new Runnable() { public void run() { app.openFolder(app.paths.base); } })));

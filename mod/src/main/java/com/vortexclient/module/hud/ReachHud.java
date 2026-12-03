@@ -7,7 +7,7 @@ import net.minecraft.util.Vec3;
 import java.util.Collections;
 import java.util.List;
 
-/** Distance of your last hit (display only, like Lunar's reach display). */
+/** Distance of your last hit (display only). */
 public class ReachHud extends TextHud {
     public static ReachHud INSTANCE;
     private double reach = -1;

@@ -38,6 +38,10 @@ public class ModuleManager {
         add(new DayHud());
         add(new PackHud());
         add(new com.vortexclient.module.hud.ScoreboardHud());
+        add(new com.vortexclient.module.hud.BiomeHud());
+        add(new com.vortexclient.module.hud.HeightLimitHud());
+        add(new com.vortexclient.module.hud.PotionCounterHud());
+        add(new com.vortexclient.module.hud.ItemCounterHud());
         add(new ToggleSprint());
         add(zoom = new Zoom());
         add(new Fullbright());
@@ -59,6 +63,10 @@ public class ModuleManager {
         add(new com.vortexclient.module.mods.ChatTweaks());
         add(new com.vortexclient.module.mods.AutoGG());
         add(new com.vortexclient.module.mods.TntCountdown());
+        add(new com.vortexclient.module.mods.Waypoints());
+        add(new com.vortexclient.module.mods.MotionBlur());
+        add(new com.vortexclient.module.mods.ParticleChanger());
+        add(new com.vortexclient.module.mods.NickHider());
         add(performance = new Performance());
     }
 

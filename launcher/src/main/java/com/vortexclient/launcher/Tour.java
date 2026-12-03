@@ -103,8 +103,10 @@ final class Tour extends JComponent {
         steps.add(new Step("dialog:name", "Name it",
                 "Type a name and press Create instance, or carry on and make one later.",
                 "created", null).primary("Later"));
-        steps.add(new Step("settings:username", "Your name in game",
-                "Offline account name. Change it any time; it saves as you type.",
+        steps.add(new Step("settings:username", "Your account",
+                Microsoft.configured() && !Microsoft.APPROVED ? "Your name in game. Microsoft sign-in opens soon; until then, pick an offline name here."
+                        : Microsoft.configured() ? "Sign in with the Microsoft account you play Minecraft with. You need it to play."
+                        : "Your name in game. Change it any time.",
                 null, null).page("settings").closeDialog());
         steps.add(new Step("settings:memory", "Default memory",
                 "Used by every instance unless it sets its own. 3 to 4 GB is the sweet spot.",

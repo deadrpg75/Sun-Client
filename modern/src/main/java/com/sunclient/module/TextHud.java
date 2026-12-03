@@ -24,6 +24,9 @@ public abstract class TextHud extends HudModule {
     /** The text; refreshed at most 20 times a second. */
     protected abstract String value(boolean preview);
 
+    /** The text colour right now (Height Limit turns red near the limit). */
+    protected int textColor() { return color.argb(); }
+
     /** How often the text changes, ms. */
     protected long refreshMs() { return 50; }
 
@@ -53,9 +56,9 @@ public abstract class TextHud extends HudModule {
         int w = width();
         if (style.is("Box")) {
             box(g, w, height(), background.argb());
-            drawText(g, s, (w - textWidth(s)) / 2, 5, color.argb(), false);
+            drawText(g, s, (w - textWidth(s)) / 2, 5, textColor(), false);
         } else {
-            drawText(g, s, 0, 1, color.argb(), shadow.on());
+            drawText(g, s, 0, 1, textColor(), shadow.on());
         }
     }
 }

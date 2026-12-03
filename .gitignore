@@ -6,3 +6,4 @@ run/
 out/
 .DS_Store
 .vscode/
+release/

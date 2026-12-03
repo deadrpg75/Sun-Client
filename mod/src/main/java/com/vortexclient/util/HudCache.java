@@ -12,7 +12,7 @@ import org.lwjgl.opengl.GL11;
 import java.nio.ByteBuffer;
 
 /**
- * HUD caching (like Patcher/Lunar): the Vortex HUD is drawn into an off-screen image at most N times a
+ * HUD caching: the Vortex HUD is drawn into an off-screen image at most N times a
  * second and that image is shown on the frames in between, so a 900 FPS frame doesn't redraw every
  * keystroke box and text line. Profiling put the HUD at ~8% of frame time on a busy server.
  *

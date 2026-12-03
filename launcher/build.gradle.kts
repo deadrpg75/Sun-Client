@@ -2,7 +2,7 @@ plugins {
     java
 }
 
-version = "0.5.0"
+version = "0.5.3"
 
 // JDK 25 for the Fabric builds: $JAVA25_HOME, else macOS's java_home -v 25, else the JDK running Gradle (if it is 25+)
 fun jdk25(): String {
@@ -107,4 +107,15 @@ tasks.register<Exec>("windows") {
     val out = layout.buildDirectory.dir("windows").get().asFile
     environment("JAVA_RUN", File(System.getProperty("java.home"), "bin/java").absolutePath)
     commandLine("bash", file("packaging/windows/build.sh").absolutePath, jar.absolutePath, out.absolutePath, project.version.toString())
+}
+
+// ./gradlew :launcher:macZip  ->  build/release/SunClient-<version>-macos-arm64.zip of the installed Sun Client.app,
+// the file the in-app updater (Updater.java) downloads on macOS. Upload it to the GitHub release with the Windows zip.
+tasks.register<Exec>("macZip") {
+    group = "distribution"
+    description = "Zips /Applications/Sun Client.app for a GitHub release"
+    dependsOn("app")
+    val out = layout.buildDirectory.file("release/SunClient-${project.version}-macos-arm64.zip").get().asFile
+    doFirst { out.parentFile.mkdirs(); out.delete() }
+    commandLine("/usr/bin/ditto", "-c", "-k", "--norsrc", "--noextattr", "--noacl", "--keepParent", "/Applications/Sun Client.app", out.absolutePath)
 }

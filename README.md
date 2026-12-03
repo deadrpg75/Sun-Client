@@ -7,9 +7,9 @@ There are two parts:
 | Part | What it is |
 |---|---|
 | `mod/` | A Forge 1.8.9 + Mixin mod: HUD elements, PvP quality-of-life mods, FPS tweaks, and a Right Shift HUD editor. |
-| `launcher/` | A zero-dependency Java launcher. It downloads 1.8.9, Forge and the assets, uses **offline accounts**, and runs the game on native arm64 Java. |
+| `launcher/` | A zero-dependency Java launcher. It downloads 1.8.9, Forge and the assets, signs you in with **Microsoft**, and runs the game on native arm64 Java. |
 
-Offline accounts work in singleplayer, on LAN, and on servers running in `online-mode=false`. Premium servers like Hypixel reject them. Microsoft login is on the roadmap.
+Playing will need a Microsoft account that owns Minecraft: Java Edition (Settings → Account → Sign in with Microsoft). Until Mojang approves the sign-in, offline names work.
 
 ---
 
@@ -136,12 +136,12 @@ launcher/src/main/java/com/vortexclient/launcher/
   Tour, Sprite               guided tour with the walking skin guide
   NewInstanceDialog, SolarPresets   new-instance flow and Solar presets
   Addons                     bundled mod, OptiFine detection, Modrinth installs
-  Installer, GameLauncher    downloads, natives, offline launch
+  Installer, GameLauncher    downloads, natives, launch
   Platform, Http, Json       Java detection, Mach-O check, downloads, JSON
 ```
 
 ## Roadmap
-- Microsoft (premium) login
+- Microsoft login: waiting for Mojang to approve the app ID; then SunNet (friends, parties) moves from Google to Microsoft
 - More mods: hit colour, block overlay, item physics, scoreboard and chat tweaks, nick hider
 - Deeper FPS work: font-render caching, batched entity rendering
 - Package as a `.app` with a bundled Java 8 arm64 runtime and natives

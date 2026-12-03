@@ -18,11 +18,19 @@ public class VortexSettingsScreen extends VortexScreen {
     private boolean draggingVolume;
     private float volX, volW;
 
-    public VortexSettingsScreen(Screen parent) { super(parent); }
+    private final boolean menu;
+
+    public VortexSettingsScreen(Screen parent) { this(parent, false); }
+
+    /** inMenu: the Settings tab of the Right Shift menu (glass panel with the menu's tab bar). */
+    public VortexSettingsScreen(Screen parent, boolean inMenu) { super(parent); this.menu = inMenu; }
+
+    @Override protected boolean panel() { return menu; }
+    @Override protected String menuTab() { return menu ? "Settings" : null; }
 
     @Override
     protected void render(float pt) {
-        float top = header("Solar Settings", "Saved automatically");
+        float top = menu ? menuBar() : header("Solar Settings", "Saved automatically");
         float pad = pad();
         float colW = Math.min(420, width - pad * 2);
         float x = (width - colW) / 2f;
@@ -100,11 +108,14 @@ public class VortexSettingsScreen extends VortexScreen {
         }
 
         y = section("SunNet", null, x, y);
-        y = row(x, y, colW, "Party invites", "Where invites pop up in game. Accept with Y, reject with N (change in Controls).", new Control() {
+        y = row(x, y, colW, "Party invites", "Where invites pop up in game. Accept and reject keys are under Keybinds below.", new Control() {
             public void draw(float rx, float ry, float rw) { chips("invite", ClientSettings.CORNERS, s.invitePopup, rx, ry, new Pick() {
                 public void pick(String v) { s.invitePopup = v; } }); }
             public float width() { return chipsWidth(ClientSettings.CORNERS); }
         });
+
+        y = section("Keybinds", "Click a key, then press the new one. Esc cancels, Backspace clears, right click resets. Mods keep their own keys in their options.", x, y);
+        for (int i = 0; i < KEYS.length; i++) y = row(x, y, colW, KEYS[i].getName(), KEY_DESC[i], keyControl(KEYS[i]));
 
         y = section("Text", null, x, y);
         y = row(x, y, colW, "Sharp text", "Smooth Inter and Sora in Solar menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
@@ -116,10 +127,31 @@ public class VortexSettingsScreen extends VortexScreen {
 
     // ------------------------------------------------------------------ layout pieces
 
-    private interface Control { void draw(float x, float y, float w); float width(); }
-    private interface Pick { void pick(String value); }
+    /** Keys for Solar features that aren't mods (the mods' own keys are in their options). */
+    private static final com.sunclient.module.Setting.Key[] KEYS = {
+            new com.sunclient.module.Setting.Key("Open Solar menu", () -> com.sunclient.SunClient.MENU),
+            new com.sunclient.module.Setting.Key("HUD editor", () -> com.sunclient.SunClient.HUD_EDITOR),
+            new com.sunclient.module.Setting.Key("Accept party invite", () -> com.sunclient.SunClient.INVITE_ACCEPT),
+            new com.sunclient.module.Setting.Key("Reject party invite", () -> com.sunclient.SunClient.INVITE_REJECT),
+    };
+    private static final String[] KEY_DESC = {
+            "Opens this menu (Mods, Settings, Cosmetics, Waypoints).",
+            "Goes straight to moving your HUD.",
+            "Joins the party in the invite popup.",
+            "Turns the invite down.",
+    };
 
-    private float section(String title, String note, float x, float y) {
+    protected Control keyControl(final com.sunclient.module.Setting.Key k) {
+        return new Control() {
+            public void draw(float rx, float ry, float rw) { KeyCapture.draw(VortexSettingsScreen.this, k, rx + rw, ry); }
+            public float width() { return KeyCapture.width(k); }
+        };
+    }
+
+    protected interface Control { void draw(float x, float y, float w); float width(); }
+    protected interface Pick { void pick(String value); }
+
+    protected float section(String title, String note, float x, float y) {
         Text.draw(title.toUpperCase(), x, y, 7, Text.BOLD, Theme.ACCENT);
         y += Text.height(7) + 3;
         if (note != null) {
@@ -132,9 +164,9 @@ public class VortexSettingsScreen extends VortexScreen {
     /** Impact colour for the next row (null = none of these settings changes FPS or in-game quality: green). */
     private Impact.Level rowLevel;
 
-    private float row(float x, float y, float w, String label, String desc, Control c) {
+    protected float row(float x, float y, float w, String label, String desc, Control c) {
         float h = 34;
-        Theme.card(x, y, w, h, 7, Theme.SURFACE);
+        Theme.card(x, y, w, h, 7, menu ? Theme.alpha(Theme.SURFACE, Theme.LIGHT ? 0xB0 : 0x90) : Theme.SURFACE);
         float cw = c.width();
         Impact.Level lvl = rowLevel != null ? rowLevel : Impact.Level.GOOD;
         rowLevel = null;
@@ -145,7 +177,7 @@ public class VortexSettingsScreen extends VortexScreen {
         return y + h + 6;
     }
 
-    private Control toggleControl(final String key, final boolean on, final Runnable flip) {
+    protected Control toggleControl(final String key, final boolean on, final Runnable flip) {
         return new Control() {
             public void draw(float rx, float ry, float rw) {
                 hit(rx - 4, ry - 2, 26, 20, flip);
@@ -155,13 +187,13 @@ public class VortexSettingsScreen extends VortexScreen {
         };
     }
 
-    private float chipsWidth(String[] options) {
+    protected float chipsWidth(String[] options) {
         float w = 0;
         for (String o : options) w += Text.width(o, 7, Text.SEMIBOLD) + 14 + 3;
         return w - 3;
     }
 
-    private void chips(String key, String[] options, String current, float x, float y, final Pick pick) {
+    protected void chips(String key, String[] options, String current, float x, float y, final Pick pick) {
         float cx = x;
         for (final String o : options) {
             float w = Text.width(o, 7, Text.SEMIBOLD) + 14;

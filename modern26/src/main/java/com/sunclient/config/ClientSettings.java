@@ -47,6 +47,9 @@ public final class ClientSettings {
     public boolean fpsInTitle = false;
     public boolean welcomed = false;
     public String pose = "stand", cape = "none", spawnStyle = "none";
+    /** Cosmetics (Right Shift → Cosmetics): the ☀ by your name tag, its colour, the inventory button, others' icons. */
+    public boolean nametagIcon = true, othersIcons = true, othersCapes = true;
+    public String iconColor = "Gold", invIcon = "Above";
 
     public boolean hudInter() { return "Inter".equals(hudFont); }
     public int hudRound() { return Math.max(0, Math.min(8, hudRadius)); }

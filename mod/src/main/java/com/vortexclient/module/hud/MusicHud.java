@@ -1,5 +1,7 @@
 package com.vortexclient.module.hud;
 
+import com.vortexclient.VortexClient;
+import com.vortexclient.module.setting.KeySetting;
 import com.vortexclient.gui.RenderUtil;
 import com.vortexclient.gui.Text;
 import com.vortexclient.module.Category;
@@ -26,6 +28,9 @@ import org.lwjgl.opengl.GL11;
 public class MusicHud extends HudModule {
     private static final int W = 184, H = 60;
 
+    public final KeySetting key = add(new KeySetting("Play / pause key", VortexClient.MUSIC_PLAY));
+    public final KeySetting key1 = add(new KeySetting("Next song key", VortexClient.MUSIC_NEXT));
+    public final KeySetting key2 = add(new KeySetting("Previous song key", VortexClient.MUSIC_PREV));
     public final BoolSetting background = add(new BoolSetting("Background", true));
     public final BoolSetting showArt = add(new BoolSetting("Album art", true));
     public final BoolSetting showAlbum = add(new BoolSetting("Album name", true));

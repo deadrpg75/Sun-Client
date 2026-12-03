@@ -54,6 +54,7 @@ public final class Mods {
 
     /** Zoom: hold the key, scroll to zoom further. */
     public static final class Telescope extends Module {
+        public final Setting.Key key = add(new Setting.Key("Zoom key", () -> com.sunclient.SunClient.ZOOM));
         public final Setting.Num factor = add(new Setting.Num("Zoom", 4, 2, 16, 0.5).suffix("x"));
         public final Setting.Bool scroll = add(new Setting.Bool("Scroll to zoom", true));
         public final Setting.Bool smooth = add(new Setting.Bool("Smooth", true));
