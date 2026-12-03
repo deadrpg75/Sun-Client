@@ -50,6 +50,8 @@ SUBS = [
     (r'new PlayerModel\((mc\.getEntityModels\(\)\.bakeLayer\(ModelLayers\.\w+\)), (true|false)\)',
      r'new Model.Simple(\1, net.minecraft.client.renderer.rendertype.RenderTypes::entityTranslucent)'),
     (r'\.displayClientMessage\(([^;]*?), false\);', r'.sendSystemMessage(\1);'),
+    (r'\.displayClientMessage\(([^;]*?), true\);', r'.sendOverlayMessage(\1);'),
+    (r'\.getMainCamera\(\)', '.mainCamera()'),
     (r'getChat\(\)\.addMessage\(', 'getChat().addClientSystemMessage('),
     (r'parent\.render\(g, -1, -1, pt\)', 'parent.extractRenderState(g, -1, -1, pt)'),
     # mouse buttons: 26.x reports SDL numbers

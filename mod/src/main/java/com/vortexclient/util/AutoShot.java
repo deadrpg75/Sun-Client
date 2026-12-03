@@ -85,6 +85,10 @@ public final class AutoShot {
             case 53: return new com.vortexclient.gui.VortexSettingsScreen(menu, true);
             case 54: return new com.vortexclient.gui.CosmeticsScreen(menu);
             case 55: return new com.vortexclient.gui.WaypointsScreen(menu);
+            case 56: return new ModMenuScreen(menu, com.vortexclient.VortexClient.modules.zoom);
+            case 57: return new com.vortexclient.gui.VortexSettingsScreen(menu, true).scrollTo(9999);
+            case 58: com.vortexclient.gui.KeyCapture.listen(com.vortexclient.VortexClient.modules.zoom.key);
+                     return new ModMenuScreen(menu, com.vortexclient.VortexClient.modules.zoom);
             case 44: cs().cherryView = 2; cs().theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); return new VortexMainMenu().show(1, 3, false);
             default: return null;
         }

@@ -25,6 +25,7 @@ import java.util.Locale;
  * drops a death waypoint, and Right Shift → Waypoints edits them.
  */
 public final class Waypoints extends Module {
+    public final Setting.Key key = add(new Setting.Key("Add waypoint key", () -> com.sunclient.SunClient.WAYPOINT));
     public final Setting.Bool beams = add(new Setting.Bool("Sun pillars", true).help("A beam of light rising from each waypoint"));
     public final Setting.Choice labels = add(new Setting.Choice("Labels", "Smart", "Smart", "Full", "Distance", "None"));
     public final Setting.Bool arrows = add(new Setting.Bool("Edge arrows", true).help("Arrows at the screen edge for waypoints you aren't facing"));

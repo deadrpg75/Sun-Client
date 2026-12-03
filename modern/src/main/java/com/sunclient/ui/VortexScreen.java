@@ -182,6 +182,7 @@ public abstract class VortexScreen extends Screen {
 
     private boolean click(MouseButtonEvent e) {
         int button = e.button();
+        if (KeyCapture.active()) { KeyCapture.mouse(button, e.button()); return true; }
         if (button == 0) mouseDown = true;
         for (int i = hits.size() - 1; i >= 0; i--) {
             Object[] h = hits.get(i);
@@ -229,11 +230,16 @@ public abstract class VortexScreen extends Screen {
     protected float wheelLines = 1;
     private long scrollLast;
 
+    /** Test hook: scroll to {@code y} (clamped to the end) once the screen knows its height. */
+    public VortexScreen scrollTo(float y) { pendingScroll = y; return this; }
+    private float pendingScroll = -1;
+
     /** Scrolls by the wheel's real amount, so trackpads glide and a mouse notch is 28 units. */
     protected void onScroll(int dir) { scrollTarget += dir * 28 * Math.max(0.05f, Math.min(8f, wheelLines)); }
 
     /** Eases {@code scroll} towards its target on the clock (same feel at 60 or 1000 FPS). */
     private void stepScroll() {
+        if (pendingScroll >= 0 && scrollMax > 0) { scrollTarget = scroll = Math.min(scrollMax, pendingScroll); pendingScroll = -1; }
         scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
         long now = System.nanoTime();
         float dt = scrollLast == 0 ? 0.016f : Math.min(0.1f, (now - scrollLast) / 1e9f);
@@ -247,6 +253,7 @@ public abstract class VortexScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
+        if (KeyCapture.active()) { KeyCapture.key(e.key(), com.mojang.blaze3d.platform.InputConstants.getKey(e)); return true; }
         if (editing != null) {
             String v = editing.get();
             if (e.key() == Keyboard.KEY_BACK && !v.isEmpty()) editing.set(v.substring(0, v.length() - 1));

@@ -43,7 +43,7 @@ public final class Modules {
     public static final BasicHuds.Day DAY = add(new BasicHuds.Day().named("Day Counter", "Days passed in this world"));
     public static final BasicHuds.PackDisplay PACK = add(new BasicHuds.PackDisplay().named("Pack Display", "Name of your resource pack"));
     public static final Mods.ToggleSprint TOGGLE_SPRINT = add(new Mods.ToggleSprint());
-    public static final Mods.Telescope ZOOM = add(new Mods.Telescope().named("Telescope", "Zoom: hold C to zoom in, scroll to adjust"));
+    public static final Mods.Telescope ZOOM = add(new Mods.Telescope().named("Telescope", "Zoom: hold the zoom key to zoom in, scroll to adjust"));
     public static final Mods.Daylight FULLBRIGHT = add(new Mods.Daylight().named("Daylight", "Fullbright: see clearly in the dark"));
     public static final Crosshair CROSSHAIR = add(new Crosshair().named("Crosshair", "Custom crosshair: styles, colour, gap, outline and Focal Point"));
     public static final Mods.HitColor HIT_COLOR = add(new Mods.HitColor().named("Sunburn", "Hit colour: the tint enemies flash when you hit them, with your colour and opacity"));
