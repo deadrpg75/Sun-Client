@@ -149,6 +149,8 @@ final class SettingsPage extends JPanel {
                     public void accept(Boolean on) { app.settings.syncSettings = on; app.settings.save(); }
                 })));
 
+        if (Platform.isWindows()) c.add(row("Use the dedicated graphics card", "Laptops with two GPUs run Java on the slower built-in one unless told otherwise. On: Sun Client sets Windows' graphics preference for the game to High performance (unless you picked one yourself in Windows Settings → Display → Graphics).",
+                new Ui.Toggle(app.settings.dedicatedGpu, on -> { app.settings.dedicatedGpu = on; app.settings.save(); })));
         c.add(row("Hide while playing", "Hide the launcher while the game is running.", new Ui.Toggle(app.settings.hideWhilePlaying, new Consumer<Boolean>() {
             public void accept(Boolean on) { app.settings.hideWhilePlaying = on; app.settings.save(); }
         })));
