@@ -89,6 +89,11 @@ final class Addons {
             // older names of this mod (Vertex, Vortex): a second copy would load the mod twice
             if ((n.matches("vertex-.*\\.jar") || n.matches("vortex-.*\\.jar")) && !n.equals(MOD_FILE)) f.delete();
         }
+        if (instance.legacyFabric()) {
+            // the 1.8.9 Sun Client mod is a Forge mod; its Legacy Fabric build doesn't exist yet
+            if (target.delete()) log.line("Sun Client mod removed from " + instance.name + ": it doesn't run on Legacy Fabric yet.");
+            return;
+        }
         if (!instance.includeVortex) {
             if (target.delete()) log.line("Sun Client mod switched off for " + instance.name + ".");
             return;
