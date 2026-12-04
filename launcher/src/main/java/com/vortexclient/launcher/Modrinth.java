@@ -74,6 +74,46 @@ final class Modrinth {
         }
     }
 
+    /** One downloadable version of a project, from either source, for the version picker. */
+    static final class Version {
+        String id, name, type, date;
+        /** release / beta / alpha, as shown: "" for a release. */
+        String typeLabel() { return type == null || "release".equals(type) ? "" : Character.toUpperCase(type.charAt(0)) + type.substring(1); }
+    }
+
+    /**
+     * Every version of the project that runs on {@code v} (its loader too, for mods and modpacks), newest first,
+     * from whichever source the project came from. Cached for a few minutes so reopening the picker is instant.
+     */
+    static List<Version> versions(Project p, GameVersion v) throws IOException {
+        String key = p.id + "|" + v.id + "|" + p.kind.id;
+        synchronized (VERSION_CACHE) {
+            Object[] hit = VERSION_CACHE.get(key);
+            if (hit != null && System.currentTimeMillis() - (Long) hit[0] < 5 * 60_000L) {
+                @SuppressWarnings("unchecked") List<Version> l = (List<Version>) hit[1];
+                return l;
+            }
+        }
+        List<Version> out = new ArrayList<Version>();
+        if (p.curseforge()) out.addAll(CurseForge.versions(p.id, p.kind, v));
+        else {
+            for (Object o : listVersions(p.id, p.kind, v)) {
+                Map<String, Object> m = Json.obj(o);
+                Version ver = new Version();
+                ver.id = Json.str(m.get("id"));
+                ver.name = Json.str(m.get("version_number"));
+                ver.type = Json.str(m.get("version_type"));
+                String d = Json.str(m.get("date_published"));
+                ver.date = d != null && d.length() >= 10 ? d.substring(0, 10) : "";
+                out.add(ver);
+            }
+        }
+        synchronized (VERSION_CACHE) { VERSION_CACHE.put(key, new Object[]{System.currentTimeMillis(), out}); }
+        return out;
+    }
+
+    private static final Map<String, Object[]> VERSION_CACHE = new HashMap<String, Object[]>();
+
     static final class Page {
         final List<Project> hits = new ArrayList<Project>();
         int total;
@@ -128,13 +168,24 @@ final class Modrinth {
         return p;
     }
 
-    /** Newest version of a project that supports the version (and its loader, for mods and modpacks). */
-    static Map<String, Object> latestVersion(String projectId, Kind kind, GameVersion v) throws IOException {
+    /** All versions of a project that support the version (and its loader, for mods and modpacks), newest first. */
+    private static List<Object> listVersions(String projectId, Kind kind, GameVersion v) throws IOException {
         String url = API + "/project/" + enc(projectId) + "/version?game_versions=" + enc("[\"" + v.id + "\"]");
         String base = url;
         if (kind.forgeOnly() || kind == Kind.SHADER) url += "&loaders=" + enc("[\"" + kind.loader(v) + "\"]");
         List<Object> versions = Json.arr(Json.parse(Http.getString(url)));
         if (versions.isEmpty() && kind == Kind.SHADER) versions = Json.arr(Json.parse(Http.getString(base)));   // Iris-format packs often work in OptiFine too
+        return versions;
+    }
+
+    /** One version by id (a choice from the picker, or the exact version a dependency asks for). */
+    static Map<String, Object> version(String versionId) throws IOException {
+        return Json.obj(Json.parse(Http.getString(API + "/version/" + enc(versionId))));
+    }
+
+    /** Newest version of a project that supports the version (and its loader, for mods and modpacks). */
+    static Map<String, Object> latestVersion(String projectId, Kind kind, GameVersion v) throws IOException {
+        List<Object> versions = listVersions(projectId, kind, v);
         if (versions.isEmpty()) {
             throw new IOException("No " + (kind == Kind.RESOURCEPACK || kind == Kind.SHADER ? "" : v.loader + " ") + v.id + " version on Modrinth");
         }
@@ -159,15 +210,18 @@ final class Modrinth {
     // ------------------------------------------------------------------ install into an instance
 
     /** Installs a mod or resource pack (and, for mods, its required dependencies) into the instance. */
-    static void install(Project p, Instance instance, Installer.Log log) throws IOException {
+    static void install(Project p, Instance instance, Installer.Log log) throws IOException { install(p, instance, log, (String) null); }
+
+    /** Same, with a version picked by the user (null = the newest that fits). */
+    static void install(Project p, Instance instance, Installer.Log log, String versionId) throws IOException {
         if (p.kind == Kind.MODPACK) throw new IOException("Modpacks are installed as a new instance");
-        install(p, instance, log, new HashSet<String>());
+        install(p, instance, log, new HashSet<String>(), versionId);
     }
 
-    private static void install(Project p, Instance instance, Installer.Log log, Set<String> seen) throws IOException {
+    private static void install(Project p, Instance instance, Installer.Log log, Set<String> seen, String versionId) throws IOException {
         if (!seen.add(p.id)) return;
         log.line("Looking up " + p.title + " on Modrinth…");
-        Map<String, Object> version = latestVersion(p.id, p.kind, instance.game());
+        Map<String, Object> version = versionId != null ? version(versionId) : latestVersion(p.id, p.kind, instance.game());
         Map<String, Object> file = primaryFile(version);
         String filename = new File(Json.str(file.get("filename"))).getName();
         File dir = new File(instance.dir, p.kind.folder);
@@ -202,12 +256,21 @@ final class Modrinth {
             Map<String, Object> d = Json.obj(o);
             if (!"required".equals(d.get("dependency_type")) || d.get("project_id") == null) continue;
             String depId = Json.str(d.get("project_id"));
-            if (instance.has(depId) || seen.contains(depId)) continue;
+            // the author can pin the exact version it needs (Iris → a matching Sodium): use it rather than the newest
+            String pinned = d.get("version_id") == null ? null : Json.str(d.get("version_id"));
+            if (seen.contains(depId)) continue;
+            if (instance.has(depId)) {
+                Instance.Content have = instance.content.get(depId);
+                if (pinned != null && have != null && have.versionId != null && !pinned.equals(have.versionId))
+                    log.line("Note: " + p.title + " asks for a specific version of " + have.title + " (you have " + have.versionName
+                            + "). If the game doesn't start, pick another version of " + have.title + " in Browse.");
+                continue;
+            }
             try {
                 Project dep = project(depId);
                 if (dep.kind != Kind.MOD) continue;
                 log.line(p.title + " needs " + dep.title + ".");
-                install(dep, instance, log, seen);
+                install(dep, instance, log, seen, pinned);
             } catch (IOException e) {
                 log.line("Could not install dependency " + depId + ": " + e.getMessage());
             }
@@ -230,8 +293,13 @@ final class Modrinth {
 
     /** Downloads a modpack and unpacks it into a brand-new instance. */
     static Instance installModpack(Project p, Instances instances, Paths paths, Installer.Log log, GameVersion v) throws IOException {
+        return installModpack(p, instances, paths, log, v, null);
+    }
+
+    /** Same, with a pack version picked by the user (null = the newest that fits). */
+    static Instance installModpack(Project p, Instances instances, Paths paths, Installer.Log log, GameVersion v, String versionId) throws IOException {
         log.line("Looking up modpack " + p.title + "…");
-        Map<String, Object> version = latestVersion(p.id, Kind.MODPACK, v);
+        Map<String, Object> version = versionId != null ? version(versionId) : latestVersion(p.id, Kind.MODPACK, v);
         Map<String, Object> file = primaryFile(version);
         String filename = new File(Json.str(file.get("filename"))).getName();
         File pack = new File(paths.cache, "modpacks/" + filename);

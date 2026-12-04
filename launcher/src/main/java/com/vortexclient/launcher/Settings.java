@@ -37,6 +37,17 @@ final class Settings {
     String caffeinate = "ask";
     /** The Minecraft version picked in the launcher (GameVersion id); "" = the selected instance's. */
     String gameVersion = "";
+    /** For the next launch only (Quick Play): a server to join straight away, "host" or "host:port". Not saved. */
+    transient volatile String joinServer;
+    /**
+     * Quick Play tiles on Home, in order, separated by ";": "v:<version>" (that version's current instance),
+     * "i:<instance id>", "s:<address>|<version>|<name>". Empty = the defaults (QuickPlay.DEFAULTS).
+     */
+    String quickPlay = "";
+    /** Home's Play card: "instance" plays the selected instance, "server" joins {@link #playServer}. */
+    String playMode = "instance";
+    /** The server the Play card joins, encoded like a Quick Play server tile ("address|version|name"). */
+    String playServer = "";
     /** Last selected instance per version (version id -> instance id). */
     final java.util.Map<String, String> selectedFor = new java.util.HashMap<String, String>();
 
@@ -82,6 +93,9 @@ final class Settings {
             skinName = p.getProperty("skinName", skinName);
             caffeinate = p.getProperty("caffeinate", caffeinate);
             gameVersion = p.getProperty("gameVersion", gameVersion);
+            quickPlay = p.getProperty("quickPlay", quickPlay);
+            playMode = p.getProperty("playMode", playMode);
+            playServer = p.getProperty("playServer", playServer);
             for (GameVersion v : GameVersion.ALL) {
                 String id = p.getProperty("selected." + v.id);
                 if (id != null) selectedFor.put(v.id, id);
@@ -118,6 +132,9 @@ final class Settings {
         p.setProperty("notificationsAsked", String.valueOf(notificationsAsked));
         p.setProperty("caffeinate", caffeinate);
         p.setProperty("gameVersion", gameVersion);
+        p.setProperty("quickPlay", quickPlay);
+        p.setProperty("playMode", playMode);
+        p.setProperty("playServer", playServer);
         if (!msClientId.isEmpty()) p.setProperty("msClientId", msClientId);
         for (java.util.Map.Entry<String, String> e : selectedFor.entrySet()) p.setProperty("selected." + e.getKey(), e.getValue());
         CurseForge.apiKey = curseforgeKey;

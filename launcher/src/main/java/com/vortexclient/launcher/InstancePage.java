@@ -70,6 +70,10 @@ final class InstancePage extends JPanel {
         play.setPreferredSize(new Dimension(130, 38));
         playButtons.add(play);
         actions.add(play);
+        // the instance's game folder (mods, config, saves, screenshots…), for adding your own files
+        Ui.Button game = new Ui.Button("", Icons.FOLDER.size(16), Ui.Button.SECONDARY, 38, new Runnable() { public void run() { app.openFolder(in.dir); } });
+        game.setToolTipText("Open the game folder: mods, config, saves, screenshots…");
+        actions.add(game);
         if (tab < KINDS.length && KINDS[tab] != null && KINDS[tab].unavailable(curse) == null) {
             final Modrinth.Kind kind = KINDS[tab];
             actions.add(new Ui.Button("Add from " + (curse ? "CurseForge" : "Modrinth"), Icons.COMPASS.size(15), Ui.Button.SECONDARY, 38, new Runnable() {

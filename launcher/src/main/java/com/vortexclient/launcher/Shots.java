@@ -84,6 +84,35 @@ final class Shots {
                     }
                     System.exit(0);
                 }
+                if (Boolean.getBoolean("sun.shots.quickplay")) {         // Home's Play card, Quick Play tiles and the add popup
+                    app.settings.quickPlay = "i:" + app.selected().id + ";s:mc.hypixel.net|1.8.9|Hypixel;v:1.21.11;s:play.cubecraft.net|1.21.11|CubeCraft;v:26.3";
+                    app.selected().icon = "block:furnace";
+                    for (String theme : new String[]{"Sunset", "Sunrise"}) {
+                        on(() -> { app.settings.theme = theme; app.switchTheme(theme); app.show("home"); app.home.testMode("instance"); });
+                        pause(4000);
+                        shot(app, dir, theme + "-qp-1-instance");
+                        on(() -> app.home.testHover("qp:1"));
+                        pause(500);
+                        shot(app, dir, theme + "-qp-2-hover");
+                        on(() -> { app.home.testHover(""); app.home.testMode("server"); });
+                        pause(3000);
+                        shot(app, dir, theme + "-qp-3-server");
+                        final QuickPlayDialog[] d = new QuickPlayDialog[1];
+                        on(() -> d[0] = QuickPlayDialog.show(app, null, (char) 0, null));
+                        pause(900);
+                        shot(app, dir, theme + "-qp-4-type");
+                        on(() -> { d[0].testStep(1); d[0].testAddress("mc.hypixel.net"); });
+                        pause(3500);
+                        shot(app, dir, theme + "-qp-5-server");
+                        on(() -> d[0].testStep(2));
+                        pause(1200);
+                        shot(app, dir, theme + "-qp-6-instance");
+                        on(() -> d[0].close());
+                        on(() -> app.home.testMode("instance"));
+                        pause(600);
+                    }
+                    System.exit(0);
+                }
                 if (Boolean.getBoolean("sun.shots.friends")) {
                     for (String theme : new String[]{"Sunset", "Sunrise"}) {
                         on(() -> { app.settings.theme = theme; app.switchTheme(theme); app.show("friends"); });
@@ -92,6 +121,21 @@ final class Shots {
                         pause(800);
                         shot(app, dir, "friends-" + theme);
                     }
+                    System.exit(0);
+                }
+                if (Boolean.getBoolean("sun.shots.motion")) {           // the animated Home background over time
+                    on(() -> app.show("home"));
+                    pause(3000);
+                    for (int i = 0; i < Integer.getInteger("sun.shots.motion.n", 8); i++) {
+                        shot(app, dir, String.format("motion-%02d", i));
+                        pause(Integer.getInteger("sun.shots.motion.ms", 1000));
+                    }
+                    app.settings.caffeinate = "no";
+                    on(app::toggleFocus);                               // focus mode keeps the scene playing
+                    pause(1500);
+                    shot(app, dir, "motion-focus-0");
+                    pause(1500);
+                    shot(app, dir, "motion-focus-1");
                     System.exit(0);
                 }
                 app.settings.caffeinate = "no";   // focus mode would otherwise stop on the keep-awake question

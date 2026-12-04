@@ -9,6 +9,7 @@ import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.util.Calendar;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -33,8 +34,28 @@ final class HomePage extends JPanel {
     void refreshActivity() {}
     void setStatus(String s, Color c) { hero.repaint(); }
 
+    /** Design checks: pretend the mouse is over a region (e.g. "qp:1"). */
+    void testHover(String id) { hero.over = id; hero.repaint(); }
+
+    /** Design checks: the Play card's mode ("instance" / "server"). */
+    void testMode(String mode) { hero.setMode(mode); }
+
     /** A tour target on Home, in this page's coordinates (null if unknown). */
     Rectangle target(String id) { return hero.regions.get(id); }
+
+    /** Light: a warm wash; dark: deeper dusk. Then fades for legible text, top and bottom. In layer logical px. */
+    static void washes(Graphics2D g, int lw, int lh, int w, boolean light) {
+        if (light) { g.setColor(new Color(255, 236, 214, 46)); g.fillRect(0, 0, lw, lh); }
+        else { g.setColor(new Color(16, 10, 36, 70)); g.fillRect(0, 0, lw, lh); }
+        g.setPaint(new GradientPaint(0, 0, new Color(0, 0, 0, 120), 0, lh * 0.32f, new Color(0, 0, 0, 0)));
+        g.fillRect(0, 0, lw, (int) (lh * 0.32f) + 1);
+        g.setPaint(new GradientPaint(0, lh * 0.5f, new Color(0, 0, 0, 0), 0, lh, new Color(0, 0, 0, 165)));
+        g.fillRect(0, (int) (lh * 0.5f), lw, lh - (int) (lh * 0.5f));
+        float cx = SidebarPanel.W + (w - SidebarPanel.W) / 2f + Hero.DRIFT;
+        g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, lh * 0.55f), Math.max(lw, lh) * 0.45f,
+                new float[]{0f, 1f}, new Color[]{new Color(0, 0, 0, 70), new Color(0, 0, 0, 0)}));
+        g.fillRect(0, 0, lw, lh);
+    }
 
     final class Hero extends JComponent {
         private final Map<String, BufferedImage> scenes = new HashMap<String, BufferedImage>();
@@ -45,8 +66,10 @@ final class HomePage extends JPanel {
         private static final long PEEK_MS = 5000;
 
         private final Anim.Value playHover = new Anim.Value(0, this), chipHover = new Anim.Value(0, this),
-                focusHover = new Anim.Value(0, this), press = new Anim.Value(0, this), intro = new Anim.Value(0, this);
+                focusHover = new Anim.Value(0, this), folderHover = new Anim.Value(0, this), press = new Anim.Value(0, this), intro = new Anim.Value(0, this);
         private String over = "";
+        /** The Play card's Instances | Servers slider (0 = instances, 1 = servers). */
+        private final Anim.Value modeKnob = new Anim.Value("server".equals(app.settings.playMode) ? 1 : 0, this);
         private final Timer drift;
         private static final int DRIFT = 14;
         private BufferedImage bgLayer;
@@ -54,6 +77,20 @@ final class HomePage extends JPanel {
         private String bgKey = "";
         private float offset;
         private int lastDx = Integer.MIN_VALUE, lastDy;
+
+        /** The animated background (null if it isn't bundled); used unless a custom background image is set. */
+        private final HeroMotion motion = HeroMotion.load(HomePage::washes, () -> SwingUtilities.invokeLater(this::motionReady));
+        /** The background is the rendered video itself (art/home-loop.mp4); if it can't play here, the still frame shows. */
+        private final HomeVideo video = HomeVideo.load(app.paths.cache, () -> SwingUtilities.invokeLater(this::videoFrame));
+        /** Where the photo sits in the backdrop layer (logical px), for drawing video frames the same way. */
+        private double photoX, photoY, photoS;
+        private BufferedImage washLayer;
+        private String washKey = "";
+        private HeroMotion.Patch shownGlow;            // re-made when the size or theme changes
+        private String shownActor = "", shownSky = "";
+        private String shownRays = "";
+        /** Where the backdrop layer was last blitted (logical px), so motion repaints only its pieces. */
+        private double bgX, bgY;
 
         /** Photo, colour wash and the legibility gradients, rendered once per size and theme. */
         private BufferedImage glassImg;
@@ -91,21 +128,19 @@ final class HomePage extends JPanel {
             BufferedImage img = scene();
             if (img != null) {
                 double s = Math.max(lw / (double) img.getWidth(), lh / (double) img.getHeight());
-                int iw = (int) Math.ceil(img.getWidth() * s), ih = (int) Math.ceil(img.getHeight() * s);
+                double ix = (lw - img.getWidth() * s) / 2, iy = (lh - img.getHeight() * s) / 2;
                 g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                g.drawImage(img, (lw - iw) / 2, (lh - ih) / 2, iw, ih, null);
+                // drawn with an exact transform: the moving pieces (HeroMotion) are drawn the same way and must line up
+                AffineTransform keep = g.getTransform();
+                g.translate(ix, iy);
+                g.scale(s, s);
+                g.drawImage(img, 0, 0, null);
+                g.setTransform(keep);
+                photoX = ix; photoY = iy; photoS = s;
+                if (animated() && img == motion.base)
+                    motion.geometry(new HeroMotion.Geometry(ix, iy, s, Ui.scale(this), lw, lh, w, Ui.LIGHT, key));
             }
-            // light: a warm wash; dark: deeper dusk. Then fades for legible text, top and bottom.
-            if (Ui.LIGHT) { g.setColor(new Color(255, 236, 214, 46)); g.fillRect(0, 0, lw, lh); }
-            else { g.setColor(new Color(16, 10, 36, 70)); g.fillRect(0, 0, lw, lh); }
-            g.setPaint(new GradientPaint(0, 0, new Color(0, 0, 0, 120), 0, lh * 0.32f, new Color(0, 0, 0, 0)));
-            g.fillRect(0, 0, lw, (int) (lh * 0.32f) + 1);
-            g.setPaint(new GradientPaint(0, lh * 0.5f, new Color(0, 0, 0, 0), 0, lh, new Color(0, 0, 0, 165)));
-            g.fillRect(0, (int) (lh * 0.5f), lw, lh - (int) (lh * 0.5f));
-            float cx = SidebarPanel.W + (w - SidebarPanel.W) / 2f + DRIFT;
-            g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, lh * 0.55f), Math.max(lw, lh) * 0.45f,
-                    new float[]{0f, 1f}, new Color[]{new Color(0, 0, 0, 70), new Color(0, 0, 0, 0)}));
-            g.fillRect(0, 0, lw, lh);
+            washes(g, lw, lh, w, Ui.LIGHT);
             g.dispose();
             bgLayer = layer;
             bgKey = key;
@@ -114,8 +149,117 @@ final class HomePage extends JPanel {
             return layer;
         }
 
+        /** The bundled animated scene is in use (no custom background image). */
+        private boolean animated() { return motion != null && (app.backdrop == null || app.settings.backgroundImage.isEmpty()); }
+
+        /** The video plays instead of the drawn pieces (only the sun's glow is still laid on top). */
+        private boolean playingVideo() { return video != null && animated(); }
+
+        /** A new video frame: repaint the scene (not under the opaque sidebar). */
+        private void videoFrame() {
+            if (playingVideo() && isShowing()) motionRepaint(0, 0, getWidth(), getHeight());
+        }
+
+        /** The backdrop's washes alone, as a transparent device-resolution layer laid over each video frame. */
+        private BufferedImage washLayer(int w, int h) {
+            String key = w + "x" + h + ":" + Ui.theme + ":" + Ui.scale(this);
+            if (key.equals(washKey) && washLayer != null) return washLayer;
+            int lw = w + DRIFT * 2, lh = h + DRIFT;
+            BufferedImage layer = Ui.layer(this, lw, lh, true);
+            Graphics2D g = Ui.layerGraphics(layer, this);
+            washes(g, lw, lh, w, Ui.LIGHT);
+            g.dispose();
+            washLayer = layer;
+            washKey = key;
+            return layer;
+        }
+
+        /** A piece the worker just finished: repaint it if it is what should show now. */
+        private void motionReady() { motionTick(System.currentTimeMillis()); }
+
+        /** Repaints the moving pieces of the background when what should show changed. */
+        private void motionTick(long now) {
+            boolean on = animated() && isShowing() && app.frame != null && (app.frame.isActive() || System.getProperty("sun.shots") != null);
+            if (motion == null) return;
+            if (video != null) video.active(playingVideo() && on);
+            motion.overlayOnly(true);                  // only the still frame and the sun's glow ship besides the video
+            motion.active(on);
+            if (!on) return;
+            HeroMotion.Patch glow = motion.glow();
+            if (glow != null && glow != shownGlow) { shownGlow = glow; motionRepaint(0, 0, getWidth(), getHeight()); }
+            if (playingVideo()) return;
+            double ds = Ui.scale(this);
+            String a = motion.actorId(now);
+            if (!a.equals(shownActor)) {
+                HeroMotion.Patch p = motion.actor(now);
+                if (p != null) { shownActor = a; repaintPiece(p, ds); }
+            }
+            int k = motion.skyIndex(now);
+            String sk = k + ":" + motion.skyMix(now);
+            if (!sk.equals(shownSky)) {
+                HeroMotion.Patch p = motion.sky(k);
+                if (p != null && motion.sky(k + 1) != null) { shownSky = sk; repaintPiece(p, ds); }
+            }
+            String r = motion.raysAlpha(now) + ":" + motion.raysAngle(now);
+            if (!r.equals(shownRays)) {
+                HeroMotion.Patch p = motion.rays();
+                if (p != null) {
+                    shownRays = r;
+                    Rectangle lr = p.logical(ds);                          // turning: allow for the corners swinging out
+                    int grow = (int) Math.ceil(Math.max(lr.width, lr.height) * 0.07);
+                    motionRepaint((int) Math.floor(bgX + lr.x) - grow, (int) Math.floor(bgY + lr.y) - grow, lr.width + 2 * grow + 2, lr.height + 2 * grow + 2);
+                }
+            }
+        }
+
+        private void repaintPiece(HeroMotion.Patch p, double ds) {
+            Rectangle r = p.logical(ds);
+            motionRepaint((int) Math.floor(bgX + r.x), (int) Math.floor(bgY + r.y), r.width + 2, r.height + 2);
+        }
+
+        /** Repaints part of the scene, leaving out what the (opaque) sidebar covers: nothing of the scene shows there. */
+        private void motionRepaint(int x, int y, int w, int h) {
+            int left = app.focus.get() < 0.001f ? SidebarPanel.W : 0;
+            if (x < left) { w -= left - x; x = left; }
+            if (w > 0 && h > 0) repaint(x, y, w, h);
+        }
+
+        /** Draws a piece 1:1 on the device pixel grid of the backdrop layer blitted at logical (x, y). */
+        private void drawPiece(Graphics2D g2, HeroMotion.Patch p, double x, double y, float alpha) {
+            if (p == null || alpha <= 0) return;
+            AffineTransform t = g2.getTransform();
+            Composite c = g2.getComposite();
+            double dx = Math.round(t.getTranslateX() + x * t.getScaleX()), dy = Math.round(t.getTranslateY() + y * t.getScaleY());
+            g2.setTransform(AffineTransform.getTranslateInstance(dx + p.dx, dy + p.dy));
+            if (alpha < 1) g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+            g2.drawImage(p.img, 0, 0, null);
+            g2.setComposite(c);
+            g2.setTransform(t);
+        }
+
+        /** The light shafts, turned a little around the sun. */
+        private void drawRays(Graphics2D g2, HeroMotion.Patch p, double x, double y, float alpha, double angle) {
+            double[] sun = motion.sunDevice();
+            if (p == null || alpha <= 0 || sun == null) return;
+            AffineTransform t = g2.getTransform();
+            Composite c = g2.getComposite();
+            Object interp = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+            double dx = Math.round(t.getTranslateX() + x * t.getScaleX()), dy = Math.round(t.getTranslateY() + y * t.getScaleY());
+            AffineTransform r = AffineTransform.getTranslateInstance(dx, dy);
+            r.rotate(angle, sun[0], sun[1]);
+            r.translate(p.dx, p.dy);
+            g2.setTransform(r);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1, alpha)));
+            g2.drawImage(p.img, 0, 0, null);
+            if (interp != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, interp);
+            g2.setComposite(c);
+            g2.setTransform(t);
+        }
+
         /** Repaints only when the drift moved a whole device pixel (or something pulses). */
         private void ambient() {
+            motionTick(System.currentTimeMillis());
             if (!isShowing() || app.frame == null || !app.frame.isActive()) return;
             long now = System.currentTimeMillis();
             double t = (now % 90000L) / 90000.0;
@@ -148,10 +292,13 @@ final class HomePage extends JPanel {
                 @Override public void mouseReleased(MouseEvent e) {
                     press.to(0, 260, true);
                     String id = at(e.getPoint());
-                    if ("play".equals(id)) app.play();
-                    else if ("chip".equals(id)) app.showInstancePicker(Hero.this, regions.get("chip"));
+                    if ("play".equals(id)) app.playCard();
+                    else if ("chip".equals(id)) { if (serverMode()) serverPicker(regions.get("chip")); else app.showInstancePicker(Hero.this, regions.get("chip")); }
+                    else if ("mode:instance".equals(id) || "mode:server".equals(id)) setMode(id.substring(5));
                     else if ("focus".equals(id)) app.toggleFocus();
+                    else if ("folder".equals(id) && app.selected() != null) app.openFolder(app.selected().dir);
                     else if (id != null && id.startsWith("ver:")) app.selectVersion(GameVersion.of(id.substring(4)));
+                    else if (id != null && (id.startsWith("qp:") || id.startsWith("qpx:") || id.startsWith("qpe:"))) quickPlayClick(id, e);
                     else if (id == null && app.focus.target() > 0.5f) app.toggleFocus();   // click the empty scene to come back
                 }
             };
@@ -169,7 +316,13 @@ final class HomePage extends JPanel {
                 Rectangle r = regions.get("ver:" + v.id);
                 if (r != null && r.contains(p) && app.focus.get() < 0.5f) return "ver:" + v.id;
             }
-            for (String id : new String[]{"play", "chip", "focus"}) {
+            if (app.focus.get() < 0.5f) {
+                for (String pre : new String[]{"qpx:", "qpe:", "qp:"})       // the tile's own buttons first
+                    for (Map.Entry<String, Rectangle> q : regions.entrySet())
+                        if (q.getKey().startsWith(pre) && q.getValue().contains(p)) return q.getKey();
+                for (String id : new String[]{"mode:instance", "mode:server"}) { Rectangle r = regions.get(id); if (r != null && r.contains(p)) return id; }
+            }
+            for (String id : new String[]{"play", "chip", "focus", "folder"}) {
                 Rectangle r = regions.get(id);
                 if (r != null && r.contains(p)) {
                     if (app.focus.get() > 0.5f && (!"play".equals(id) || peek.get() < 0.3f)) continue;   // hidden in focus mode, PLAY until the mouse moves
@@ -187,6 +340,8 @@ final class HomePage extends JPanel {
             playHover.to("play".equals(id) ? 1 : 0, 220);
             chipHover.to("chip".equals(id) ? 1 : 0, 180);
             focusHover.to("focus".equals(id) ? 1 : 0, 180);
+            folderHover.to("folder".equals(id) ? 1 : 0, 180);
+            setToolTipText("folder".equals(id) && app.selected() != null ? "Open " + app.selected().name + "'s game folder" : null);
             repaint();
             setCursor(Cursor.getPredefinedCursor(id.isEmpty() ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
         }
@@ -195,7 +350,8 @@ final class HomePage extends JPanel {
             String key = Ui.theme;
             BufferedImage img = scenes.get(key);
             if (img == null && !scenes.containsKey(key)) {
-                try (InputStream in = HomePage.class.getResourceAsStream("Sunrise".equals(key) ? "/art/hero_sunrise.jpg" : "/art/hero_sunset.jpg")) {
+                if (motion != null) img = motion.base;          // the animated clifftop scene, in both themes
+                else try (InputStream in = HomePage.class.getResourceAsStream("Sunrise".equals(key) ? "/art/hero_sunrise.jpg" : "/art/hero_sunset.jpg")) {
                     img = in == null ? null : ImageIO.read(in);
                 } catch (Exception ignored) {}
                 if (app.backdrop != null && !app.settings.backgroundImage.isEmpty()) img = app.backdrop;
@@ -215,7 +371,33 @@ final class HomePage extends JPanel {
             double t = (now % 90000L) / 90000.0;
             g2.setColor(Ui.SKY_TOP);
             g2.fillRect(0, 0, w, h);
-            if (bg != null) Ui.blit(g2, bg, -DRIFT + Math.sin(t * Math.PI * 2) * DRIFT, -DRIFT * 0.5 + Math.cos(t * Math.PI * 2) * DRIFT * 0.5);
+            bgX = -DRIFT + Math.sin(t * Math.PI * 2) * DRIFT;
+            bgY = -DRIFT * 0.5 + Math.cos(t * Math.PI * 2) * DRIFT * 0.5;
+            if (bg != null) Ui.blit(g2, bg, bgX, bgY);
+            BufferedImage frame = playingVideo() ? video.frame() : null;
+            if (bg != null && frame != null) {       // the video, drawn exactly where the photo is, then the washes and the sun's glow
+                AffineTransform keep = g2.getTransform();
+                Object interp = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g2.translate(bgX + photoX, bgY + photoY);
+                g2.scale(photoS * motion.base.getWidth() / video.width, photoS * motion.base.getHeight() / video.height);
+                g2.drawImage(frame, 0, 0, null);
+                g2.setTransform(keep);
+                if (interp != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, interp);
+                Ui.blit(g2, washLayer(w, h), bgX, bgY);
+                drawPiece(g2, motion.glow(), bgX, bgY, 1);
+            } else if (bg != null && animated()) {   // in focus mode too: the scene keeps playing
+                // the moving pieces: sky crossfading to the next second's, Steve and the sheep, the sun's light shafts
+                int k = motion.skyIndex(now);
+                HeroMotion.Patch s0 = motion.sky(k), s1 = motion.sky(k + 1);
+                if (s0 != null && s1 != null) {
+                    drawPiece(g2, s0, bgX, bgY, 1);
+                    drawPiece(g2, s1, bgX, bgY, motion.skyMix(now));
+                }
+                drawPiece(g2, motion.glow(), bgX, bgY, 1);
+                drawPiece(g2, motion.actor(now), bgX, bgY, 1);
+                drawRays(g2, motion.rays(), bgX, bgY, motion.raysAlpha(now), motion.raysAngle(now));
+            }
             if (focus > 0) screensaver(g2, w, h, focus, now);
             // everything else is laid out in the part right of the sidebar (all of it in focus mode)
             float ox = SidebarPanel.W * (1 - focus);
@@ -242,7 +424,7 @@ final class HomePage extends JPanel {
             Color dot = app.running ? new Color(0x7CE3A6) : app.launching ? gold : new Color(0x7CE3A6);
             g2.setFont(Ui.font(Ui.SEMIBOLD, 11f));
             FontMetrics fm = g2.getFontMetrics();
-            int sw = trackedWidth(g2, st, 0.12f) + 34, sx = w - m - sw - 46, sy = 38 + (int) slide;
+            int sw = trackedWidth(g2, st, 0.12f) + 34, sx = w - m - sw - 92, sy = 38 + (int) slide;
             g2.setColor(new Color(0, 0, 0, 90));
             g2.fill(Ui.rr(sx, sy, sw, 28, 14));
             g2.setColor(new Color(255, 255, 255, 30));
@@ -265,6 +447,20 @@ final class HomePage extends JPanel {
             g2.draw(new Ellipse2D.Float(fx + 0.5f, fy + 0.5f, 35, 35));
             eye(g2, fx + 18, fy + 18, focus > 0.5f, white);
             put("focus", new Rectangle(fx, fy, 36, 36));
+
+            // game folder: opens the selected instance's folder, to drop in your own files
+            if (app.selected() != null) {
+                int gx = fx - 46;
+                float gh = folderHover.get();
+                g2.setComposite(base);
+                alpha(g2, show * in);
+                g2.setColor(new Color(0, 0, 0, 90 + (int) (50 * gh)));
+                g2.fill(new Ellipse2D.Float(gx, fy, 36, 36));
+                g2.setColor(new Color(255, 255, 255, 40 + (int) (60 * gh)));
+                g2.draw(new Ellipse2D.Float(gx + 0.5f, fy + 0.5f, 35, 35));
+                Icons.FOLDER.size(16).tint(white).paintIcon(this, g2, gx + 10, fy + 10);
+                put("folder", new Rectangle(gx, fy, 36, 36));
+            }
 
             // ---- centre: eyebrow, headline, sub
             g2.setComposite(base);
@@ -326,107 +522,58 @@ final class HomePage extends JPanel {
             g2.setColor(soft);
             g2.drawString(sub, w / 2f - fm.stringWidth(sub) / 2f, cy - 18 + up);
 
-            // ---- PLAY (in focus mode it moves to the exact centre and shows while the mouse moves)
-            g2.setComposite(base);
-            alpha(g2, Anim.clamp(in * 1.6f - 0.3f) * Math.max(1 - focus, focus * peek.get()));   // the screensaver shows PLAY while the mouse moves
-            float ph = 58, pw = 236, hv = playHover.get(), pr = press.get();
-            float py = (cy + 8) * (1 - focus) + (h / 2f - ph / 2f) * focus - hv * 2 + pr * 1.5f + up * 0.6f;
-            float px = w / 2f - pw / 2f;
-            float scale = 1 + hv * 0.02f - pr * 0.03f;
-            AffineTransform keep = g2.getTransform();
-            g2.translate(w / 2f, py + ph / 2f);
-            g2.scale(scale, scale);
-            g2.translate(-w / 2f, -(py + ph / 2f));
-            float glow = 0.5f + 0.5f * (float) Math.sin(now / 900.0);
-            for (int i = 5; i >= 1; i--) {
-                g2.setColor(new Color(255, 190, 90, (int) ((10 + 8 * glow + 14 * hv) / i)));
-                g2.fill(Ui.rr(px - i * 6, py - i * 5 + 6, pw + i * 12, ph + i * 10, ph / 2f + i * 6));
-            }
-            boolean busy = app.launching || app.running;
-            Color ta = busy ? new Color(0xE9DCC4) : Ui.mix(new Color(0xFFE29E), new Color(0xFFF0C8), hv),
-                    tb = busy ? new Color(0xC9B89A) : Ui.mix(new Color(0xFFB54D), new Color(0xFFC766), hv);
-            g2.setPaint(new GradientPaint(px, py, ta, px, py + ph, tb));
-            g2.fill(Ui.rr(px, py, pw, ph, ph / 2f));
-            g2.setColor(new Color(255, 255, 255, 120));
-            g2.draw(Ui.rr(px + 0.5, py + 0.5, pw - 1, ph - 1, ph / 2f));
-            if (app.launching) {                 // a shimmer runs across while the game starts
-                float sxm = px + ((now % 1400L) / 1400f) * (pw + 120) - 60;
-                Shape clip = g2.getClip();
-                g2.clip(Ui.rr(px, py, pw, ph, ph / 2f));
-                g2.setPaint(new GradientPaint(sxm - 50, 0, new Color(255, 255, 255, 0), sxm, 0, new Color(255, 255, 255, 140), true));
-                g2.fillRect((int) sxm - 50, (int) py, 100, (int) ph);
-                g2.setClip(clip);
-            }
-            String label = app.running ? "PLAYING" : app.launching ? "LAUNCHING" : "PLAY";
-            g2.setFont(Ui.display(2, 17f));
-            int lw = trackedWidth(g2, label, 0.2f);
-            float lx = w / 2f - (lw + (busy ? 0 : 22)) / 2f;
-            Color ink = new Color(0x241708);
-            if (!busy) {
-                Path2D tri = new Path2D.Float();
-                tri.moveTo(lx, py + ph / 2f - 7); tri.lineTo(lx + 11, py + ph / 2f); tri.lineTo(lx, py + ph / 2f + 7); tri.closePath();
-                g2.setColor(ink);
-                g2.fill(tri);
-                lx += 22;
-            }
-            g2.setColor(ink);
-            drawTracked(g2, label, lx, py + ph / 2f + 6, 0.2f);
-            g2.setTransform(keep);
-            put("play", new Rectangle((int) px, (int) py, (int) pw, (int) ph));
-
-            // ---- instance chip under PLAY
-            g2.setComposite(base);
-            alpha(g2, show * Anim.clamp(in * 1.6f - 0.45f));
+            // ---- under the headline: a word about the selected instance
             Instance sel = app.selected();
-            if (sel != null) {
-                String chip = sel.name + "   ·   " + sel.game().label();
-                g2.setFont(Ui.font(Ui.MEDIUM, 13f));
+            if (sel != null && !serverMode()) {
+                g2.setFont(Ui.font(Ui.MEDIUM, 11.5f));
                 fm = g2.getFontMetrics();
-                float ch = chipHover.get();
-                int cw = fm.stringWidth(chip) + 46, cx = (int) (w / 2f - cw / 2f), cyy = (int) (py + ph + 18);
-                g2.setColor(new Color(0, 0, 0, 70 + (int) (50 * ch)));
-                g2.fill(Ui.rr(cx, cyy, cw, 30, 15));
-                g2.setColor(new Color(255, 255, 255, 34 + (int) (50 * ch)));
-                g2.draw(Ui.rr(cx + 0.5, cyy + 0.5, cw - 1, 29, 14.5));
-                g2.setColor(white);
-                g2.drawString(chip, cx + 16, cyy + 19.5f);
-                chevron(g2, cx + cw - 20, cyy + 15, soft);
-                put("chip", new Rectangle(cx, cyy, cw, 30));
-                if (sel.recommended) {
-                    g2.setFont(Ui.font(Ui.MEDIUM, 11.5f));
-                    fm = g2.getFontMetrics();
-                    String rec = "Recommended for max FPS";
-                    g2.setColor(gold);
-                    g2.drawString(rec, w / 2f - fm.stringWidth(rec) / 2f, cyy + 52);
-                }
-                if (!sel.modern() && Addons.optifine(sel.mods()) == null) {
-                    g2.setFont(Ui.font(Ui.MEDIUM, 11.5f));
-                    fm = g2.getFontMetrics();
-                    String of = "Tip: add OptiFine for the biggest FPS boost (Instances → Mods)";
-                    g2.setColor(soft);
-                    g2.drawString(of, w / 2f - fm.stringWidth(of) / 2f, cyy + (sel.recommended ? 72 : 52));
+                String tip = sel.recommended ? "Recommended for max FPS"
+                        : !sel.modern() && Addons.optifine(sel.mods()) == null ? "Tip: add OptiFine for the biggest FPS boost (Instances → Mods)" : null;
+                if (tip != null) {
+                    g2.setColor(sel.recommended ? gold : soft);
+                    g2.drawString(tip, w / 2f - fm.stringWidth(tip) / 2f, cy + 14 + up);
                 }
             }
 
-            // ---- bottom strip
+            // ---- focus mode: PLAY in the exact centre, showing while the mouse moves
+            g2.setComposite(base);
+            float playA = Anim.clamp(in * 1.6f - 0.3f) * focus * peek.get();
+            if (playA > 0.01f) {
+                alpha(g2, playA);
+                float ph = 58, pw = 236, hv = playHover.get(), pr = press.get();
+                float py = h / 2f - ph / 2f - hv * 2 + pr * 1.5f, px = w / 2f - pw / 2f;
+                float scale = 1 + hv * 0.02f - pr * 0.03f;
+                AffineTransform keep = g2.getTransform();
+                g2.translate(w / 2f, py + ph / 2f);
+                g2.scale(scale, scale);
+                g2.translate(-w / 2f, -(py + ph / 2f));
+                float glow = 0.5f + 0.5f * (float) Math.sin(now / 900.0);
+                for (int i = 5; i >= 1; i--) {
+                    g2.setColor(new Color(255, 190, 90, (int) ((10 + 8 * glow + 14 * hv) / i)));
+                    g2.fill(Ui.rr(px - i * 6, py - i * 5 + 6, pw + i * 12, ph + i * 10, ph / 2f + i * 6));
+                }
+                playButton(g2, px, py, pw, ph, ph / 2f, hv, now, 17f);
+                g2.setTransform(keep);
+                if (focus > 0.5f) put("play", new Rectangle((int) px, (int) py, (int) pw, (int) ph));
+            }
+
+            // ---- bottom left: the Play card; Quick Play to its right, bottom-aligned with it
+            g2.setComposite(base);
+            float cardA = show * Anim.clamp(in * 1.5f - 0.25f);
+            int cardW = 360, cardH = 292, cardX = m, cardY = (int) (h - 40 - cardH + focus * 30 + (1 - Anim.outCubic(in)) * 30);
+            if (cardA > 0.01f) {
+                alpha(g2, cardA);
+                playCard(g2, cardX, cardY, cardW, cardH, now, focus < 0.5f);
+            }
             g2.setComposite(base);
             alpha(g2, show * in);
-            float by = h - 64 + focus * 20;
-            g2.setColor(new Color(255, 255, 255, 34));
-            g2.fillRect(m, (int) by - 22, w - m * 2, 1);
-            g2.setFont(Ui.font(Ui.SEMIBOLD, 10.5f));
-            g2.setColor(gold);
-            drawTracked(g2, "SOLAR MODS  ·  BUILT IN", m, by, 0.18f);
-            g2.setFont(Ui.font(Ui.REGULAR, 13.5f));
-            g2.setColor(white);
-            g2.drawString(app.version().modern()
-                    ? "Low Shield, Low Fire, Small Totem, Sunburn, kits for sword, axe, mace and crystal. Right Shift in game."
-                    : "Afterglow, Halo, Sundial, Gravity and 30 more. Right Shift in game.", m, by + 20);
             g2.setFont(Ui.font(Ui.MEDIUM, 11.5f));
             fm = g2.getFontMetrics();
-            String hint = "F  ·  focus";
+            String hint = "F  ·  focus";                       // above the Sunrise | Sunset switch
             g2.setColor(soft);
-            g2.drawString(hint, w - m - ThemePill.W - 24 - fm.stringWidth(hint), by + 20);
+            g2.drawString(hint, w - m - fm.stringWidth(hint) - 6, h - 82 + focus * 20);
+            alpha(g2, show * Anim.clamp(in * 1.5f - 0.35f));
+            quickPlayBar(g2, cardX + cardW + 24, cardY + cardH, w - m - ThemePill.W - 20, focus < 0.5f);
 
             // focus mode: a whisper of how to get back, fading out
             g2.setComposite(base);
@@ -499,8 +646,15 @@ final class HomePage extends JPanel {
             return l;
         }
 
-        /** Slowly pans across the panorama, back and forth; every 45 s it crossfades to the next one. */
+        /** Focus mode: the animated scene keeps playing (or, without it, the panoramas pan) under a quiet clock. */
         private void screensaver(Graphics2D g2, int w, int h, float focus, long now) {
+            Composite keep = g2.getComposite();
+            if (!animated()) drawPanoramas(g2, w, h, focus, now);
+            clock(g2, h, focus, now, keep);
+        }
+
+        /** Without the animated scene, focus mode slowly pans across the Cherry Grove panoramas. */
+        private void drawPanoramas(Graphics2D g2, int w, int h, float focus, long now) {
             java.util.List<String> list = panoramas();
             long t = now - app.focusAt;
             int idx = (int) ((t / 45000) % list.size()), next = (idx + 1) % list.size();
@@ -509,7 +663,10 @@ final class HomePage extends JPanel {
             drawPano(g2, list.get(idx), w, h, t, focus);
             if (fadeNext > 0) drawPano(g2, list.get(next), w, h, t, focus * fadeNext);
             g2.setComposite(keep);
-            // a quiet clock, bottom left
+        }
+
+        /** A quiet clock, bottom left. */
+        private void clock(Graphics2D g2, int h, float focus, long now, Composite keep) {
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Anim.clamp(focus * 1.2f - 0.2f) * 0.9f));
             String time = new java.text.SimpleDateFormat("h:mm").format(new java.util.Date(now));
             String date = new java.text.SimpleDateFormat("EEEE, d MMMM").format(new java.util.Date(now));
@@ -531,6 +688,412 @@ final class HomePage extends JPanel {
             k = k * k * (3 - 2 * k);                                 // ease at the ends
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Anim.clamp(alpha)));
             Ui.blit(g2, l, -range * k, (h - l.getHeight() / (double) s) / 2);
+        }
+
+        // ------------------------------------------------------------------ the Play card
+
+        private boolean serverMode() { return "server".equals(app.settings.playMode); }
+
+        private void setMode(String mode) {
+            if (mode.equals(app.settings.playMode)) return;
+            app.settings.playMode = mode;
+            app.settings.save();
+            modeKnob.to("server".equals(mode) ? 1 : 0, 380, true);
+            if ("server".equals(mode) && QuickPlay.playServer(app.settings) == null) {     // pick one straight away
+                List<QuickPlay.Tile> list = QuickPlay.servers(app.settings, Stats.get(app.paths));
+                if (!list.isEmpty()) QuickPlay.setPlayServer(app.settings, list.get(0));
+            }
+            repaint();
+        }
+
+        /** The gold PLAY / JOIN button (also the big one in focus mode). */
+        private void playButton(Graphics2D g2, float px, float py, float pw, float ph, float r, float hv, long now, float size) {
+            boolean busy = app.launching || app.running;
+            Color ta = busy ? new Color(0xE9DCC4) : Ui.mix(new Color(0xFFE29E), new Color(0xFFF0C8), hv),
+                    tb = busy ? new Color(0xC9B89A) : Ui.mix(new Color(0xFFB54D), new Color(0xFFC766), hv);
+            g2.setPaint(new GradientPaint(px, py, ta, px, py + ph, tb));
+            g2.fill(Ui.rr(px, py, pw, ph, r));
+            g2.setColor(new Color(255, 255, 255, 120));
+            g2.draw(Ui.rr(px + 0.5, py + 0.5, pw - 1, ph - 1, r));
+            if (app.launching) {                 // a shimmer runs across while the game starts
+                float sxm = px + ((now % 1400L) / 1400f) * (pw + 120) - 60;
+                Shape clip = g2.getClip();
+                g2.clip(Ui.rr(px, py, pw, ph, r));
+                g2.setPaint(new GradientPaint(sxm - 50, 0, new Color(255, 255, 255, 0), sxm, 0, new Color(255, 255, 255, 140), true));
+                g2.fillRect((int) sxm - 50, (int) py, 100, (int) ph);
+                g2.setClip(clip);
+            }
+            boolean join = serverMode() && QuickPlay.playServer(app.settings) != null;
+            String label = app.running ? "PLAYING" : app.launching ? "LAUNCHING" : join ? "JOIN" : "PLAY";
+            g2.setFont(Ui.display(2, size));
+            int lw = trackedWidth(g2, label, 0.2f);
+            float lx = px + pw / 2f - (lw + (busy ? 0 : 22)) / 2f;
+            Color ink = new Color(0x241708);
+            if (!busy) {
+                Path2D tri = new Path2D.Float();
+                tri.moveTo(lx, py + ph / 2f - 7); tri.lineTo(lx + 11, py + ph / 2f); tri.lineTo(lx, py + ph / 2f + 7); tri.closePath();
+                g2.setColor(ink);
+                g2.fill(tri);
+                lx += 22;
+            }
+            g2.setColor(ink);
+            drawTracked(g2, label, lx, py + ph / 2f + size * 0.35f, 0.2f);
+        }
+
+        private void playCard(Graphics2D g2, int x, int y, int w, int h, long now, boolean clickable) {
+            Color white = Color.WHITE, soft = new Color(255, 255, 255, 178), faint = new Color(255, 255, 255, 120), gold = new Color(0xFFD58A);
+            // glass: dark, a light edge on top, warm light pooling behind PLAY
+            for (int i = 1; i <= 6; i++) {
+                g2.setColor(new Color(0, 0, 0, 10));
+                g2.fill(Ui.rr(x - i * 2, y - i + 10, w + i * 4, h + i * 2, 30 + i * 2));
+            }
+            g2.setColor(new Color(10, 8, 18, 150));
+            g2.fill(Ui.rr(x, y, w, h, 30));
+            g2.setPaint(new GradientPaint(0, y, new Color(255, 255, 255, 22), 0, y + 90, new Color(255, 255, 255, 0)));
+            g2.fill(Ui.rr(x, y, w, h, 30));
+            float glow = 0.5f + 0.5f * (float) Math.sin(now / 900.0);
+            g2.setPaint(new RadialGradientPaint(new Point2D.Float(x + w / 2f, y + h), w * 0.75f, new float[]{0f, 1f},
+                    new Color[]{new Color(255, 170, 70, (int) (46 + 22 * glow + 30 * playHover.get())), new Color(255, 170, 70, 0)}));
+            g2.fill(Ui.rr(x, y, w, h, 30));
+            g2.setColor(new Color(255, 255, 255, 46));
+            g2.draw(Ui.rr(x + 0.5, y + 0.5, w - 1, h - 1, 29.5));
+
+            // the slider: Instances | Servers, like the Sunrise | Sunset switch
+            int sx = x + 14, sy = y + 14, sw = w - 28, sh = 36;
+            g2.setColor(new Color(255, 255, 255, 16));
+            g2.fill(Ui.rr(sx, sy, sw, sh, sh / 2f));
+            float k = modeKnob.get(), kw = sw / 2f - 4, kx = sx + 4 + k * (sw / 2f - 4);
+            Color ka = Ui.mix(new Color(0xFFE29E), new Color(0x8FE3D0), k), kb = Ui.mix(new Color(0xFFB54D), new Color(0x4C9BE8), k);
+            g2.setPaint(new GradientPaint(kx, sy, ka, kx + kw, sy + sh, kb));
+            g2.fill(Ui.rr(kx, sy + 4, kw, sh - 8, (sh - 8) / 2f));
+            for (int i = 0; i < 2; i++) {
+                float on = i == 0 ? 1 - k : k;
+                String id = i == 0 ? "mode:instance" : "mode:server";
+                Color fg = Ui.mix(id.equals(over) ? white : soft, new Color(0x1A1206), on);
+                float hx = sx + sw / 4f + i * sw / 2f, hy = sy + sh / 2f;
+                g2.setFont(Ui.font(Ui.SEMIBOLD, 12.5f));
+                String label = i == 0 ? "Instances" : "Servers";
+                float tw = g2.getFontMetrics().stringWidth(label), x0 = hx - (16 + 7 + tw) / 2f;
+                if (i == 0) cube(g2, x0 + 8, hy, 7, fg);
+                else QuickPlayDialog.serverGlyph(g2, x0 + 8, hy, 14, fg);
+                g2.setColor(fg);
+                Ui.textMid(g2, label, x0 + 23, hy);
+                if (clickable) put(id, new Rectangle((int) (sx + i * sw / 2f), sy, sw / 2, sh));
+            }
+
+            // the target: what PLAY starts
+            int ty = y + 64, is = 58;
+            boolean chipHov = "chip".equals(over);
+            if (chipHov) { g2.setColor(new Color(255, 255, 255, 18)); g2.fill(Ui.rr(x + 10, ty - 6, w - 20, is + 12, 18)); }
+            String[][] cells;
+            if (!serverMode()) {
+                Instance in = app.selected();
+                QuickPlayDialog.drawImg(g2, InstanceIcons.of(in, Ui.px(this, is), this), x + 18, ty, is);
+                g2.setFont(Ui.display(1, 19f));
+                g2.setColor(white);
+                g2.drawString(Ui.ellipsize(in == null ? "No instance" : in.name, g2.getFontMetrics(), w - is - 70), x + 18 + is + 14, ty + 25);
+                g2.setFont(Ui.font(Ui.MEDIUM, 12f));
+                g2.setColor(soft);
+                g2.drawString(in == null ? "Make one in Instances" : in.game().label() + (in.recommended ? "  ·  Recommended" : ""), x + 18 + is + 14, ty + 45);
+                Stats st = Stats.get(app.paths);
+                Stats.Inst si = in == null ? new Stats.Inst() : st.inst(in.id);
+                String top = si.topServer();
+                cells = new String[][]{
+                        {"PLAYTIME", in == null ? "—" : Stats.duration(st.playMs(in.id))},
+                        {"LAST PLAYED", in == null || in.lastPlayed <= 0 ? "Never" : Ui.relativeTime(in.lastPlayed)},
+                        {"LAST SERVER", si.lastServer.isEmpty() ? "—" : si.lastServer},
+                        {"MOST PLAYED", top.isEmpty() ? "—" : top}};
+            } else {
+                QuickPlay.Tile t = QuickPlay.playServer(app.settings);
+                ServerStatus.Info info = t == null ? null : ServerStatus.get(t.ref, this::repaint);
+                BufferedImage icon = t == null ? null : info != null && info.icon != null ? info.icon : ServerStatus.icon(t.ref);
+                QuickPlayDialog.serverIcon(g2, icon, x + 18, ty, is, this);
+                g2.setFont(Ui.display(1, 19f));
+                g2.setColor(white);
+                g2.drawString(Ui.ellipsize(t == null ? "Pick a server" : t.name, g2.getFontMetrics(), w - is - 70), x + 18 + is + 14, ty + 25);
+                g2.setFont(Ui.font(Ui.MEDIUM, 12f));
+                g2.setColor(soft);
+                String sub = t == null ? "Or add one: click here" : t.ref + "  ·  " + t.version;
+                g2.drawString(Ui.ellipsize(sub, g2.getFontMetrics(), w - is - 70), x + 18 + is + 14, ty + 43);
+                if (info != null && info.ok() && !info.motd.isEmpty()) {
+                    g2.setFont(Ui.font(Ui.REGULAR, 11f));
+                    g2.setColor(faint);
+                    g2.drawString(Ui.ellipsize(info.motd.split("\n")[0], g2.getFontMetrics(), w - is - 70), x + 18 + is + 14, ty + 58);
+                }
+                Stats st = Stats.get(app.paths);
+                Stats.Server ss = t == null ? new Stats.Server() : st.server(t.ref);
+                boolean ok = info != null && info.ok();
+                cells = new String[][]{
+                        {"PING", t == null ? "—" : info == null ? "…" : ok ? info.ping + " ms" : info.error},
+                        {"ONLINE", ok && info.online >= 0 ? String.format("%,d", info.online) + (info.max > 0 ? " / " + String.format("%,d", info.max) : "") : "—"},
+                        {"PLAYTIME", t == null ? "—" : Stats.duration(st.serverMs(t.ref))},
+                        {"LAST PLAYED", ss.last <= 0 ? "Never" : Ui.relativeTime(ss.last)}};
+            }
+            chevron(g2, x + w - 26, ty + is / 2f, soft);
+            if (clickable) put("chip", new Rectangle(x + 10, ty - 6, w - 20, is + 12));
+
+            // stats, two by two
+            int gy = ty + is + 18, cw = (w - 36) / 2;
+            g2.setColor(new Color(255, 255, 255, 26));
+            g2.fillRect(x + 18, gy - 6, w - 36, 1);
+            for (int i = 0; i < 4; i++) {
+                int cx = x + 18 + (i % 2) * cw, cy2 = gy + 8 + (i / 2) * 38;
+                g2.setFont(Ui.font(Ui.SEMIBOLD, 9.5f));
+                g2.setColor(faint);
+                drawTracked(g2, cells[i][0], cx, cy2 + 6, 0.16f);
+                g2.setFont(Ui.font(Ui.SEMIBOLD, 13.5f));
+                g2.setColor(white);
+                String v = Ui.ellipsize(cells[i][1], g2.getFontMetrics(), cw - 30);
+                g2.drawString(v, cx, cy2 + 24);
+                if (serverMode() && i == 0) {
+                    QuickPlay.Tile t = QuickPlay.playServer(app.settings);
+                    ServerStatus.Info info = t == null ? null : ServerStatus.get(t.ref, null);
+                    if (info != null && info.ok()) QuickPlayDialog.pingBars(g2, cx + g2.getFontMetrics().stringWidth(v) + 8, cy2 + 23, info.ping);
+                }
+            }
+
+            // PLAY
+            float ph = 52, pw = w - 28, px = x + 14, py = y + h - 14 - ph;
+            float hv = playHover.get(), pr = press.get();
+            AffineTransform keep = g2.getTransform();
+            float scale = 1 + hv * 0.015f - pr * 0.02f;
+            g2.translate(px + pw / 2f, py + ph / 2f);
+            g2.scale(scale, scale);
+            g2.translate(-(px + pw / 2f), -(py + ph / 2f));
+            playButton(g2, px, py, pw, ph, 18, hv, now, 16f);
+            g2.setTransform(keep);
+            if (clickable) put("play", new Rectangle((int) px, (int) py, (int) pw, (int) ph));
+        }
+
+        /** A tiny isometric cube outline (the Instances half of the slider). */
+        private void cube(Graphics2D g2, float cx, float cy, float r, Color c) {
+            g2.setColor(c);
+            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            float hx = r * 0.87f, hy = r * 0.5f;
+            Path2D p = new Path2D.Float();
+            p.moveTo(cx, cy - r); p.lineTo(cx + hx, cy - hy); p.lineTo(cx + hx, cy + hy); p.lineTo(cx, cy + r);
+            p.lineTo(cx - hx, cy + hy); p.lineTo(cx - hx, cy - hy); p.closePath();
+            p.moveTo(cx - hx, cy - hy); p.lineTo(cx, cy); p.lineTo(cx + hx, cy - hy);
+            p.moveTo(cx, cy); p.lineTo(cx, cy + r);
+            g2.draw(p);
+        }
+
+        /** Servers to play on the card: the ones you have, then "Add a server…". */
+        private void serverPicker(Rectangle r) {
+            final JPopupMenu menu = Ui.popup();
+            QuickPlay.Tile cur = QuickPlay.playServer(app.settings);
+            List<QuickPlay.Tile> list = QuickPlay.servers(app.settings, Stats.get(app.paths));
+            if (!list.isEmpty()) menu.add(Ui.menuLabel("Servers"));
+            for (final QuickPlay.Tile t : list) {
+                ServerStatus.Info info = ServerStatus.get(t.ref, null);
+                String extra = info != null && info.ok() ? info.ping + " ms" + (info.online >= 0 ? "  ·  " + String.format("%,d", info.online) + " on" : "") : t.ref;
+                menu.add(new Ui.MenuRow(t.name, cur != null && Stats.key(cur.ref).equals(Stats.key(t.ref)), () -> {
+                    menu.setVisible(false);
+                    QuickPlay.setPlayServer(app.settings, t);
+                    repaint();
+                }).extra(extra, null));
+            }
+            if (!list.isEmpty()) menu.add(Ui.menuDivider());
+            menu.add(new Ui.MenuRow("Add a server…", false, () -> {
+                menu.setVisible(false);
+                QuickPlayDialog.show(app, null, 's', t -> { QuickPlay.setPlayServer(app.settings, t); repaint(); });
+            }));
+            if (cur != null) menu.add(new Ui.MenuRow("Edit " + cur.name + "…", false, () -> {
+                menu.setVisible(false);
+                QuickPlayDialog.show(app, cur, 's', t -> { QuickPlay.setPlayServer(app.settings, t); repaint(); });
+            }));
+            menu.pack();
+            int mw = Math.max(menu.getPreferredSize().width, r.width), mh = menu.getPreferredSize().height;
+            menu.setPopupSize(mw, mh);
+            menu.show(this, r.x, r.y - mh - 8);
+        }
+
+        // ------------------------------------------------------------------ Quick Play
+
+        private static final int TILE = 96;
+
+        /** Square Quick Play tiles from x to at most maxX, their bottom at {@code bottom}; "qp:<i>", "qpx:<i>" (remove), "qpe:<i>" (edit), "qp:add". */
+        private void quickPlayBar(Graphics2D g2, int x, int bottom, int maxX, boolean clickable) {
+            List<QuickPlay.Tile> tiles = QuickPlay.load(app.settings);
+            int gap = 10, n = tiles.size() + 1;                     // tiles shrink a little before any are left out
+            int s = Math.max(76, Math.min(TILE, (maxX - x - gap * (n - 1)) / n)), y = bottom - s;
+            Color gold = new Color(0xFFD58A);
+            g2.setFont(Ui.font(Ui.SEMIBOLD, 10.5f));
+            g2.setColor(gold);
+            drawTracked(g2, "QUICK PLAY", x + 2, y - 12, 0.18f);
+            Instance sel = app.selected();
+            Composite base = g2.getComposite();
+            for (int i = 0; i < tiles.size(); i++) {
+                QuickPlay.Tile t = tiles.get(i);
+                if (x + s > maxX - s - gap) break;                      // keep room for the + tile
+                Instance in = t.kind == 'i' ? app.instances.get(t.ref) : t.kind == 'v' ? app.instanceFor(GameVersion.of(t.ref)) : null;
+                if (t.kind == 'i' && in == null) continue;
+                boolean hov = ("qp:" + i).equals(over) || ("qpx:" + i).equals(over) || ("qpe:" + i).equals(over);
+                boolean current = !serverMode() && t.kind == 'i' && sel != null && sel.id.equals(t.ref);
+                int ty = y - (hov ? 3 : 0);
+                g2.setColor(new Color(10, 8, 18, hov ? 165 : 130));
+                g2.fill(Ui.rr(x, ty, s, s, 22));
+                g2.setPaint(new GradientPaint(0, ty, new Color(255, 255, 255, 18), 0, ty + s / 2f, new Color(255, 255, 255, 0)));
+                g2.fill(Ui.rr(x, ty, s, s, 22));
+                g2.setColor(current ? gold : new Color(255, 255, 255, hov ? 96 : 40));
+                g2.setStroke(new BasicStroke(current ? 1.6f : 1f));
+                g2.draw(Ui.rr(x + 0.5, ty + 0.5, s - 1, s - 1, 21.5));
+                g2.setStroke(new BasicStroke(1f));
+                String title, sub;
+                int ic = Math.round(s * 0.47f);
+                float icx = x + (s - ic) / 2f, icy = ty + Math.round(s * 0.12f);
+                if (t.kind == 's') {
+                    ServerStatus.Info info = ServerStatus.get(t.ref, this::repaint);
+                    BufferedImage img = info != null && info.icon != null ? info.icon : ServerStatus.icon(t.ref);
+                    QuickPlayDialog.serverIcon(g2, img, icx, icy, ic, this);
+                    title = t.name;
+                    sub = info == null ? t.version : info.ok() ? (info.online >= 0 ? compact(info.online) + " online" : info.ping + " ms") : "Offline";
+                    if (info != null) {                                  // a status light on the icon's corner
+                        g2.setColor(new Color(10, 8, 18));
+                        g2.fill(new Ellipse2D.Float(icx + ic - 11, icy + ic - 11, 14, 14));
+                        g2.setColor(info.ok() ? new Color(0x34C77B) : new Color(0xE8584F));
+                        g2.fill(new Ellipse2D.Float(icx + ic - 8, icy + ic - 8, 8, 8));
+                    }
+                } else if (t.kind == 'i') {
+                    QuickPlayDialog.drawImg(g2, InstanceIcons.of(in, Ui.px(this, ic), this), icx, icy, ic);
+                    title = in.name;
+                    sub = in.version;
+                } else {
+                    GameVersion v = GameVersion.of(t.ref);
+                    g2.setFont(Ui.display(2, v.id.length() > 4 ? 17f : 20f));
+                    g2.setColor(Color.WHITE);
+                    Ui.textCentered(g2, v.id, x + s / 2f, icy + ic / 2f);
+                    title = v.title;
+                    sub = in != null ? in.name : v.loader;
+                }
+                g2.setFont(Ui.font(Ui.SEMIBOLD, 11.5f));
+                g2.setColor(Color.WHITE);
+                FontMetrics fm = g2.getFontMetrics();
+                String tt = Ui.ellipsize(title, fm, s - 14);
+                g2.drawString(tt, x + s / 2f - fm.stringWidth(tt) / 2f, ty + s - 22);
+                g2.setFont(Ui.font(Ui.REGULAR, 10f));
+                fm = g2.getFontMetrics();
+                g2.setColor(new Color(255, 255, 255, 150));
+                String ss = Ui.ellipsize(sub, fm, s - 14);
+                g2.drawString(ss, x + s / 2f - fm.stringWidth(ss) / 2f, ty + s - 9);
+                if (clickable) put("qp:" + i, new Rectangle(x, y - 3, s, s + 3));
+                if (hov) {                                                // edit (top left) and remove (top right)
+                    cornerButton(g2, x + 6, ty + 6, ("qpe:" + i).equals(over), false);
+                    cornerButton(g2, x + s - 28, ty + 6, ("qpx:" + i).equals(over), true);
+                }
+                if (clickable) {
+                    put("qpe:" + i, new Rectangle(x + 4, y + 2, 24, 24));
+                    put("qpx:" + i, new Rectangle(x + s - 30, y + 2, 24, 24));
+                }
+                g2.setComposite(base);
+                x += s + gap;
+            }
+            // + adds a tile
+            boolean hov = "qp:add".equals(over);
+            int ay = y - (hov ? 3 : 0);
+            g2.setColor(new Color(10, 8, 18, hov ? 140 : 90));
+            g2.fill(Ui.rr(x, ay, s, s, 22));
+            g2.setColor(new Color(255, 255, 255, hov ? 140 : 70));
+            g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[]{5f, 5f}, 0f));
+            g2.draw(Ui.rr(x + 0.5, ay + 0.5, s - 1, s - 1, 21.5));
+            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setColor(new Color(255, 255, 255, hov ? 255 : 200));
+            float cx = x + s / 2f, cy = ay + s * 0.4f;
+            g2.draw(new Line2D.Float(cx - 9, cy, cx + 9, cy));
+            g2.draw(new Line2D.Float(cx, cy - 9, cx, cy + 9));
+            g2.setFont(Ui.font(Ui.SEMIBOLD, 11.5f));
+            Ui.textCentered(g2, "Add", cx, ay + s * 0.75f);
+            if (clickable) put("qp:add", new Rectangle(x, y - 3, s, s + 3));
+        }
+
+        private String compact(int n) {
+            return n >= 1000000 ? String.format("%.1fM", n / 1e6) : n >= 10000 ? (n / 1000) + "k" : n >= 1000 ? String.format("%.1fk", n / 1e3) : String.valueOf(n);
+        }
+
+        /** The little round button in a tile's corner: a pencil (edit) or a cross (remove). */
+        private void cornerButton(Graphics2D g2, float x, float y, boolean hot, boolean remove) {
+            g2.setColor(hot ? (remove ? new Color(0xE8584F) : new Color(255, 255, 255, 235)) : new Color(0, 0, 0, 150));
+            g2.fill(new Ellipse2D.Float(x, y, 22, 22));
+            g2.setColor(new Color(255, 255, 255, hot ? 0 : 60));
+            g2.draw(new Ellipse2D.Float(x + 0.5f, y + 0.5f, 21, 21));
+            Color ink = hot && !remove ? new Color(0x1A1206) : Color.WHITE;
+            g2.setColor(ink);
+            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            float cx = x + 11, cy = y + 11;
+            if (remove) {
+                g2.draw(new Line2D.Float(cx - 4, cy - 4, cx + 4, cy + 4));
+                g2.draw(new Line2D.Float(cx + 4, cy - 4, cx - 4, cy + 4));
+            } else {
+                Path2D p = new Path2D.Float();                        // a pencil, tip at the bottom left
+                p.moveTo(cx - 4.5, cy + 4.5); p.lineTo(cx - 3.8, cy + 1.6); p.lineTo(cx + 2.4, cy - 4.6); p.lineTo(cx + 4.6, cy - 2.4);
+                p.lineTo(cx - 1.6, cy + 3.8); p.closePath();
+                g2.draw(p);
+            }
+            g2.setStroke(new BasicStroke(1f));
+        }
+
+        private void quickPlayClick(String id, MouseEvent e) {
+            final List<QuickPlay.Tile> tiles = QuickPlay.load(app.settings);
+            final Rectangle r = regions.get(id);
+            if ("qp:add".equals(id)) {
+                QuickPlayDialog.show(app, null, (char) 0, t -> {
+                    for (QuickPlay.Tile o : tiles) if (o.same(t)) return;
+                    tiles.add(t);
+                    QuickPlay.save(app.settings, tiles);
+                    repaint();
+                });
+                return;
+            }
+            final int i = Integer.parseInt(id.substring(id.indexOf(':') + 1));
+            if (i >= tiles.size()) return;
+            final QuickPlay.Tile t = tiles.get(i);
+            if (id.startsWith("qpx:")) {
+                tiles.remove(i);
+                QuickPlay.save(app.settings, tiles);
+                hover(e.getPoint());
+                repaint();
+                return;
+            }
+            if (id.startsWith("qpe:")) { edit(tiles, i); return; }
+            if (!SwingUtilities.isRightMouseButton(e) && !e.isPopupTrigger() && !e.isControlDown()) { app.quickPlay(t); return; }
+            final JPopupMenu menu = Ui.popup();
+            menu.add(new Ui.MenuRow(t.kind == 's' ? "Join " + t.name : "Play", false, () -> { menu.setVisible(false); app.quickPlay(t); }));
+            menu.add(new Ui.MenuRow("Edit…", false, () -> { menu.setVisible(false); edit(tiles, i); }));
+            if (i > 0) menu.add(new Ui.MenuRow("Move left", false, () -> {
+                menu.setVisible(false);
+                tiles.add(i - 1, tiles.remove(i));
+                QuickPlay.save(app.settings, tiles);
+                repaint();
+            }));
+            if (i < tiles.size() - 1) menu.add(new Ui.MenuRow("Move right", false, () -> {
+                menu.setVisible(false);
+                tiles.add(i + 1, tiles.remove(i));
+                QuickPlay.save(app.settings, tiles);
+                repaint();
+            }));
+            menu.add(Ui.menuDivider());
+            menu.add(new Ui.MenuRow("Remove from Quick Play", false, () -> {
+                menu.setVisible(false);
+                tiles.remove(i);
+                QuickPlay.save(app.settings, tiles);
+                repaint();
+            }));
+            showAbove(menu, r);
+        }
+
+        /** Opens the tile in the popup; what it returns takes the tile's place. */
+        private void edit(final List<QuickPlay.Tile> tiles, final int i) {
+            QuickPlayDialog.show(app, tiles.get(i), tiles.get(i).kind, nt -> {
+                if (i < tiles.size()) tiles.set(i, nt); else tiles.add(nt);
+                QuickPlay.save(app.settings, tiles);
+                repaint();
+            });
+        }
+
+        private void showAbove(JPopupMenu menu, Rectangle r) {
+            menu.pack();
+            Dimension d = menu.getPreferredSize();
+            menu.show(this, r.x, r.y - d.height - 8);
         }
 
         /** Records a clickable area (painting is shifted right of the sidebar by {@code offset}). */

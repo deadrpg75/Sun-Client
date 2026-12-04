@@ -76,6 +76,8 @@ final class GameLauncher {
                 "--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker",
         };
         for (String a : game) cmd.add(a);
+        String[] join = server(s.joinServer);
+        if (join != null) { cmd.add("--server"); cmd.add(join[0]); cmd.add("--port"); cmd.add(join[1]); }   // 1.8.9 joins after loading
         return cmd;
     }
 
@@ -140,6 +142,8 @@ final class GameLauncher {
         // the version JSON ends its JVM args with -cp ${classpath}; the main class follows them
         cmd.add(r.mainClass);
         for (String a : r.gameArgs) cmd.add(fill(a, vars));
+        String[] join = server(s.joinServer);
+        if (join != null) { cmd.add("--quickPlayMultiplayer"); cmd.add(join[0] + ":" + join[1]); }   // 1.20+ Quick Play
         return cmd;
     }
 
@@ -166,6 +170,15 @@ final class GameLauncher {
     /** The account to launch with (set by launch(); offline from the username otherwise, e.g. in tests). */
     static Accounts.Session session(Settings s) {
         return s.session != null ? s.session : Accounts.Session.offline(s.username);
+    }
+
+    /** "host" / "host:port" → {host, port}; null when there is no server to join. */
+    static String[] server(String address) {
+        if (address == null || address.trim().isEmpty()) return null;
+        String a = address.trim();
+        int c = a.lastIndexOf(':');
+        if (c > 0 && a.indexOf(':') == c && a.substring(c + 1).matches("\\d{1,5}")) return new String[]{a.substring(0, c), a.substring(c + 1)};
+        return new String[]{a, "25565"};
     }
 
     static int launch(Paths paths, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
@@ -229,10 +242,17 @@ final class GameLauncher {
         }
         Process p = new ProcessBuilder(cmd).directory(instance.dir).redirectErrorStream(true).start();
         if (onStarted != null) onStarted.run();
-        BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
-        String line;
-        while ((line = r.readLine()) != null) log.line(line);
-        int code = p.waitFor();
+        Stats stats = Stats.get(paths);
+        stats.begin(instance);
+        int code;
+        try {
+            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
+            String line;
+            while ((line = r.readLine()) != null) { log.line(line); stats.line(instance, line); }
+            code = p.waitFor();
+        } finally {
+            stats.end(instance);
+        }
         log.line("Game exited with code " + code);
         if (s.syncSettings && !instance.ownSettings) SettingsSync.push(paths, instance);
         return code;
