@@ -20,6 +20,46 @@ final class Anim {
     static final long PERIOD = 1_000_000_000L / refreshRate();
     // frame pacing stats for -Dsun.perf
     static long frames, late, worstNs, lastFrameNs;
+    /** Home's own painting for -Dsun.perf: how many paints, their total and worst time, gaps over 1.5 frames. */
+    static long homePaints, homePaintNs, homeWorstNs, homeLastNs, homeGaps;
+
+    static final boolean PERF_LOG = Boolean.getBoolean("sun.perf.log");
+
+    /** Perf log: prints every UI-thread event that takes longer than 20 ms. */
+    static void watchEvents() {
+        if (!PERF_LOG) return;
+        java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().push(new java.awt.EventQueue() {
+            @Override protected void dispatchEvent(java.awt.AWTEvent e) {
+                long t0 = System.nanoTime();
+                super.dispatchEvent(e);
+                long d = System.nanoTime() - t0;
+                if (d > 20_000_000L) {
+                    String what = e.getClass().getSimpleName();
+                    if (e instanceof java.awt.event.InvocationEvent) what += " " + String.valueOf(e).replaceAll(".*runnable=([^,]+).*", "$1");
+                    else if (e.getSource() != null) what += " " + e.getSource().getClass().getSimpleName();
+                    System.out.println(String.format("  slow event %.1f ms: %s (%s)", d / 1e6, what, perfPhase));
+                }
+            }
+        });
+    }
+    static volatile long perfT0;
+    static volatile String perfPhase = "";
+    static long otherPaints, otherNs, otherWorstNs;
+    static void otherPainted(long t0) { long d = System.nanoTime() - t0; otherPaints++; otherNs += d; if (d > otherWorstNs) otherWorstNs = d; }
+
+    static final long[] secNs = new long[5];
+    private static long secAt;
+    static void secStart(long t) { secAt = t; }
+    static void sec(int i) { long n = System.nanoTime(); secNs[i] += n - secAt; secAt = n; }
+
+    static void homePainted(long startNs) {
+        long end = System.nanoTime(), d = end - startNs;
+        homePaints++;
+        homePaintNs += d;
+        if (d > homeWorstNs) homeWorstNs = d;
+        if (homeLastNs != 0 && startNs - homeLastNs > PERIOD * 3 / 2) homeGaps++;
+        homeLastNs = startNs;
+    }
 
     private Anim() {}
 
@@ -67,7 +107,7 @@ final class Anim {
         if (lastFrameNs != 0) {
             long d = ns - lastFrameNs;
             frames++;
-            if (d > PERIOD * 3 / 2) late++;
+            if (d > PERIOD * 3 / 2) { late++; if (PERF_LOG) System.out.println(String.format("  late %.1f ms at +%d ms (%s)", d / 1e6, (ns - perfT0) / 1_000_000, perfPhase)); }
             if (d > worstNs) worstNs = d;
         }
         lastFrameNs = ns;

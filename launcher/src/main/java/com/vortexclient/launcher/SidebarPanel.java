@@ -55,12 +55,15 @@ final class SidebarPanel extends JComponent {
     private static final int LIGHT_R = (int) (W * 0.9f);
     private java.awt.image.BufferedImage baseImg, lightImg;
     private String baseKey = "", lightKey = "";
+    private final java.util.Map<String, java.awt.image.BufferedImage> kept = new java.util.HashMap<String, java.awt.image.BufferedImage>();
     private Point lastLight = new Point();
 
     /** The gradient, once per height and theme. */
     private java.awt.image.BufferedImage base(int h) {
         String key = h + Ui.theme + Ui.scale(this);
         if (key.equals(baseKey)) return baseImg;
+        java.awt.image.BufferedImage k = kept.get("base:" + key);   // one per theme: switching back is instant
+        if (k != null) { baseImg = k; baseKey = key; return k; }
         boolean sunrise = "Sunrise".equals(Ui.theme);
         Color c1 = sunrise ? new Color(0xFF9A4D) : new Color(0x1E1848), c2 = sunrise ? new Color(0xF0567A) : new Color(0x3B1E58),
                 c3 = sunrise ? new Color(0x8A3FA6) : new Color(0x6E2A5A);
@@ -70,12 +73,16 @@ final class SidebarPanel extends JComponent {
         g.fillRect(0, 0, W, h);
         g.dispose();
         baseKey = key;
+        if (kept.size() > 7) kept.clear();
+        kept.put("base:" + key, baseImg);
         return baseImg;
     }
 
     private java.awt.image.BufferedImage light() {
         String key = Ui.theme + Ui.scale(this);
         if (key.equals(lightKey)) return lightImg;
+        java.awt.image.BufferedImage k = kept.get("light:" + key);
+        if (k != null) { lightImg = k; lightKey = key; return k; }
         lightImg = Ui.layer(this, LIGHT_R * 2, LIGHT_R * 2, true);
         Graphics2D g = Ui.layerGraphics(lightImg, this);
         g.setPaint(new RadialGradientPaint(new Point2D.Float(LIGHT_R, LIGHT_R), LIGHT_R, new float[]{0f, 1f},
@@ -83,6 +90,7 @@ final class SidebarPanel extends JComponent {
         g.fillRect(0, 0, LIGHT_R * 2, LIGHT_R * 2);
         g.dispose();
         lightKey = key;
+        kept.put("light:" + key, lightImg);
         return lightImg;
     }
 

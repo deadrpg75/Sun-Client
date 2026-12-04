@@ -64,21 +64,23 @@ final class SettingsPage extends JPanel {
         anchors.put("switch", pillR);
         c.add(pillR);
         // App icon: the Dock / taskbar icon, Auto (system light or dark) / always Sunrise / always Sunset
-        iconChips = new Ui.Button[themes.length];
+        final String[] icons = {"Theme", "Auto", "Sunrise", "Sunset"};
+        final String[] iconNames = {"Sunrise / Sunset", "System", "Always Sunrise", "Always Sunset"};
+        iconChips = new Ui.Button[icons.length];
         Ui.Row iconRow = new Ui.Row(6);
-        for (int i = 0; i < themes.length; i++) {
-            final String t = themes[i];
-            iconChips[i] = new Ui.Button(names[i], null, t.equals(app.settings.appIcon) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY, 34, new Runnable() {
+        for (int i = 0; i < icons.length; i++) {
+            final String t = icons[i];
+            iconChips[i] = new Ui.Button(iconNames[i], null, t.equals(app.settings.appIcon) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY, 34, new Runnable() {
                 public void run() {
                     app.settings.appIcon = t;
                     app.settings.save();
-                    for (int k = 0; k < themes.length; k++) { iconChips[k].kind = themes[k].equals(t) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY; iconChips[k].repaint(); }
+                    for (int k = 0; k < icons.length; k++) { iconChips[k].kind = icons[k].equals(t) ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY; iconChips[k].repaint(); }
                     app.updateIcon();
                 }
             });
             iconRow.add(iconChips[i]);
         }
-        JComponent iconR = row("App icon", "The Sun Client icon in " + (Platform.isMac() ? "the Dock" : "the taskbar") + " while it's open: a light Sunrise or a dark Sunset. Auto follows " + (Platform.isMac() ? "your Mac's" : "your system's") + " light or dark mode.", iconRow);
+        JComponent iconR = row("App icon", "The Sun Client icon in " + (Platform.isMac() ? "the Dock" : "the taskbar") + " while it's open. By default it follows the Sunrise / Sunset switch; System follows " + (Platform.isMac() ? "your Mac's" : "your system's") + " light or dark mode.", iconRow);
         anchors.put("icon", iconR);
         c.add(iconR);
         Ui.Row pano = new Ui.Row(8);

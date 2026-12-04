@@ -397,9 +397,11 @@ final class LauncherWindow {
 
     private String iconShown;
 
-    /** Which icon Settings → App icon asks for right now: "Sunrise" or "Sunset". */
+    /** Which icon Settings → App icon asks for right now: "Sunrise" or "Sunset" (by default the launcher's theme). */
     String wantedIcon() {
-        return "Sunrise".equals(settings.appIcon) || "Sunset".equals(settings.appIcon) ? settings.appIcon : Ui.resolveTheme("Auto");
+        if ("Sunrise".equals(settings.appIcon) || "Sunset".equals(settings.appIcon)) return settings.appIcon;
+        if ("Auto".equals(settings.appIcon)) return Ui.resolveTheme("Auto");
+        return "Sunrise".equals(Ui.theme) ? "Sunrise" : "Sunset";           // "Theme": the launcher's own look
     }
 
     /** Puts the wanted icon on the Dock / taskbar and the window if it changed. */
@@ -408,7 +410,14 @@ final class LauncherWindow {
     private void updateIcon(String want) {
         if (want.equals(iconShown) || frame == null) return;
         iconShown = want;
-        setDockIcon(renderIcon(512, "Sunrise".equals(want)));
+        if (!frame.isShowing()) { setDockIcon(renderIcon(512, "Sunrise".equals(want))); return; }
+        // drawn in the background and set after the theme reveal, so neither stalls the animation
+        new Thread(() -> {
+            final BufferedImage icon = renderIcon(512, "Sunrise".equals(want));
+            javax.swing.Timer t = new javax.swing.Timer(720, e -> { if (want.equals(iconShown)) setDockIcon(icon); });
+            t.setRepeats(false);
+            t.start();
+        }, "app-icon").start();
     }
 
     private void setDockIcon(BufferedImage icon) {
@@ -499,9 +508,14 @@ final class LauncherWindow {
     void switchTheme(String theme) {
         if (theme.equals(Ui.theme)) { if (pill != null) pill.sync(); return; }
         final Rectangle all = new Rectangle(0, 0, root.getWidth(), root.getHeight());
+        long q0 = System.nanoTime();
         final BufferedImage before = frame != null && frame.isShowing() && all.width > 0 ? snapshotArea(all) : null;
+        long q1 = System.nanoTime();
         Ui.applyTheme(theme);
         refresh();
+        long q2 = System.nanoTime();
+        updateIcon();                                   // the icon follows Sunrise / Sunset unless Settings says otherwise
+        long q3 = System.nanoTime();
         if (pill != null) pill.sync();
         if (frame != null) frame.getContentPane().setBackground(Ui.BG);
         root.repaint();
@@ -509,6 +523,7 @@ final class LauncherWindow {
         root.validate();
         // the new look, rendered once; each frame fills a growing circle with it (one textured fill, no clip masks)
         final BufferedImage after = snapshotArea(all);
+        if (Anim.PERF_LOG) System.out.println(String.format("  theme switch: before=%.1f refresh=%.1f icon=%.1f after=%.1f ms", (q1 - q0) / 1e6, (q2 - q1) / 1e6, (q3 - q2) / 1e6, (System.nanoTime() - q3) / 1e6));
         Point o = pill != null && pill.isVisible()
                 ? SwingUtilities.convertPoint(pill, pill.getWidth() / 2, pill.getHeight() / 2, root)
                 : new Point(root.getWidth() / 2, root.getHeight() / 2);
@@ -1117,6 +1132,8 @@ final class LauncherWindow {
         private BufferedImage cache;
         private String cacheKey = "";
 
+        private final java.util.Map<String, BufferedImage> kept = new java.util.HashMap<String, BufferedImage>();
+
         Sky() { super(new BorderLayout()); setOpaque(true); }
 
         /** The sidebar floats over the pages: tell Swing its children overlap, so a repaint under the sidebar repaints it too. */
@@ -1127,10 +1144,15 @@ final class LauncherWindow {
             int w = getWidth(), h = getHeight();
             String key = w + "x" + h + Ui.theme + Ui.scale(this);
             if (!key.equals(cacheKey) || cache == null) {
-                cache = Ui.layer(this, w, h, false);
-                Graphics2D cg = Ui.layerGraphics(cache, this);
-                paintSky(cg, w, h);
-                cg.dispose();
+                cache = kept.get(key);                              // one per theme: switching back is instant
+                if (cache == null) {
+                    cache = Ui.layer(this, w, h, false);
+                    Graphics2D cg = Ui.layerGraphics(cache, this);
+                    paintSky(cg, w, h);
+                    cg.dispose();
+                    if (kept.size() > 3) kept.clear();
+                    kept.put(key, cache);
+                }
                 cacheKey = key;
             }
             Graphics2D g2 = (Graphics2D) g.create();

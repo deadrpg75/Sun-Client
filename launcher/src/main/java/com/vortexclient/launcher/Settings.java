@@ -19,8 +19,11 @@ final class Settings {
     String theme = "Auto";
     /** Show the Sunrise | Sunset switch in the corner. */
     boolean themeSwitch = true;
-    /** Dock / taskbar icon: "Auto" follows the system light or dark mode, or always "Sunrise" / "Sunset". */
-    String appIcon = "Auto";
+    /**
+     * Dock / taskbar icon: "Theme" follows the launcher's Sunrise / Sunset look, "Auto" the system's light or dark
+     * mode, or always "Sunrise" / "Sunset". Saved as appIconMode (the old appIcon key defaulted to the system's).
+     */
+    String appIcon = "Theme";
     /** The guided tour ran (or was skipped). */
     boolean tourDone;
     /** Updates: also offer pre-releases (every Sun Client release is one for now). */
@@ -89,7 +92,9 @@ final class Settings {
             syncSettings = Boolean.parseBoolean(p.getProperty("syncSettings", String.valueOf(syncSettings)));
             theme = p.getProperty("theme", theme);
             themeSwitch = Boolean.parseBoolean(p.getProperty("themeSwitch", String.valueOf(themeSwitch)));
-            appIcon = p.getProperty("appIcon", appIcon);
+            appIcon = p.getProperty("appIconMode", appIcon);
+            String old = p.getProperty("appIcon", "");                  // a fixed icon picked before 0.5.6 stays
+            if (p.getProperty("appIconMode") == null && ("Sunrise".equals(old) || "Sunset".equals(old))) appIcon = old;
             skinName = p.getProperty("skinName", skinName);
             caffeinate = p.getProperty("caffeinate", caffeinate);
             gameVersion = p.getProperty("gameVersion", gameVersion);
@@ -123,7 +128,7 @@ final class Settings {
         p.setProperty("syncSettings", String.valueOf(syncSettings));
         p.setProperty("theme", theme);
         p.setProperty("themeSwitch", String.valueOf(themeSwitch));
-        p.setProperty("appIcon", appIcon);
+        p.setProperty("appIconMode", appIcon);
         p.setProperty("tourDone", String.valueOf(tourDone));
         p.setProperty("dedicatedGpu", String.valueOf(dedicatedGpu));
         p.setProperty("betaUpdates", String.valueOf(betaUpdates));

@@ -35,7 +35,7 @@ final class HomePage extends JPanel {
     void setStatus(String s, Color c) { hero.repaint(); }
 
     /** Design checks: pretend the mouse is over a region (e.g. "qp:1"). */
-    void testHover(String id) { hero.over = id; hero.repaint(); }
+    void testHover(String id) { hero.hoverId(id); }
 
     /** Design checks: the Play card's mode ("instance" / "server"). */
     void testMode(String mode) { hero.setMode(mode); }
@@ -81,7 +81,49 @@ final class HomePage extends JPanel {
         /** The animated background (null if it isn't bundled); used unless a custom background image is set. */
         private final HeroMotion motion = HeroMotion.load(HomePage::washes, () -> SwingUtilities.invokeLater(this::motionReady));
         /** The background is the rendered video itself (art/home-loop.mp4); if it can't play here, the still frame shows. */
-        private final HomeVideo video = HomeVideo.load(app.paths.cache, () -> SwingUtilities.invokeLater(this::videoFrame));
+        private final HomeVideo video = HomeVideo.load(app.paths.cache, () -> { compose(); videoDirty = true; });
+
+        /**
+         * What the decoding thread needs to put a video frame on screen: the backdrop layer's size and scale, where
+         * the photo sits in it, the washes and the sun's glow. Set while painting; the key says which layer it fits.
+         */
+        private final class Spec {
+            final String key; final int dw, dh; final double s, px, py, ps; final BufferedImage wash; final HeroMotion.Patch glow;
+            Spec(String key, int dw, int dh, double s, double px, double py, double ps, BufferedImage wash, HeroMotion.Patch glow) {
+                this.key = key; this.dw = dw; this.dh = dh; this.s = s; this.px = px; this.py = py; this.ps = ps; this.wash = wash; this.glow = glow;
+            }
+        }
+        private volatile Spec spec;
+        /** Two finished scenes (video frame + washes + glow at device resolution); {@link #ready} is the newest. */
+        private final BufferedImage[] composed = new BufferedImage[2];
+        private volatile int ready = -1;
+        private volatile String readyKey = "";
+
+        /**
+         * On the video thread, once per new frame: draws it scaled, with the washes and the glow, into the back
+         * buffer. Painting then only copies that one image (scaling the frame on every repaint cost 15-20 ms).
+         */
+        private void compose() {
+            Spec sp = spec;
+            BufferedImage frame = video == null ? null : video.frame();
+            if (sp == null || frame == null || motion == null || motion.base == null) return;
+            int i = ready == 0 ? 1 : 0;
+            BufferedImage out = composed[i];
+            if (out == null || out.getWidth() != sp.dw || out.getHeight() != sp.dh)
+                composed[i] = out = new BufferedImage(sp.dw, sp.dh, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.scale(sp.s, sp.s);
+            g.translate(sp.px, sp.py);
+            g.scale(sp.ps * motion.base.getWidth() / video.width, sp.ps * motion.base.getHeight() / video.height);
+            g.drawImage(frame, 0, 0, null);
+            g.setTransform(new AffineTransform());
+            g.drawImage(sp.wash, 0, 0, null);
+            if (sp.glow != null) g.drawImage(sp.glow.img, sp.glow.dx, sp.glow.dy, null);
+            g.dispose();
+            readyKey = sp.key;
+            ready = i;
+        }
         /** Where the photo sits in the backdrop layer (logical px), for drawing video frames the same way. */
         private double photoX, photoY, photoS;
         private BufferedImage washLayer;
@@ -104,6 +146,8 @@ final class HomePage extends JPanel {
             if (bgLayer == null) return null;
             String key = bgKey + "|" + w + "x" + h;
             if (key.equals(glassKey)) return glassImg;
+            BufferedImage kept = layers.get("glass:" + key);   // per theme, like the backdrop
+            if (kept != null) { glassImg = kept; glassKey = key; return kept; }
             double s = Ui.scale(this);
             int cw = Math.min(bgLayer.getWidth(), (int) Math.ceil(w * s)), ch = Math.min(bgLayer.getHeight(), (int) Math.ceil(h * s));
             BufferedImage crop = new BufferedImage(cw, ch, BufferedImage.TYPE_INT_RGB);
@@ -112,6 +156,7 @@ final class HomePage extends JPanel {
             g.dispose();
             glassImg = Ui.Images.blur(crop, 5);
             glassKey = key;
+            layers.put("glass:" + key, glassImg);
             return glassImg;
         }
 
@@ -144,7 +189,7 @@ final class HomePage extends JPanel {
             g.dispose();
             bgLayer = layer;
             bgKey = key;
-            if (layers.size() > 3) layers.clear();
+            if (layers.size() > 9) layers.clear();
             layers.put(key, layer);
             return layer;
         }
@@ -156,14 +201,15 @@ final class HomePage extends JPanel {
         private boolean playingVideo() { return video != null && animated(); }
 
         /** A new video frame: repaint the scene (not under the opaque sidebar). */
-        private void videoFrame() {
-            if (playingVideo() && isShowing()) motionRepaint(0, 0, getWidth(), getHeight());
-        }
+        /** A new video frame is composed; the next tick of the display clock repaints it (one paint per frame). */
+        private volatile boolean videoDirty;
 
         /** The backdrop's washes alone, as a transparent device-resolution layer laid over each video frame. */
         private BufferedImage washLayer(int w, int h) {
             String key = w + "x" + h + ":" + Ui.theme + ":" + Ui.scale(this);
             if (key.equals(washKey) && washLayer != null) return washLayer;
+            BufferedImage kept = layers.get("wash:" + key);
+            if (kept != null) { washLayer = kept; washKey = key; return kept; }
             int lw = w + DRIFT * 2, lh = h + DRIFT;
             BufferedImage layer = Ui.layer(this, lw, lh, true);
             Graphics2D g = Ui.layerGraphics(layer, this);
@@ -171,6 +217,7 @@ final class HomePage extends JPanel {
             g.dispose();
             washLayer = layer;
             washKey = key;
+            layers.put("wash:" + key, layer);
             return layer;
         }
 
@@ -179,7 +226,7 @@ final class HomePage extends JPanel {
 
         /** Repaints the moving pieces of the background when what should show changed. */
         private void motionTick(long now) {
-            boolean on = animated() && isShowing() && app.frame != null && (app.frame.isActive() || System.getProperty("sun.shots") != null);
+            boolean on = animated() && isShowing() && QuickPlayDialog.showing == 0 && (app.dialog == null || !app.dialog.isShowing()) && app.frame != null && (app.frame.isActive() || System.getProperty("sun.shots") != null || Boolean.getBoolean("sun.perf"));
             if (motion == null) return;
             if (video != null) video.active(playingVideo() && on);
             motion.overlayOnly(true);                  // only the still frame and the sun's glow ship besides the video
@@ -260,7 +307,9 @@ final class HomePage extends JPanel {
         /** Repaints only when the drift moved a whole device pixel (or something pulses). */
         private void ambient() {
             motionTick(System.currentTimeMillis());
-            if (!isShowing() || app.frame == null || !app.frame.isActive()) return;
+            if (QuickPlayDialog.showing > 0 || (app.dialog != null && app.dialog.isShowing())) return;   // covered by a popup
+            if (!isShowing() || app.frame == null || (!app.frame.isActive() && !Boolean.getBoolean("sun.perf"))) return;
+            if (videoDirty) { videoDirty = false; if (playingVideo()) motionRepaint(0, 0, getWidth(), getHeight()); }
             long now = System.currentTimeMillis();
             double t = (now % 90000L) / 90000.0;
             double s = Ui.scale(this);
@@ -304,9 +353,10 @@ final class HomePage extends JPanel {
             };
             addMouseListener(m);
             addMouseMotionListener(m);
-            // the scene drifts slowly; ambient() repaints only what actually changed
-            drift = new Timer(16, e -> ambient());
-            drift.setCoalesce(true);
+            // the scene drifts slowly; ambient() repaints only what actually changed. It runs on Anim's clock (paced to
+            // the display, like every other animation) while Home is on screen; a slow timer re-arms it.
+            final Anim.Frame tick = now -> { if (!isShowing()) return false; ambient(); return true; };
+            drift = new Timer(250, e -> { if (isShowing()) Anim.run(tick); else motionTick(System.currentTimeMillis()); });
             drift.start();
             addHierarchyListener(e -> { if (isShowing() && intro.target() == 0) intro.to(1, 1100); });
         }
@@ -332,11 +382,32 @@ final class HomePage extends JPanel {
             return null;
         }
 
-        private void hover(Point p) {
-            String id = at(p);
+        /** Hover amount per hoverable thing (Quick Play tiles by "qp:<i>", their buttons, the slider halves), 0..1, animated. */
+        private final Map<String, Anim.Value> hovers = new HashMap<String, Anim.Value>();
+
+        private float hv(String id) { Anim.Value v = hovers.get(id); return v == null ? 0 : v.get(); }
+
+        private void hoverTo(String id, float t) {
+            Anim.Value v = hovers.get(id);
+            if (v == null) { if (t == 0) return; hovers.put(id, v = new Anim.Value(0, this)); }
+            v.to(t, t > 0 ? 160 : 240);
+        }
+
+        /** "qpx:2" / "qpe:2" are parts of tile "qp:2". */
+        private String tileOf(String id) { return id.startsWith("qpx:") || id.startsWith("qpe:") ? "qp:" + id.substring(4) : id; }
+
+        private void hover(Point p) { hoverId(at(p)); }
+
+        private void hoverId(String id) {
             if (id == null) id = "";
             if (id.equals(over)) return;
+            String was = over;
             over = id;
+            if (!tileOf(was).equals(tileOf(id))) { hoverTo(tileOf(was), 0); hoverTo(tileOf(id), 1); }
+            if (!was.equals(tileOf(was))) hoverTo(was, 0);
+            if (!id.equals(tileOf(id))) hoverTo(id, 1);
+            if (was.startsWith("mode:")) hoverTo(was, 0);
+            if (id.startsWith("mode:")) hoverTo(id, 1);
             playHover.to("play".equals(id) ? 1 : 0, 220);
             chipHover.to("chip".equals(id) ? 1 : 0, 180);
             focusHover.to("focus".equals(id) ? 1 : 0, 180);
@@ -361,6 +432,14 @@ final class HomePage extends JPanel {
         }
 
         @Override protected void paintComponent(Graphics g) {
+            long t0 = System.nanoTime();
+            Anim.secStart(t0);
+            paintHome(g);
+            Anim.homePainted(t0);
+            QuickPlayDialog.prewarm(app, this);         // the add / edit popup's card images, built in the background
+        }
+
+        private void paintHome(Graphics g) {
             Graphics2D g2 = Ui.smooth(g);
             int w = getWidth(), h = getHeight();
             long now = System.currentTimeMillis();
@@ -375,7 +454,14 @@ final class HomePage extends JPanel {
             bgY = -DRIFT * 0.5 + Math.cos(t * Math.PI * 2) * DRIFT * 0.5;
             if (bg != null) Ui.blit(g2, bg, bgX, bgY);
             BufferedImage frame = playingVideo() ? video.frame() : null;
-            if (bg != null && frame != null) {       // the video, drawn exactly where the photo is, then the washes and the sun's glow
+            if (bg != null && frame != null) {
+                BufferedImage wash = washLayer(w, h);
+                spec = new Spec(bgKey, bg.getWidth(), bg.getHeight(), Ui.scale(this), photoX, photoY, photoS, wash, motion.glow());
+            }
+            int r = ready;
+            if (bg != null && frame != null && r >= 0 && bgKey.equals(readyKey) && composed[r] != null) {
+                Ui.blit(g2, composed[r], bgX, bgY);   // the newest frame, already composed by the video thread
+            } else if (bg != null && frame != null) {       // the video, drawn exactly where the photo is, then the washes and the sun's glow
                 AffineTransform keep = g2.getTransform();
                 Object interp = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
                 g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -398,6 +484,7 @@ final class HomePage extends JPanel {
                 drawPiece(g2, motion.actor(now), bgX, bgY, 1);
                 drawRays(g2, motion.rays(), bgX, bgY, motion.raysAlpha(now), motion.raysAngle(now));
             }
+            Anim.sec(0);
             if (focus > 0) screensaver(g2, w, h, focus, now);
             // everything else is laid out in the part right of the sidebar (all of it in focus mode)
             float ox = SidebarPanel.W * (1 - focus);
@@ -462,6 +549,7 @@ final class HomePage extends JPanel {
                 put("folder", new Rectangle(gx, fy, 36, 36));
             }
 
+            Anim.sec(1);
             // ---- centre: eyebrow, headline, sub
             g2.setComposite(base);
             float cy = h * 0.5f;
@@ -557,6 +645,7 @@ final class HomePage extends JPanel {
                 if (focus > 0.5f) put("play", new Rectangle((int) px, (int) py, (int) pw, (int) ph));
             }
 
+            Anim.sec(2);
             // ---- bottom left: the Play card; Quick Play to its right, bottom-aligned with it
             g2.setComposite(base);
             float cardA = show * Anim.clamp(in * 1.5f - 0.25f);
@@ -565,6 +654,7 @@ final class HomePage extends JPanel {
                 alpha(g2, cardA);
                 playCard(g2, cardX, cardY, cardW, cardH, now, focus < 0.5f);
             }
+            Anim.sec(3);
             g2.setComposite(base);
             alpha(g2, show * in);
             g2.setFont(Ui.font(Ui.MEDIUM, 11.5f));
@@ -575,6 +665,7 @@ final class HomePage extends JPanel {
             alpha(g2, show * Anim.clamp(in * 1.5f - 0.35f));
             quickPlayBar(g2, cardX + cardW + 24, cardY + cardH, w - m - ThemePill.W - 20, focus < 0.5f);
 
+            Anim.sec(4);
             // focus mode: a whisper of how to get back, fading out
             g2.setComposite(base);
             float back = focus * Anim.clamp(1 - (now - app.focusAt) / 2600f);
@@ -769,7 +860,7 @@ final class HomePage extends JPanel {
             for (int i = 0; i < 2; i++) {
                 float on = i == 0 ? 1 - k : k;
                 String id = i == 0 ? "mode:instance" : "mode:server";
-                Color fg = Ui.mix(id.equals(over) ? white : soft, new Color(0x1A1206), on);
+                Color fg = Ui.mix(Ui.mix(soft, white, hv(id)), new Color(0x1A1206), on);
                 float hx = sx + sw / 4f + i * sw / 2f, hy = sy + sh / 2f;
                 g2.setFont(Ui.font(Ui.SEMIBOLD, 12.5f));
                 String label = i == 0 ? "Instances" : "Servers";
@@ -783,8 +874,8 @@ final class HomePage extends JPanel {
 
             // the target: what PLAY starts
             int ty = y + 64, is = 58;
-            boolean chipHov = "chip".equals(over);
-            if (chipHov) { g2.setColor(new Color(255, 255, 255, 18)); g2.fill(Ui.rr(x + 10, ty - 6, w - 20, is + 12, 18)); }
+            float chipHov = chipHover.get();
+            if (chipHov > 0.01f) { g2.setColor(new Color(255, 255, 255, (int) (20 * chipHov))); g2.fill(Ui.rr(x + 10, ty - 6, w - 20, is + 12, 18)); }
             String[][] cells;
             if (!serverMode()) {
                 Instance in = app.selected();
@@ -928,14 +1019,15 @@ final class HomePage extends JPanel {
                 if (x + s > maxX - s - gap) break;                      // keep room for the + tile
                 Instance in = t.kind == 'i' ? app.instances.get(t.ref) : t.kind == 'v' ? app.instanceFor(GameVersion.of(t.ref)) : null;
                 if (t.kind == 'i' && in == null) continue;
-                boolean hov = ("qp:" + i).equals(over) || ("qpx:" + i).equals(over) || ("qpe:" + i).equals(over);
+                float hl = hv("qp:" + i);
+                boolean hov = hl > 0.01f;
                 boolean current = !serverMode() && t.kind == 'i' && sel != null && sel.id.equals(t.ref);
-                int ty = y - (hov ? 3 : 0);
-                g2.setColor(new Color(10, 8, 18, hov ? 165 : 130));
+                int ty = Math.round(y - 3 * hl);
+                g2.setColor(new Color(10, 8, 18, (int) (130 + 35 * hl)));
                 g2.fill(Ui.rr(x, ty, s, s, 22));
                 g2.setPaint(new GradientPaint(0, ty, new Color(255, 255, 255, 18), 0, ty + s / 2f, new Color(255, 255, 255, 0)));
                 g2.fill(Ui.rr(x, ty, s, s, 22));
-                g2.setColor(current ? gold : new Color(255, 255, 255, hov ? 96 : 40));
+                g2.setColor(current ? gold : new Color(255, 255, 255, (int) (40 + 56 * hl)));
                 g2.setStroke(new BasicStroke(current ? 1.6f : 1f));
                 g2.draw(Ui.rr(x + 0.5, ty + 0.5, s - 1, s - 1, 21.5));
                 g2.setStroke(new BasicStroke(1f));
@@ -977,9 +1069,13 @@ final class HomePage extends JPanel {
                 String ss = Ui.ellipsize(sub, fm, s - 14);
                 g2.drawString(ss, x + s / 2f - fm.stringWidth(ss) / 2f, ty + s - 9);
                 if (clickable) put("qp:" + i, new Rectangle(x, y - 3, s, s + 3));
-                if (hov) {                                                // edit (top left) and remove (top right)
-                    cornerButton(g2, x + 6, ty + 6, ("qpe:" + i).equals(over), false);
-                    cornerButton(g2, x + s - 28, ty + 6, ("qpx:" + i).equals(over), true);
+                if (hov) {                                                // edit (top left) and remove (top right) fade in
+                    Composite cc = g2.getComposite();
+                    float a0 = cc instanceof AlphaComposite ? ((AlphaComposite) cc).getAlpha() : 1f;
+                    g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Anim.clamp(a0 * hl)));
+                    cornerButton(g2, x + 6, ty + 6, hv("qpe:" + i), false);
+                    cornerButton(g2, x + s - 28, ty + 6, hv("qpx:" + i), true);
+                    g2.setComposite(cc);
                 }
                 if (clickable) {
                     put("qpe:" + i, new Rectangle(x + 4, y + 2, 24, 24));
@@ -989,15 +1085,15 @@ final class HomePage extends JPanel {
                 x += s + gap;
             }
             // + adds a tile
-            boolean hov = "qp:add".equals(over);
-            int ay = y - (hov ? 3 : 0);
-            g2.setColor(new Color(10, 8, 18, hov ? 140 : 90));
+            float ha = hv("qp:add");
+            int ay = Math.round(y - 3 * ha);
+            g2.setColor(new Color(10, 8, 18, (int) (90 + 50 * ha)));
             g2.fill(Ui.rr(x, ay, s, s, 22));
-            g2.setColor(new Color(255, 255, 255, hov ? 140 : 70));
+            g2.setColor(new Color(255, 255, 255, (int) (70 + 70 * ha)));
             g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[]{5f, 5f}, 0f));
             g2.draw(Ui.rr(x + 0.5, ay + 0.5, s - 1, s - 1, 21.5));
             g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.setColor(new Color(255, 255, 255, hov ? 255 : 200));
+            g2.setColor(new Color(255, 255, 255, (int) (200 + 55 * ha)));
             float cx = x + s / 2f, cy = ay + s * 0.4f;
             g2.draw(new Line2D.Float(cx - 9, cy, cx + 9, cy));
             g2.draw(new Line2D.Float(cx, cy - 9, cx, cy + 9));
@@ -1011,12 +1107,12 @@ final class HomePage extends JPanel {
         }
 
         /** The little round button in a tile's corner: a pencil (edit) or a cross (remove). */
-        private void cornerButton(Graphics2D g2, float x, float y, boolean hot, boolean remove) {
-            g2.setColor(hot ? (remove ? new Color(0xE8584F) : new Color(255, 255, 255, 235)) : new Color(0, 0, 0, 150));
+        private void cornerButton(Graphics2D g2, float x, float y, float hot, boolean remove) {
+            g2.setColor(Ui.mix(new Color(0, 0, 0, 150), remove ? new Color(0xE8584F) : new Color(255, 255, 255, 235), hot));
             g2.fill(new Ellipse2D.Float(x, y, 22, 22));
-            g2.setColor(new Color(255, 255, 255, hot ? 0 : 60));
+            g2.setColor(new Color(255, 255, 255, (int) (60 * (1 - hot))));
             g2.draw(new Ellipse2D.Float(x + 0.5f, y + 0.5f, 21, 21));
-            Color ink = hot && !remove ? new Color(0x1A1206) : Color.WHITE;
+            Color ink = remove ? Color.WHITE : Ui.mix(Color.WHITE, new Color(0x1A1206), hot);
             g2.setColor(ink);
             g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             float cx = x + 11, cy = y + 11;
