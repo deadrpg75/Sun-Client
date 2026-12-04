@@ -19,6 +19,9 @@ final class Instance {
     String name;
     /** Minecraft version (GameVersion id). Instances made before 0.5 are 1.8.9. */
     String version = GameVersion.LEGACY.id;
+    /** 1.8.9 only: "forge" (default) or "legacy-fabric". Modern versions always use Fabric. */
+    String loader = LOADER_FORGE;
+    static final String LOADER_FORGE = "forge", LOADER_LEGACY_FABRIC = "legacy-fabric";
     long created, lastPlayed;
     /** Position on the Instances page (-1 = by creation time). */
     int order = -1;
@@ -45,6 +48,8 @@ final class Instance {
 
     GameVersion game() { return GameVersion.of(version); }
     boolean modern() { return game().modern(); }
+    /** A 1.8.9 instance that runs on Legacy Fabric instead of Forge. */
+    boolean legacyFabric() { return !modern() && LOADER_LEGACY_FABRIC.equals(loader); }
 
     File mods() { return new File(dir, "mods"); }
     File resourcePacks() { return new File(dir, "resourcepacks"); }
@@ -60,6 +65,7 @@ final class Instance {
                 Map<String, Object> m = Json.obj(Json.parse(Installer.readFile(meta)));
                 if (m.get("name") != null) in.name = Json.str(m.get("name"));
                 if (m.get("version") != null) in.version = Json.str(m.get("version"));
+                if (LOADER_LEGACY_FABRIC.equals(m.get("loader"))) in.loader = LOADER_LEGACY_FABRIC;
                 in.created = Json.num(m.get("created"));
                 if (m.get("order") != null) in.order = (int) Json.num(m.get("order"));
                 in.lastPlayed = Json.num(m.get("lastPlayed"));
@@ -96,6 +102,7 @@ final class Instance {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("name", name);
         m.put("version", version);
+        m.put("loader", loader);
         m.put("created", created);
         m.put("order", order);
         m.put("lastPlayed", lastPlayed);

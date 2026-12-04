@@ -47,8 +47,10 @@ final class GameLauncher {
             cmd.add("-Dfile.encoding=UTF-8");        // Java 8 would use the ANSI code page for configs and chat logs
         }
         cmd.add("-Djava.library.path=" + paths.natives.getAbsolutePath());
-        cmd.add("-Dfml.ignoreInvalidMinecraftCertificates=true");
-        cmd.add("-Dfml.ignorePatchDiscrepancies=true");
+        if (!install.legacyFabric) {
+            cmd.add("-Dfml.ignoreInvalidMinecraftCertificates=true");
+            cmd.add("-Dfml.ignorePatchDiscrepancies=true");
+        }
         cmd.add("-Dminecraft.launcher.brand=vortex");
         cmd.add("-Dsun.data=" + paths.base.getAbsolutePath());          // SunNet session + config for the game
         if (s.skinName != null && GameLauncher.VALID_NAME.matcher(s.skinName).matches()) cmd.add("-Dsun.skin=" + s.skinName);
@@ -61,11 +63,11 @@ final class GameLauncher {
         }
         cmd.add("-cp");
         cmd.add(cp.toString());
-        cmd.add("net.minecraft.launchwrapper.Launch");
+        cmd.add(install.mainClass);
 
         String[] game = {
                 "--username", ses.name,
-                "--version", Installer.MC_VERSION + "-forge",
+                "--version", Installer.MC_VERSION + (install.legacyFabric ? "-legacyfabric" : "-forge"),
                 "--gameDir", instance.dir.getAbsolutePath(),
                 "--assetsDir", paths.assets.getAbsolutePath(),
                 "--assetIndex", install.assetIndex,
@@ -73,9 +75,9 @@ final class GameLauncher {
                 "--accessToken", ses.token,
                 "--userProperties", "{}",
                 "--userType", ses.online() ? "msa" : "legacy",
-                "--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker",
         };
         for (String a : game) cmd.add(a);
+        if (!install.legacyFabric) { cmd.add("--tweakClass"); cmd.add("net.minecraftforge.fml.common.launcher.FMLTweaker"); }
         String[] join = server(s.joinServer);
         if (join != null) { cmd.add("--server"); cmd.add(join[0]); cmd.add("--port"); cmd.add(join[1]); }   // 1.8.9 joins after loading
         return cmd;
@@ -189,8 +191,8 @@ final class GameLauncher {
             String java = legacyJava(paths, s, log);
             Platform.JavaInfo info = Platform.inspect(java);
             log.line("Using " + info);
-            if (!info.isJava8()) throw new IllegalStateException("Forge 1.8.9 needs Java 8, this is Java " + info.version);
-            Installer.Result result = new Installer(paths, log).install(info);
+            if (!info.isJava8()) throw new IllegalStateException("1.8.9 needs Java 8, this is Java " + info.version);
+            Installer.Result result = new Installer(paths, log).install(info, instance.legacyFabric());
             return start(paths, command(paths, result, java, s, instance), s, instance, log, onStarted);
         }
         String java = Runtimes.java(paths, v.java, log);

@@ -44,6 +44,9 @@ final class Installer {
     static final class Result {
         final List<File> classpath = new ArrayList<File>();
         String assetIndex;
+        /** Main class: Forge's launchwrapper, or Legacy Fabric's Knot. */
+        String mainClass = "net.minecraft.launchwrapper.Launch";
+        boolean legacyFabric;
         String loggingArgument; // log4j config that patches the Log4Shell exploit on old versions
     }
 
@@ -57,15 +60,28 @@ final class Installer {
         this.log = log;
     }
 
-    Result install(Platform.JavaInfo java) throws Exception {
+    Result install(Platform.JavaInfo java) throws Exception { return install(java, false); }
+
+    /** {@code legacyFabric}: Legacy Fabric's loader and libraries instead of Forge's. */
+    Result install(Platform.JavaInfo java, boolean legacyFabric) throws Exception {
         paths.create();
         Result result = new Result();
 
         log.line("Fetching version info for " + MC_VERSION + "…");
         Map<String, Object> version = versionJson();
 
-        // Forge first, then its libraries, then vanilla libraries, then the game jar.
+        // Loader first, then its libraries, then vanilla libraries, then the game jar.
         Set<String> seen = new HashSet<String>();
+        if (legacyFabric) {
+            installLegacyFabric(result, seen);
+        } else {
+            installForge(result, seen);
+        }
+        installVanilla(version, result, seen, java);
+        return result;
+    }
+
+    private void installForge(Result result, Set<String> seen) throws IOException {
         File forge = mavenFile("net.minecraftforge:forge:" + FORGE_VERSION + ":universal");
         log.line("Downloading Forge " + FORGE_VERSION + "…");
         Http.download("https://maven.minecraftforge.net/" + mavenPath("net.minecraftforge:forge:" + FORGE_VERSION + ":universal"), forge, null);
@@ -80,7 +96,55 @@ final class Installer {
             Http.downloadFirst(urls, f);
             result.classpath.add(f);
         }
+    }
 
+    static final String LEGACY_FABRIC_META = "https://meta.legacyfabric.net/v2/versions/loader/" + MC_VERSION;
+
+    /**
+     * Legacy Fabric: the launch profile from meta.legacyfabric.net for the newest stable loader (cached, so it
+     * also starts offline). Its LWJGL entries are skipped: 1.8.9's own LWJGL 2 (or our arm64 build) stays.
+     */
+    private void installLegacyFabric(Result result, Set<String> seen) throws IOException {
+        File cached = new File(paths.versions, MC_VERSION + "-legacyfabric/profile.json");
+        Map<String, Object> profile;
+        try {
+            String loader = null;
+            for (Object o : Json.arr(Json.parse(Http.getString(LEGACY_FABRIC_META)))) {
+                Map<String, Object> l = Json.obj(Json.obj(o).get("loader"));
+                if (l != null && !Boolean.FALSE.equals(l.get("stable"))) { loader = Json.str(l.get("version")); break; }
+            }
+            if (loader == null) throw new IOException("no Legacy Fabric loader for " + MC_VERSION);
+            log.line("Legacy Fabric Loader " + loader + "…");
+            String json = Http.getString(LEGACY_FABRIC_META + "/" + loader + "/profile/json");
+            profile = Json.obj(Json.parse(json));
+            cached.getParentFile().mkdirs();
+            Writer w = new OutputStreamWriter(new FileOutputStream(cached), "UTF-8");
+            try { w.write(json); } finally { w.close(); }
+        } catch (IOException e) {
+            if (!cached.isFile()) throw e;
+            log.line("Couldn't reach Legacy Fabric (" + e.getMessage() + "), using the downloaded loader.");
+            profile = Json.obj(Json.parse(readFile(cached)));
+        }
+        result.mainClass = Json.str(profile.get("mainClass"));
+        result.legacyFabric = true;
+        log.line("Downloading Legacy Fabric libraries…");
+        for (Object o : Json.arr(profile.get("libraries"))) {
+            Map<String, Object> lib = Json.obj(o);
+            String coord = Json.str(lib.get("name"));
+            if (coord.startsWith("org.lwjgl")) continue;
+            seen.add(groupArtifact(coord));
+            File f = mavenFile(coord);
+            String repo = lib.get("url") != null ? Json.str(lib.get("url")) : "https://repo.legacyfabric.net/repository/legacyfabric/";
+            if (!repo.endsWith("/")) repo += "/";
+            List<String> urls = new ArrayList<String>();
+            urls.add(repo + mavenPath(coord));
+            for (String r : REPOS) urls.add(r + mavenPath(coord));
+            Http.downloadFirst(urls, f);
+            result.classpath.add(f);
+        }
+    }
+
+    private void installVanilla(Map<String, Object> version, Result result, Set<String> seen, Platform.JavaInfo java) throws Exception {
         log.line("Downloading Minecraft libraries…");
         List<File> nativeJars = new ArrayList<File>();
         for (Object o : Json.arr(version.get("libraries"))) {
@@ -120,7 +184,6 @@ final class Installer {
         result.assetIndex = downloadAssets(version);
         result.loggingArgument = downloadLoggingConfig(version);
         log.line("Install complete.");
-        return result;
     }
 
     private Map<String, Object> versionJson() throws IOException {

@@ -288,6 +288,18 @@ final class InstancePage extends JPanel {
         mem.setPreferredSize(new Dimension(200, 36));
         content.add(SettingsPage.row("Memory", "RAM for this instance. Big modpacks may want more.", mem));
 
+        if (!in.modern()) {
+            Segmented loader = new Segmented(new String[]{"Forge", "Legacy Fabric"}, in.legacyFabric() ? 1 : 0, new IntConsumer() {
+                public void accept(int i) {
+                    in.loader = i == 1 ? Instance.LOADER_LEGACY_FABRIC : Instance.LOADER_FORGE;
+                    in.save();
+                }
+            });
+            loader.setPreferredSize(new Dimension(240, 36));
+            content.add(SettingsPage.row("Mod loader", "Forge runs OptiFine and Forge mods. Legacy Fabric (beta) runs Fabric mods; "
+                    + "Sun Client's own mod isn't on it yet.", loader));
+        }
+
         copyRows(in);
 
         content.add(SettingsPage.row("Folder", in.dir.getAbsolutePath(), new Ui.Button("Open", Icons.FOLDER.size(15), Ui.Button.SECONDARY, 34,
