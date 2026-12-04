@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { buildWorld } from './world.js';
 import { Player, loadSkin, solSkin, headIcon, EMOTES } from './player.js';
 import { capture, download } from './photo.js';
-import { createAtmosphere } from './atmosphere.js';
+import { createAtmosphere, CLOUD_BOTTOM, CLOUD_TOP } from './atmosphere.js';
 import { createLeafFX } from './leaves.js';
 import { createLens } from './lens.js';
+import { createBlockClouds } from './clouds.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -107,6 +108,8 @@ const world = buildWorld({
   aniso: renderer.capabilities.getMaxAnisotropy(), sunDir: atmos.uniforms.uSunDir, sunCol: atmos.uniforms.uSunCol,
 });
 scene.add(world.group);
+const clouds = createBlockClouds({ bottom: CLOUD_BOTTOM, top: CLOUD_TOP, mobile });
+scene.add(clouds.mesh);
 const leafFX = createLeafFX(scene, world.atlas);
 const lens = createLens($('#lens'), world.atlas);
 const toLin = a => a.map(v => Math.pow(v, 2.2));
@@ -434,6 +437,8 @@ function adaptResolution(rawDt) {
 
 let last = performance.now();
 let lastP = 0;
+let veilAmt = 0, veilShown = 0;
+const cloudVeil = document.getElementById('cloudveil');
 // branches knocking the camera: layered sines read as handheld jitter, plus a little roll
 const shakeV = new THREE.Vector3();
 function shakeCamera(a) {
@@ -461,7 +466,6 @@ function frame(now) {
   applySun(e);
   atmos.uniforms.uTime.value = clock;
   atmos.uniforms.uMist.value = 0.032 - 0.022 * smooth(0.55, 1, p);
-  atmos.uniforms.uCov.value = 0.74 - 0.2 * smooth(0.04, 0.3, p);
   const k = placeCamera();
   document.body.classList.toggle('in-lobby', p > 0.93);
 
@@ -482,6 +486,11 @@ function frame(now) {
   sky.position.copy(camera.position);
   const still = photo.on && photo.freeze;
   world.update(clock, dt, reduceMotion || still);
+  clouds.update(clock, camera);
+  // flying through a cloud block whites the view out softly
+  veilAmt += (clouds.inside(camera.position) - veilAmt) * (1 - Math.exp(-dt * 8));
+  const vo = Math.min(0.92, veilAmt * 1.4);
+  if (Math.abs(vo - veilShown) > 0.005) { veilShown = vo; cloudVeil.style.opacity = vo.toFixed(3); }
   const camSpeed = dt > 0 ? camera.position.distanceTo(lastCam) / dt : 0; lastCam.copy(camera.position);
   const camDir = p >= lastP ? 1 : -1; lastP = p;
   if (!still) leafFX.update(camera, dt, clock, p > 0.985 ? 0 : world.leafNear(camera.position, 3));

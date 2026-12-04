@@ -1,4 +1,4 @@
-// Atmosphere: volumetric clouds, drifting valley mist, aerial haze, sun rays and grading,
+// Atmosphere: drifting valley mist, aerial haze, sun rays and grading,
 // drawn as a post pass over the rendered scene (using its depth), then bloom and filmic tone mapping.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -10,7 +10,7 @@ import { rng } from './world.js';
 
 export const CLOUD_BOTTOM = 62, CLOUD_TOP = 94;
 
-// 64^3 tileable noise: r = value-noise fbm, g = inverted worley fbm (puffy cloud shapes)
+// 64^3 tileable noise for the mist: r = value-noise fbm, g = inverted worley fbm
 function noiseTexture() {
   const S = 64, r = rng(424242);
   const data = new Uint8Array(S * S * S * 4);
@@ -62,23 +62,11 @@ const fragmentShader = `
   precision highp float; precision highp sampler3D;
   uniform sampler2D tDiffuse, tDepth; uniform sampler3D tNoise;
   uniform mat4 uProjInv, uCamWorld; uniform vec3 uCamPos, uSunDir, uSunCol, uAmb, uHor, uSunUV;
-  uniform float uTime, uMist, uCov, uSteps, uRays, uAspect;
+  uniform float uTime, uMist, uRays, uAspect;
   varying vec2 vUv;
   const float CB = ${CLOUD_BOTTOM.toFixed(1)}, CT = ${CLOUD_TOP.toFixed(1)};
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float hg(float c, float g){ float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
-  float cloud(vec3 p){
-    float h = (p.y - CB) / (CT - CB); if (h < 0.0 || h > 1.0) return 0.0;
-    vec3 w = vec3(uTime * 1.6, 0.0, uTime * 0.7);
-    vec4 n = texture(tNoise, (p + w) * 0.0042);
-    float base = n.g * 0.62 + n.r * 0.38;
-    float shape = smoothstep(0.0, 0.2, h) * smoothstep(1.0, 0.45, h);
-    float d = clamp((base - (1.0 - uCov)) / uCov, 0.0, 1.0) * shape;
-    if (d <= 0.0) return 0.0;
-    float det = texture(tNoise, (p + w * 2.5) * 0.022).g;
-    d = clamp(d - det * 0.4 * (1.0 - d), 0.0, 1.0);
-    return d * 0.65;
-  }
   float mistD(vec3 p){
     float hgt = exp(-max(p.y + 4.0, 0.0) * 0.2);
     float n = texture(tNoise, vec3(p.x * 0.016 + uTime * 0.011, p.y * 0.035, p.z * 0.016 + uTime * 0.006)).r;
@@ -92,30 +80,6 @@ const fragmentShader = `
       vec3 p = ro + rd * ((float(i) + jit) * st);
       float a = 1.0 - exp(-mistD(p) * st);
       acc += T * a * lit; T *= 1.0 - a;
-    }
-    A = A * T + acc; TT *= T;
-  }
-  void clouds(inout vec3 A, inout float TT, vec3 ro, vec3 rd, float dist, float jit, float mu){
-    float t0, t1;
-    if (abs(rd.y) < 1e-4){ if (ro.y < CB || ro.y > CT) return; t0 = 0.0; t1 = 3000.0; }
-    else { float ta = (CB - ro.y) / rd.y, tb = (CT - ro.y) / rd.y; t0 = max(min(ta, tb), 0.0); t1 = max(ta, tb); }
-    t1 = min(t1, min(dist, 3200.0)); if (t1 <= t0) return;
-    float N = uSteps, st = (t1 - t0) / N, T = 1.0; vec3 acc = vec3(0.0);
-    float ph = mix(hg(mu, 0.55), hg(mu, -0.2), 0.35) * 12.566 * 0.45;
-    for (int i = 0; i < 64; i++){
-      if (float(i) >= N || T < 0.015) break;
-      float t = t0 + (float(i) + jit) * st; vec3 p = ro + rd * t;
-      float d = cloud(p); if (d <= 0.0) continue;
-      float dl = cloud(p + uSunDir * 8.0) * 4.0 + cloud(p + uSunDir * 22.0) * 5.0;
-      float sunT = exp(-dl * 2.2) * 0.85 + exp(-dl * 0.5) * 0.15;
-      float h = (p.y - CB) / (CT - CB);
-      vec3 amb = mix(uAmb * 0.45 + uHor * 0.1, uAmb * 0.9 + uHor * 0.35, h);
-      float powder = 1.0 - exp(-d * 18.0);
-      vec3 S = uSunCol * sunT * ph * mix(0.6, 1.0, powder) + amb;
-      float fade = exp(-t / 2400.0);
-      S = mix(uHor * 1.1, S, fade);
-      float a = (1.0 - exp(-d * st)) * (0.3 + 0.7 * fade);
-      acc += T * a * S; T *= 1.0 - a;
     }
     A = A * T + acc; TT *= T;
   }
@@ -137,8 +101,7 @@ const fragmentShader = `
     }
     float lum = dot(uHor, vec3(0.3, 0.55, 0.15));
     vec3 mistLit = mix(uHor, vec3(lum), 0.45) * 0.85 + uAmb * 0.2 + sunScatter * 0.015;
-    if (uCamPos.y > CT){ mist(A, T, uCamPos, rd, dist, jit, mistLit); clouds(A, T, uCamPos, rd, dist, jit, mu); }
-    else { clouds(A, T, uCamPos, rd, dist, jit, mu); mist(A, T, uCamPos, rd, dist, jit, mistLit); }
+    mist(A, T, uCamPos, rd, dist, jit, mistLit);
     float rays = uRays * smoothstep(CT, CB, uCamPos.y);
     if (uSunUV.z > 0.0 && rays > 0.0){
       vec2 dir = uSunUV.xy - vUv; float acc = 0.0, w = 1.0, ws = 0.0;
@@ -197,7 +160,7 @@ export function createAtmosphere(renderer, scene, camera, mobile) {
       uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
       uSunDir: { value: new THREE.Vector3(0, 0, 1) }, uSunCol: { value: new THREE.Vector3(1, 1, 1) }, uAmb: { value: new THREE.Vector3() },
       uHor: { value: new THREE.Vector3() }, uSunUV: { value: new THREE.Vector3() },
-      uTime: { value: 0 }, uMist: { value: 0.03 }, uCov: { value: 0.58 }, uSteps: { value: mobile ? 28 : 48 }, uRays: { value: 0.55 }, uAspect: { value: 1 },
+      uTime: { value: 0 }, uMist: { value: 0.03 }, uRays: { value: 0.55 }, uAspect: { value: 1 },
     },
   });
   const comp = new THREE.ShaderMaterial({
