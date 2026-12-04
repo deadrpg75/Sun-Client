@@ -22,8 +22,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityFireball;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.Vec3;
-import net.minecraftforge.client.event.RenderWorldLastEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import com.vortexclient.event.RenderWorldLastEvent;
+import com.vortexclient.event.SubscribeEvent;
 import org.lwjgl.opengl.GL11;
 
 /**
@@ -54,7 +54,7 @@ public class Hitboxes extends Module {
             width[i] = add(new NumberSetting(KINDS[i] + " line width", 2, 1, 6, 0.5, "px"));
         }
         INSTANCE = this;
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(this);
+        com.vortexclient.event.EventBus.register(this);
     }
 
     private static int kind(Entity e) {

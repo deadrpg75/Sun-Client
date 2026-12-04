@@ -147,8 +147,8 @@ public class VortexMainMenu extends GuiScreen {
     private Field[] fields() { return new Field[]{partyField, friendField, skinField, searchField}; }
 
     @Override
-    public void handleMouseInput() throws java.io.IOException {
-        super.handleMouseInput();
+    public void handleMouseInput() {
+        try { super.handleMouseInput(); } catch (Exception e) { throw com.vortexclient.util.Sneaky.rethrow(e); }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0 && tab == PASS) passScroll = Math.max(0, passScroll - Math.signum(wheel) * 60);
         if (wheel != 0 && (tab == LOCKER || tab == MARKET)) gridScroll = Math.max(0, Math.min(gridMax, gridScroll - Math.signum(wheel) * 48));

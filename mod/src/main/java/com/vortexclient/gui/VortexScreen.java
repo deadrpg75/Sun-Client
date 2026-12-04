@@ -193,7 +193,7 @@ public abstract class VortexScreen extends GuiScreen {
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
         // a key setting is listening: a side / middle button becomes the key, left / right click cancels
         if (KeyCapture.active()) { KeyCapture.mouse(button); return; }
         if (panel()) { mouseX = (int) ((mouseX - panelX) / ui); mouseY = (int) ((mouseY - panelY) / ui); }
@@ -215,17 +215,17 @@ public abstract class VortexScreen extends GuiScreen {
 
     /** While a key setting listens, every key goes to it (Esc included), not to the screen. */
     @Override
-    public void handleKeyboardInput() throws IOException {
+    public void handleKeyboardInput() {
         if (KeyCapture.active()) {
             if (Keyboard.getEventKeyState()) KeyCapture.key(Keyboard.getEventKey() == 0 ? Keyboard.getEventCharacter() + 256 : Keyboard.getEventKey());
             return;
         }
-        super.handleKeyboardInput();
+        try { super.handleKeyboardInput(); } catch (Exception e) { throw com.vortexclient.util.Sneaky.rethrow(e); }
     }
 
     @Override
-    public void handleMouseInput() throws IOException {
-        super.handleMouseInput();
+    public void handleMouseInput() {
+        try { super.handleMouseInput(); } catch (Exception e) { throw com.vortexclient.util.Sneaky.rethrow(e); }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) { wheelLines = Math.abs(wheel) / 120f; onScroll(wheel > 0 ? -1 : 1); }   // LWJGL: 120 per line
     }
@@ -254,7 +254,7 @@ public abstract class VortexScreen extends GuiScreen {
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+    protected void keyTyped(char typedChar, int keyCode) {
         if (keyCode == Keyboard.KEY_ESCAPE) back();
     }
 

@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.vortexclient.fabric.mixin",
+  "refmap": "mixins.vortex.refmap.json",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "AccessorFabricGuiScreen",
+    "MixinFabricEntityPlayer",
+    "MixinFabricEntityRenderer",
+    "MixinFabricGuiIngame",
+    "MixinFabricGuiScreen",
+    "MixinFabricMinecraft",
+    "MixinFabricNetHandler",
+    "MixinFabricRendererLiving"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

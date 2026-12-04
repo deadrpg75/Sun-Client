@@ -16,9 +16,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.BlockPos;
-import net.minecraftforge.client.event.RenderWorldLastEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import com.vortexclient.event.RenderWorldLastEvent;
+import com.vortexclient.event.SubscribeEvent;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
@@ -55,7 +54,7 @@ public class Waypoints extends Module {
     public Waypoints() {
         super("Waypoints", "Mark places and find your way back: J adds one, Right Shift → Waypoints edits them", Category.MODS, true);
         INSTANCE = this;
-        MinecraftForge.EVENT_BUS.register(this);
+        com.vortexclient.event.EventBus.register(this);
     }
 
     @Override

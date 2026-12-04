@@ -262,8 +262,8 @@ public class CrosshairBuilderScreen extends VortexScreen {
     }
 
     @Override
-    protected void keyTyped(char c, int key) throws IOException {
-        super.keyTyped(c, key);
+    protected void keyTyped(char c, int key) {
+        try { super.keyTyped(c, key); } catch (Exception e) { throw com.vortexclient.util.Sneaky.rethrow(e); }
     }
 
     @Override

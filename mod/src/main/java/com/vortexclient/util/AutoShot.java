@@ -9,8 +9,8 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiSelectWorld;
 import net.minecraft.client.gui.GuiVideoSettings;
 import net.minecraft.util.ScreenShotHelper;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
+import com.vortexclient.event.SubscribeEvent;
+import com.vortexclient.event.TickEvent;
 
 /**
  * Design check, only active with -Dvortex.autoshot=true: opens each themed screen in turn, saves a
@@ -34,7 +34,7 @@ public final class AutoShot {
             case 4: return new ModMenuScreen(menu);
             case 5: return new ModMenuScreen(menu, com.vortexclient.VortexClient.modules.hud().get(2));
             case 6: return new com.vortexclient.gui.HudEditorScreen(menu);
-            case 7: return new com.vortexclient.gui.ForgeModsScreen(menu);
+            case 7: return new com.vortexclient.gui.ModsScreen(menu);
             case 8: return new GuiSelectWorld(menu);
             case 9: return new net.minecraft.client.gui.GuiCreateWorld(menu);
             case 10: return new GuiMultiplayer(menu);
@@ -319,11 +319,17 @@ public final class AutoShot {
         }
     }
 
+    private int waitFrames;
+
     @SubscribeEvent
     public void onRender(TickEvent.RenderTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         if (step < 0) {
-            if (!(mc.currentScreen instanceof VortexMainMenu)) return; // wait for the title screen
+            if (!(mc.currentScreen instanceof VortexMainMenu)) {          // wait for the title screen
+                if (++waitFrames % 600 == 0) com.vortexclient.VortexClient.LOG.info("AutoShot waiting for the title screen, showing {}",
+                        mc.currentScreen == null ? "no screen" : mc.currentScreen.getClass().getName());
+                return;
+            }
             step = Integer.getInteger("vortex.autoshot.from", 0);
             String preset = System.getProperty("vortex.autoshot.preset");      // test a preset (e.g. "Max quality")
             if (preset != null) com.vortexclient.VortexClient.LOG.info("Preset {}: {}", preset,

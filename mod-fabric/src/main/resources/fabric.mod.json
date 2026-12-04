@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "sunclient",
+  "version": "${version}",
+  "name": "Sun Client",
+  "description": "The Sun always comes before the moon.",
+  "environment": "client",
+  "accessWidener": "sunclient.accesswidener",
+  "license": "GPL-3.0-only",
+  "mixins": ["mixins.sunclient.fabric.json", "mixins.vortex.json", "mixins.vortex.gui.json", "mixins.vortex.optifine.json", "mixins.vortex.retina.json", "mixins.vortex.mods.json"],
+  "depends": { "fabricloader": ">=0.20.0", "minecraft": "1.8.9" }
+}

@@ -43,6 +43,7 @@ loom {
 // Mixin in dev needs resources and classes in the same directory.
 sourceSets.main {
     java.srcDir(rootProject.file("net/src"))
+    java.srcDir("src/forge/java")          // Forge entry point, platform and event bridge (Legacy Fabric: ../mod-fabric)
     output.setResourcesDir(sourceSets.main.flatMap { it.java.classesDirectory })
 }
 

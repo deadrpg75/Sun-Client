@@ -8,8 +8,8 @@ import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityTNTPrimed;
-import net.minecraftforge.client.event.RenderWorldLastEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import com.vortexclient.event.RenderWorldLastEvent;
+import com.vortexclient.event.SubscribeEvent;
 
 /** TNT Countdown: seconds left above every lit TNT, green when there's time, red when it's about to blow. */
 public class TntCountdown extends Module {
@@ -19,7 +19,7 @@ public class TntCountdown extends Module {
     public TntCountdown() {
         super("TNT Countdown", "Time left above lit TNT", Category.MODS, true);
         withId("tnt_countdown");
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(this);
+        com.vortexclient.event.EventBus.register(this);
     }
 
     @SubscribeEvent

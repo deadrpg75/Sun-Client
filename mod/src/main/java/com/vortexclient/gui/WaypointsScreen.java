@@ -125,7 +125,7 @@ public class WaypointsScreen extends VortexScreen {
     }
 
     @Override
-    protected void keyTyped(char c, int key) throws IOException {
+    protected void keyTyped(char c, int key) {
         if (editing != null) {
             if (key == Keyboard.KEY_ESCAPE) editing = null;
             else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) {

@@ -24,7 +24,16 @@ public abstract class MixinGuiButton extends Gui {
     @Shadow public boolean enabled;
     @Shadow protected boolean hovered;
     @Shadow public String displayString;
-    @Shadow(remap = false) public int packedFGColour; // added by Forge
+    /** Forge adds GuiButton.packedFGColour (a mod's text colour for its button); Legacy Fabric has no such field. */
+    private static final java.lang.reflect.Field PACKED_FG = forgeField();
+
+    private static java.lang.reflect.Field forgeField() {
+        try { return net.minecraft.client.gui.GuiButton.class.getField("packedFGColour"); } catch (Throwable t) { return null; }
+    }
+
+    private int sun$packedFg() {
+        try { return PACKED_FG == null ? 0 : PACKED_FG.getInt(this); } catch (Throwable t) { return 0; }
+    }
 
     @Shadow protected abstract void mouseDragged(Minecraft mc, int mouseX, int mouseY);
 
@@ -52,7 +61,8 @@ public abstract class MixinGuiButton extends Gui {
         int text = Theme.button(xPosition, yPosition, width, height, hovered, enabled, known ? SliderValues.get(self) : -1f);
         if (!known) mouseDragged(mc, mouseX, mouseY); // unknown sliders keep their own knob
 
-        if (packedFGColour != 0 && enabled) text = packedFGColour | 0xFF000000;
+        int packed = sun$packedFg();
+        if (packed != 0 && enabled) text = packed | 0xFF000000;
         String s = displayString;
         int max = width - 6;
         if (mc.fontRendererObj.getStringWidth(s) > max) s = mc.fontRendererObj.trimStringToWidth(s, max - 6) + "...";

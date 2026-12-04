@@ -7,6 +7,10 @@
   "client": [
     "MixinMinecraft",
     "MixinRenderManager",
-    "MixinTileEntityRendererDispatcher"
+    "MixinTileEntityRendererDispatcher",
+    "access.AccessorEntityRenderer",
+    "access.AccessorGuiContainer",
+    "access.AccessorGuiScreen",
+    "access.AccessorRenderManager"
   ]
 }

@@ -7,8 +7,8 @@ import com.vortexclient.module.setting.NumberSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.EnumParticleTypes;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import com.vortexclient.event.AttackEntityEvent;
+import com.vortexclient.event.SubscribeEvent;
 
 /** Particle Changer: more hit particles, and crit / sharpness particles on every hit you land (only on your screen). */
 public class ParticleChanger extends Module {
@@ -18,7 +18,7 @@ public class ParticleChanger extends Module {
 
     public ParticleChanger() {
         super("Particle Changer", "More hit particles, and crits on every hit you land", Category.MODS, false);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(this);
+        com.vortexclient.event.EventBus.register(this);
     }
 
     @SubscribeEvent

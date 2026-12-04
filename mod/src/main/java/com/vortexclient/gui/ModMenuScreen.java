@@ -445,7 +445,7 @@ public class ModMenuScreen extends VortexScreen {
     private void save() { VortexClient.config.save(VortexClient.modules); }
 
     @Override
-    protected void keyTyped(char c, int key) throws IOException {
+    protected void keyTyped(char c, int key) {
         if (naming != null) {
             if (key == Keyboard.KEY_ESCAPE) naming = null;
             else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) saveClicked();

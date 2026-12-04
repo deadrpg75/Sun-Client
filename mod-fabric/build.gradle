@@ -1,0 +1,49 @@
+// Sun Client for 1.8.9 on Legacy Fabric. Same sources and MCP names as ../mod (Forge): the mappings jar maps
+// Minecraft's obfuscated names to Legacy Fabric's intermediary and MCP names (tools/mcp-legacyfabric/merge.py).
+plugins {
+	id "net.fabricmc.fabric-loom-remap" version "1.16-SNAPSHOT"
+	id "legacy-looming" version "1.16-SNAPSHOT"
+}
+
+version = "0.5.6"
+group = "com.vortexclient"
+base { archivesName = "sun-client-legacyfabric" }
+
+repositories {
+	// offline / blocked Mojang servers: use the libraries the Sun Client launcher already downloaded
+	def localLibs = new File(System.getProperty("user.home"), "Library/Application Support/SunClient/libraries")
+	if (localLibs.isDirectory()) {
+		def lr = maven { name = "sunLocalLibs"; url = localLibs.toURI(); metadataSources { artifact() } }
+		remove(lr)
+		add(0, lr)
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:1.8.9"
+	mappings files("mappings/mcp-legacyfabric-1.8.9.jar")
+	modImplementation "net.fabricmc:fabric-loader:0.20.1"
+}
+
+// One codebase: the shared client lives in ../mod (Forge-free since the event bus); this build adds the Fabric
+// entry point, platform and event hooks from src/main/java.
+sourceSets.main {
+	java.srcDir rootProject.file("../mod/src/main/java")
+	java.srcDir rootProject.file("../net/src")
+	resources.srcDir rootProject.file("../mod/src/main/resources")
+	resources.exclude "mcmod.info"
+}
+
+loom {
+	clientOnlyMinecraftJar()
+	accessWidenerPath = file("src/main/resources/sunclient.accesswidener")
+	mixin { defaultRefmapName = "mixins.vortex.refmap.json"; useLegacyMixinAp = true }
+}
+
+java { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
+tasks.withType(JavaCompile).configureEach { it.options.release = 8; it.options.encoding = "UTF-8" }
+
+processResources {
+	inputs.property "version", project.version
+	filesMatching("fabric.mod.json") { expand "version": project.version }
+}
