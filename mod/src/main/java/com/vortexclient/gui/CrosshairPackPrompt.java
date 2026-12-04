@@ -127,9 +127,9 @@ public class CrosshairPackPrompt extends VortexScreen {
     }
 
     @Override
-    protected void keyTyped(char c, int key) throws IOException {
+    protected void keyTyped(char c, int key) {
         if (key == org.lwjgl.input.Keyboard.KEY_ESCAPE) { close(false); return; }
-        super.keyTyped(c, key);
+        try { super.keyTyped(c, key); } catch (Exception e) { throw com.vortexclient.util.Sneaky.rethrow(e); }
     }
 
     @Override

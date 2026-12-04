@@ -3,8 +3,8 @@ package com.vortexclient.util;
 import com.vortexclient.VortexClient;
 import com.vortexclient.gui.VortexMainMenu;
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
+import com.vortexclient.event.SubscribeEvent;
+import com.vortexclient.event.TickEvent;
 
 import java.io.File;
 import java.io.FileWriter;

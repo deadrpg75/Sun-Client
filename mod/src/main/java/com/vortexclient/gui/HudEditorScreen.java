@@ -467,7 +467,7 @@ public class HudEditorScreen extends VortexScreen {
     }
 
     @Override
-    protected void keyTyped(char c, int key) throws IOException {
+    protected void keyTyped(char c, int key) {
         if (key == Keyboard.KEY_ESCAPE) {
             if (popup != null || elementsOpen) { popup = null; elementsOpen = false; }
             else back();

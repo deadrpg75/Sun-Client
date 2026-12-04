@@ -46,9 +46,9 @@ public class HubScreen extends VortexScreen {
     public static HubScreen mods(final GuiScreen parent) {
         final HubScreen[] self = new HubScreen[1];
         self[0] = new HubScreen(parent, "Mods", "Which mods do you want to configure?",
-                new Option("Forge Mods", "Every mod in this instance, with its details and config screen.",
+                new Option(com.vortexclient.platform.Platform.get().name() + " Mods", "Every mod in this instance, with its details and config screen.",
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.blocks(cx, cy, c); } },
-                        new Runnable() { public void run() { self[0].mc.displayGuiScreen(new ForgeModsScreen(self[0])); } }),
+                        new Runnable() { public void run() { self[0].mc.displayGuiScreen(new ModsScreen(self[0])); } }),
                 new Option("Solar Mods", "HUD, presets, Afterglow, Halo, Sundial, Solar Flare and Solar HUD.",
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.vortex(cx, cy, 4, c); } },
                         new Runnable() { public void run() { self[0].mc.displayGuiScreen(new ModMenuScreen(self[0])); } }),

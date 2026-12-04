@@ -1,0 +1,10 @@
+accessWidener v2 named
+# What Forge's access transformer opens and the shared 1.8.9 client uses
+accessible field net/minecraft/client/gui/GuiSlot top I
+accessible field net/minecraft/client/gui/GuiSlot bottom I
+accessible field net/minecraft/client/gui/GuiSlot left I
+accessible field net/minecraft/client/gui/GuiSlot right I
+accessible field net/minecraft/client/gui/GuiSlot slotHeight I
+accessible field net/minecraft/client/gui/GuiSlot headerPadding I
+accessible field net/minecraft/client/gui/GuiScreen mc Lnet/minecraft/client/Minecraft;
+accessible method net/minecraft/client/renderer/entity/RendererLivingEntity addLayer (Lnet/minecraft/client/renderer/entity/layers/LayerRenderer;)Z

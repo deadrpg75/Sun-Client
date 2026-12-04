@@ -5,8 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraftforge.client.event.RenderLivingEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import com.vortexclient.event.RenderLivingEvent;
+import com.vortexclient.event.SubscribeEvent;
 
 /** The sun to the left of every Sun Client player's name tag (yours too, when your name tag shows). */
 public final class NameTagIcons {

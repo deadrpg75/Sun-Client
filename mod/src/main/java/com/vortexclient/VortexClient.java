@@ -4,11 +4,8 @@ import com.vortexclient.config.Config;
 import com.vortexclient.module.ModuleManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.client.registry.ClientRegistry;
-import net.minecraftforge.fml.common.FMLCommonHandler;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import com.vortexclient.event.EventBus;
+import com.vortexclient.platform.Platform;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
@@ -16,8 +13,7 @@ import org.lwjgl.opengl.Display;
 
 import java.io.File;
 
-@Mod(modid = VortexClient.MODID, name = VortexClient.NAME, version = VortexClient.VERSION,
-        acceptedMinecraftVersions = "[1.8.9]")
+/** Sun Client for 1.8.9. Started by the loader's entry point (ForgeEntry, FabricEntry) after it set the Platform. */
 public class VortexClient {
     static {
         // The Vortex font renderer uses AWT only to rasterise glyphs. Headless keeps AWT from starting
@@ -48,38 +44,35 @@ public class VortexClient {
     public static ModuleManager modules;
     public static Config config;
 
-    @Mod.EventHandler
-    public void init(FMLInitializationEvent event) {
-        ClientRegistry.registerKeyBinding(OPEN_MENU);
-        ClientRegistry.registerKeyBinding(ZOOM);
-        ClientRegistry.registerKeyBinding(MUSIC_PLAY);
-        ClientRegistry.registerKeyBinding(SORT_HOTBAR);
-        ClientRegistry.registerKeyBinding(INVENTORY_HUD);
-        ClientRegistry.registerKeyBinding(EMOTES);
-        ClientRegistry.registerKeyBinding(MINIGAMES);
-        ClientRegistry.registerKeyBinding(AFTERGLOW_RECORD);
-        ClientRegistry.registerKeyBinding(AFTERGLOW_SAVE);
-        ClientRegistry.registerKeyBinding(MUSIC_NEXT);
-        ClientRegistry.registerKeyBinding(MUSIC_PREV);
-        ClientRegistry.registerKeyBinding(INVITE_ACCEPT);
-        ClientRegistry.registerKeyBinding(INVITE_REJECT);
-        ClientRegistry.registerKeyBinding(ADD_WAYPOINT);
+    public void init() {
+        Platform platform = Platform.get();
+        platform.registerKey(OPEN_MENU);
+        platform.registerKey(ZOOM);
+        platform.registerKey(MUSIC_PLAY);
+        platform.registerKey(SORT_HOTBAR);
+        platform.registerKey(INVENTORY_HUD);
+        platform.registerKey(EMOTES);
+        platform.registerKey(MINIGAMES);
+        platform.registerKey(AFTERGLOW_RECORD);
+        platform.registerKey(AFTERGLOW_SAVE);
+        platform.registerKey(MUSIC_NEXT);
+        platform.registerKey(MUSIC_PREV);
+        platform.registerKey(INVITE_ACCEPT);
+        platform.registerKey(INVITE_REJECT);
+        platform.registerKey(ADD_WAYPOINT);
 
         com.vortexclient.gui.Theme.applySaved();
         modules = new ModuleManager();
         config = new Config(new File(Minecraft.getMinecraft().mcDataDir, "config/vortex.json"));
         config.load(modules);
 
-        for (net.minecraft.client.renderer.entity.RenderPlayer rp : Minecraft.getMinecraft().getRenderManager().getSkinMap().values())
+        for (net.minecraft.client.renderer.entity.RenderPlayer rp : ((com.vortexclient.mixin.access.AccessorRenderManager) Minecraft.getMinecraft().getRenderManager()).sun$skinMap().values())
             rp.addLayer(new com.vortexclient.gui.lobby.LayerWings(rp));
         startSunNet();
         ClientEvents events = new ClientEvents();
-        MinecraftForge.EVENT_BUS.register(events);
-        // On 1.8.9 tick/input events may live on the FML bus; registering twice is ignored if they are the same bus.
-        FMLCommonHandler.instance().bus().register(events);
-        MinecraftForge.EVENT_BUS.register(com.vortexclient.gui.InvitePopup.INSTANCE);
-        MinecraftForge.EVENT_BUS.register(com.vortexclient.gui.NameTagIcons.INSTANCE);
-        FMLCommonHandler.instance().bus().register(com.vortexclient.gui.InvitePopup.INSTANCE);
+        EventBus.register(events);
+        EventBus.register(com.vortexclient.gui.InvitePopup.INSTANCE);
+        EventBus.register(com.vortexclient.gui.NameTagIcons.INSTANCE);
         com.vortexclient.util.MacActivity.begin();
         // offer crosshairs from resource packs for the Vortex library (checked after every resource reload)
         net.minecraft.client.resources.IResourceManager rm = Minecraft.getMinecraft().getResourceManager();
@@ -88,10 +81,10 @@ public class VortexClient {
             ((net.minecraft.client.resources.IReloadableResourceManager) rm).registerReloadListener(pc);
             pc.onResourceManagerReload(rm);           // the packs that are already loaded
         }
-        if (com.vortexclient.util.Bench.enabled()) FMLCommonHandler.instance().bus().register(new com.vortexclient.util.Bench());
+        if (com.vortexclient.util.Bench.enabled()) EventBus.register(new com.vortexclient.util.Bench());
         if (com.vortexclient.util.AutoShot.enabled()) {
             com.vortexclient.util.AutoShot shot = new com.vortexclient.util.AutoShot();
-            FMLCommonHandler.instance().bus().register(shot);
+            EventBus.register(shot);
         }
 
         String label = System.getProperty("vortex.label", "").replace('_', ' ');

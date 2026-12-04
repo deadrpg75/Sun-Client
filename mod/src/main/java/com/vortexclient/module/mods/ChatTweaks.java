@@ -17,7 +17,6 @@ import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
-import net.minecraftforge.fml.client.config.GuiUtils;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
@@ -229,7 +228,7 @@ public class ChatTweaks extends Module {
     }
 
     private void tooltip(GuiChat gui, int mx, int my, String... lines) {
-        GuiUtils.drawHoveringText(Arrays.asList(lines), mx, my, gui.width, gui.height, -1, mc.fontRendererObj);
+        ((com.vortexclient.mixin.access.AccessorGuiScreen) gui).sun$drawHoveringText(Arrays.asList(lines), mx, my);
         net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
         GlStateManager.disableLighting();
         GlStateManager.disableRescaleNormal();

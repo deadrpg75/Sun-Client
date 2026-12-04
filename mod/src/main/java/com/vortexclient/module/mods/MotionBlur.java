@@ -8,9 +8,7 @@ import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.shader.ShaderGroup;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
-import java.lang.reflect.Method;
 
 /**
  * Motion Blur: a phosphor post shader (each frame blended with the ones before it, kept in a "previous" target).
@@ -19,7 +17,6 @@ import java.lang.reflect.Method;
 public class MotionBlur extends Module {
     public static MotionBlur INSTANCE;
     public final NumberSetting strength = add(new NumberSetting("Strength", 3, 1, 5, 1, ""));
-    private static Method load;
     private int loaded = -1;
 
     public MotionBlur() {
@@ -39,8 +36,7 @@ public class MotionBlur extends Module {
         if (ours && loaded == s) return;
         if (g != null && !ours) return;            // another effect (spectator view) has the slot
         try {
-            if (load == null) load = ReflectionHelper.findMethod(EntityRenderer.class, mc.entityRenderer, new String[]{"loadShader", "func_175069_a"}, ResourceLocation.class);
-            load.invoke(mc.entityRenderer, id(s));
+            ((com.vortexclient.mixin.access.AccessorEntityRenderer) mc.entityRenderer).sun$loadShader(id(s));
             loaded = s;
         } catch (Exception ignored) {}
     }

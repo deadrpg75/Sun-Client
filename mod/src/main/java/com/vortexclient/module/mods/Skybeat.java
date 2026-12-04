@@ -14,7 +14,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
-import net.minecraftforge.client.event.EntityViewRenderEvent;
+import com.vortexclient.event.EntityViewRenderEvent;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;

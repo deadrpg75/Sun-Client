@@ -14,14 +14,14 @@ import net.minecraft.client.gui.GuiDownloadTerrain;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraftforge.client.event.EntityViewRenderEvent;
-import net.minecraftforge.client.event.GuiOpenEvent;
-import net.minecraftforge.client.event.GuiScreenEvent;
-import net.minecraftforge.client.event.MouseEvent;
-import net.minecraftforge.client.event.RenderGameOverlayEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.InputEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
+import com.vortexclient.event.EntityViewRenderEvent;
+import com.vortexclient.event.GuiOpenEvent;
+import com.vortexclient.event.GuiScreenEvent;
+import com.vortexclient.event.MouseEvent;
+import com.vortexclient.event.RenderGameOverlayEvent;
+import com.vortexclient.event.SubscribeEvent;
+import com.vortexclient.event.InputEvent;
+import com.vortexclient.event.TickEvent;
 import org.lwjgl.input.Keyboard;
 
 public class ClientEvents {
@@ -248,7 +248,7 @@ public class ClientEvents {
     }
 
     @SubscribeEvent
-    public void onOpenInventory(net.minecraftforge.client.event.GuiOpenEvent event) {
+    public void onOpenInventory(com.vortexclient.event.GuiOpenEvent event) {
         com.vortexclient.module.mods.HotbarSorter hs = com.vortexclient.module.mods.HotbarSorter.INSTANCE;
         if (event.gui instanceof net.minecraft.client.gui.inventory.GuiInventory && hs != null && hs.isEnabled() && hs.onOpen.on())
             sortOnOpenIn = 3;     // a few ticks so the server's inventory contents are there
@@ -432,7 +432,7 @@ public class ClientEvents {
 
     /** Combo counter and reach display count your hits on living things. */
     @SubscribeEvent
-    public void onAttack(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
+    public void onAttack(com.vortexclient.event.AttackEntityEvent event) {
         if (event.entityPlayer != mc.thePlayer || !(event.target instanceof net.minecraft.entity.EntityLivingBase)) return;
         if (com.vortexclient.module.hud.ComboHud.INSTANCE != null && com.vortexclient.module.hud.ComboHud.INSTANCE.isEnabled())
             com.vortexclient.module.hud.ComboHud.INSTANCE.onHit();
@@ -441,14 +441,14 @@ public class ClientEvents {
     }
 
     @SubscribeEvent
-    public void onBlockHighlight(net.minecraftforge.client.event.DrawBlockHighlightEvent event) {
+    public void onBlockHighlight(com.vortexclient.event.DrawBlockHighlightEvent event) {
         com.vortexclient.module.mods.BlockOutline o = com.vortexclient.module.mods.BlockOutline.INSTANCE;
         if (o == null || !o.isEnabled() || event.subID != 0) return;
         if (o.draw(event.player, event.target, event.partialTicks)) event.setCanceled(true);
     }
 
     @SubscribeEvent
-    public void onChat(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
+    public void onChat(com.vortexclient.event.ClientChatReceivedEvent event) {
         if (event.type != 2 && event.message != null && com.vortexclient.module.mods.AutoGG.INSTANCE != null)
             com.vortexclient.module.mods.AutoGG.INSTANCE.onChat(event.message.getFormattedText());
         if (event.type == 2 || event.message == null) return;

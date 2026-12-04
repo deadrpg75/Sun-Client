@@ -8,7 +8,6 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.gui.inventory.GuiContainerCreative;
 import net.minecraft.client.gui.inventory.GuiInventory;
-import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 /** The sun button by your inventory (Right Shift → Cosmetics → Inventory: above, below, left, right or off): opens the Solar menu. */
 public final class InventoryButton {
@@ -22,16 +21,13 @@ public final class InventoryButton {
         return (s instanceof GuiInventory || s instanceof GuiContainerCreative) && !"Off".equals(ClientSettings.get().invIcon);
     }
 
-    private static int field(GuiContainer g, String... names) {
-        try { return ReflectionHelper.<Integer, GuiContainer>getPrivateValue(GuiContainer.class, g, names); }
-        catch (Exception e) { return 0; }
-    }
 
     private static float[] spot(GuiScreen s) {
         if (!applies(s)) return null;
         GuiContainer g = (GuiContainer) s;
-        float l = field(g, "guiLeft", "field_147003_i"), t = field(g, "guiTop", "field_147009_r");
-        float w = field(g, "xSize", "field_146999_f"), h = field(g, "ySize", "field_147000_g");
+        com.vortexclient.mixin.access.AccessorGuiContainer a = (com.vortexclient.mixin.access.AccessorGuiContainer) g;
+        float l = a.sun$guiLeft(), t = a.sun$guiTop();
+        float w = a.sun$xSize(), h = a.sun$ySize();
         if (w == 0) { w = 176; h = 166; l = (s.width - w) / 2f; t = (s.height - h) / 2f; }
         if (s instanceof GuiContainerCreative) { t -= 28; h += 56; }     // past the tabs above and below
         String spot = ClientSettings.get().invIcon;
