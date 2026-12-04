@@ -8,7 +8,7 @@ import java.security.MessageDigest;
 import java.util.List;
 
 final class Http {
-    private static final String UA = "SunClientLauncher/0.5.5 (Minecraft launcher)";
+    private static final String UA = "SunClientLauncher/0.5.6 (Minecraft launcher)";
 
     private Http() {}
 

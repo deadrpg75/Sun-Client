@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.5.5";
+    static final String VERSION = "0.5.6";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -231,6 +231,12 @@ final class LauncherWindow {
      * Updates are mandatory in installed builds (the .app or Sun Client.exe): Play waits for the update check and
      * won't start the game while a newer release is out. Plain {@code java -jar} development runs aren't held back.
      */
+    /** macOS: this copy runs from Downloads (or another read-only place), so the update goes into Applications. */
+    private static boolean movesToApplications() {
+        java.io.File root = Updater.installRoot(), target = Updater.installTarget();
+        return Platform.isMac() && root != null && target != null && !root.equals(target);
+    }
+
     static boolean updatesRequired() { return !Boolean.getBoolean("sun.update.off") && Updater.installRoot() != null; }
 
     /**
@@ -277,8 +283,9 @@ final class LauncherWindow {
         if (notes.length() > 420) notes = notes.substring(0, 420).trim() + "…";
         String msg = "You have " + VERSION + ". " + (r.prerelease ? "This is a pre-release. " : "")
                 + (mandatory ? "Update to keep playing: the game won't start on an old version. " : "")
-                + (inPlace ? "Sun Client downloads it (" + (r.size > 0 ? (r.size >> 20) + " MB" : "a few MB")
+                + (inPlace ? "Sun Client downloads it (" + (r.size > 0 ? (r.size >> 20) + " MB" : "about 110 MB")
                         + "), restarts and keeps your instances, worlds and settings."
+                        + (movesToApplications() ? " It's installed in " + Updater.installTarget().getParent() + ", so open Sun Client from there from now on." : "")
                         : "This copy can't update itself, so the release page opens to download it.")
                 + (notes.isEmpty() ? "" : "\n\n" + notes);
         int pick = Boolean.getBoolean("sun.update.yes") ? 0 : Dialogs.choose(frame, "Sun Client " + r.version + " is available", msg,

@@ -49,7 +49,16 @@ final class Updater {
         String suffix = assetSuffix();
         if (suffix == null) return null;
         String api = System.getProperty("sun.update.api", "https://api.github.com/repos/" + REPO + "/releases?per_page=30");
-        List<Object> list = Json.arr(Json.parse(read(api)));
+        List<Object> list;
+        try {
+            list = Json.arr(Json.parse(read(api)));
+        } catch (IOException e) {
+            // GitHub's API allows 60 anonymous checks an hour per network address (a school shares one): use the
+            // release feed and the .sha256 file published next to each zip instead, neither of which is limited
+            if (System.getProperty("sun.update.api") != null) throw e;
+            System.err.println("Update: GitHub API unavailable (" + e.getMessage() + "), using the release feed");
+            return checkFeed(suffix);
+        }
         Release best = null;
         for (Object o : list) {
             Map<String, Object> r = Json.obj(o);
@@ -97,6 +106,45 @@ final class Updater {
         return best;
     }
 
+    /**
+     * The newest release from github.com/REPO/releases.atom (not rate limited) whose zip has a "&lt;zip&gt;.sha256"
+     * next to it. The feed doesn't say which releases are pre-releases, so every one counts here.
+     */
+    static Release checkFeed(String suffix) throws IOException {
+        String feed = System.getProperty("sun.update.feed", "https://github.com/" + REPO + "/releases.atom");
+        String xml = read(feed);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("/releases/tag/([^\"<>\\s]+)\"").matcher(xml);
+        java.util.List<String> tags = new java.util.ArrayList<String>();
+        while (m.find()) if (!tags.contains(m.group(1))) tags.add(m.group(1));
+        Release best = null;
+        for (String tag : tags) {
+            String version = versionOf(tag);
+            if (version == null || compare(version, LauncherWindow.VERSION) <= 0) continue;
+            if (best != null && compare(version, best.version) <= 0) continue;
+            String asset = "SunClient-" + version + suffix;
+            String base = System.getProperty("sun.update.download", "https://github.com/" + REPO + "/releases/download/") + tag + "/";
+            String sha;
+            try {
+                sha = read(base + asset + ".sha256").trim().split("\\s+")[0];
+            } catch (IOException e) {
+                continue;                               // no checksum, no file for this platform, or not reachable
+            }
+            if (!sha.matches("(?i)[0-9a-f]{64}")) continue;
+            Release rel = new Release();
+            rel.version = version;
+            rel.tag = tag;
+            rel.name = "Sun Client " + version;
+            rel.notes = "";
+            rel.page = "https://github.com/" + REPO + "/releases/tag/" + tag;
+            rel.assetName = asset;
+            rel.assetUrl = base + asset;
+            rel.size = -1;
+            rel.sha256 = sha.toLowerCase(Locale.ROOT);
+            best = rel;
+        }
+        return best;
+    }
+
     /** "v0.6.0-windows" → "0.6.0"; null when the tag isn't a version. */
     static String versionOf(String tag) {
         if (tag == null) return null;
@@ -137,12 +185,30 @@ final class Updater {
         return null;
     }
 
-    /** True when an update can be installed in place (otherwise the release page is opened instead). */
+    /**
+     * Where the update goes. Windows: the install folder. macOS: the .app itself, unless macOS runs it from a
+     * read-only copy (App Translocation: an app opened straight from Downloads) or its folder can't be written;
+     * then the update is installed into Applications (/Applications, else ~/Applications).
+     */
+    static File installTarget() { return installTarget(installRoot()); }
+
+    static File installTarget(File root) {
+        if (root == null || !Platform.isMac()) return root;
+        File parent = root.getParentFile();
+        boolean translocated = root.getPath().contains("/AppTranslocation/");
+        if (!translocated && parent != null && writable(parent)) return root;
+        File apps = new File("/Applications");
+        if (writable(apps)) return new File(apps, "Sun Client.app");
+        File mine = new File(System.getProperty("user.home"), "Applications");
+        mine.mkdirs();
+        return writable(mine) ? new File(mine, "Sun Client.app") : null;
+    }
+
+    /** True when an update can be installed (otherwise the release page is opened instead). */
     static boolean canInstall() {
-        File root = installRoot();
-        if (root == null) return false;
-        File parent = Platform.isMac() ? root.getParentFile() : root;
-        return parent != null && parent.canWrite() && writable(Platform.isMac() ? parent : root);
+        File target = installTarget();
+        if (target == null) return false;
+        return Platform.isMac() ? writable(target.getParentFile()) : writable(target);
     }
 
     private static boolean writable(File dir) {
@@ -195,7 +261,7 @@ final class Updater {
      * exits the launcher (System.exit), and the new one opens by itself.
      */
     static void installAndRestart(Paths paths, File zip) throws IOException {
-        File root = installRoot();
+        File root = installTarget();
         if (root == null) throw new IOException("This copy of Sun Client wasn't installed from a release, so it can't update itself.");
         File stage = new File(paths.cache, "update/stage");
         Runtimes.deleteTree(stage);
@@ -250,9 +316,14 @@ final class Updater {
             String s = "#!/bin/sh\n"
                     + "NEW=" + sh(app.getAbsolutePath()) + "\nDST=" + sh(root.getAbsolutePath()) + "\nSTAGE=" + sh(stage.getAbsolutePath()) + "\n"
                     + "while kill -0 " + pid + " 2>/dev/null; do sleep 0.3; done\n"
-                    + "rm -rf \"$DST.old\"\n"
-                    + "if mv \"$DST\" \"$DST.old\"; then\n"
-                    + "  if mv \"$NEW\" \"$DST\"; then rm -rf \"$DST.old\"; else mv \"$DST.old\" \"$DST\"; fi\n"
+                    + "echo \"launcher " + pid + " has quit, installing into $DST\"\n"
+                    + "if [ -e \"$DST\" ]; then\n"
+                    + "  rm -rf \"$DST.old\"\n"
+                    + "  if mv \"$DST\" \"$DST.old\"; then\n"
+                    + "    if mv \"$NEW\" \"$DST\"; then rm -rf \"$DST.old\"; echo updated; else mv \"$DST.old\" \"$DST\"; echo \"couldn't move the new app in\"; fi\n"
+                    + "  else echo \"couldn't move the old app aside\"; fi\n"
+                    + "else\n"                                  // first install into Applications (was opened from Downloads)
+                    + "  mkdir -p \"$(dirname \"$DST\")\" && mv \"$NEW\" \"$DST\" && echo installed\n"
                     + "fi\n"
                     + "xattr -dr com.apple.quarantine \"$DST\" 2>/dev/null\n"
                     + "rm -rf \"$STAGE\"\n"

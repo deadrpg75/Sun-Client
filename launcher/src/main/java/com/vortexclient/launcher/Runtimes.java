@@ -88,6 +88,91 @@ final class Runtimes {
         return java;
     }
 
+    /**
+     * Apple Silicon: a native arm64 Java 8 for 1.8.9, so the game doesn't fall back to an Intel Java under Rosetta
+     * (half the FPS, and Rosetta + Apple's GL crashed on window resizes). Adoptium has no arm64 Java 8 for macOS, so
+     * this is Azul Zulu's JRE, checked against the SHA-256 Azul lists, downloaded once into runtimes/java-8-arm64.
+     */
+    static String java8Arm64(Paths paths, Installer.Log log) throws IOException {
+        File dir = new File(paths.runtimes, "java-8-arm64");
+        File own = findJava(dir, 4);
+        if (own != null) return own.getAbsolutePath();
+        String api = "https://api.azul.com/metadata/v1/zulu/packages/?java_version=8&os=macos&arch=aarch64&archive_type=tar.gz"
+                + "&java_package_type=jre&javafx_bundled=false&latest=true&release_status=ga&availability_types=CA&include_fields=sha256_hash,size";
+        String url = null, sha = null;
+        for (Object o : Json.arr(Json.parse(Http.getString(api)))) {
+            java.util.Map<String, Object> pkg = Json.obj(o);
+            String u = Json.str(pkg.get("download_url"));
+            if (u == null || u.contains("-fx-") || !u.endsWith(".tar.gz")) continue;
+            url = u;
+            sha = Json.str(pkg.get("sha256_hash"));
+            break;
+        }
+        if (url == null || sha == null || !sha.matches("[0-9a-fA-F]{64}")) throw new IOException("Couldn't find a native Java 8 for Apple Silicon");
+        paths.runtimes.mkdirs();
+        File archive = new File(paths.runtimes, "java-8-arm64.tar.gz");
+        log.line("Downloading Java 8 for Apple Silicon (Azul Zulu, arm64)…");
+        Http.download(url, archive, null);
+        String got = sha256(archive);
+        if (!got.equalsIgnoreCase(sha)) {
+            archive.delete();
+            throw new IOException("The Java 8 download didn't match its checksum");
+        }
+        File tmp = new File(paths.runtimes, "java-8-arm64.extract");
+        deleteTree(tmp);
+        tmp.mkdirs();
+        log.line("Unpacking Java 8…");
+        Process p = new ProcessBuilder("/usr/bin/tar", "-xzf", archive.getAbsolutePath(), "-C", tmp.getAbsolutePath()).redirectErrorStream(true).start();
+        String out = Modrinth.readAll(p.getInputStream());
+        try {
+            if (p.waitFor() != 0) throw new IOException("Couldn't unpack Java 8: " + out.trim());
+        } catch (InterruptedException e) {
+            throw new IOException(e);
+        }
+        deleteTree(dir);
+        if (!tmp.renameTo(dir)) throw new IOException("Couldn't move Java 8 into " + dir);
+        archive.delete();
+        File java = findJava(dir, 4);
+        if (java == null) throw new IOException("Java 8 was unpacked but has no bin/java");
+        log.line("Java 8 (arm64) ready.");
+        return java.getAbsolutePath();
+    }
+
+    /** The first bin/java (or bin/java.exe) under this folder, at most {@code depth} folders down. */
+    private static File findJava(File dir, int depth) {
+        if (dir == null || !dir.isDirectory()) return null;
+        for (String rel : new String[]{"bin/java", "Contents/Home/bin/java", "bin/java.exe"}) {
+            File f = new File(dir, rel);
+            if (f.isFile() && (Platform.isWindows() || f.canExecute())) return f;
+        }
+        if (depth <= 0) return null;
+        File[] kids = dir.listFiles();
+        if (kids == null) return null;
+        java.util.Arrays.sort(kids);
+        for (File k : kids) {
+            if (!k.isDirectory() || k.getName().equals("legal") || k.getName().equals("lib")) continue;
+            File f = findJava(k, depth - 1);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    private static String sha256(File f) throws IOException {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            InputStream in = new FileInputStream(f);
+            try {
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
+            } finally { in.close(); }
+            StringBuilder sb = new StringBuilder();
+            for (byte b : md.digest()) sb.append(String.format("%02x", b & 0xff));
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
+    }
+
     /** Unpacks a zip (rejects entries that would escape the folder). */
     static void unzip(File zip, File into) throws IOException {
         String root = into.getCanonicalPath() + File.separator;
