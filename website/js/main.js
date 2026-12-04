@@ -6,6 +6,7 @@ import { createAtmosphere, CLOUD_BOTTOM, CLOUD_TOP } from './atmosphere.js';
 import { createLeafFX } from './leaves.js';
 import { createLens } from './lens.js';
 import { createBlockClouds } from './clouds.js';
+import { createAudio } from './audio.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -112,6 +113,17 @@ const clouds = createBlockClouds({ bottom: CLOUD_BOTTOM, top: CLOUD_TOP, mobile 
 scene.add(clouds.mesh);
 const leafFX = createLeafFX(scene, world.atlas);
 const lens = createLens($('#lens'), world.atlas);
+const audio = createAudio();
+const soundBtn = $('#sound');
+const showSound = () => {
+  soundBtn.classList.toggle('off', !audio.on);
+  soundBtn.classList.toggle('waiting', audio.on && !audio.playing);
+  soundBtn.setAttribute('aria-pressed', String(audio.on));
+  soundBtn.setAttribute('aria-label', audio.on ? 'Turn sound off' : 'Turn sound on');
+};
+soundBtn.onclick = () => { if (audio.on && !audio.playing) audio.start(); else audio.toggle(); showSound(); };
+addEventListener('pointerdown', () => setTimeout(showSound), true); addEventListener('keydown', () => setTimeout(showSound), true);
+showSound();
 const toLin = a => a.map(v => Math.pow(v, 2.2));
 
 const AZ = 0.35;
@@ -497,13 +509,14 @@ function frame(now) {
   // inside a crown: pieces rush past the lens, a leafy vignette closes in and the camera shakes
   const leafy = still || photo.on || p > 0.985 ? 0 : Math.min(1, world.leafNear(camera.position, 2) * 1.8);
   lens.update(dt, leafy, camSpeed, camDir);
+  audio.update(dt, p, lens.amount, camSpeed);
   if (!reduceMotion) shakeCamera(lens.amount * (0.3 + 0.7 * Math.min(1, camSpeed / 2.5)));
   if (!still) party.forEach(m => m.player.update(clock, dt));
   atmos.render(camera);
   requestAnimationFrame(frame);
 }
 
-if (location.search.includes('debug')) window.__sun = { renderer, scene, camera, world, lens, leafFX, HERO_P, camPath, lookPath, party, photo, sun, atmos, setP: v => { scrollTo(0, v * document.getElementById("lobby").offsetTop); }, step: () => { pTarget = p = scrollP(); frame(performance.now()); } };
+if (location.search.includes('debug')) window.__sun = { renderer, scene, camera, world, lens, leafFX, audio, HERO_P, camPath, lookPath, party, photo, sun, atmos, setP: v => { scrollTo(0, v * document.getElementById("lobby").offsetTop); }, step: () => { pTarget = p = scrollP(); frame(performance.now()); } };
 
 // ---------------------------------------------------------------- start
 

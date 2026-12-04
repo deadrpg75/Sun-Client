@@ -37,6 +37,13 @@ button, input, select { font: inherit; color: inherit; }
 .nav nav a:hover, .nav nav a.on { background: rgba(255,255,255,.14); color: var(--text); }
 body.in-lobby .nav nav { opacity: .0; pointer-events: none; }
 .nav nav { transition: opacity .4s; }
+.sound { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); color: var(--text); cursor: pointer; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); transition: background .2s; }
+.sound:hover { background: rgba(255,255,255,.16); }
+.nav nav + .sound { margin-left: -16px; }
+.sound .mute { display: none; }
+.sound.off .mute { display: inline; } .sound.off .wave { display: none; }
+.sound.waiting svg { animation: pulse 1.8s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; text-decoration: none; font-weight: 600; font-size: 15px; padding: 13px 24px; border-radius: 999px; transition: transform .15s ease, box-shadow .25s ease, background .2s; white-space: nowrap; }
