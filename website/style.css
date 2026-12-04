@@ -21,6 +21,7 @@ button, input, select { font: inherit; color: inherit; }
 
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; touch-action: pan-y; }
 #lens { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; pointer-events: none; }
+#cloudveil { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 45%, #fff3ea 0%, #ffe3d2 55%, #d9b9d6 100%); }
 
 .veil { position: fixed; inset: 0; z-index: 50; background: var(--night); display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--muted); font-size: 14px; letter-spacing: .04em; transition: opacity .9s ease, visibility .9s; }
 .veil-mark { width: 72px; height: 72px; color: var(--text); animation: rise 1.6s ease-in-out infinite alternate; }
