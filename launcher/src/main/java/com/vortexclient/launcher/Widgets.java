@@ -13,14 +13,58 @@ import java.util.function.Supplier;
 final class Widgets {
     private Widgets() {}
 
+    // ------------------------------------------------------------------ version picker
+
+    /**
+     * A scrolling menu of the versions that run on {@code v}, newest first: the newest release is marked Latest,
+     * the installed one Installed, betas and alphas say so. Picking one calls {@code pick}.
+     */
+    static void versionMenu(Component anchor, Modrinth.Project p, GameVersion v, java.util.List<Modrinth.Version> versions,
+                            String installedId, final Consumer<Modrinth.Version> pick) {
+        final JPopupMenu menu = Ui.popup();
+        String loader = p.kind == Modrinth.Kind.MOD || p.kind == Modrinth.Kind.MODPACK ? "  ·  " + v.loader : "";
+        menu.add(Ui.menuLabel(p.title + " for " + v.id + loader));
+        if (versions.isEmpty()) {
+            menu.add(new Ui.MenuRow("No versions for " + v.id + loader, false, null));
+        } else {
+            JPanel list = new JPanel();
+            list.setOpaque(false);
+            list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+            boolean latestMarked = false;
+            int width = 300;
+            for (final Modrinth.Version ver : versions) {
+                boolean installed = ver.id.equals(installedId);
+                String badge = installed ? "Installed" : null;
+                if (!latestMarked && "release".equals(ver.type)) { latestMarked = true; if (badge == null) badge = "Latest"; }
+                String detail = (ver.typeLabel().isEmpty() ? "" : ver.typeLabel() + "  ·  ") + ver.date;
+                Ui.MenuRow row = new Ui.MenuRow(ver.name == null ? ver.id : ver.name, installed, new Runnable() {
+                    public void run() { menu.setVisible(false); pick.accept(ver); }
+                }).extra(detail, badge);
+                width = Math.max(width, row.getPreferredSize().width);
+                list.add(row);
+            }
+            width = Math.min(520, width + 14);
+            JScrollPane sp = Ui.scroll(list);
+            sp.setAlignmentX(0f);
+            int h = Math.min(versions.size() * 34, 34 * 9);
+            sp.setPreferredSize(new Dimension(width, h));
+            sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+            menu.add(sp);
+        }
+        menu.pack();
+        Dimension d = menu.getPreferredSize();
+        menu.setPopupSize(d.width, d.height);
+        menu.show(anchor, anchor.getWidth() - d.width, anchor.getHeight() + 4);
+    }
+
     // ------------------------------------------------------------------ Modrinth project row
 
     static final class ProjectRow extends JPanel {
         private final LauncherWindow app;
         final Modrinth.Project p;
         private final Supplier<Instance> target;
-        private final Ui.Button action;
-        private boolean hover, working, failed;
+        private final Ui.Button action, pick;
+        private boolean hover, working, failed, loadingVersions;
         private static final java.util.Set<String> LOADERS = new java.util.HashSet<String>(java.util.Arrays.asList(
                 "forge", "neoforge", "fabric", "quilt", "babric", "legacy-fabric", "liteloader", "rift", "minecraft", "modloader", "bukkit", "paper", "spigot"));
 
@@ -34,6 +78,11 @@ final class Widgets {
             action = new Ui.Button("Install", Icons.DOWNLOAD.size(14), Ui.Button.SECONDARY, 32, null);
             action.action = new Runnable() { public void run() { onAction(); } };
             add(action);
+            // ▾: pick a version instead of the newest (when two mods need matching versions)
+            pick = new Ui.Button("", Icons.CHEVRON_DOWN.size(14), Ui.Button.SECONDARY, 32, null);
+            pick.action = new Runnable() { public void run() { chooseVersion(); } };
+            pick.setToolTipText("Choose a version");
+            add(pick);
             MouseAdapter m = new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent e) { hover = true; repaint(); }
                 @Override public void mouseExited(MouseEvent e) { hover = false; repaint(); }
@@ -50,6 +99,8 @@ final class Widgets {
         }
 
         void update() {
+            pick.setEnabled(!working && !loadingVersions);
+            pick.setVisible(!installed());
             if (working) {
                 action.setText(p.kind == Modrinth.Kind.MODPACK ? "Creating instance…" : "Installing…");
                 action.kind = Ui.Button.SECONDARY;
@@ -74,7 +125,10 @@ final class Widgets {
             final Instance in = target.get();
             if (installed()) {
                 final JPopupMenu menu = Ui.popup();
-                menu.add(new Ui.MenuRow("Update to latest", false, new Runnable() { public void run() { menu.setVisible(false); install(in); } }));
+                Instance.Content have = in.content.get(p.id);
+                if (have != null && have.versionName != null) menu.add(Ui.menuLabel("Installed: " + have.versionName));
+                menu.add(new Ui.MenuRow("Update to latest", false, new Runnable() { public void run() { menu.setVisible(false); install(in, null); } }));
+                menu.add(new Ui.MenuRow("Choose version…", false, new Runnable() { public void run() { menu.setVisible(false); chooseVersion(); } }));
                 menu.add(new Ui.MenuRow("Remove from " + in.name, false, new Runnable() {
                     public void run() {
                         menu.setVisible(false);
@@ -86,10 +140,43 @@ final class Widgets {
                 menu.show(action, 0, action.getHeight() + 4);
                 return;
             }
-            install(in);
+            install(in, null);
         }
 
-        private void install(final Instance in) {
+        /** Lists the versions that fit the instance and installs the one picked. */
+        private void chooseVersion() {
+            final Instance in = target.get();
+            final GameVersion v = p.kind == Modrinth.Kind.MODPACK ? app.version() : in == null ? app.version() : in.game();
+            if (p.kind != Modrinth.Kind.MODPACK && in == null) return;
+            loadingVersions = true;
+            update();
+            final Component anchor = installed() ? action : pick;
+            Thread t = new Thread(new Runnable() {
+                public void run() {
+                    java.util.List<Modrinth.Version> list = null;
+                    String error = null;
+                    try { list = Modrinth.versions(p, v); } catch (Exception e) { error = e.getMessage(); }
+                    final java.util.List<Modrinth.Version> found = list;
+                    final String err = error;
+                    SwingUtilities.invokeLater(new Runnable() {
+                        public void run() {
+                            loadingVersions = false;
+                            update();
+                            if (err != null) { app.setStatus("Couldn't list versions of " + p.title + ": " + err, Ui.RED); return; }
+                            Instance.Content have = in == null ? null : in.content.get(p.id);
+                            versionMenu(anchor, p, v, found, have == null ? null : have.versionId, new Consumer<Modrinth.Version>() {
+                                public void accept(Modrinth.Version ver) { install(in, ver); }
+                            });
+                        }
+                    });
+                }
+            }, "Versions " + p.title);
+            t.setDaemon(true);
+            t.start();
+        }
+
+        private void install(final Instance in, final Modrinth.Version ver) {
+            final String vid = ver == null ? null : ver.id;
             working = true;
             failed = false;
             update();
@@ -97,10 +184,10 @@ final class Widgets {
             app.job(new LauncherWindow.Job() {
                 public void run() throws Exception {
                     if (p.kind == Modrinth.Kind.MODPACK) created[0] = p.curseforge()
-                            ? CurseForge.installModpack(p, app.instances, app.paths, app.log, app.version())
-                            : Modrinth.installModpack(p, app.instances, app.paths, app.log, app.version());
-                    else if (p.curseforge()) CurseForge.install(p, in, app.log);
-                    else Modrinth.install(p, in, app.log);
+                            ? CurseForge.installModpack(p, app.instances, app.paths, app.log, app.version(), vid)
+                            : Modrinth.installModpack(p, app.instances, app.paths, app.log, app.version(), vid);
+                    else if (p.curseforge()) CurseForge.install(p, in, app.log, vid);
+                    else Modrinth.install(p, in, app.log, vid);
                 }
             }, new Consumer<Exception>() {
                 public void accept(Exception err) {
@@ -121,8 +208,13 @@ final class Widgets {
         }
 
         @Override public void doLayout() {
-            Dimension d = action.getPreferredSize();
-            action.setBounds(getWidth() - d.width - 12, (getHeight() - d.height) / 2, d.width, d.height);
+            Dimension d = action.getPreferredSize(), pd = pick.getPreferredSize();
+            int right = getWidth() - 12;
+            if (pick.isVisible()) {
+                pick.setBounds(right - pd.width, (getHeight() - pd.height) / 2, pd.width, pd.height);
+                right -= pd.width + 6;
+            }
+            action.setBounds(right - d.width, (getHeight() - d.height) / 2, d.width, d.height);
         }
 
         @Override protected void paintComponent(Graphics g) {

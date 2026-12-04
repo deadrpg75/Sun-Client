@@ -85,11 +85,40 @@ final class CurseForge {
         return p;
     }
 
-    /** Newest file for the version (and its loader, for mods), preferring releases. */
-    private static Map<String, Object> latestFile(String id, Modrinth.Kind kind, GameVersion v) throws IOException {
+    /** Files for the version (and its loader, for mods), as CurseForge lists them. */
+    private static List<Object> listFiles(String id, Modrinth.Kind kind, GameVersion v) throws IOException {
         String path = "/mods/" + cfId(id) + "/files?gameVersion=" + v.id + "&pageSize=50"
                 + (kind.forgeOnly() ? "&modLoaderType=" + loaderType(v) : "");
-        List<Object> files = Json.arr(Json.obj(get(path)).get("data"));
+        return Json.arr(Json.obj(get(path)).get("data"));
+    }
+
+    /** The files that fit, newest first, for the version picker. Version ids are "cf:<file id>". */
+    static List<Modrinth.Version> versions(String id, Modrinth.Kind kind, GameVersion v) throws IOException {
+        List<Map<String, Object>> files = new ArrayList<Map<String, Object>>();
+        for (Object o : listFiles(id, kind, v)) files.add(Json.obj(o));
+        Collections.sort(files, (a, b) -> Double.compare(Json.num(b.get("id")), Json.num(a.get("id"))));
+        List<Modrinth.Version> out = new ArrayList<Modrinth.Version>();
+        for (Map<String, Object> f : files) {
+            Modrinth.Version ver = new Modrinth.Version();
+            ver.id = "cf:" + (long) Json.num(f.get("id"));
+            ver.name = Json.str(f.get("displayName"));
+            int rt = (int) Json.num(f.get("releaseType"));
+            ver.type = rt == 2 ? "beta" : rt == 3 ? "alpha" : "release";
+            String d = Json.str(f.get("fileDate"));
+            ver.date = d != null && d.length() >= 10 ? d.substring(0, 10) : "";
+            out.add(ver);
+        }
+        return out;
+    }
+
+    /** One file by id (a choice from the picker). */
+    private static Map<String, Object> file(String id, String fileId) throws IOException {
+        return Json.obj(Json.obj(get("/mods/" + cfId(id) + "/files/" + cfId(fileId))).get("data"));
+    }
+
+    /** Newest file for the version (and its loader, for mods), preferring releases. */
+    private static Map<String, Object> latestFile(String id, Modrinth.Kind kind, GameVersion v) throws IOException {
+        List<Object> files = listFiles(id, kind, v);
         if (files.isEmpty()) throw new IOException("No " + v.id + " file on CurseForge");
         Map<String, Object> best = null;
         for (Object o : files) {
@@ -115,15 +144,18 @@ final class CurseForge {
         return url.replace(" ", "%20");
     }
 
-    static void install(Modrinth.Project p, Instance instance, Installer.Log log) throws IOException {
+    static void install(Modrinth.Project p, Instance instance, Installer.Log log) throws IOException { install(p, instance, log, (String) null); }
+
+    /** Same, with a file picked by the user ("cf:<file id>", null = the newest that fits). */
+    static void install(Modrinth.Project p, Instance instance, Installer.Log log, String fileId) throws IOException {
         if (p.kind == Modrinth.Kind.MODPACK) throw new IOException("Modpacks are installed as a new instance");
-        install(p, instance, log, new HashSet<String>());
+        install(p, instance, log, new HashSet<String>(), fileId);
     }
 
-    private static void install(Modrinth.Project p, Instance instance, Installer.Log log, Set<String> seen) throws IOException {
+    private static void install(Modrinth.Project p, Instance instance, Installer.Log log, Set<String> seen, String fileId) throws IOException {
         if (!seen.add(p.id)) return;
         log.line("Looking up " + p.title + " on CurseForge…");
-        Map<String, Object> file = latestFile(p.id, p.kind, instance.game());
+        Map<String, Object> file = fileId != null ? file(p.id, fileId) : latestFile(p.id, p.kind, instance.game());
         String filename = new File(Json.str(file.get("fileName"))).getName();
         File dest = new File(new File(instance.dir, p.kind.folder), filename);
         log.line("Downloading " + filename + " into " + instance.name + "…");
@@ -160,7 +192,7 @@ final class CurseForge {
             try {
                 Modrinth.Project dep = project(Json.obj(Json.obj(get("/mods/" + cfId(depId))).get("data")), Modrinth.Kind.MOD);
                 log.line(p.title + " needs " + dep.title + ".");
-                install(dep, instance, log, seen);
+                install(dep, instance, log, seen, null);
             } catch (IOException e) {
                 log.line("Could not install dependency " + depId + ": " + e.getMessage());
             }
@@ -169,8 +201,13 @@ final class CurseForge {
 
     /** Downloads a CurseForge modpack (.zip with manifest.json) into a new instance. */
     static Instance installModpack(Modrinth.Project p, Instances instances, Paths paths, Installer.Log log, GameVersion v) throws IOException {
+        return installModpack(p, instances, paths, log, v, null);
+    }
+
+    /** Same, with a pack file picked by the user (null = the newest that fits). */
+    static Instance installModpack(Modrinth.Project p, Instances instances, Paths paths, Installer.Log log, GameVersion v, String fileId) throws IOException {
         log.line("Looking up modpack " + p.title + " on CurseForge…");
-        Map<String, Object> file = latestFile(p.id, Modrinth.Kind.MODPACK, v);
+        Map<String, Object> file = fileId != null ? file(p.id, fileId) : latestFile(p.id, Modrinth.Kind.MODPACK, v);
         String filename = new File(Json.str(file.get("fileName"))).getName();
         File pack = new File(paths.cache, "modpacks/" + filename);
         Http.download(downloadUrl(file, p.title), pack, sha1(file));

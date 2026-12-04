@@ -25,6 +25,8 @@ final class Instance {
     boolean includeVortex = true;
     int memoryMb;              // 0 = use the launcher default
     String iconUrl = "";       // set for modpack instances
+    /** Chosen icon: "block:<id>" / "item:<id>" (InstanceIcons) or "custom" (icon.png in the folder); "" = default. */
+    String icon = "";
     String packProjectId = "", packVersion = "";
     /** The default "Max FPS" instance (see Instances.createDefault): shown with a "Recommended" badge and guide. */
     boolean recommended;
@@ -66,6 +68,7 @@ final class Instance {
                 in.ownSettings = Boolean.TRUE.equals(m.get("ownSettings"));
                 if (m.get("preset") != null) in.preset = Json.str(m.get("preset"));
                 if (m.get("iconUrl") != null) in.iconUrl = Json.str(m.get("iconUrl"));
+                if (m.get("icon") != null) in.icon = Json.str(m.get("icon"));
                 if (m.get("packProjectId") != null) in.packProjectId = Json.str(m.get("packProjectId"));
                 if (m.get("packVersion") != null) in.packVersion = Json.str(m.get("packVersion"));
                 in.recommended = Boolean.TRUE.equals(m.get("recommended"));
@@ -101,6 +104,7 @@ final class Instance {
         m.put("ownSettings", ownSettings);
         m.put("preset", preset);
         m.put("iconUrl", iconUrl);
+        m.put("icon", icon);
         m.put("packProjectId", packProjectId);
         m.put("packVersion", packVersion);
         m.put("recommended", recommended);

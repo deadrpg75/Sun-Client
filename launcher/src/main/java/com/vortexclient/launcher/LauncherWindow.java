@@ -85,6 +85,8 @@ final class LauncherWindow {
         this.instances = instances;
         Ui.applyTheme(Ui.resolveTheme(settings.theme));
         Ui.Images.cacheDir = paths.cache;
+        InstanceIcons.clientJar = paths.clientJar();
+        ServerStatus.iconDir = new File(paths.cache, "servers");
         loadArtwork();
 
         root = new Sky();
@@ -453,14 +455,20 @@ final class LauncherWindow {
      * Switches the launcher to another Minecraft version: its last used instance (or its recommended / first one)
      * becomes the selected one. A version without instances gets its Max FPS instance.
      */
-    void selectVersion(GameVersion v) {
-        if (v == version() && selected() != null && selected().version.equals(v.id)) return;
+    /** The instance that version would play: its last used one, else the recommended or first one; null if none. */
+    Instance instanceFor(GameVersion v) {
         List<Instance> list = instances.of(v);
         Instance pick = null;
         String last = settings.selectedFor.get(v.id);
         for (Instance i : list) if (i.id.equals(last)) pick = i;
         if (pick == null) for (Instance i : list) if (i.recommended) { pick = i; break; }
         if (pick == null && !list.isEmpty()) pick = list.get(0);
+        return pick;
+    }
+
+    void selectVersion(GameVersion v) {
+        if (v == version() && selected() != null && selected().version.equals(v.id)) return;
+        Instance pick = instanceFor(v);
         if (pick == null) {
             pick = instances.createDefault(v);
             log.line("Created " + pick.name + " for Minecraft " + v.id + ".");
@@ -631,6 +639,8 @@ final class LauncherWindow {
             return;
         }
         final Instance instance = selected();
+        final String join = pendingJoin;
+        pendingJoin = null;
         if (instance == null) return;
         String problem = Main.validate(settings, instance);
         if (problem != null) {
@@ -646,11 +656,12 @@ final class LauncherWindow {
         }
         settings.save();
         launching = true;
-        setStatus("Preparing " + instance.name + "…", Ui.MUTED);
+        setStatus(join != null ? "Preparing " + instance.name + " for " + join + "…" : "Preparing " + instance.name + "…", Ui.MUTED);
         refreshPlayButtons();
         Thread t = new Thread(new Runnable() {
             public void run() {
                 int code = -1;
+                settings.joinServer = join;
                 try {
                     code = GameLauncher.launch(paths, settings, instance, log, new Runnable() {
                         public void run() {
@@ -668,6 +679,8 @@ final class LauncherWindow {
                     });
                 } catch (Exception ex) {
                     log.line("ERROR: " + ex.getMessage());
+                } finally {
+                    settings.joinServer = null;
                 }
                 final int exit = code;
                 SwingUtilities.invokeLater(new Runnable() {
@@ -688,6 +701,34 @@ final class LauncherWindow {
             }
         }, "vortex-launch");
         t.start();
+    }
+
+    /** Quick Play: a server to join on the next Play (kept while Play waits for the update check). */
+    private String pendingJoin;
+
+    /** Runs a Quick Play tile: picks its version / instance and plays, joining the tile's server if it has one. */
+    void quickPlay(QuickPlay.Tile t) {
+        if (launching || running) return;
+        if (t.kind == 'i') {
+            Instance in = instances.get(t.ref);
+            if (in == null) { setStatus("That instance no longer exists.", Ui.RED); return; }
+            if (!in.id.equals(settings.selectedInstance)) select(in);
+        } else {
+            GameVersion v = GameVersion.of(t.version);
+            Instance cur = selected();
+            if (cur == null || !cur.version.equals(v.id)) selectVersion(v);
+            if (t.kind == 's') pendingJoin = t.ref;
+        }
+        play();
+    }
+
+    /** Home's Play card: plays the selected instance, or in server mode joins the card's server. */
+    void playCard() {
+        if ("server".equals(settings.playMode)) {
+            QuickPlay.Tile t = QuickPlay.playServer(settings);
+            if (t != null) { quickPlay(t); return; }
+        }
+        play();
     }
 
     String playLabel() { return launching ? "Launching…" : running ? "Playing" : "Play"; }
@@ -801,8 +842,10 @@ final class LauncherWindow {
         if (tour != null) tour.event("picker");
         menu.pack();
         int w = Math.max(menu.getPreferredSize().width, r.width);
-        menu.setPopupSize(w, menu.getPreferredSize().height);
-        menu.show(c, r.x + (r.width - w) / 2, r.y + r.height + 8);
+        int mh = menu.getPreferredSize().height;
+        menu.setPopupSize(w, mh);
+        boolean below = r.y + r.height + 8 + mh <= c.getHeight();     // Home's Play card sits at the bottom: open upwards
+        menu.show(c, r.x + (r.width - w) / 2, below ? r.y + r.height + 8 : r.y - mh - 8);
     }
 
     Runnable placePill;
@@ -1075,6 +1118,9 @@ final class LauncherWindow {
         private String cacheKey = "";
 
         Sky() { super(new BorderLayout()); setOpaque(true); }
+
+        /** The sidebar floats over the pages: tell Swing its children overlap, so a repaint under the sidebar repaints it too. */
+        @Override public boolean isOptimizedDrawingEnabled() { return false; }
 
         /** The sky only changes with size and theme, so it is painted once into a layer and blitted. */
         @Override protected void paintComponent(Graphics g) {
