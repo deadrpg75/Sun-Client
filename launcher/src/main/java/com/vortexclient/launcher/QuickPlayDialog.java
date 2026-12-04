@@ -27,6 +27,12 @@ final class QuickPlayDialog extends JComponent {
     private final Anim.Value open = new Anim.Value(0, this), stepIn = new Anim.Value(1, this);
     private BufferedImage frost;
     private boolean closing;
+    /**
+     * The window as it was when the popup opened, on the GPU. The popup paints it as its own (opaque) backdrop and
+     * the page underneath is hidden meanwhile, so Swing doesn't repaint Home under every frame of the popup.
+     */
+    private BufferedImage backdrop;
+    private Container hidden;
 
     private int step;                          // 0 type, 1 server, 2 instance, 3 version
     private final Map<String, Rectangle> hits = new HashMap<String, Rectangle>();
@@ -44,6 +50,8 @@ final class QuickPlayDialog extends JComponent {
     private float gridScroll, listScroll;
     // repaints while a ping is on its way
     private final Timer pulse;
+    /** Open popups of this kind: Home pauses its scene underneath (it's frosted over anyway). */
+    static volatile int showing;
 
     /** Opens the popup. {@code editing} = the tile to edit (null adds one); {@code kind} jumps straight to a type (0 = ask). */
     static QuickPlayDialog show(LauncherWindow app, QuickPlay.Tile editing, char kind, Consumer<QuickPlay.Tile> done) {
@@ -87,7 +95,11 @@ final class QuickPlayDialog extends JComponent {
         });
         address.addActionListener(e -> confirm());
         name.addActionListener(e -> confirm());
-        pulse = new Timer(60, e -> { if (step == 1 && isShowing()) repaint(); });
+        pulse = new Timer(33, e -> {                // the "pinging" light and the turning refresh arrow
+            if (step != 1 || !isShowing() || statusFor.isEmpty()) return;
+            ServerStatus.Info i = ServerStatus.get(statusFor, null);
+            if (i == null || !i.address.equalsIgnoreCase(statusFor)) repaint(card());
+        });
         MouseAdapter m = new MouseAdapter() {
             @Override public void mouseMoved(MouseEvent e) { hover(e.getPoint()); }
             @Override public void mouseExited(MouseEvent e) { hover(new Point(-1, -1)); }
@@ -123,13 +135,67 @@ final class QuickPlayDialog extends JComponent {
     private void open(char kind) {
         JLayeredPane lp = app.frame.getLayeredPane();
         setBounds(0, 0, lp.getWidth(), lp.getHeight());
+        long q0 = System.nanoTime();
         frost = frosted(app.frame.getRootPane());
+        long q1 = System.nanoTime();
         lp.add(this, JLayeredPane.MODAL_LAYER);
+        captureBackdrop(lp);
+        prepareLayers();                            // needs the window's scale, so after it's added
+        long q2 = System.nanoTime();
+        showing++;
         go(kind == 's' ? 1 : kind == 'i' ? 2 : kind == 'v' ? 3 : 0);
-        open.to(1, 380);
+        stepIn.set(1);                              // the card scales in as one piece; steps slide in after that
+        stepPrimed = true;
+        warmIcons();
+        long q3 = System.nanoTime();
+        upload(frost);                              // onto the GPU now, not in the first frames of the animation
+        snapshot(card());                           // the card the animation scales in, ready before it starts
+        long q4 = System.nanoTime();
+        if (Anim.PERF_LOG) System.out.println(String.format("  popup open: frost=%.1f layers=%.1f step=%.1f upload=%.1f ms", (q1 - q0) / 1e6, (q2 - q1) / 1e6, (q3 - q2) / 1e6, (q4 - q3) / 1e6));
+        primed = false;                             // the first paint (one-time costs) happens before the clock starts
         pulse.start();
         lp.revalidate();
         repaint();
+    }
+
+    private void captureBackdrop(JLayeredPane lp) {
+        Container content = app.frame.getContentPane();
+        if (getGraphicsConfiguration() == null || content == null) return;
+        backdrop = Ui.layer(this, getWidth(), getHeight(), false);
+        Graphics2D g = Ui.layerGraphics(backdrop, this);
+        setVisible(false);                          // the window without this popup
+        lp.paint(g);
+        setVisible(true);
+        g.dispose();
+        upload(backdrop);
+        setOpaque(true);
+        content.setVisible(false);
+        hidden = content;
+    }
+
+    /** Draws the instance step's icons in the background right away, at the size that step will show them. */
+    private void warmIcons() {
+        int cw = Math.min(900, getWidth() - 80), gw = cw - PAD * 2 - 270 - 28, cols = Math.max(1, (gw + 6) / 56), ts = (gw - 6 * (cols - 1)) / cols;
+        int px = Ui.px(this, ts - 12);
+        InstanceIcons.atlasAsync(px, () -> { InstanceIcons.Atlas a = InstanceIcons.atlasAsync(px, null); if (a != null) upload(a.img); });
+        final int lp = Ui.px(this, 32);
+        new Thread(() -> {                            // the instance list's icons
+            for (Instance in : app.instances.all()) InstanceIcons.of(in, lp, null);
+        }, "popup-icons").start();
+    }
+
+    /**
+     * Gets images onto the GPU ahead of time: Java2D uploads an image the first time it's drawn to the screen, and
+     * a big one (the frosted window is ~17 MB on Retina) would otherwise stall the first frames of the animation.
+     */
+    private void upload(BufferedImage... imgs) {
+        GraphicsConfiguration gc = getGraphicsConfiguration();
+        if (gc == null) return;
+        java.awt.image.VolatileImage v = gc.createCompatibleVolatileImage(8, 8, Transparency.TRANSLUCENT);
+        Graphics2D g = v.createGraphics();
+        for (int k = 0; k < 2; k++) for (BufferedImage b : imgs) if (b != null) g.drawImage(b, 0, 0, 8, 8, null);
+        g.dispose();
+        v.flush();
     }
 
     void close() {
@@ -139,13 +205,17 @@ final class QuickPlayDialog extends JComponent {
         debounce.stop();
         address.setVisible(false);
         name.setVisible(false);
+        snapshot(card());                           // what fades out, ready before the clock starts
         open.to(0, 220);
         final long end = System.currentTimeMillis() + 240;
         Anim.run(now -> {
             repaint();
             if (now < end) return true;
             Container p = getParent();
+            if (hidden != null) { hidden.setVisible(true); hidden = null; }
             if (p != null) { p.remove(this); p.repaint(); }
+            if (backdrop != null) { backdrop.flush(); backdrop = null; }
+            showing = Math.max(0, showing - 1);
             return false;
         });
     }
@@ -153,7 +223,7 @@ final class QuickPlayDialog extends JComponent {
     private void go(int s) {
         step = s;
         stepIn.to(0, 0);
-        stepIn.to(1, 380);
+        stepPrimed = false;                         // slides in once the new step has been painted (first-paint costs)
         gridScroll = listScroll = 0;
         boolean server = s == 1;
         address.setVisible(server);
@@ -251,34 +321,164 @@ final class QuickPlayDialog extends JComponent {
     // ------------------------------------------------------------------ paint
 
     @Override protected void paintComponent(Graphics g) {
-        Graphics2D g2 = Ui.smooth(g);
-        float t = open.get();
-        if (frost != null) {
-            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Anim.clamp(t)));
-            Ui.blit(g2, frost, 0, 0);
-        }
-        g2.setComposite(AlphaComposite.SrcOver);
-        g2.setColor(new Color(0, 0, 0, (int) ((Ui.LIGHT ? 60 : 110) * Anim.clamp(t))));
-        g2.fillRect(0, 0, getWidth(), getHeight());
-        Rectangle c = card();
-        hits.clear();
-        float a = Anim.clamp(t);
+        long t0 = System.nanoTime();
+        paintDialog(g);
+        Anim.otherPainted(t0);
+    }
+
+    /**
+     * The card's surface with its soft shadow, drawn once per size, theme and scale (big antialiased shapes and the
+     * glow cost ~25 ms each); shared by every popup and built ahead of time from Home ({@link #prewarm}).
+     */
+    private static final java.util.Map<String, BufferedImage> LAYERS = new java.util.concurrent.ConcurrentHashMap<String, BufferedImage>();
+    private static final int M = 28;            // room around the card for its shadow
+
+    private static String layerKey(int w, int h, double sc) { return w + "x" + h + ":" + Ui.theme + ":" + sc; }
+
+    private static BufferedImage buildLayer(int w, int h, double sc) {
+        String key = layerKey(w, h, sc);
+        BufferedImage l = LAYERS.get(key);
+        if (l != null) return l;
+        l = new BufferedImage((int) Math.ceil((w + M * 2) * sc), (int) Math.ceil((h + M * 2) * sc), BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g = Ui.smooth(l.getGraphics());
+        g.scale(sc, sc);
+        Rectangle r = new Rectangle(M, M, w, h);
         for (int i = 1; i <= 8; i++) {
-            g2.setColor(new Color(0, 0, 0, (int) (9 * a)));
-            g2.fill(Ui.rr(c.x - i * 2, c.y - i + 14 + (1 - t) * 24, c.width + i * 4, c.height + i * 2, 26 + i * 2));
+            g.setColor(new Color(0, 0, 0, 9));
+            g.fill(Ui.rr(r.x - i * 2, r.y - i + 14, r.width + i * 4, r.height + i * 2, 26 + i * 2));
+        }
+        cardSurface(g, r);
+        g.dispose();
+        if (LAYERS.size() > 12) LAYERS.clear();
+        LAYERS.put(key, l);
+        return l;
+    }
+
+    private BufferedImage cardLayer(Rectangle c) { return buildLayer(c.width, c.height, Ui.scale(this)); }
+
+    /** The card sizes for a window of {@code W} x {@code H}: types / versions, server, instance. */
+    private static Dimension[] sizes(int W, int H) {
+        return new Dimension[]{new Dimension(Math.min(860, W - 80), Math.min(470, H - 60)), new Dimension(Math.min(860, W - 80), Math.min(580, H - 60)),
+                new Dimension(Math.min(900, W - 80), Math.min(580, H - 60))};
+    }
+
+    private static volatile String warmed = "";
+
+    /** Builds this window's card images in the background (Home calls it), so opening the popup doesn't wait for them. */
+    static void prewarm(LauncherWindow app, Component c) {
+        if (app.frame == null) return;
+        final int W = app.frame.getLayeredPane().getWidth(), H = app.frame.getLayeredPane().getHeight();
+        final double sc = Ui.scale(c);
+        final String k = W + "x" + H + ":" + Ui.theme + ":" + sc;
+        if (W <= 0 || k.equals(warmed)) return;
+        warmed = k;
+        Thread t = new Thread(() -> { for (Dimension d : sizes(W, H)) buildLayer(d.width, d.height, sc); }, "popup-warm");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    private void prepareLayers() {
+        for (Dimension d : sizes(getWidth(), getHeight())) buildLayer(d.width, d.height, Ui.scale(this));
+    }
+
+    /**
+     * The finished card (surface and contents) as one GPU image, scaled and faded while the popup opens or closes:
+     * drawn on the graphics card (no upload), and text isn't re-rasterised at every scale of the animation.
+     */
+    private BufferedImage snap;
+    private String snapKey = "";
+
+    private BufferedImage snapshot(Rectangle c) {
+        String key = c + ":" + step + ":" + Ui.theme;
+        if (snap != null && key.equals(snapKey)) return snap;
+        double sc = Ui.scale(this);
+        int iw = (int) Math.ceil((c.width + M * 2) * sc), ih = (int) Math.ceil((c.height + M * 2) * sc);
+        BufferedImage img = new BufferedImage(iw, ih, BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g = Ui.smooth(img.createGraphics());
+        g.scale(sc, sc);
+        g.translate(M - c.x, M - c.y);
+        g.drawImage(cardLayer(c), c.x - M, c.y - M, c.width + M * 2, c.height + M * 2, null);
+        Map<String, Rectangle> keep = new HashMap<String, Rectangle>(hits);
+        paintContent(g, c, 1f, 1f);
+        hits.clear();
+        hits.putAll(keep);
+        g.dispose();
+        snap = img;
+        snapKey = key;
+        upload(img);                                // onto the GPU now, not in the first animated frame
+        return img;
+    }
+
+    /** Set once the popup has been painted at t=0; the open animation starts on the next frame. */
+    private boolean primed = true, stepPrimed = true;
+
+    private void paintDialog(Graphics g) {
+        if (!primed) {
+            primed = true;
+            SwingUtilities.invokeLater(() -> { if (!closing) open.to(1, 380); });
+        }
+        if (!stepPrimed) {
+            stepPrimed = true;
+            SwingUtilities.invokeLater(() -> stepIn.to(1, 380));
+        }
+        Graphics2D g2 = Ui.smooth(g);
+        float t = open.get(), a = Math.max(Anim.clamp(t), closing ? 0f : 0.004f);
+        Rectangle c = card();
+        long p0 = System.nanoTime();
+        if (isOpaque()) {
+            if (backdrop != null) Ui.blit(g2, backdrop, 0, 0);
+            else { g2.setColor(Ui.BG); g2.fillRect(0, 0, getWidth(), getHeight()); }
+        }
+        if (frost != null) {
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
+            Object k = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.drawImage(frost, 0, 0, getWidth(), getHeight(), null);
+            if (k != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, k);
+        }
+        long p1 = System.nanoTime();
+        g2.setComposite(AlphaComposite.SrcOver);
+        g2.setColor(new Color(0, 0, 0, (int) ((Ui.LIGHT ? 60 : 110) * a)));
+        g2.fillRect(0, 0, getWidth(), getHeight());
+        hits.clear();
+        float s = 0.94f + 0.06f * Anim.outBack(t);
+        boolean still = Math.abs(s - 1) < 0.0005f && t >= 0.999f;
+        if (!still) {
+            g2.translate(c.getCenterX(), c.getCenterY() + (1 - t) * 24);
+            g2.scale(s, s);
+            g2.translate(-c.getCenterX(), -c.getCenterY());
         }
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
-        float s = 0.94f + 0.06f * Anim.outBack(t);
-        g2.translate(c.getCenterX(), c.getCenterY() + (1 - t) * 24);
-        g2.scale(s, s);
-        g2.translate(-c.getCenterX(), -c.getCenterY());
+        long p2, p3;
+        if (still) {
+            Ui.blit(g2, cardLayer(c), c.x - M, c.y - M);
+            p2 = System.nanoTime();
+            paintContent(g2, c, a, t);
+        } else {                                    // opening / closing: one image, scaled (text isn't re-drawn per scale)
+            BufferedImage img = snapshot(c);
+            p2 = System.nanoTime();
+            Object k = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.drawImage(img, c.x - M, c.y - M, c.width + M * 2, c.height + M * 2, null);
+            if (k != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, k);
+        }
+        p3 = System.nanoTime();
+        if (Anim.PERF_LOG && p3 - p0 > 12_000_000L)
+            System.out.println(String.format("  popup paint t=%.2f frost=%.1f card=%.1f content=%.1f ms clip=%s", t, (p1 - p0) / 1e6, (p2 - p1) / 1e6, (p3 - p2) / 1e6, g.getClipBounds()));
+        g2.dispose();
+    }
+
+    private static void cardSurface(Graphics2D g2, Rectangle c) {
         g2.setColor(Ui.SURFACE_SOLID);
         g2.fill(Ui.rr(c.x, c.y, c.width, c.height, 26));
         g2.setPaint(new RadialGradientPaint(new Point2D.Float((float) c.getCenterX(), c.y - 40), c.width * 0.6f, new float[]{0f, 1f},
                 new Color[]{Ui.alpha(Ui.SUN_B, Ui.LIGHT ? 60 : 70), Ui.alpha(Ui.SUN_B, 0)}));
         g2.fill(Ui.rr(c.x, c.y, c.width, c.height, 26));
         Ui.hairline(g2, c.x + 0.5, c.y + 0.5, c.width - 1, c.height - 1, 26, Ui.BORDER_STRONG);
+    }
 
+    private void paintContent(Graphics2D g2, Rectangle c, float a, float t) {
         // close
         int cx = c.x + c.width - 52, cy = c.y + 18;
         g2.setColor(Ui.alpha(Ui.TEXT, "close".equals(over) ? 30 : 0));
@@ -287,7 +487,7 @@ final class QuickPlayDialog extends JComponent {
         hits.put("close", new Rectangle(cx, cy, 34, 34));
 
         float si = Anim.outCubic(stepIn.get());
-        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a * Anim.clamp(si)));
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a * Math.max(0.004f, Anim.clamp(si))));
         g2.translate(0, (1 - si) * 14);
         int x = c.x + PAD, w = c.width - PAD * 2, y = c.y + PAD;
         if (step != 0) {
@@ -320,7 +520,6 @@ final class QuickPlayDialog extends JComponent {
         else if (step == 1) paintServer(g2, x, y, w, c);
         else if (step == 2) paintInstance(g2, x, y, w, c);
         else paintVersions(g2, x, y, w, c.y + c.height - PAD - y);
-        g2.dispose();
     }
 
     private String[] header() {
@@ -581,7 +780,8 @@ final class QuickPlayDialog extends JComponent {
                 }
             } else {
                 int pad = 6;
-                drawImg(g2, InstanceIcons.render(InstanceIcons.ALL.get(i - 1).key(), Ui.px(this, ts - pad * 2)), tx + pad, ty + pad, ts - pad * 2);
+                InstanceIcons.Atlas at = InstanceIcons.atlasAsync(Ui.px(this, ts - pad * 2), this::repaint);
+                if (at != null) at.draw(g2, i - 1, tx + pad, ty + pad, ts - pad * 2);
             }
             Rectangle r = new Rectangle(tx, ty, ts, ts).intersection(garea);
             if (!r.isEmpty()) hits.put(id, r);
@@ -720,7 +920,7 @@ final class QuickPlayDialog extends JComponent {
         g2.setStroke(keep);
     }
 
-    /** The window, blurred, at device size (like the New instance popup). */
+    /** The window, blurred, small: the GPU stretches it (a full-size copy took ~17 MB of upload on Retina). */
     private BufferedImage frosted(JComponent c) {
         int w = Math.max(1, c.getWidth() / 6), h = Math.max(1, c.getHeight() / 6);
         BufferedImage small = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
@@ -729,12 +929,6 @@ final class QuickPlayDialog extends JComponent {
         g.scale(1 / 6.0, 1 / 6.0);
         c.paint(g);
         g.dispose();
-        small = Ui.Images.blur(small, 3);
-        BufferedImage full = Ui.layer(this, Math.max(1, c.getWidth()), Math.max(1, c.getHeight()), false);
-        Graphics2D f = Ui.layerGraphics(full, this);
-        f.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        f.drawImage(small, 0, 0, c.getWidth(), c.getHeight(), null);
-        f.dispose();
-        return full;
+        return Ui.Images.blur(small, 3);
     }
 }

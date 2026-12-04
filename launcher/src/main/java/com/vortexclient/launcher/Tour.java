@@ -565,14 +565,26 @@ final class Tour extends JComponent {
         Graphics2D g2 = Ui.smooth(g);
         float f = fade.get();
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Anim.clamp(f)));
-        Area shade = new Area(new Rectangle(0, 0, getWidth(), getHeight()));
-        RoundRectangle2D hole = null;
-        if (hasHole) {
-            hole = new RoundRectangle2D.Float(hx.get(), hy.get(), hw.get(), hh.get(), 18, 18);
-            shade.subtract(new Area(hole));
-        }
+        RoundRectangle2D hole = hasHole ? new RoundRectangle2D.Float(hx.get(), hy.get(), hw.get(), hh.get(), 18, 18) : null;
         g2.setColor(new Color(6, 8, 20, (int) (255 * dim.get())));
-        g2.fill(shade);
+        // the shade: plain rectangles (no antialiasing mask over the whole window), antialiased only around the hole
+        int W = getWidth(), H = getHeight();
+        Object aa = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        if (hole == null) g2.fillRect(0, 0, W, H);
+        else {
+            int x0 = (int) Math.floor(hole.getX()), y0 = (int) Math.floor(hole.getY());
+            int x1 = (int) Math.ceil(hole.getX() + hole.getWidth()), y1 = (int) Math.ceil(hole.getY() + hole.getHeight());
+            g2.fillRect(0, 0, W, Math.max(0, y0));
+            g2.fillRect(0, y1, W, Math.max(0, H - y1));
+            g2.fillRect(0, y0, Math.max(0, x0), y1 - y0);
+            g2.fillRect(x1, y0, Math.max(0, W - x1), y1 - y0);
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Area rim = new Area(new Rectangle(x0, y0, x1 - x0, y1 - y0));
+            rim.subtract(new Area(hole));
+            g2.fill(rim);
+        }
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, aa);
         if (hole != null) {
             // a breathing glow ring around the spotlight
             float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 380.0);

@@ -12,24 +12,37 @@ final class Shots {
 
     /** -Dsun.perf=true: plays the animations and prints how many frames arrived late. */
     static void perf(final LauncherWindow app) {
+        Anim.watchEvents();
         Thread t = new Thread(() -> {
             try {
                 pause(2500);
-                String[][] runs = {{"focus"}, {"pages"}, {"theme"}, {"idle"}, {"dialog"}, {"tour"}};
+                String[][] runs = Boolean.getBoolean("sun.perf.home") ? new String[][]{{"home"}, {"hover"}, {"mode"}, {"qpdialog"}, {"focus"}}
+                        : new String[][]{{"focus"}, {"pages"}, {"theme"}, {"idle"}, {"dialog"}, {"tour"}};
                 for (String[] r : runs) {
-                    on(() -> { Anim.frames = 0; Anim.late = 0; Anim.worstNs = 0; });
+                    on(() -> { Anim.frames = 0; Anim.late = 0; Anim.worstNs = 0; Anim.homePaints = 0; Anim.homePaintNs = 0; Anim.homeWorstNs = 0; Anim.homeLastNs = 0; Anim.homeGaps = 0; java.util.Arrays.fill(Anim.secNs, 0); Anim.otherPaints = 0; Anim.otherNs = 0; Anim.otherWorstNs = 0; });
                     long t0 = System.nanoTime();
                     switch (r[0]) {
                         case "focus": for (int i = 0; i < 4; i++) { on(app::toggleFocus); pause(900); } break;
                         case "pages": for (String p : new String[]{"instances", "browse", "settings", "console", "home", "settings", "home"}) { on(() -> app.show(p)); pause(500); } break;
                         case "theme": for (String th : new String[]{"Sunrise", "Sunset", "Sunrise", "Sunset"}) { on(() -> app.switchTheme(th)); pause(1000); } break;
                         case "idle": pause(3000); break;
+                        case "home": on(() -> app.show("home")); pause(4000); break;
+                        case "hover": for (int i = 0; i < 12; i++) { final int k = i; on(() -> app.home.testHover(k % 2 == 0 ? "qp:" + (k / 2 % 3) : "")); pause(250); } break;
+                        case "mode": for (int i = 0; i < 4; i++) { final int k = i; on(() -> app.home.testMode(k % 2 == 0 ? "server" : "instance")); pause(700); } break;
+                        case "qpdialog": { Anim.perfT0 = System.nanoTime(); final QuickPlayDialog[] d = new QuickPlayDialog[1];
+                            Anim.perfPhase = "open"; on(() -> d[0] = QuickPlayDialog.show(app, null, (char) 0, null)); pause(800);
+                            Anim.perfPhase = "step2"; on(() -> d[0].testStep(2)); pause(800);
+                            Anim.perfPhase = "close"; on(() -> d[0].close()); pause(500); } break;
                         case "tour": on(() -> app.tour.start()); pause(3000); on(() -> app.tour.jump(3)); pause(1500); on(() -> app.tour.jump(6)); pause(1500); on(() -> app.tour.stop()); pause(500); break;
                         case "dialog": on(app::createInstance); pause(800); on(() -> app.dialog.choose(1)); pause(800); on(() -> app.dialog.close()); pause(600); break;
                     }
                     long ms = (System.nanoTime() - t0) / 1_000_000;
-                    System.out.println(String.format("PERF %-7s %5d ms  frames=%4d  late(>1.5x)=%3d  worst=%.1f ms  target=%.1f ms",
-                            r[0], ms, Anim.frames, Anim.late, Anim.worstNs / 1e6, Anim.PERIOD / 1e6));
+                    System.out.println(String.format("PERF %-8s %5d ms  frames=%4d  late(>1.5x)=%3d  worst=%.1f ms  target=%.1f ms | home paints=%4d (%.0f/s) avg=%.1f ms worst=%.1f ms gaps=%d",
+                            r[0], ms, Anim.frames, Anim.late, Anim.worstNs / 1e6, Anim.PERIOD / 1e6,
+                            Anim.homePaints, Anim.homePaints * 1000.0 / Math.max(1, ms), Anim.homePaints == 0 ? 0 : Anim.homePaintNs / 1e6 / Anim.homePaints, Anim.homeWorstNs / 1e6, Anim.homeGaps));
+                    if (Anim.otherPaints > 0) System.out.println(String.format("     popup paints=%d avg=%.1f ms worst=%.1f ms", Anim.otherPaints, Anim.otherNs / 1e6 / Anim.otherPaints, Anim.otherWorstNs / 1e6));
+                    if (Anim.homePaints > 0) System.out.println(String.format("     sections avg ms: scene=%.1f top=%.1f centre=%.1f card=%.1f quickplay=%.1f",
+                            Anim.secNs[0] / 1e6 / Anim.homePaints, Anim.secNs[1] / 1e6 / Anim.homePaints, Anim.secNs[2] / 1e6 / Anim.homePaints, Anim.secNs[3] / 1e6 / Anim.homePaints, Anim.secNs[4] / 1e6 / Anim.homePaints));
                 }
             } catch (Exception e) { e.printStackTrace(); }
             System.exit(0);

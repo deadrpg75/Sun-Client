@@ -206,6 +206,66 @@ final class InstanceIcons {
         return render(key, px);
     }
 
+    private static final java.util.concurrent.ExecutorService WORK = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "instance-icons");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final Set<String> PENDING = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+
+    /** Like {@link #render} but never on the caller's thread: null until it's ready, then {@code done} runs (Swing thread). */
+    static BufferedImage renderAsync(final String key, final int px, final Runnable done) {
+        BufferedImage b = CACHE.get(key + ":" + Math.max(8, px) + ":" + (zip != null));
+        if (b != null) return b;
+        final String pk = key + ":" + px;
+        if (PENDING.add(pk)) WORK.execute(() -> {
+            try { render(key, px); } finally { PENDING.remove(pk); }
+            if (done != null) javax.swing.SwingUtilities.invokeLater(done);
+        });
+        return null;
+    }
+
+    /** Every option's icon in one image (one texture for the picker grid instead of 100+ separate uploads). */
+    static final class Atlas {
+        final BufferedImage img;
+        final int px, cols;
+        Atlas(BufferedImage img, int px, int cols) { this.img = img; this.px = px; this.cols = cols; }
+
+        /** Draws option {@code i} at logical (x, y), {@code s} logical px square. */
+        void draw(Graphics2D g2, int i, float x, float y, float s) {
+            int sx = (i % cols) * px, sy = (i / cols) * px;
+            AffineTransform t = g2.getTransform();
+            Object k = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.translate(x, y);
+            g2.scale(s / px, s / px);
+            g2.drawImage(img, 0, 0, px, px, sx, sy, sx + px, sy + px, null);
+            g2.setTransform(t);
+            if (k != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, k);
+        }
+    }
+
+    private static final Map<String, Atlas> ATLASES = new ConcurrentHashMap<String, Atlas>();
+
+    /** The atlas at {@code px} device pixels per icon; null until the worker has drawn it, then {@code done} runs. */
+    static Atlas atlasAsync(final int px, final Runnable done) {
+        final String k = px + ":" + (zip() != null);
+        Atlas a = ATLASES.get(k);
+        if (a != null) return a;
+        if (PENDING.add("atlas:" + k)) WORK.execute(() -> {
+            try {
+                int cols = 16, rows = (ALL.size() + cols - 1) / cols;
+                BufferedImage img = new BufferedImage(cols * px, rows * px, BufferedImage.TYPE_INT_ARGB_PRE);
+                Graphics2D g = img.createGraphics();
+                for (int i = 0; i < ALL.size(); i++) g.drawImage(render(ALL.get(i).key(), px), (i % cols) * px, (i / cols) * px, null);
+                g.dispose();
+                ATLASES.put(k, new Atlas(img, px, cols));
+            } finally { PENDING.remove("atlas:" + k); }
+            if (done != null) javax.swing.SwingUtilities.invokeLater(done);
+        });
+        return null;
+    }
+
     /** A block or item icon at {@code px} device pixels. */
     static BufferedImage render(String key, int px) {
         px = Math.max(8, px);
