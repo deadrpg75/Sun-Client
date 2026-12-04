@@ -206,7 +206,16 @@ final class GameLauncher {
      */
     static String legacyJava(Paths paths, Settings s, Installer.Log log) throws IOException {
         String java = s.runtimeJava();
-        if (Platform.isMac()) return java;
+        if (Platform.isMac()) {
+            if (!s.nativeArm64 || !Platform.isAppleSilicon() || (isArm64(java) && !Boolean.getBoolean("sun.java8.download"))) return java;
+            // no arm64 Java 8 installed: get one rather than running the game under Rosetta
+            try {
+                return Runtimes.java8Arm64(paths, log);
+            } catch (IOException e) {
+                log.line("Couldn't get a native Java 8 (" + e.getMessage() + "), using " + java + " under Rosetta");
+                return java;
+            }
+        }
         if (Platform.runnable(java)) {
             try {
                 Platform.JavaInfo info = Platform.inspect(java);
@@ -217,6 +226,11 @@ final class GameLauncher {
             }
         }
         return Runtimes.java(paths, 8, log);
+    }
+
+    private static boolean isArm64(String java) {
+        try { return java != null && !java.isEmpty() && "arm64".equals(Platform.machOArch(new java.io.File(java))); }
+        catch (IOException e) { return false; }
     }
 
     /** Starts a modern (Fabric) instance. */
