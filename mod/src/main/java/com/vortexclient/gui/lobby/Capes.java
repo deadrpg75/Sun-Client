@@ -21,13 +21,11 @@ public final class Capes {
         if (id == null || id.equals("none")) return null;
         ResourceLocation r = TEX.get(id);
         if (r != null) return r;
-        for (String[] c : Looks.CAPES) {
-            if (!c[0].equals(id) || c[2].isEmpty()) continue;
-            r = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("sun_cape_" + id, new DynamicTexture(paint(c)));
-            TEX.put(id, r);
-            return r;
-        }
-        return null;
+        String[] c = Looks.cape(id);
+        if (c == null || c[2].isEmpty()) return null;
+        r = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("sun_cape_" + id, new DynamicTexture(paint(c)));
+        TEX.put(id, r);
+        return r;
     }
 
     /** Cape UV: front 10 x 16 at (1, 1), back at (12, 1), sides at (0, 1) and (11, 1), top / bottom at (1, 0) / (11, 0). */
@@ -42,7 +40,7 @@ public final class Capes {
         g.fillRect(11, 1, 1, 16);
         int emblem = Integer.parseInt(c[4]);
         // emblem on the back of the cape (what others see): x 12..21, y 1..16
-        Color ink = emblem == 2 || emblem == 5 ? new Color(0xFFD27A) : new Color(255, 255, 255, 230);
+        Color ink = emblem == 2 || emblem == 5 || emblem == 6 ? new Color(0xFFD27A) : new Color(255, 255, 255, 230);
         g.setColor(ink);
         switch (emblem) {
             case 1:      // sun: half disc on a horizon line with rays
@@ -71,6 +69,13 @@ public final class Capes {
                 g.drawOval(13, 4, 7, 7);
                 g.fillRect(16, 7, 2, 2);
                 g.fillRect(12, 14, 10, 1);
+                break;
+            case 6:      // eclipse: a black sun inside a burning gold ring
+                g.fillOval(13, 4, 8, 8);
+                g.setColor(new Color(0xFFF0B0));
+                g.drawOval(13, 4, 8, 8);
+                g.setColor(top);
+                g.fillOval(14, 5, 6, 6);
                 break;
             default: break;
         }

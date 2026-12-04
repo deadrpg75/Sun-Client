@@ -79,6 +79,7 @@ public final class Modules {
     public static final com.sunclient.module.mods.Waypoints WAYPOINTS = add(new com.sunclient.module.mods.Waypoints());
     public static final com.sunclient.module.mods.MotionBlur MOTION_BLUR = add(new com.sunclient.module.mods.MotionBlur());
     public static final com.sunclient.module.mods.NickHider NICK_HIDER = add(new com.sunclient.module.mods.NickHider());
+    public static final com.sunclient.module.mods.SkinLayers3D SKIN_LAYERS_3D = add(new com.sunclient.module.mods.SkinLayers3D());
 
     private static <M extends Module> M add(M m) { ALL.add(m); return m; }
 

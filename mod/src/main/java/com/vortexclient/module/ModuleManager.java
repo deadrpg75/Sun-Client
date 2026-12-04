@@ -50,6 +50,7 @@ public class ModuleManager {
         add(new com.vortexclient.module.mods.HitColor());
         add(new com.vortexclient.module.mods.Hitboxes());
         add(new com.vortexclient.module.mods.ItemPhysics());
+        add(new com.vortexclient.module.mods.SkinLayers3D());
         add(new com.vortexclient.module.mods.HotbarSorter());
         add(new com.vortexclient.module.mods.AfterglowMod());
         add(new com.vortexclient.module.mods.VortexFont());

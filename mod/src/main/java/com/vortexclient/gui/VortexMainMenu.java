@@ -56,6 +56,8 @@ public class VortexMainMenu extends GuiScreen {
     private long spawnAt = opened + 350, lastFrame = opened, emoteAt, toastAt;
     private Emote preview;
     private int tab = HOME, lockerCat, mode = 1;
+
+    private Looks.Spawn shownSpawn() { return Looks.spawn(); }
     private float camX, passScroll, knob = -1;
     private boolean partyOpen;
     private String toast = "";
@@ -70,7 +72,11 @@ public class VortexMainMenu extends GuiScreen {
     /** Design checks: open on a tab / locker category / the party panel. */
     public VortexMainMenu scrollPass(float px) { passScroll = px; return this; }
 
-    public VortexMainMenu show(int tab, int cat, boolean party) { this.tab = tab; this.lockerCat = cat; this.partyOpen = party; camX = tab == LOCKER ? -1.7f : 0; return this; }
+    public VortexMainMenu show(int tab, int cat, boolean party) {
+        this.tab = tab; this.partyOpen = party; camX = 0;
+        if (tab == MARKET) marketCat = cat; else lockerCat = cat;
+        return this;
+    }
 
     /** Your lobby character plays an emote once (from the wheel or the Emote button). */
     public void playEmote(Emote e) { preview = e; emoteAt = System.currentTimeMillis(); previewOnce = true; }
@@ -108,7 +114,7 @@ public class VortexMainMenu extends GuiScreen {
     protected void mouseClicked(int mouseX, int mouseY, int button) {
         if (button != 0) return;
         int x = (int) (mouseX / zoom), y = (int) (mouseY / zoom);
-        for (Field f : new Field[]{partyField, friendField, skinField}) f.focused = f.visible && f.contains(x, y);
+        for (Field f : fields()) f.focused = f.visible && f.contains(x, y);
         for (int i = hits.size() - 1; i >= 0; i--) {
             Object[] h = hits.get(i);
             float[] r = (float[]) h[0];
@@ -118,19 +124,42 @@ public class VortexMainMenu extends GuiScreen {
                 return;
             }
         }
+        // drag the preview to turn yourself around
+        float[] p = previewRect;
+        if ((tab == LOCKER || tab == MARKET) && p != null && RenderUtil.inside(x, y, p[0], p[1], p[2], p[3])) { dragging = true; dragX = x; }
     }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int button, long held) {
+        if (!dragging) return;
+        int x = (int) (mouseX / zoom);
+        viewYaw += (x - dragX) * 1.6f;
+        shownYaw += (x - dragX) * 1.6f;
+        dragX = x;
+    }
+
+    @Override
+    protected void mouseReleased(int mouseX, int mouseY, int state) {
+        super.mouseReleased(mouseX, mouseY, state);
+        dragging = false;
+    }
+
+    private Field[] fields() { return new Field[]{partyField, friendField, skinField, searchField}; }
 
     @Override
     public void handleMouseInput() throws java.io.IOException {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0 && tab == PASS) passScroll = Math.max(0, passScroll - Math.signum(wheel) * 60);
+        if (wheel != 0 && (tab == LOCKER || tab == MARKET)) gridScroll = Math.max(0, Math.min(gridMax, gridScroll - Math.signum(wheel) * 48));
     }
 
     @Override
     protected void keyTyped(char c, int key) {
-        for (Field f : new Field[]{partyField, friendField, skinField}) {
+        for (Field f : fields()) {
             if (f.focused && f.visible) {
+                if (key == Keyboard.KEY_ESCAPE) { f.focused = false; return; }
+                if (f == searchField) { f.type(c, key); gridScroll = 0; return; }
                 if (key == Keyboard.KEY_RETURN) {
                     if (f == partyField) addToParty(f.text);
                     else if (f == friendField) addFriend(f.text);
@@ -154,6 +183,7 @@ public class VortexMainMenu extends GuiScreen {
 
     private void setTab(int t) {
         if (t == 5) { mc.displayGuiScreen(HubScreen.settings(this)); return; }
+        if (t != tab) switched();
         tab = t;
         partyOpen = false;
     }
@@ -245,7 +275,7 @@ public class VortexMainMenu extends GuiScreen {
 
     @Override
     public void updateScreen() {
-        for (Field f : new Field[]{partyField, friendField, skinField}) f.blink++;
+        for (Field f : fields()) f.blink++;
     }
 
     @Override
@@ -257,24 +287,22 @@ public class VortexMainMenu extends GuiScreen {
         GlStateManager.disableLighting();
         GlStateManager.color(1f, 1f, 1f, 1f);
         int realW = width, realH = height;
-        // what the locker was hovering last frame is tried on now
-        hoverPose = nextPose; hoverCape = nextCape; hoverEmote = nextEmote;
-        if (nextSpawn != hoverSpawn) { hoverSpawn = nextSpawn; if (hoverSpawn != null) spawnAt = now + 120; }
-        String key = nextPose + "|" + nextCape + "|" + nextEmote;
-        if (!key.equals(hoverKey)) { hoverKey = key; hoverSince = now; }
-        nextPose = null; nextCape = null; nextEmote = null; nextSpawn = null;
+        frameDt = dt;
+        boolean wardrobe = tab == LOCKER || tab == MARKET;
 
         // ---- the world: photo, 3D stage, light
         drawScene(width, height);
-        float camTarget = tab == LOCKER ? -1.7f : tab == HOME ? 0 : -0.2f;
+        float camTarget = tab == HOME || wardrobe ? 0 : -0.2f;
         camX += (camTarget - camX) * Math.min(1, dt * 7);
         stage.setCameraX(camX);
-        List<Stage.Actor> actors = actors(mouseX, mouseY);
+        // in the Solarium and the Sunmarket you stand in the preview on the left instead
+        List<Stage.Actor> actors = wardrobe ? new ArrayList<Stage.Actor>() : actors(mouseX, mouseY);
         float spawnT = testSpawnT >= 0 ? testSpawnT : (now - spawnAt) / 1000f;
-        stage.render(actors, shownSpawn(), Math.max(0, spawnT), dt);
+        stage.render(actors, wardrobe ? Looks.Spawn.NONE : shownSpawn(), Math.max(0, spawnT), dt);
         grade(width, height);
 
         zoom = fitZoom(width, height);
+        pxPerUnit = mc.displayWidth / (float) Math.max(1, realW) * zoom;
         GlStateManager.pushMatrix();
         GlStateManager.scale(zoom, zoom, 1f);
         TTF.screenZoom = zoom;
@@ -285,15 +313,15 @@ public class VortexMainMenu extends GuiScreen {
         hits.clear();
         try {
             petals.drawCanopy(width, height);
-            if (tab == HOME || tab == LOCKER) tags(actors, realW, realH);
+            if (tab == HOME) tags(actors, realW, realH);
             petals.drawFalling(width, height);
             topBar();
-            for (Field f : new Field[]{partyField, friendField, skinField}) f.visible = false;
+            for (Field f : fields()) f.visible = false;
             switch (tab) {
                 case HOME: home(); break;
-                case LOCKER: locker(); break;
+                case LOCKER: wardrobe(false); break;
                 case PASS: pass(); break;
-                case MARKET: market(); break;
+                case MARKET: wardrobe(true); break;
                 case FRIENDS: friends(); break;
                 default: break;
             }
@@ -319,11 +347,10 @@ public class VortexMainMenu extends GuiScreen {
         Stage.Actor me = new Stage.Actor();
         Looks.Spawn spawn = shownSpawn();
         float spawnT = testSpawnT >= 0 ? testSpawnT : (System.currentTimeMillis() - spawnAt) / 1000f;
-        Looks.Pose pose = hoverPose != null ? hoverPose : Looks.pose();
+        Looks.Pose pose = Looks.pose();
         me.pose = spawn != Looks.Spawn.NONE && spawnT < spawn.length ? Looks.Pose.STAND : pose;
         if (spawn.block && me.pose.block) me.pose = Looks.Pose.STAND;
-        me.cape = hoverCape != null ? hoverCape : s.cape;
-        if (hoverEmote != null) { me.emote = hoverEmote; me.emoteT = (System.currentTimeMillis() - hoverSince) / 1000f; }
+        me.cape = s.cape;
         float[] head = stage.project(0, 1.6f, 0, width, height);
         if (head != null && me.pose != Looks.Pose.BED) {
             me.headYaw = Math.max(-28, Math.min(28, (mouseX - head[0]) / (width * 0.02f)));
@@ -614,44 +641,820 @@ public class VortexMainMenu extends GuiScreen {
         if (selected) Icons.check(x + w - 10, y + 9, Theme.ACCENT);
     }
 
-    // ------------------------------------------------------------------ SOLARIUM (locker)
+    // ------------------------------------------------------------------ SOLARIUM + SUNMARKET (one layout)
+    //
+    // Left: a live preview (a little piece of the lobby with you on it, wearing what you hover or picked) and the
+    // picked item's card. Middle: search, filter, and the items in sections. Right: Browse with counts and Play.
+    // Each one has a door to the other (the gold / dusk pill top right of the middle panel).
 
     private static final String[] LOCKER_CATS = {"Skin", "Poses", "Spawn-ins", "Capes", "Emotes", "Themes"};
-    private Looks.Pose hoverPose, nextPose;
-    private String hoverCape, nextCape, hoverKey = "";
-    private Emote hoverEmote, nextEmote;
-    private Looks.Spawn hoverSpawn, nextSpawn;
-    private long hoverSince;
+    private static final String[] LOCKER_KIND = {"skin", "pose", "spawn", "cape", "emote", "theme"};
+    private static final String[] MARKET_CATS = {"All", "Featured", "On sale", "Bundles", "Capes", "Emotes", "Poses", "Spawn-ins", "Crosshairs", "Skies"};
+    private static final String[] MARKET_KIND = {null, null, null, "bundle", "cape", "emote", "pose", "spawn", "crosshair", "sky"};
+    private static final String[] RARITIES = {"All", "Common", "Rare", "Epic", "Legendary", "Solar"};
 
-    private Looks.Spawn shownSpawn() { return hoverSpawn != null ? hoverSpawn : Looks.spawn(); }
-
-    /** One locker tile: a dark stage with a live preview drawn by {@code art}, the name, a ring when selected. */
-    private boolean tile(String key, float x, float y, float w, float h, String title, String sub, boolean selected, String disabled, Runnable art, Runnable action) {
-        boolean ok = disabled == null;
-        boolean over = hit(x, y, w, h, ok ? action : new Runnable() { public void run() { say(disabledReason); } });
-        if (over && !ok) disabledReason = disabled;
-        float f = fade(key, over || selected);
-        float lift = over ? 1.5f : 0;
-        float py = y - lift, ph = h - 24;
-        RenderUtil.roundedRect(x, py + 1.5f, w, h, 8, 0x30000000);
-        RenderUtil.roundedRect(x, py, w, h, 8, RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x12), Theme.alpha(Theme.ACCENT, 0x26), f));
-        // preview stage: a soft spotlight on a little floor
-        RenderUtil.gradient(x + 3, py + 3, w - 6, ph, Theme.alpha(Theme.SUN_A, Theme.LIGHT ? 0x40 : 0x30), Theme.alpha(Theme.SUN_B, 0x10));
-        RenderUtil.cornerMasks(x + 3, py + 3, w - 6, ph, 6, RenderUtil.lerpColor(Theme.LIGHT ? 0xFFF3EEE8 : 0xFF1A2040, Theme.LIGHT ? 0xFFF3E4D8 : 0xFF2A2640, f));
-        RenderUtil.roundedRect(x + w / 2f - 16, py + ph - 4, 32, 3.5f, 1.75f, 0x26000000);
-        if (art != null) { GlStateManager.pushMatrix(); art.run(); GlStateManager.popMatrix(); GlStateManager.color(1, 1, 1, 1); }
-        if (!ok) RenderUtil.roundedRect(x + 3, py + 3, w - 6, ph, 6, Theme.LIGHT ? 0x90FFFFFF : 0x90101420);
-        Text.draw(Text.trim(title, w - 12, 7.5f, Text.SEMIBOLD), x + 7, py + ph + 6, 7.5f, Text.SEMIBOLD, ok ? Theme.INK_STRONG : Theme.INK_FAINT);
-        if (sub != null) Text.draw(Text.trim(ok ? sub : disabled, w - 12, 5.8f, Text.MEDIUM), x + 7, py + ph + 15, 5.8f, Text.MEDIUM, ok ? Theme.INK_SOFT : Theme.DANGER);
-        if (selected) {
-            RenderUtil.outline(x, py, w, h, 1.3f, Theme.ACCENT);
-            RenderUtil.circle(x + w - 10, py + 10, 5.5f, Theme.ACCENT);
-            Icons.check(x + w - 10, py + 10, 0xFFFFFFFF);
-        }
-        return over && ok;
+    private static String kindTitle(String k) {
+        if ("bundle".equals(k)) return "Bundles";
+        if ("cape".equals(k)) return "Capes";
+        if ("emote".equals(k)) return "Emotes";
+        if ("pose".equals(k)) return "Poses";
+        if ("spawn".equals(k)) return "Spawn-ins";
+        if ("crosshair".equals(k)) return "Crosshairs";
+        if ("sky".equals(k)) return "Skies";
+        if ("skin".equals(k)) return "Skins";
+        if ("theme".equals(k)) return "Themes";
+        return "More";
     }
 
+    private static String kindName(String k) {
+        String t = kindTitle(k);
+        if (t.equals("Skies")) return "Sky";
+        if (t.equals("Spawn-ins")) return "Spawn-in";
+        return t.endsWith("s") ? t.substring(0, t.length() - 1) : t;
+    }
+
+    private static int indexOf(String[] a, String v) {
+        for (int i = 0; i < a.length; i++) if (v != null && v.equals(a[i])) return i;
+        return -1;
+    }
+
+    private interface Art { void draw(float x, float y, float w, float h, boolean over); }
+
+    /** One thing you can wear or buy, as the shared layout sees it. */
+    private static final class Entry {
+        String id = "", name = "", kind = "", rarity = "", about = "", sub = "", done = "Equipped";
+        int price, was, parts = 1;
+        boolean equipped, owned, noPreview;
+        String disabled;
+        Looks.Pose pose;
+        String cape, skin;
+        Emote emote;
+        Looks.Spawn spawn;
+        Art art;
+        Runnable equip;
+    }
+
+    private int marketCat, rarityFilter;
+    private String selLocker = "", selMarket = "", hoverId = "", nextHoverId = "", previewKey = "";
+    private float gridScroll, gridMax, viewYaw, shownYaw;
+    private boolean dragging, cartOnly;
+    private int dragX;
+    private float[] previewRect;
+    private float pxPerUnit = 1, frameDt, pvDist = 5.5f, pvY = 1;
+    private long previewSince;
+    private final Field searchField = new Field("Search").spaces();
+    private final java.util.Set<String> cart = new java.util.LinkedHashSet<String>();
+    private final Stage previewStage = new Stage();
     private String disabledReason = "";
+
+    /** Design checks: pick an item (its id) on the open tab. */
+    public VortexMainMenu select(String id) { if (tab == MARKET) selMarket = id; else selLocker = id; return this; }
+
+    /** Design checks: type into the search field. */
+    public VortexMainMenu search(String q) { searchField.text = q; return this; }
+
+    private void goLocker(String kind, String select) {
+        tab = LOCKER;
+        int c = indexOf(LOCKER_KIND, kind);
+        if (c >= 0) lockerCat = c;
+        if (select != null) selLocker = select;
+        switched();
+    }
+
+    private void goMarket(String kind) {
+        tab = MARKET;
+        int c = indexOf(MARKET_KIND, kind);
+        marketCat = c >= 0 ? c : 0;
+        cartOnly = false;
+        switched();
+    }
+
+    private void switched() {
+        gridScroll = 0;
+        searchField.text = "";
+        searchField.focused = false;
+        partyOpen = false;
+    }
+
+    // ---- the entries
+
+    private List<Entry> marketEntries() {
+        ClientSettings s = ClientSettings.get();
+        List<Entry> out = new ArrayList<Entry>();
+        for (final Store.Item it : Store.items()) {
+            final Entry e = new Entry();
+            e.id = "shop:" + it.name;
+            e.name = it.name; e.kind = it.kind; e.rarity = it.rarity; e.about = it.about;
+            e.price = it.price; e.was = it.was; e.parts = it.parts();
+            e.owned = s.unlocked.contains(e.id);
+            if (!it.part("cape").isEmpty()) e.cape = it.part("cape");
+            if (!it.part("pose").isEmpty()) e.pose = Looks.Pose.of(it.part("pose"));
+            if (!it.part("spawn").isEmpty()) e.spawn = Looks.Spawn.of(it.part("spawn"));
+            if (!it.part("emote").isEmpty()) {
+                try { e.emote = Emote.valueOf(it.part("emote").toUpperCase()); } catch (Exception ignored) {}
+            }
+            e.noPreview = e.cape == null && e.pose == null && e.spawn == null && e.emote == null;
+            e.sub = kindName(it.kind) + (e.parts > 1 ? "  ·  " + e.parts + " items" : "");
+            e.art = lookArt(e, true);
+            out.add(e);
+        }
+        return out;
+    }
+
+    private boolean marketMatches(Entry e, int cat) {
+        Store.Item it = null;
+        for (Store.Item i : Store.items()) if (("shop:" + i.name).equals(e.id)) it = i;
+        if (cat == 1 && (it == null || !it.featured)) return false;
+        if (cat == 2 && e.was <= e.price) return false;
+        if (MARKET_KIND[cat] != null && !MARKET_KIND[cat].equals(e.kind)) return false;
+        return true;
+    }
+
+    private List<Entry> lockerEntries(int cat) {
+        final ClientSettings s = ClientSettings.get();
+        List<Entry> out = new ArrayList<Entry>();
+        switch (cat) {
+            case 0: {
+                final String me = mc.getSession().getUsername();
+                String[][] opts = {{"own", "Your account", me}, {"classic", "Classic", "Steve or Alex"},
+                        {"file", "Custom file", com.vortexclient.util.OS.isMac() ? "A PNG from your Mac" : "A PNG from your PC"}};
+                for (int i = 0; i < 3; i++) {
+                    final int k = i;
+                    Entry e = new Entry();
+                    e.id = "skin:" + opts[i][0]; e.kind = "skin"; e.name = opts[i][1]; e.sub = opts[i][2];
+                    e.about = k == 0 ? "The skin of the account you play on." : k == 1 ? "The classic default skin."
+                            : "Any 64 x 64 skin PNG. Only Sun Client players see it.";
+                    e.equipped = k == 0 ? "Online".equals(s.skinSource) && s.skinName.isEmpty() : k == 1 ? "Default".equals(s.skinSource) : "Custom file".equals(s.skinSource);
+                    e.skin = k == 0 ? me : k == 1 ? "Steve" : null;
+                    e.noPreview = k == 2 && !"Custom file".equals(s.skinSource);
+                    e.done = "Wearing";
+                    e.equip = new Runnable() { public void run() {
+                        if (k == 0) { wearAccount(""); skinField.text = ""; }
+                        else if (k == 1) { s.skinSource = "Default"; s.save(); SkinManager.reload(); }
+                        else chooseSkinFile();
+                    } };
+                    e.art = lookArt(e, false);
+                    out.add(e);
+                }
+                break;
+            }
+            case 1: {
+                Looks.Spawn sp = Looks.spawn();
+                for (final Looks.Pose p : Looks.Pose.values()) {
+                    Entry e = new Entry();
+                    e.id = "pose:" + p.id; e.kind = "pose"; e.name = p.title; e.about = p.about;
+                    e.sub = p.block ? "With a block" : "Player only";
+                    e.pose = p;
+                    e.equipped = Looks.pose() == p;
+                    e.disabled = p.block && sp.block ? "Your spawn-in uses a block" : null;
+                    e.equip = new Runnable() { public void run() { s.pose = p.id; s.save(); } };
+                    e.art = lookArt(e, false);
+                    out.add(e);
+                }
+                break;
+            }
+            case 2: {
+                Looks.Pose po = Looks.pose();
+                for (final Looks.Spawn p : Looks.Spawn.values()) {
+                    Entry e = new Entry();
+                    e.id = "spawn:" + p.id; e.kind = "spawn"; e.name = p.title; e.about = p.about;
+                    e.sub = p.block ? "With a block" : "Player only";
+                    e.spawn = p == Looks.Spawn.NONE ? null : p;
+                    e.equipped = Looks.spawn() == p;
+                    e.disabled = p.block && po.block ? "Pick a player-only pose first" : null;
+                    e.equip = new Runnable() { public void run() { s.spawnStyle = p.id; s.save(); spawnAt = System.currentTimeMillis() + 150; } };
+                    e.art = spawnArt(p.ordinal());
+                    out.add(e);
+                }
+                break;
+            }
+            case 3: {
+                List<String[]> capes = new ArrayList<String[]>();
+                for (String[] c : Looks.CAPES) if (!c[0].equals("wings") || s.unlocked.contains("wings")) capes.add(c);
+                for (String[] c : Looks.SHOP_CAPES) if (s.unlocked.contains("cape:" + c[0])) capes.add(c);
+                for (final String[] cp : capes) {
+                    Entry e = new Entry();
+                    e.id = "cape:" + cp[0]; e.kind = "cape"; e.name = cp[1];
+                    e.sub = cp[0].equals("none") ? "Nothing on your back" : cp[0].equals("wings") ? "Won in Flappy Blocks" : "Sun Client cape";
+                    e.about = cp[0].equals("none") ? "Nothing on your back." : cp[0].equals("wings") ? "Elytra wings, won in Flappy Blocks on Insane."
+                            : "Shows on your back in the lobby and in game, for other Sun Client players too.";
+                    e.cape = cp[0];
+                    e.equipped = cp[0].equals(s.cape);
+                    e.equip = new Runnable() { public void run() { s.cape = cp[0]; s.save(); } };
+                    e.art = lookArt(e, false);
+                    out.add(e);
+                }
+                break;
+            }
+            case 4: {
+                for (final Emote em : Emote.values()) {
+                    Entry e = new Entry();
+                    e.id = "emote:" + em.name(); e.kind = "emote"; e.name = em.title; e.sub = em.line;
+                    e.about = em.line + " Hold B in game or here for the emote wheel.";
+                    e.emote = em;
+                    e.equipped = true;
+                    e.done = "On your wheel";
+                    e.art = lookArt(e, false);
+                    out.add(e);
+                }
+                break;
+            }
+            default: {
+                String[][] sets = {Theme.SUNRISE_STYLES, Theme.SUNSET_STYLES};
+                for (int k = 0; k < 2; k++) {
+                    final String theme = k == 0 ? "Sunrise" : "Sunset";
+                    for (final String st : sets[k]) {
+                        Entry e = new Entry();
+                        e.id = "theme:" + theme + ":" + st; e.kind = "theme"; e.name = st; e.sub = theme;
+                        e.about = "The " + theme + " theme in its " + st + " style: menus, colours and the lobby light.";
+                        e.equipped = theme.equals(Theme.name) && st.equals(k == 0 ? s.sunriseStyle : s.sunsetStyle);
+                        e.done = "In use";
+                        e.equip = new Runnable() { public void run() {
+                            if (theme.equals("Sunrise")) s.sunriseStyle = st; else s.sunsetStyle = st;
+                            s.theme = theme;
+                            s.save();
+                            Theme.apply(theme);
+                        } };
+                        e.art = themeArt(theme, st);
+                        out.add(e);
+                    }
+                }
+                break;
+            }
+        }
+        return out;
+    }
+
+    // ---- card art
+
+    private Art lookArt(final Entry e, final boolean market) {
+        return new Art() { public void draw(float x, float y, float w, float h, boolean over) {
+            long now = System.currentTimeMillis();
+            float t = (now % 3600000L) / 1000f;
+            if (e.noPreview) { glyph(e, x + w / 2f, y + h / 2f, Math.min(w, h) * 0.32f); return; }
+            if (e.pose == Looks.Pose.BED) { float k = Math.min(w, h) * 0.6f / 16f; itemIcon(net.minecraft.init.Items.bed, x + w / 2f - 8 * k, y + h / 2f - 8 * k, k); return; }
+            boolean back = e.cape != null && e.emote == null && !"none".equals(e.cape);
+            float yaw = back ? 160 + (float) Math.sin(t * 0.8f) * 18 : -18 + (over ? (float) Math.sin(now / 500.0) * 20 : 0);
+            float et = 0;
+            if (e.emote != null) et = Math.min(e.emote.length, ((now + Math.abs(e.id.hashCode() % 1000)) % (long) (e.emote.length * 1000 + 600)) / 1000f);
+            Looks.Pose pose = e.pose != null ? e.pose : Looks.Pose.STAND;
+            boolean seated = pose == Looks.Pose.SIT || pose == Looks.Pose.LOG;
+            float ph = seated ? h * 1.0f : e.emote != null ? h * 1.0f : h * 1.12f;
+            float feet = seated ? y + h - 3 : e.emote != null ? y + h + h * 0.04f : y + h + h * 0.22f;
+            ph = Math.min(ph, w * 1.9f);
+            PlayerPreview.drawLook(x + w / 2f, feet, ph, yaw, pose, e.cape, e.emote, et, e.skin);
+            if (pose == Looks.Pose.LOG) itemIcon(net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.log), x + w / 2f - 8, y + h - 18, 1f);
+        } };
+    }
+
+    private Art spawnArt(final int k) {
+        final net.minecraft.item.Item[] icons = {net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.grass), net.minecraft.init.Items.water_bucket,
+                net.minecraft.init.Items.bed, net.minecraft.init.Items.ender_eye};
+        return new Art() { public void draw(float x, float y, float w, float h, boolean over) {
+            float bob = (float) Math.sin(System.currentTimeMillis() / 500.0 + k) * 2;
+            float s = Math.min(w, h) * 0.58f / 16f;
+            itemIcon(icons[Math.min(k, icons.length - 1)], x + w / 2f - 8 * s, y + h / 2f - 8 * s + bob, s);
+        } };
+    }
+
+    private Art themeArt(final String theme, final String st) {
+        final int[] pv = Theme.preview(theme, st);
+        return new Art() { public void draw(float x, float y, float w, float h, boolean over) {
+            Scenery.draw(new ResourceLocation("vortex", "textures/gui/" + (theme.equals("Sunrise") ? "cherry_1" : "cherry_5") + ".jpg"),
+                    Scenery.W, Scenery.H, x, y, w, h, 0.5f);
+            RenderUtil.gradient(x, y, w, h, Theme.alpha(pv[3], 0x50), Theme.alpha(pv[4], 0x60));
+            RenderUtil.halfDisc(x + w - 18, y + h - 4, 10, pv[2]);
+            RenderUtil.halfDisc(x + w - 18, y + h - 4.4f, 8, pv[1]);
+            RenderUtil.roundedRect(x + 8, y + h - 10, 22, 4, 2, pv[0]);
+        } };
+    }
+
+    /** Items without a 3D preview yet: a drawn symbol of the kind. */
+    private void glyph(Entry e, float cx, float cy, float r) {
+        int c = 0xFFFFFFFF;
+        if ("crosshair".equals(e.kind)) {
+            if (e.name.toLowerCase().contains("ring")) RenderUtil.ring(cx, cy, r * 0.62f, r * 0.72f, c, c);
+            else RenderUtil.circle(cx, cy, r * 0.16f, c);
+            RenderUtil.rect(cx - r, cy - 0.6f, r * 0.3f, 1.2f, 0x90FFFFFF);
+            RenderUtil.rect(cx + r * 0.7f, cy - 0.6f, r * 0.3f, 1.2f, 0x90FFFFFF);
+        } else if ("sky".equals(e.kind)) {
+            RenderUtil.roundedRect(cx - r, cy - r * 0.7f, r * 2, r * 1.4f, 4, 0x30FFFFFF);
+            RenderUtil.halfDisc(cx, cy + r * 0.4f, r * 0.5f, 0xFFFFE2A0);
+            RenderUtil.rect(cx - r, cy + r * 0.4f, r * 2, 1, 0xFFFFFFFF);
+        } else if ("spawn".equals(e.kind)) {
+            RenderUtil.triangle(cx - r, cy - r * 0.8f, cx + r * 0.25f, cy - r * 0.05f, cx - r * 0.1f, cy + r * 0.3f, 0x90FFFFFF);
+            RenderUtil.circle(cx + r * 0.25f, cy + r * 0.2f, r * 0.32f, c);
+        } else if ("pose".equals(e.kind)) {
+            RenderUtil.circle(cx - r * 0.5f, cy - r * 0.1f, r * 0.22f, c);
+            RenderUtil.roundedRect(cx - r * 0.3f, cy - r * 0.2f, r * 1.2f, r * 0.24f, r * 0.12f, c);
+            for (int i = 0; i < 3; i++) RenderUtil.circle(cx - r * 0.6f + i * r * 0.7f, cy - r * 0.75f + (i % 2) * r * 0.2f, 1.3f, 0xD0FFFFFF);
+        } else if ("skin".equals(e.kind)) {
+            RenderUtil.roundedRect(cx - 12, cy - 12, 24, 24, 6, Theme.alpha(Theme.INK, 0x20));
+            Icons.plus(cx, cy, Theme.INK);
+        } else {
+            kindIcon(e.kind, cx, cy, c);
+        }
+    }
+
+    // ---- the layout
+
+    private void wardrobe(final boolean market) {
+        final ClientSettings s = ClientSettings.get();
+        float m = 16, top = 40, bottom = height - 16, H = bottom - top, gap = 8;
+        float lw = Math.max(150, Math.min(210, width * 0.25f));
+        float rw = Math.max(108, Math.min(150, width * 0.17f));
+        float lx = m, cx = m + lw + gap, rx = width - m - rw, cw = rx - gap - cx;
+
+        // entries: everything of this tab for the counts, the shown ones for the grid
+        List<Entry> all = new ArrayList<Entry>();
+        int[] counts;
+        if (market) {
+            all = marketEntries();
+            counts = new int[MARKET_CATS.length];
+            for (Entry e : all) for (int c = 0; c < counts.length; c++) if (marketMatches(e, c)) counts[c]++;
+        } else {
+            counts = new int[LOCKER_CATS.length];
+            for (int c = 0; c < counts.length; c++) {
+                List<Entry> l = lockerEntries(c);
+                counts[c] = l.size();
+                if (c == lockerCat) all = l;
+            }
+        }
+        String q = searchField.text.trim().toLowerCase();
+        List<Entry> shown = new ArrayList<Entry>();
+        for (Entry e : all) {
+            if (market && !cartOnly && !marketMatches(e, marketCat)) continue;
+            if (market && cartOnly && !cart.contains(e.id)) continue;
+            if (market && rarityFilter > 0 && !RARITIES[rarityFilter].equalsIgnoreCase(e.rarity)) continue;
+            if (!q.isEmpty() && !e.name.toLowerCase().contains(q) && !kindTitle(e.kind).toLowerCase().contains(q)) continue;
+            shown.add(e);
+        }
+        // picked: the one you clicked, else what you wear, else the first
+        String sel = market ? selMarket : selLocker;
+        Entry picked = find(all, sel);
+        if (picked == null) { for (Entry e : all) if (e.equipped) { picked = e; break; } }
+        if (picked == null && !shown.isEmpty()) picked = shown.get(0);
+        Entry hovered = find(all, hoverId);
+        Entry preview = hovered != null ? hovered : picked;
+
+        previewPanel(lx, top, lw, H, preview, picked, market);
+        centrePanel(cx, top, cw, H, shown, picked, market);
+        rightPanel(rx, top, rw, H, counts, market);
+        hoverId = nextHoverId;
+        nextHoverId = "";
+    }
+
+    private static Entry find(List<Entry> list, String id) {
+        if (id == null || id.isEmpty()) return null;
+        for (Entry e : list) if (e.id.equals(id)) return e;
+        return null;
+    }
+
+    private int panelColor() { return Theme.LIGHT ? 0xE6FBF7F2 : 0xE8141A33; }
+
+    private void glass(float x, float y, float w, float h) {
+        RenderUtil.roundedRect(x, y + 2, w, h, 10, 0x40000000);
+        RenderUtil.roundedRect(x, y, w, h, 10, panelColor());
+    }
+
+    // left: preview + item card
+    private void previewPanel(float x, float y, float w, float h, final Entry preview, final Entry picked, final boolean market) {
+        float infoH = Math.max(118, Math.min(150, h * 0.4f)), ph = h - infoH - 8;
+        glass(x, y, w, ph);
+        final float vx = x + 4, vy = y + 4, vw = w - 8, vh = ph - 8;
+        previewRect = new float[]{vx, vy, vw, vh};
+        Scenery.draw(vx, vy, vw, vh, 0.5f);
+        RenderUtil.gradient(vx, vy + vh * 0.55f, vw, vh * 0.45f, 0x00000000, 0x55000000);
+        renderPreview(preview, vx, vy, vw, vh);
+        // what you see
+        String label = preview == null ? "YOUR LOOK" : preview == picked ? "PREVIEW" : "TRYING ON";
+        float lw = Text.width(label, 5.8f, Text.BOLD) + 12;
+        RenderUtil.roundedRect(vx + 6, vy + 6, lw, 11, 5.5f, 0x90000000);
+        Text.draw(label, vx + 12, vy + 6 + (11 - Text.height(5.8f)) / 2f, 5.8f, Text.BOLD, 0xFFFFFFFF);
+        if (preview != null && preview.noPreview) {
+            Text.centered("3D preview arrives with the item", vx + vw / 2f, vy + 22, 6, Text.MEDIUM, 0xE0FFFFFF);
+        }
+        // turn: drag the view, or reset it
+        boolean turned = Math.abs(viewYaw) > 0.5f;
+        String rl = turned ? "Reset view" : "Drag to turn";
+        float rwid = Text.width(rl, 6.5f, Text.SEMIBOLD) + 18;
+        float rx = vx + (vw - rwid) / 2f, ry = vy + vh - 20;
+        boolean over = turned && hit(rx, ry, rwid, 14, new Runnable() { public void run() { viewYaw = 0; } });
+        float f = fade("resetview", over);
+        RenderUtil.roundedRect(rx, ry, rwid, 14, 7, turned ? RenderUtil.lerpColor(0xB0000000, 0xF2FFFFFF, f) : 0x60000000);
+        Text.centered(rl, rx + rwid / 2f, ry + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD,
+                turned ? RenderUtil.lerpColor(0xFFFFFFFF, 0xFF1A140E, f) : 0xC0FFFFFF);
+
+        // the item card
+        float iy = y + ph + 8;
+        glass(x, iy, w, infoH);
+        float tx = x + 12, tw = w - 24, ty = iy + 10;
+        if (picked == null) {
+            Text.draw(cartOnly ? "Your cart is empty" : "Nothing here", tx, ty, 11, Text.DISPLAY, Theme.INK_STRONG);
+            return;
+        }
+        Text.draw(Text.trim(picked.name, tw, 12, Text.DISPLAY), tx, ty, 12, Text.DISPLAY, Theme.INK_STRONG);
+        ty += Text.height(12) + 4;
+        float kx = tx;
+        if (market) {
+            int rc = Store.rarityColor(picked.rarity);
+            RenderUtil.circle(kx + 2.5f, ty + Text.height(6.5f) / 2f, 2.5f, rc);
+            kx += 8;
+            kx += Text.draw(picked.rarity.toUpperCase(), kx, ty, 6.5f, Text.BOLD, rc) + 6;
+        }
+        Text.draw(picked.kind.isEmpty() ? "" : kindName(picked.kind) + (picked.parts > 1 ? "  ·  " + picked.parts + " items" : ""), kx, ty, 6.5f, Text.MEDIUM, Theme.INK_SOFT);
+        ty += 12;
+        if (market) {
+            if (picked.owned) Text.draw("OWNED", tx, ty, 8, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
+            else price(picked, tx, ty, 9);
+            ty += 14;
+        }
+        List<String> lines = Text.wrap(picked.about, tw, 6.5f, Text.REGULAR);
+        float btnY = iy + infoH - 26;
+        for (int i = 0; i < lines.size() && ty + 8 < btnY; i++) { Text.draw(lines.get(i), tx, ty, 6.5f, Text.REGULAR, Theme.INK_SOFT); ty += 8.5f; }
+        float bw = (tw - 6) / 2f;
+        if (market) {
+            final Entry p = picked;
+            if (p.owned) {
+                button("wearit", "Wear it in Solarium", tx, btnY, tw, 18, true, true, new Runnable() { public void run() { goLocker(p.kind, p.cape != null ? "cape:" + p.cape : null); } });
+            } else {
+                final boolean inCart = cart.contains(p.id);
+                button("addcart", inCart ? "In cart  ✓" : "Add to cart", tx, btnY, bw, 18, false, true, new Runnable() { public void run() {
+                    if (inCart) cart.remove(p.id); else cart.add(p.id);
+                } });
+                button("buynow", "Buy now", tx + bw + 6, btnY, bw, 18, true, true, new Runnable() { public void run() {
+                    say(p.name + " arrives when the Sunmarket opens");
+                } });
+            }
+        } else {
+            final Entry p = picked;
+            boolean ok = p.disabled == null && !p.equipped && p.equip != null;
+            String main = p.disabled != null ? "Not with this look" : p.equipped ? p.done + "  ✓" : "Equip";
+            button("equip", main, tx, btnY, bw, 18, true, ok, new Runnable() { public void run() { p.equip.run(); } });
+            if (p.disabled != null) Text.draw(Text.trim(p.disabled, tw, 6, Text.MEDIUM), tx, btnY - 9, 6, Text.MEDIUM, Theme.DANGER);
+            button("more", "More in Sunmarket", tx + bw + 6, btnY, bw, 18, false, !"skin".equals(p.kind) && !"theme".equals(p.kind),
+                    new Runnable() { public void run() { goMarket(p.kind); } });
+        }
+    }
+
+    /** Coin, price, and the old price struck through with the discount when it's on sale. */
+    private float price(Entry e, float x, float y, float size) {
+        sunCoin(x + 4.5f, y + Text.height(size) / 2f);
+        float px = x + 11;
+        px += Text.draw(String.valueOf(e.price), px, y, size, Text.SEMIBOLD, Theme.INK_STRONG) + 5;
+        if (e.was > e.price) {
+            float ws = size * 0.78f, wy = y + (Text.height(size) - Text.height(ws)) / 2f;
+            float ww = Text.draw(String.valueOf(e.was), px, wy, ws, Text.MEDIUM, Theme.INK_FAINT);
+            RenderUtil.rect(px - 0.5f, wy + Text.height(ws) / 2f, ww + 1, 0.8f, Theme.INK_FAINT);
+            px += ww + 5;
+        }
+        return px - x;
+    }
+
+    private static int percentOff(Entry e) { return e.was > e.price ? Math.round(100f * (e.was - e.price) / e.was) : 0; }
+
+    /** The lobby stage, small: you on a patch of grass under the scene, wearing the preview. */
+    private void renderPreview(Entry e, float x, float y, float w, float h) {
+        ClientSettings s = ClientSettings.get();
+        long now = System.currentTimeMillis();
+        String key = e == null ? "" : e.id;
+        if (!key.equals(previewKey)) { previewKey = key; previewSince = now; }
+        float t = (now - previewSince) / 1000f;
+        Stage.Actor a = new Stage.Actor();
+        a.pose = e != null && e.pose != null ? e.pose : Looks.pose();
+        a.cape = e != null && e.cape != null ? e.cape : s.cape;
+        if (e != null && e.skin != null) a.skin = e.skin;
+        Looks.Spawn spawn = e != null && e.spawn != null ? e.spawn : Looks.Spawn.NONE;
+        Emote emote = e != null ? e.emote : null;
+        // a loop: the spawn-in first (if any), then the emote (if any)
+        float spawnLen = spawn == Looks.Spawn.NONE ? 0 : spawn.length + 0.4f, emoteLen = emote == null ? 0 : emote.length + 0.7f;
+        float loop = Math.max(1, spawnLen + emoteLen + (emote == null ? 1.4f : 0));
+        float lt = t % loop, spawnT = Math.min(lt, spawnLen + 9);
+        if (spawn != Looks.Spawn.NONE && (lt < spawnLen || spawn.block)) a.pose = Looks.Pose.STAND;
+        if (emote != null && lt >= spawnLen) { a.emote = emote; a.emoteT = Math.min(emote.length, lt - spawnLen); }
+        boolean back = e != null && e.cape != null && !"none".equals(e.cape) && e.emote == null;
+        float target = viewYaw + (back ? 180 : 0);
+        shownYaw += (target - shownYaw) * Math.min(1, frameDt * 8);
+        a.yaw = shownYaw;
+        if (a.pose != Looks.Pose.BED && !dragging) {
+            a.headYaw = Math.max(-28, Math.min(28, (mx - (x + w / 2f)) / (w * 0.04f)));
+            a.headPitch = Math.max(-18, Math.min(18, (my - (y + h * 0.3f)) / (h * 0.05f)));
+        }
+        List<Stage.Actor> list = new ArrayList<Stage.Actor>();
+        list.add(a);
+        float k = pxPerUnit;
+        int[] vp = {Math.round(x * k), Math.round(mc.displayHeight - (y + h) * k), Math.round(w * k), Math.round(h * k)};
+        // frame the whole character (and the block it sits on); spawn-ins need the sky above too
+        float top = Stage.headTop(a), aspect = w / Math.max(1, h), tan = (float) Math.tan(Math.toRadians(16));
+        // room above the head for the badge and below the feet for "Drag to turn"
+        float needH = top + 1.3f, needW = a.pose == Looks.Pose.BED ? 2.6f : a.pose == Looks.Pose.LOG ? 2.4f : 1.6f;
+        float dist = Math.max(needH / (2 * tan), needW / (2 * tan * aspect));
+        float camY = top * 0.5f + 0.35f;
+        if (spawn != Looks.Spawn.NONE && lt < spawnLen) { dist = Math.max(dist, 9f); camY = 3f; }
+        pvDist += (dist - pvDist) * Math.min(1, frameDt * 5);
+        pvY += (camY - pvY) * Math.min(1, frameDt * 5);
+        previewStage.setView(vp, pvY, pvDist, 32f, 2f);
+        previewStage.setCameraX(0);
+        RenderUtil.scissor(x * zoom, y * zoom, w * zoom, h * zoom);
+        previewStage.render(list, spawn, spawnT, frameDt);
+        RenderUtil.endScissor();
+        GlStateManager.disableDepth();
+        GlStateManager.color(1, 1, 1, 1);
+    }
+
+    // middle: header, search, the grid
+    private void centrePanel(final float x, float y, final float w, float h, List<Entry> shown, Entry picked, final boolean market) {
+        glass(x, y, w, h);
+        // back + title
+        boolean bo = hit(x + 10, y + 10, 18, 18, new Runnable() { public void run() { setTab(HOME); } });
+        float bf = fade("wback", bo);
+        RenderUtil.circle(x + 19, y + 19, 9, RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x12), Theme.alpha(Theme.INK, 0x2A), bf));
+        Icons.arrowLeft(x + 19, y + 19, Theme.INK_STRONG);
+        String title = market ? (cartOnly ? "Your cart" : "Sunmarket") : "Solarium";
+        float titleW = Text.draw(title, x + 34, y + 11, 15, Text.DISPLAY, Theme.INK_STRONG);
+        float doorX = door(x + w - 12, y + 9, market);
+        float sx = x + 34 + titleW + 10, sy = y + 13 + (Text.height(15) - Text.height(7)) / 2f;
+        String side = market ? "0 " + Store.currency : "Your locker";
+        float sideW = Text.width(side, 7, Text.SEMIBOLD) + (market ? 11 : 0);
+        if (sx + sideW < doorX - 8) {
+            if (market) { sunCoin(sx + 4.5f, sy + Text.height(7) / 2f); Text.draw(side, sx + 11, sy, 7, Text.SEMIBOLD, Theme.INK_SOFT); }
+            else Text.draw(side, sx, sy, 7, Text.SEMIBOLD, Theme.INK_SOFT);
+        }
+
+        // search, filter, cart
+        float ry = y + 36, rh = 18, right = x + w - 12;
+        if (market) {
+            String cl = "Cart (" + cart.size() + ")";
+            float cwid = Text.width(cl, 7, Text.SEMIBOLD) + 22;
+            right -= cwid;
+            pill("cart", cl, right, ry, cwid, rh, cartOnly, new Runnable() { public void run() { cartOnly = !cartOnly; gridScroll = 0; } });
+            String fl = rarityFilter == 0 ? "Filter" : RARITIES[rarityFilter];
+            float fw = Text.width(fl, 7, Text.SEMIBOLD) + 22;
+            right -= fw + 5;
+            pill("filter", fl, right, ry, fw, rh, rarityFilter > 0, new Runnable() { public void run() { rarityFilter = (rarityFilter + 1) % RARITIES.length; gridScroll = 0; } });
+            right -= 5;
+        } else {
+            String hl = "Hover to try it on";
+            right -= Text.width(hl, 6.5f, Text.MEDIUM);
+            Text.draw(hl, right, ry + (rh - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.INK_SOFT);
+            right -= 10;
+        }
+        searchField.place(x + 12, ry, right - x - 12, rh);
+        searchField.draw();
+        if (searchField.text.isEmpty() && !searchField.focused) Icons.search(right - 10, ry + rh / 2f, Theme.INK_FAINT);
+
+        // grid
+        final float gx = x + 12, gw = w - 24, gy0 = ry + rh + 8, gy1 = y + h - 8;
+        int cols = Math.max(2, (int) ((gw + 6) / (market ? 92 : 86)));
+        float cardW = (gw - (cols - 1) * 6) / cols, cardH = Math.min(128, cardW * (market ? 1.22f : 1.14f));
+        gridScroll = Math.max(0, Math.min(gridScroll, gridMax));
+        float cy = gy0 - gridScroll;
+        gridClip = new float[]{gx, gy0, gw, gy1 - gy0};
+        RenderUtil.scissor(gx * zoom, gy0 * zoom, gw * zoom, (gy1 - gy0) * zoom);
+        // sections by kind, in the order they first appear
+        List<String> kinds = new ArrayList<String>();
+        for (Entry e : shown) if (!kinds.contains(e.kind)) kinds.add(e.kind);
+        if (shown.isEmpty()) {
+            Text.centered(cartOnly ? "Nothing in your cart yet" : "Nothing matches", gx + gw / 2f, gy0 + 30, 8, Text.SEMIBOLD, Theme.INK_SOFT);
+        }
+        if (market && cartOnly && !shown.isEmpty()) {
+            int total = 0;
+            for (Entry e : shown) total += e.price;
+            final int sum = total;
+            Text.draw("Total", gx, cy + 4, 7.5f, Text.SEMIBOLD, Theme.INK_SOFT);
+            sunCoin(gx + 30, cy + 4 + Text.height(7.5f) / 2f);
+            Text.draw(String.valueOf(total), gx + 37, cy + 4, 7.5f, Text.BOLD, Theme.INK_STRONG);
+            if (cy + 18 > gy0) button("checkout", "Check out", gx + gw - 70, cy, 70, 16, true, true,
+                    new Runnable() { public void run() { say("Checkout opens with the Sunmarket (" + sum + " " + Store.currency + ")"); } });
+            cy += 24;
+        }
+        for (String kind : kinds) {
+            int n = 0;
+            for (Entry e : shown) if (e.kind.equals(kind)) n++;
+            float hw = Text.draw(kindTitle(kind).toUpperCase(), gx, cy, 6.5f, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
+            Text.draw(String.valueOf(n), gx + hw + 5, cy, 6.5f, Text.BOLD, Theme.INK_FAINT);
+            RenderUtil.rect(gx + hw + 14 + Text.width(String.valueOf(n), 6.5f, Text.BOLD), cy + Text.height(6.5f) / 2f, gw, 0.6f, Theme.alpha(Theme.INK, 0x18));
+            cy += 12;
+            int i = 0;
+            for (Entry e : shown) {
+                if (!e.kind.equals(kind)) continue;
+                float ix = gx + (i % cols) * (cardW + 6), iy = cy + (i / cols) * (cardH + 6);
+                if (iy + cardH > gy0 - 4 && iy < gy1 + 4) card(e, ix, iy, cardW, cardH, gy0, gy1, picked != null && picked.id.equals(e.id), market);
+                i++;
+            }
+            cy += ((i + cols - 1) / cols) * (cardH + 6) + 6;
+        }
+        if (!market && lockerCat == 0) cy = skinRow(gx, cy + 2, gw);
+        RenderUtil.endScissor();
+        gridMax = Math.max(0, cy + gridScroll - gy1 + 6);
+        // scroll bar
+        if (gridMax > 0) {
+            float vh = gy1 - gy0, bh = Math.max(20, vh * vh / (vh + gridMax));
+            float by = gy0 + (vh - bh) * (gridScroll / gridMax);
+            RenderUtil.roundedRect(x + w - 6, by, 2.5f, bh, 1.25f, Theme.alpha(Theme.INK, 0x30));
+        }
+    }
+
+    /** The door to the other half: Solarium in the Sunmarket, Sunmarket in the Solarium. Right edge at {@code right}. */
+    private float door(float right, float y, final boolean market) {
+        String label = market ? "SOLARIUM" : "SUNMARKET", sub = market ? "Wear what you own" : "Find something new";
+        float w = Math.max(trackedWidth(label, 7), Text.width(sub, 5.8f, Text.MEDIUM)) + 40, h = 22, x = right - w;
+        final String kind = market ? MARKET_KIND[marketCat] : LOCKER_KIND[lockerCat];
+        boolean over = hit(x, y, w, h, new Runnable() { public void run() { if (market) goLocker(kind, null); else goMarket(kind); } });
+        float f = fade("door", over);
+        int a = market ? 0xFF6A5ACD : 0xFFFFC94D, b = market ? 0xFFE0709A : 0xFFFF8E6B;
+        RenderUtil.roundedRect(x, y + 1.5f, w, h, h / 2f, 0x40000000);
+        RenderUtil.hGradient(x + h / 2f, y - f, w - h, h, a, b);
+        RenderUtil.circle(x + h / 2f, y - f + h / 2f, h / 2f, a);
+        RenderUtil.circle(x + w - h / 2f, y - f + h / 2f, h / 2f, b);
+        // a slow shine runs across it
+        float shine = (System.currentTimeMillis() % 3200L) / 3200f;
+        if (shine < 0.4f) {
+            float sx = x + h / 2f + (w - h) * (shine / 0.4f);
+            RenderUtil.hGradient(sx - 8, y - f + 2, 8, h - 4, 0x00FFFFFF, 0x50FFFFFF);
+            RenderUtil.hGradient(sx, y - f + 2, 8, h - 4, 0x50FFFFFF, 0x00FFFFFF);
+        }
+        int ink = market ? 0xFFFFFFFF : 0xFF22150A;
+        // icon: a coat hanger shape for the locker, a coin for the shop
+        float ix = x + 12, iy = y - f + h / 2f;
+        if (market) {
+            RenderUtil.circle(ix, iy - 3.5f, 1.6f, ink);
+            RenderUtil.triangle(ix, iy - 2, ix - 6, iy + 3.5f, ix + 6, iy + 3.5f, ink);
+            RenderUtil.triangle(ix, iy, ix - 3.8f, iy + 2.6f, ix + 3.8f, iy + 2.6f, a);
+        } else {
+            RenderUtil.circle(ix, iy, 5, 0xFFE8A33D);
+            RenderUtil.circle(ix, iy, 3.7f, 0xFFFFE0A0);
+            RenderUtil.halfDisc(ix, iy + 0.9f, 2.2f, 0xFFE8A33D);
+        }
+        drawTracked(label, x + 22, y - f + 3.5f, 7, ink);
+        Text.draw(sub, x + 22, y - f + 12.5f, 5.8f, Text.MEDIUM, Theme.alpha(ink, 0xC8));
+        Icons.chevronRight(x + w - 9 + f * 1.5f, y - f + h / 2f, ink);
+        return x;
+    }
+
+    private void pill(String key, String label, float x, float y, float w, float h, boolean on, Runnable action) {
+        boolean over = hit(x, y, w, h, action);
+        float f = fade(key, over);
+        RenderUtil.roundedRect(x, y, w, h, h / 2f, on ? Theme.alpha(Theme.ACCENT, 0xFF)
+                : RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x10), Theme.alpha(Theme.INK, 0x26), f));
+        Text.centered(label, x + w / 2f, y + (h - Text.height(7)) / 2f, 7, Text.SEMIBOLD, on ? 0xFFFFFFFF : Theme.INK);
+    }
+
+    private float[] gridClip = new float[4];
+
+    /** Scissor to a box, cut to the scrolled grid's rows (y0..y1). */
+    private void clipTo(float x, float y, float w, float h, float y0, float y1) {
+        float a = Math.max(y, y0), b = Math.min(y + h, y1);
+        RenderUtil.scissor(x * zoom, a * zoom, w * zoom, Math.max(0, b - a) * zoom);
+    }
+
+    /** A hit target that only counts inside the scrolled grid (y0..y1). */
+    private boolean clippedHit(float x, float y, float w, float h, float y0, float y1, Runnable action) {
+        float a = Math.max(y, y0), b = Math.min(y + h, y1);
+        if (b <= a) return false;
+        return hit(x, a, w, b - a, action);
+    }
+
+    private void card(final Entry e, float x, float y, float w, float h, float y0, float y1, boolean picked, final boolean market) {
+        final boolean ok = e.disabled == null;
+        boolean over = clippedHit(x, y, w, h, y0, y1, new Runnable() { public void run() { if (market) selMarket = e.id; else selLocker = e.id; } });
+        if (over) nextHoverId = e.id;
+        float f = fade("card" + e.id, over || picked);
+        float lift = over ? 1.2f : 0;
+        y -= lift;
+        RenderUtil.roundedRect(x, y + 1.5f, w, h, 8, 0x28000000);
+        RenderUtil.roundedRect(x, y, w, h, 8, RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x0E), Theme.alpha(Theme.ACCENT, 0x1E), f));
+        float artH = h - (market ? 52 : 44);
+        // the art box: a piece of the scene (themes draw their own), tinted by rarity in the shop, clipped to the box
+        float ax = x + 3, ay = y + 3, aw = w - 6;
+        clipTo(ax, ay, aw, artH, y0, y1);
+        if (!"theme".equals(e.kind)) {
+            Scenery.draw(ax, ay, aw, artH, 0.55f);
+            int tint = market ? Store.rarityColor(e.rarity) : Theme.SUN_A;
+            RenderUtil.gradient(ax, ay, aw, artH, Theme.alpha(tint, market ? 0x70 : 0x38), Theme.alpha(tint, 0x10));
+            RenderUtil.gradient(ax, ay + artH * 0.55f, aw, artH * 0.45f, 0x00000000, 0x70000000);
+            RenderUtil.roundedRect(ax + aw / 2f - aw * 0.22f, ay + artH - 6, aw * 0.44f, 4, 2, 0x40000000);
+        }
+        if (e.art != null) { GlStateManager.pushMatrix(); e.art.draw(ax, ay, aw, artH, over); GlStateManager.popMatrix(); GlStateManager.color(1, 1, 1, 1); }
+        if (!ok) RenderUtil.rect(ax, ay, aw, artH, Theme.LIGHT ? 0x90FFFFFF : 0x90101420);
+        RenderUtil.outline(ax, ay, aw, artH, 0.6f, 0x30FFFFFF);
+        clipTo(gridClip[0], gridClip[1], gridClip[2], gridClip[3], y0, y1);
+        // badges
+        int off = percentOff(e);
+        if (market && off > 0) {
+            String bl = off + "% OFF";
+            float bw = Text.width(bl, 5.5f, Text.BOLD) + 8;
+            RenderUtil.roundedRect(x + 6, y + 6, bw, 10, 5, 0xFFFF6A4D);
+            Text.draw(bl, x + 10, y + 6 + (10 - Text.height(5.5f)) / 2f, 5.5f, Text.BOLD, 0xFFFFFFFF);
+        }
+        if (e.equipped && !market) {
+            RenderUtil.circle(x + w - 11, y + 11, 5.5f, Theme.ACCENT);
+            Icons.check(x + w - 11, y + 11, 0xFFFFFFFF);
+        }
+        if (picked) RenderUtil.roundedOutline(x, y, w, h, 8, 1.2f, Theme.ACCENT);
+        // name and the line under it
+        float ty = y + 3 + artH + 5;
+        Text.draw(Text.trim(e.name, w - 12, 7.5f, Text.SEMIBOLD), x + 7, ty, 7.5f, Text.SEMIBOLD, ok ? Theme.INK_STRONG : Theme.INK_FAINT);
+        ty += 10;
+        if (market) {
+            if (e.owned) Text.draw("Owned", x + 7, ty, 6.5f, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
+            else price(e, x + 7, ty, 7);
+            if (e.parts > 1) Text.right(e.parts + " bundled", x + w - 7, ty + 1, 5.8f, Text.MEDIUM, Theme.INK_SOFT);
+            // + Add to cart
+            final boolean inCart = cart.contains(e.id);
+            float by = y + h - 17, bw = w - 12;
+            boolean bo = !e.owned && clippedHit(x + 6, by, bw, 12, y0, y1, new Runnable() { public void run() {
+                if (inCart) cart.remove(e.id); else { cart.add(e.id); say(e.name + " is in your cart"); }
+            } });
+            float bf = fade("cartbtn" + e.id, bo);
+            RenderUtil.roundedRect(x + 6, by, bw, 12, 6, inCart ? Theme.alpha(Theme.ACCENT, 0xFF)
+                    : RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x12), Theme.alpha(Theme.INK, 0x2C), bf));
+            String bl = e.owned ? "Owned" : inCart ? "In cart  ✓" : "+  Add to cart";
+            Text.centered(bl, x + w / 2f, by + (12 - Text.height(6.2f)) / 2f, 6.2f, Text.SEMIBOLD, inCart ? 0xFFFFFFFF : Theme.INK);
+        } else {
+            Text.draw(Text.trim(ok ? e.sub : e.disabled, w - 14, 5.8f, Text.MEDIUM), x + 7, ty, 5.8f, Text.MEDIUM, ok ? Theme.INK_SOFT : Theme.DANGER);
+            // equip right on the card
+            float by = y + h - 15, bw = w - 12;
+            boolean can = ok && !e.equipped && e.equip != null;
+            boolean bo = can && clippedHit(x + 6, by, bw, 11, y0, y1, new Runnable() { public void run() { e.equip.run(); selLocker = e.id; } });
+            float bf = fade("eqbtn" + e.id, bo);
+            RenderUtil.roundedRect(x + 6, by, bw, 11, 5.5f, e.equipped ? Theme.alpha(Theme.ACCENT, 0x30)
+                    : RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x12), Theme.alpha(Theme.ACCENT, 0xFF), bf));
+            String bl = e.equipped ? e.done : ok ? "Equip" : "Locked";
+            Text.centered(bl, x + w / 2f, by + (11 - Text.height(6)) / 2f, 6, Text.SEMIBOLD,
+                    e.equipped ? Theme.alpha(Theme.ACCENT, 0xFF) : bf > 0.5f ? 0xFFFFFFFF : ok ? Theme.INK : Theme.INK_FAINT);
+        }
+    }
+
+    /** Skin tab extra: wear another account's skin by name. Returns the y under it. */
+    private float skinRow(float x, float y, float w) {
+        Text.draw("Wear another account's skin", x, y, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+        y += 12;
+        skinField.place(x, y, w - 60, 18);
+        skinField.draw();
+        button("wear", "Wear", x + w - 54, y, 54, 18, true, true, new Runnable() { public void run() { wearAccount(skinField.text); } });
+        y += 26;
+        for (String l : Text.wrap("Type a Minecraft name to preview it on the left, then Wear. Only Sun Client players see your Sun Client skin.", w, 6.5f, Text.REGULAR)) {
+            Text.draw(l, x, y, 6.5f, Text.REGULAR, Theme.INK_SOFT); y += 8.5f;
+        }
+        return y + 6;
+    }
+
+    // right: browse + play
+    private void rightPanel(float x, float y, float w, float h, int[] counts, final boolean market) {
+        String[] cats = market ? MARKET_CATS : LOCKER_CATS;
+        float rowH = 15, playH = 74;
+        float bh = 30 + cats.length * (rowH + 1) + 6;
+        boolean play = bh + 8 + playH <= h;
+        if (!play) bh = h;
+        glass(x, y, w, bh);
+        Text.draw("BROWSE", x + 12, y + 12, 6.5f, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
+        float ry = y + 26;
+        int cur = market ? (cartOnly ? -1 : marketCat) : lockerCat;
+        for (int i = 0; i < cats.length && ry + rowH <= y + bh - 4; i++) {
+            final int idx = i;
+            boolean over = hit(x + 6, ry, w - 12, rowH, new Runnable() { public void run() {
+                if (market) { marketCat = idx; cartOnly = false; } else lockerCat = idx;
+                gridScroll = 0;
+            } });
+            float f = fade("browse" + i, over);
+            boolean on = i == cur;
+            if (on) {
+                RenderUtil.roundedRect(x + 6, ry, w - 12, rowH, 5, Theme.alpha(Theme.ACCENT, 0x2C));
+                RenderUtil.roundedRect(x + 6, ry + 3, 2, rowH - 6, 1, Theme.alpha(Theme.ACCENT, 0xFF));
+            } else if (f > 0.01f) RenderUtil.roundedRect(x + 6, ry, w - 12, rowH, 5, Theme.alpha(Theme.INK, (int) (0x12 * f)));
+            float ty = ry + (rowH - Text.height(7)) / 2f;
+            Text.draw(cats[i], x + 14, ty, 7, on ? Text.SEMIBOLD : Text.MEDIUM, on ? Theme.INK_STRONG : Theme.INK);
+            Text.right(String.valueOf(counts[i]), x + w - 13, ty, 6.5f, Text.SEMIBOLD, on ? Theme.alpha(Theme.ACCENT, 0xFF) : Theme.INK_FAINT);
+            ry += rowH + 1;
+        }
+        if (!play) return;
+        float py = y + h - playH;
+        glass(x, py, w, playH);
+        Text.draw("PLAY", x + 12, py + 10, 6.5f, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
+        String[] modes = {"LONER", "ARENA"};
+        float sx = x + 10, sw = w - 20, sy = py + 22;
+        RenderUtil.roundedRect(sx, sy, sw, 16, 8, Theme.alpha(Theme.INK, 0x14));
+        for (int i = 0; i < 2; i++) {
+            final int idx = i;
+            float hx = sx + i * sw / 2f;
+            boolean over = hit(hx, sy, sw / 2f, 16, new Runnable() { public void run() { mode = idx; } });
+            boolean on = mode == i;
+            if (on) RenderUtil.roundedRect(hx + 2, sy + 2, sw / 2f - 4, 12, 6, Theme.LIGHT ? 0xFF1A140E : 0xF2FFFFFF);
+            drawTracked(modes[i], hx + sw / 4f - trackedWidth(modes[i], 6.2f) / 2f, sy + (16 - Text.height(6.2f)) / 2f, 6.2f,
+                    on ? (Theme.LIGHT ? 0xFFFFFFFF : 0xFF1A140E) : over ? Theme.INK_STRONG : Theme.INK_SOFT);
+        }
+        float bx = sx, by = sy + 22, bw = sw, bhh = 24;
+        boolean over = hit(bx, by, bw, bhh, new Runnable() {
+            public void run() { mc.displayGuiScreen(mode == 0 ? new GuiSelectWorld(VortexMainMenu.this) : new GuiMultiplayer(VortexMainMenu.this)); } });
+        float f = fade("wplay", over);
+        RenderUtil.roundedRect(bx, by - f, bw, bhh, bhh / 2f, RenderUtil.lerpColor(0xFFFFC94D, 0xFFFFD873, f));
+        RenderUtil.beam(bx + bhh / 2f, by + bhh - 2 - f, bw - bhh, Theme.alpha(0xFFFFFF, 0xB0));
+        float tw = trackedWidth("PLAY", 10);
+        RenderUtil.triangle(bx + bw / 2f - tw / 2f - 9, by + bhh / 2f - 4 - f, bx + bw / 2f - tw / 2f - 9, by + bhh / 2f + 4 - f,
+                bx + bw / 2f - tw / 2f - 2.5f, by + bhh / 2f - f, 0xFF22150A);
+        drawTracked("PLAY", bx + bw / 2f - tw / 2f + 3, by + (bhh - Text.height(10)) / 2f - f, 10, 0xFF22150A);
+    }
 
     private void itemIcon(net.minecraft.item.Item item, float x, float y, float scale) {
         if (item == null) return;
@@ -663,157 +1466,6 @@ public class VortexMainMenu extends GuiScreen {
         net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
         GlStateManager.popMatrix();
         GlStateManager.disableDepth();
-    }
-
-    private void locker() {
-        final ClientSettings s = ClientSettings.get();
-        float x = 16, y = 40, w = Math.min(372, width * 0.5f), h = height - y - 16;
-        float[] c = panel(x, y, w, h, "SOLARIUM", "Your locker");
-        Text.right("Hover to try it on", x + w - 14, y + 26, 6.5f, Text.MEDIUM, Theme.INK_SOFT);
-        float cx = c[0], cy = c[1], cw = c[2];
-        float bx = cx;
-        for (int i = 0; i < LOCKER_CATS.length; i++) {
-            final int idx = i;
-            float tw = Text.width(LOCKER_CATS[i], 7, Text.SEMIBOLD) + 14;
-            boolean over = hit(bx, cy, tw, 15, new Runnable() { public void run() { lockerCat = idx; } });
-            float f = fade("cat" + i, over);
-            boolean on = lockerCat == i;
-            RenderUtil.roundedRect(bx, cy, tw, 15, 7.5f, on ? Theme.ACCENT : Theme.alpha(Theme.INK, (int) (0x10 + 0x18 * f)));
-            Text.centered(LOCKER_CATS[i], bx + tw / 2f, cy + (15 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, on ? 0xFFFFFFFF : Theme.INK);
-            bx += tw + 4;
-        }
-        cy += 24;
-        final int cols = 3;
-        final float gap = 6, tw = (cw - gap * (cols - 1)) / cols, th = Math.min(96, Math.max(78, (y + h - cy - 40) / 2.2f));
-        final long now = System.currentTimeMillis();
-        final float t = (now % 3600000L) / 1000f;
-        switch (lockerCat) {
-            case 0: {   // skin
-                final String me = mc.getSession().getUsername();
-                String[][] opts = {{"own", "Your account", me}, {"classic", "Classic", "Steve or Alex"}, {"file", "Custom file", com.vortexclient.util.OS.isMac() ? "A PNG from your Mac" : "A PNG from your PC"}};
-                for (int i = 0; i < 3; i++) {
-                    final int k = i;
-                    final float tx = cx + i * (tw + gap), ty = cy;
-                    boolean sel = i == 0 ? "Online".equals(s.skinSource) && s.skinName.isEmpty() : i == 1 ? "Default".equals(s.skinSource) : "Custom file".equals(s.skinSource);
-                    tile("sk" + i, tx, ty, tw, th, opts[i][1], opts[i][2], sel, null, new Runnable() { public void run() {
-                        if (k == 2 && !"Custom file".equals(s.skinSource)) { RenderUtil.roundedRect(tx + tw / 2f - 12, ty + 18, 24, 24, 6, Theme.alpha(Theme.INK, 0x20)); Icons.plus(tx + tw / 2f, ty + 30, Theme.INK); return; }
-                        PlayerPreview.drawLook(tx + tw / 2f, ty + th - 30, th - 38, -18, Looks.Pose.STAND, null, null, 0, k == 0 ? me : k == 1 ? "Steve" : null);
-                    } }, new Runnable() { public void run() {
-                        if (k == 0) { wearAccount(""); skinField.text = ""; }
-                        else if (k == 1) { s.skinSource = "Default"; s.save(); SkinManager.reload(); }
-                        else chooseSkinFile();
-                    } });
-                }
-                float fy = cy + th + 12;
-                Text.draw("Wear another account's skin", cx, fy, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-                fy += 12;
-                final String typed = skinField.text.trim();
-                if (typed.matches("[A-Za-z0-9_]{3,16}")) {          // live preview of the typed account
-                    float px = cx + cw - 40;
-                    RenderUtil.roundedRect(px, fy - 14, 40, 54, 7, Theme.alpha(Theme.INK, 0x10));
-                    PlayerPreview.drawLook(px + 20, fy + 36, 46, -18, Looks.Pose.STAND, null, null, 0, typed);
-                }
-                skinField.place(cx, fy, cw - 106, 18);
-                skinField.draw();
-                button("wear", "Wear", cx + cw - 100, fy, 52, 18, true, true, new Runnable() { public void run() { wearAccount(skinField.text); } });
-                fy += 30;
-                for (String l : Text.wrap("Only Sun Client players see your Sun Client skin: friends who add your Sun code see it on you in game.", cw - 50, 6.5f, Text.REGULAR)) {
-                    Text.draw(l, cx, fy, 6.5f, Text.REGULAR, Theme.INK_SOFT); fy += 8.5f;
-                }
-                break;
-            }
-            case 1: {   // poses
-                Looks.Spawn sp = Looks.spawn();
-                Looks.Pose[] all = Looks.Pose.values();
-                for (int i = 0; i < all.length; i++) {
-                    final Looks.Pose p = all[i];
-                    final float tx = cx + (i % cols) * (tw + gap), ty = cy + (i / cols) * (th + gap);
-                    String why = p.block && sp.block ? "Your spawn-in uses a block" : null;
-                    boolean over = tile("pose" + i, tx, ty, tw, th, p.title, p.block ? "With a block" : "Player only", Looks.pose() == p, why, new Runnable() { public void run() {
-                        if (p == Looks.Pose.BED) itemIcon(net.minecraft.init.Items.bed, tx + tw / 2f - 16, ty + th - 58, 2f);
-                        else PlayerPreview.drawLook(tx + tw / 2f, ty + th - 30, th - 40, -20, p, null, null, 0, null);
-                        if (p == Looks.Pose.LOG) itemIcon(net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.log), tx + tw / 2f - 8, ty + th - 42, 1f);
-                    } }, new Runnable() { public void run() { s.pose = p.id; s.save(); } });
-                    if (over) nextPose = p;
-                }
-                break;
-            }
-            case 2: {   // spawn-ins
-                Looks.Pose po = Looks.pose();
-                Looks.Spawn[] all = Looks.Spawn.values();
-                final net.minecraft.item.Item[] icons = {net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.grass), net.minecraft.init.Items.water_bucket,
-                        net.minecraft.init.Items.bed, net.minecraft.init.Items.ender_eye};
-                for (int i = 0; i < all.length; i++) {
-                    final Looks.Spawn p = all[i];
-                    final int k = i;
-                    final float tx = cx + (i % cols) * (tw + gap), ty = cy + (i / cols) * (th + gap);
-                    String why = p.block && po.block ? "Pick a player-only pose first" : null;
-                    boolean over = tile("spawn" + i, tx, ty, tw, th, p.title, p.block ? "With a block  ·  hover to watch" : "Hover to watch", Looks.spawn() == p, why, new Runnable() { public void run() {
-                        float bob = (float) Math.sin(t * 2 + k) * 2;
-                        itemIcon(icons[k], tx + tw / 2f - 16, ty + (th - 24) / 2f - 16 + bob, 2f);
-                    } }, new Runnable() { public void run() { s.spawnStyle = p.id; s.save(); spawnAt = System.currentTimeMillis() + 150; } });
-                    if (over && p != Looks.Spawn.NONE) nextSpawn = p;
-                }
-                break;
-            }
-            case 3: {   // capes (seen from behind)
-                int n = 0;
-                for (int i = 0; i < Looks.CAPES.length; i++) {
-                    final String[] cp = Looks.CAPES[i];
-                    if (cp[0].equals("wings") && !s.unlocked.contains("wings")) continue;
-                    final float tx = cx + (n % cols) * (tw + gap), ty = cy + (n / cols) * (th + gap);
-                    n++;
-                    boolean over = tile("cape" + i, tx, ty, tw, th, cp[1], i == 0 ? "Nothing on your back" : cp[0].equals("wings") ? "Won in Flappy Blocks" : "Sun Client cape",
-                            cp[0].equals(s.cape), null, new Runnable() { public void run() {
-                        PlayerPreview.drawLook(tx + tw / 2f, ty + th - 30, th - 40, 160 + (float) Math.sin(t * 0.8f) * 18, Looks.Pose.STAND, cp[0], null, 0, null);
-                    } }, new Runnable() { public void run() { s.cape = cp[0]; s.save(); } });
-                    if (over) nextCape = cp[0];
-                }
-                break;
-            }
-            case 4: {   // emotes, playing
-                Emote[] all = Emote.values();
-                for (int i = 0; i < all.length; i++) {
-                    final Emote e = all[i];
-                    final float tx = cx + (i % cols) * (tw + gap), ty = cy + (i / cols) * (th + gap);
-                    final float et = ((now + i * 600L) % (long) (e.length * 1000 + 500)) / 1000f;
-                    boolean over = tile("emote" + i, tx, ty, tw, th, e.title, e.line + "  ·  hold B", false, null, new Runnable() { public void run() {
-                        PlayerPreview.drawLook(tx + tw / 2f, ty + th - 30, th - 40, -18, Looks.Pose.STAND, null, e, Math.min(et, e.length), null);
-                    } }, new Runnable() { public void run() { playEmote(e); } });
-                    if (over) nextEmote = e;
-                }
-                break;
-            }
-            default: {  // themes and their styles: a little view of the scene in that style
-                String[][] sets = {Theme.SUNRISE_STYLES, Theme.SUNSET_STYLES};
-                int n = 0;
-                for (int k = 0; k < 2; k++) {
-                    final String theme = k == 0 ? "Sunrise" : "Sunset";
-                    for (final String st : sets[k]) {
-                        final float tw4 = (cw - gap * 3) / 4, tx = cx + (n % 4) * (tw4 + gap), ty = cy + (n / 4) * (th * 0.8f + gap);
-                        n++;
-                        final int[] pv = Theme.preview(theme, st);
-                        boolean sel = theme.equals(Theme.name) && st.equals(k == 0 ? s.sunriseStyle : s.sunsetStyle);
-                        tile("theme" + theme + st, tx, ty, tw4, th * 0.8f, st, theme, sel, null, new Runnable() { public void run() {
-                            float ph = th * 0.8f - 30;
-                            Scenery.draw(new ResourceLocation("vortex", "textures/gui/" + (theme.equals("Sunrise") ? "cherry_1" : "cherry_5") + ".jpg"),
-                                    Scenery.W, Scenery.H, tx + 3, ty + 3, tw4 - 6, ph, 0.5f);
-                            RenderUtil.gradient(tx + 3, ty + 3, tw4 - 6, ph, Theme.alpha(pv[3], 0x50), Theme.alpha(pv[4], 0x60));
-                            RenderUtil.cornerMasks(tx + 3, ty + 3, tw4 - 6, ph, 6, Theme.LIGHT ? 0xFFF3EEE8 : 0xFF1A2040);
-                            RenderUtil.halfDisc(tx + tw4 - 18, ty + ph - 2, 8, pv[2]);
-                            RenderUtil.halfDisc(tx + tw4 - 18, ty + ph - 2.4f, 6.5f, pv[1]);
-                            RenderUtil.roundedRect(tx + 9, ty + ph - 8, 22, 4, 2, pv[0]);
-                        } }, new Runnable() { public void run() {
-                            if (theme.equals("Sunrise")) s.sunriseStyle = st; else s.sunsetStyle = st;
-                            s.theme = theme;
-                            s.save();
-                            Theme.apply(theme);
-                        } });
-                    }
-                }
-                break;
-            }
-        }
     }
 
     // ------------------------------------------------------------------ SOLSTICE PASS
@@ -886,59 +1538,6 @@ public class VortexMainMenu extends GuiScreen {
         else if ("spawn".equals(kind) || "grand".equals(kind)) { RenderUtil.halfDisc(cx, cy + 3, 7, c); RenderUtil.rect(cx - 8, cy + 3, 16, 1.5f, c); }
         else if ("crosshair".equals(kind)) { RenderUtil.rect(cx - 6, cy - 0.75f, 12, 1.5f, c); RenderUtil.rect(cx - 0.75f, cy - 6, 1.5f, 12, c); }
         else { RenderUtil.roundedRect(cx - 5, cy - 6, 10, 12, 2, c); }
-    }
-
-    // ------------------------------------------------------------------ SUNMARKET
-
-    private void market() {
-        float x = 16, y = 40, w = width - 32, h = height - y - 16;
-        float[] c = panel(x, y, w, h, "SUNMARKET", "Shop");
-        float cx = c[0], cy = c[1] - 4, cw = c[2];
-        sunCoin(cx + cw - 64, c[1] - 30);
-        Text.draw("0 " + Store.currency, cx + cw - 56, c[1] - 34, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-        for (Store.Section sec : Store.shop()) {
-            Text.draw(sec.title.toUpperCase(), cx, cy, 7, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
-            cy += 11;
-            boolean emotes = false;
-            for (Store.Item it : sec.items) if (emoteOf(it) != null) emotes = true;
-            int cols = emotes ? Math.max(3, Math.min(sec.items.size(), (int) (cw / 84))) : Math.max(2, (int) (cw / 104));
-            float iw = (cw - (cols - 1) * 6) / cols, ih = emotes ? 98 : 58;
-            for (int i = 0; i < sec.items.size(); i++) {
-                final Store.Item it = sec.items.get(i);
-                float ix = cx + (i % cols) * (iw + 6), iy = cy + (i / cols) * (ih + 6);
-                if (iy + ih > y + h - 22) break;
-                boolean over = hit(ix, iy, iw, ih, new Runnable() { public void run() { say(it.name + " arrives when the Sunmarket opens"); } });
-                float f = fade("shop" + sec.title + i, over);
-                int rc = Store.rarityColor(it.rarity);
-                Emote em = emoteOf(it);
-                RenderUtil.roundedRect(ix, iy - f, iw, ih, 7, Theme.alpha(Theme.INK, 0x10));
-                float band = em != null ? 62 : 22;
-                RenderUtil.gradient(ix, iy - f, iw, band, Theme.alpha(rc, em != null ? 0x70 : 0x90), Theme.alpha(rc, 0x10));
-                RenderUtil.cornerMasks(ix, iy - f, iw, band, 7, Theme.LIGHT ? 0xE6FBF7F2 : 0xE8141A33);
-                if (em != null) {
-                    // a live preview: your character doing the emote, on a little floor
-                    RenderUtil.roundedRect(ix + iw / 2f - 16, iy + band - 9 - f, 32, 4, 2, 0x30000000);
-                    float t = ((System.currentTimeMillis() + i * 700L) % (long) (em.length * 1000 + 600)) / 1000f;
-                    PlayerPreview.draw(ix + iw / 2f, iy + band - 7 - f, 48, -14 + (over ? (float) Math.sin(System.currentTimeMillis() / 500.0) * 20 : 0), 0, 0, em, Math.min(t, em.length));
-                    Text.draw(it.rarity.toUpperCase(), ix + 7, iy + 6 - f, 5.5f, Text.BOLD, 0xFFFFFFFF);
-                } else {
-                    kindIcon(it.kind, ix + 14, iy + 11 - f, 0xFFFFFFFF);
-                    Text.draw(it.rarity.toUpperCase(), ix + 26, iy + 8 - f, 5.5f, Text.BOLD, 0xFFFFFFFF);
-                }
-                float ty = iy + band + 4 - f;
-                Text.draw(Text.trim(it.name, iw - 14, 8, Text.SEMIBOLD), ix + 8, ty, 8, Text.SEMIBOLD, Theme.INK_STRONG);
-                Text.draw(Text.trim(it.about, iw - 14, 6, Text.REGULAR), ix + 8, ty + 11, 6, Text.REGULAR, Theme.INK_SOFT);
-                sunCoin(ix + 12, iy + ih - 9 - f);
-                Text.draw(String.valueOf(it.price), ix + 19, iy + ih - 13 - f, 7, Text.SEMIBOLD, Theme.INK_STRONG);
-            }
-            cy += ((sec.items.size() + cols - 1) / cols) * (ih + 6) + 8;
-        }
-        Text.draw("Items live in assets/vortex/store/shop.json: one line each, with its price.", cx, y + h - 14, 6.5f, Text.REGULAR, Theme.INK_SOFT);
-    }
-
-    private static Emote emoteOf(Store.Item it) {
-        if (!"emote".equals(it.kind) || it.emote == null || it.emote.isEmpty()) return null;
-        try { return Emote.valueOf(it.emote.toUpperCase()); } catch (Exception e) { return null; }
     }
 
     private void sunCoin(float cx, float cy) {
@@ -1199,7 +1798,11 @@ public class VortexMainMenu extends GuiScreen {
         int blink;
         float x, y, w, h;
 
+        boolean spaces;
+
         Field(String placeholder) { this.placeholder = placeholder; }
+
+        Field spaces() { spaces = true; return this; }
 
         void place(float x, float y, float w, float h) { this.x = x; this.y = y; this.w = w; this.h = h; visible = true; }
 
@@ -1209,7 +1812,7 @@ public class VortexMainMenu extends GuiScreen {
             if (key == Keyboard.KEY_BACK) { if (!text.isEmpty()) text = text.substring(0, text.length() - 1); return; }
             if (GuiScreen.isKeyComboCtrlV(key)) { text = (text + GuiScreen.getClipboardString().trim()); if (text.length() > 120) text = text.substring(0, 120); return; }
             if (GuiScreen.isKeyComboCtrlA(key)) { text = ""; return; }
-            if ((Character.isLetterOrDigit(c) || c == '_' || c == '-') && text.length() < 120) text += c;
+            if ((Character.isLetterOrDigit(c) || c == '_' || c == '-' || (spaces && c == ' ')) && text.length() < 120) text += c;
         }
 
         void draw() {

@@ -89,6 +89,17 @@ public final class AutoShot {
             case 57: return new com.vortexclient.gui.VortexSettingsScreen(menu, true).scrollTo(9999);
             case 58: com.vortexclient.gui.KeyCapture.listen(com.vortexclient.VortexClient.modules.zoom.key);
                      return new ModMenuScreen(menu, com.vortexclient.VortexClient.modules.zoom);
+            // Sunmarket and Solarium (one layout): both themes, a picked item, a category, search
+            case 59: cs().theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); cs().cherryView = 0;
+                     return new VortexMainMenu().show(3, 0, false).select("shop:Eclipse Cape");
+            case 60: return new VortexMainMenu().show(3, 5, false).select("shop:Groove");
+            case 61: return new VortexMainMenu().show(3, 0, false).search("cape").select("shop:Solstice Bundle");
+            case 62: return new VortexMainMenu().show(1, 3, false).select("cape:dusk");
+            case 63: cs().theme = "Sunrise"; com.vortexclient.gui.Theme.apply("Sunrise");
+                     return new VortexMainMenu().show(3, 0, false);
+            case 64: return new VortexMainMenu().show(1, 1, false).select("pose:log");
+            case 65: return new VortexMainMenu().show(1, 0, false);
+            case 66: return new VortexMainMenu().show(1, 2, false).select("spawn:ufo");
             case 44: cs().cherryView = 2; cs().theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); return new VortexMainMenu().show(1, 3, false);
             default: return null;
         }
@@ -178,6 +189,8 @@ public final class AutoShot {
     }
 
     /** Flat creative world: crosshair and music widget in game, then the pause menu. Test only. */
+    private float savedFov = 70;
+
     private void worldTest() {
         com.vortexclient.module.ModuleManager mm = com.vortexclient.VortexClient.modules;
         if (worldPhase < 0) {
@@ -260,6 +273,26 @@ public final class AutoShot {
             if (worldFrames == 160) mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc.thePlayer));
             if (worldFrames == 178) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-inventory.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
             if (worldFrames == 180) mc.displayGuiScreen(null);
+        }
+        if (Boolean.getBoolean("vortex.autoshot.skins3d") && worldPhase == 0) {
+            // 3D Skins: your player from the front with the voxel layer, the same without it, then first person
+            com.vortexclient.module.mods.SkinLayers3D sk = com.vortexclient.module.mods.SkinLayers3D.INSTANCE;
+            if (worldFrames == 40) { savedStates.put(sk, sk.isEnabled()); sk.setEnabled(true); mc.gameSettings.hideGUI = true; }
+            if (worldFrames > 40) {   // camera from the front, body turned a little so the depth shows; narrow FOV = close-up
+                net.minecraft.client.entity.EntityPlayerSP p = mc.thePlayer;
+                p.rotationYaw = p.prevRotationYaw = 200; p.rotationPitch = p.prevRotationPitch = 10;
+                p.rotationYawHead = p.prevRotationYawHead = p.renderYawOffset = p.prevRenderYawOffset = 235;
+                if (worldFrames == 41) savedFov = mc.gameSettings.fovSetting;
+                mc.gameSettings.fovSetting = worldFrames < 150 ? 40 : savedFov;
+            }
+            if (worldFrames > 40 && worldFrames < 121) mc.gameSettings.thirdPersonView = 2;
+            if (worldFrames == 100) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-skins3d-on.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            if (worldFrames == 101) sk.setEnabled(false);
+            if (worldFrames == 120) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-skins3d-off.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            if (worldFrames == 121) { sk.setEnabled(true); mc.gameSettings.thirdPersonView = 1; }
+            if (worldFrames == 140) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-skins3d-back.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            if (worldFrames == 150) { mc.gameSettings.thirdPersonView = 0; mc.gameSettings.hideGUI = false; }
+            if (worldFrames == 170) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-skins3d-hand.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
         }
         if (Boolean.getBoolean("vortex.autoshot.emotes") && worldPhase == 0 && worldFrames >= 60 && !emoteTest()) return;
         if (Boolean.getBoolean("vortex.autoshot.menu") && worldFrames >= 120 && (menuAt > 0 || (menuAt = System.currentTimeMillis() + 6000) > 0)) { menuTest(); return; }

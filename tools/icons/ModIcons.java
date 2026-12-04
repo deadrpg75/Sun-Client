@@ -189,6 +189,7 @@ public class ModIcons {
         icon("edit_hud", () -> { rr(8, 12, 48, 34, 6); line(24, 54, 40, 54); line(32, 46, 32, 54); rr(16, 20, 12, 8, 2); rr(36, 34, 12, 6, 2); });
         icon("cape", () -> { poly(true, 18, 8, 46, 8, 52, 56, 32, 50, 12, 56); line(18, 8, 24, 18); line(46, 8, 40, 18); });
         icon("scoreboard_hud", ICONS.get("scoreboard"));
+        icon("3d_skins", () -> { rr(14, 18, 36, 36, 4); frr(10, 12, 10, 10, 2); frr(30, 10, 10, 10, 2); frr(44, 20, 10, 10, 2); frr(8, 36, 8, 8, 2); dot(26, 36, 3); dot(38, 36, 3); });
     }
 
     public static void main(String[] a) throws Exception {
