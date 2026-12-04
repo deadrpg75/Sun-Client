@@ -72,6 +72,18 @@ public final class Stage {
 
     public void setCameraX(float x) { camX = x; }
 
+    private float camY = CAM_Y, camZ = CAM_Z, fov = FOV, pitch = PITCH;
+    private int[] view;
+
+    /**
+     * Draw into a part of the window (display pixels, origin bottom left) with its own camera, e.g. the preview
+     * panel of the Solarium and the Sunmarket. Null = the whole window with the lobby camera.
+     */
+    public void setView(int[] viewport, float camY, float camZ, float fov, float pitch) {
+        view = viewport;
+        this.camY = camY; this.camZ = camZ; this.fov = fov; this.pitch = pitch;
+    }
+
     // ------------------------------------------------------------------ scene light
 
     /** Light colour of the current scene: warm daylight, golden hour, dusk or blue hour. */
@@ -103,16 +115,17 @@ public final class Stage {
 
     /** Draws the stage over the whole screen. {@code spawn} plays at {@code spawnT} seconds on actors.get(0). */
     public void render(List<Actor> actors, Looks.Spawn spawn, float spawnT, float dt) {
-        int dw = mc.displayWidth, dh = mc.displayHeight;
+        int dw = view != null ? view[2] : mc.displayWidth, dh = view != null ? view[3] : mc.displayHeight;
+        if (view != null) GL11.glViewport(view[0], view[1], view[2], view[3]);
         GlStateManager.matrixMode(GL11.GL_PROJECTION);
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
-        Project.gluPerspective(FOV, dw / (float) Math.max(1, dh), 0.05f, 120f);
+        Project.gluPerspective(fov, dw / (float) Math.max(1, dh), 0.05f, 120f);
         GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
-        GlStateManager.rotate(PITCH, 1, 0, 0);
-        GlStateManager.translate(-camX, -CAM_Y, -CAM_Z);
+        GlStateManager.rotate(pitch, 1, 0, 0);
+        GlStateManager.translate(-camX, -camY, -camZ);
 
         GlStateManager.enableDepth();
         GlStateManager.depthMask(true);
@@ -140,6 +153,7 @@ public final class Stage {
         GlStateManager.popMatrix();
         GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         GlStateManager.popMatrix();
+        if (view != null) GL11.glViewport(0, 0, mc.displayWidth, mc.displayHeight);
         GlStateManager.disableDepth();
         GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);
@@ -811,13 +825,13 @@ public final class Stage {
 
     /** World point to GUI coordinates (w x h), or null when behind the camera. */
     public float[] project(float x, float y, float z, float w, float h) {
-        float px = x - camX, py = y - CAM_Y, pz = z - CAM_Z;
-        double th = Math.toRadians(PITCH);
+        float px = x - camX, py = y - camY, pz = z - camZ;
+        double th = Math.toRadians(pitch);
         float yv = (float) (py * Math.cos(th) - pz * Math.sin(th));
         float zv = (float) (py * Math.sin(th) + pz * Math.cos(th));
         if (zv > -0.05f) return null;
-        float f = (float) (1 / Math.tan(Math.toRadians(FOV / 2)));
-        float aspect = mc.displayWidth / (float) Math.max(1, mc.displayHeight);
+        float f = (float) (1 / Math.tan(Math.toRadians(fov / 2)));
+        float aspect = view != null ? view[2] / (float) Math.max(1, view[3]) : mc.displayWidth / (float) Math.max(1, mc.displayHeight);
         float nx = f / aspect * px / -zv, ny = f * yv / -zv;
         return new float[]{(nx + 1) / 2 * w, (1 - ny) / 2 * h};
     }

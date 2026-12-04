@@ -58,9 +58,22 @@ public final class Looks {
             {"wings", "Elytra Wings", "", "", "0"},        // won in Flappy Blocks (Insane); worn instead of a cape
     };
 
+    /** Sunmarket capes: not in your locker until unlocked (ClientSettings.unlocked holds "cape:<id>"). */
+    public static final String[][] SHOP_CAPES = {
+            {"eclipse", "Eclipse", "141220", "2A1E10", "6"},
+            {"ember", "Ember", "FF9A3D", "7A1E10", "1"},
+            {"tide", "Tide", "5FD0E8", "1E3A7A", "3"},
+    };
+
+    public static String[] cape(String id) {
+        for (String[] c : CAPES) if (c[0].equals(id)) return c;
+        for (String[] c : SHOP_CAPES) if (c[0].equals(id)) return c;
+        return null;
+    }
+
     public static String capeName(String id) {
-        for (String[] c : CAPES) if (c[0].equals(id)) return c[1];
-        return "No cape";
+        String[] c = cape(id);
+        return c == null ? "No cape" : c[1];
     }
 
     public static Pose pose() { return Pose.of(ClientSettings.get().pose); }

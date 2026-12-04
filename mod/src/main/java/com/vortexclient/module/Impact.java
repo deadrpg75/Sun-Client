@@ -42,6 +42,7 @@ public final class Impact {
         mod("hit_color", Level.GOOD, Level.GOOD);
         mod("target_crosshair", Level.GOOD, Level.GOOD);
         mod("hotbar_sorter", Level.GOOD, Level.GOOD);
+        mod("skin_layers_3d", Level.MID, Level.GOOD);   // a few hundred small faces per nearby player
     }
 
     private static void mod(String id, Level fps, Level quality) { MODULES.put(id, new Level[]{fps, quality}); }

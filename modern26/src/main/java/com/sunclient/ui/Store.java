@@ -18,8 +18,17 @@ public final class Store {
     private Store() {}
 
     public static final class Item {
-        public String name = "", kind = "", rarity = "Common", about = "", emote = "";
-        public int price, tier;
+        public String name = "", kind = "", rarity = "Common", about = "", emote = "", look = "";
+        public int price, tier, was;
+        public boolean featured;
+
+        /** How many things the item holds (a bundle counts the parts of its look). */
+        public int parts() {
+            if (!"bundle".equals(kind)) return 1;
+            int n = 0;
+            for (String p : look.split(",")) if (p.indexOf(':') > 0) n++;
+            return Math.max(1, n);
+        }
     }
 
     public static final class Section {
@@ -29,9 +38,13 @@ public final class Store {
 
     public static String currency = "Sunstones", season = "Season 1", passPrice = "950";
     private static List<Section> shop;
+    private static List<Item> items;
     private static List<Item> free, premium;
 
     public static List<Section> shop() { load(); return shop; }
+
+    /** Every Sunmarket item, in file order. */
+    public static List<Item> items() { load(); return items; }
 
     public static List<Item> free() { load(); return free; }
 
@@ -40,17 +53,20 @@ public final class Store {
     private static void load() {
         if (shop != null) return;
         shop = new ArrayList<Section>();
+        items = new ArrayList<Item>();
         free = new ArrayList<Item>();
         premium = new ArrayList<Item>();
         JsonObject s = read("shop.json");
         if (s != null) {
             if (s.has("currency")) currency = s.get("currency").getAsString();
+            for (JsonElement e : arr(s, "items")) items.add(item(e.getAsJsonObject()));
             for (JsonElement e : arr(s, "sections")) {
                 JsonObject o = e.getAsJsonObject();
                 Section sec = new Section();
                 sec.title = str(o, "title");
                 for (JsonElement i : arr(o, "items")) sec.items.add(item(i.getAsJsonObject()));
                 shop.add(sec);
+                items.addAll(sec.items);
             }
         }
         JsonObject p = read("pass.json");
@@ -69,6 +85,9 @@ public final class Store {
         it.rarity = o.has("rarity") ? str(o, "rarity") : "Common";
         it.about = str(o, "about");
         it.emote = str(o, "emote");
+        it.look = str(o, "look");
+        it.was = o.has("was") ? o.get("was").getAsInt() : 0;
+        it.featured = o.has("featured") && o.get("featured").getAsBoolean();
         it.price = o.has("price") ? o.get("price").getAsInt() : 0;
         it.tier = o.has("tier") ? o.get("tier").getAsInt() : 0;
         return it;

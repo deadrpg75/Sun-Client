@@ -41,7 +41,8 @@ public final class AutoTest {
     private static final String WORLD = "Sun Client Bench";
     private static int kitIndex, screenIndex;
     private static final String[] SCREEN_NAMES = {"02_solarium", "03_pass", "04_market", "05_friends", "06_settings_hub",
-            "07_solar_settings", "08_mods_hub", "09_solar_mods", "10_mod_settings", "11_hud_editor", "12_fabric_mods", "13_options"};
+            "07_solar_settings", "08_mods_hub", "09_solar_mods", "10_mod_settings", "11_hud_editor", "12_fabric_mods", "13_options",
+            "14_market_pick", "15_solarium_themes", "16_market_sunrise"};
 
     private static net.minecraft.client.gui.screens.Screen screen(int i) {
         SunLobby lobby = new SunLobby();
@@ -58,7 +59,10 @@ public final class AutoTest {
                     return new ModMenuScreen(lobby, com.sunclient.module.Modules.ZOOM);
             case 9: return new HudEditorScreen(lobby);
             case 10: return new FabricModsScreen(lobby);
-            default: return new net.minecraft.client.gui.screens.options.OptionsScreen(lobby, Minecraft.getInstance().options);
+            case 11: return new net.minecraft.client.gui.screens.options.OptionsScreen(lobby, Minecraft.getInstance().options);
+            case 12: return lobby.show(3).select("shop:Ember Cape");
+            case 13: return lobby.show(1).category(1);
+            default: com.sunclient.ui.Theme.apply(com.sunclient.ui.Theme.LIGHT ? "Sunset" : "Sunrise"); return lobby.show(3).category(4);
         }
     }
 
@@ -69,6 +73,8 @@ public final class AutoTest {
         SunClient.LOG.info("[autotest] starting: framebuffer {}x{}, window {}x{}, GUI scale {}", mc.getWindow().getWidth(), mc.getWindow().getHeight(),
                 mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight(), mc.getWindow().getGuiScale());
     }
+
+    private static int savedFov = 70;
 
     private static void shot(Minecraft mc, String name) {
         File dir = new File(mc.gameDirectory, "screenshots");
@@ -100,7 +106,11 @@ public final class AutoTest {
             case 1: { // every menu, one screenshot each
                 if (!after(screenIndex == 0 ? 2 : 25)) break;
                 if (screenIndex > 0) shot(mc, SCREEN_NAMES[screenIndex - 1]);
-                if (screenIndex >= SCREEN_NAMES.length) { step = 5; break; }
+                if (screenIndex >= SCREEN_NAMES.length) {
+                    if (Boolean.getBoolean("sunclient.autotest.menusOnly")) { mc.stop(); break; }
+                    step = 5;
+                    break;
+                }
                 mc.setScreen(screen(screenIndex++));
                 break;
             }
@@ -132,6 +142,7 @@ public final class AutoTest {
                 } else wait = 0;
                 break;
             case 9:
+                if (Boolean.getBoolean("sunclient.autotest.skins3d")) { step = 70; break; }
                 mc.player.setYRot(135);
                 mc.player.setXRot(5);
                 if (after(20)) { shot(mc, "04_world_hud"); step++; }
@@ -219,6 +230,23 @@ public final class AutoTest {
                     com.sunclient.config.Config.save();
                     step = 13; kitIndex = 0;
                 }
+                break;
+            case 70: // 3D Skins: you from the front with the voxel layer, the same without, then first person
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                mc.options.hideGui = true;
+                if (wait == 0) { savedFov = mc.options.fov().get(); mc.options.fov().set(40); com.sunclient.module.Modules.SKIN_LAYERS_3D.setEnabled(true); }
+                mc.player.setYRot(200); mc.player.setYHeadRot(235); mc.player.setYBodyRot(235); mc.player.setXRot(10);
+                if (after(40)) { shot(mc, "16_skins3d_on"); com.sunclient.module.Modules.SKIN_LAYERS_3D.setEnabled(false); step = 71; }
+                break;
+            case 71:
+                mc.player.setYRot(200); mc.player.setYHeadRot(235); mc.player.setYBodyRot(235); mc.player.setXRot(10);
+                if (after(20)) { shot(mc, "16_skins3d_off"); com.sunclient.module.Modules.SKIN_LAYERS_3D.setEnabled(true); mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); step = 72; }
+                break;
+            case 72:
+                if (after(20)) { shot(mc, "16_skins3d_back"); mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); mc.options.hideGui = false; mc.options.fov().set(savedFov); step = 73; }
+                break;
+            case 73:
+                if (after(20)) { shot(mc, "16_skins3d_hand"); com.sunclient.module.Modules.SKIN_LAYERS_3D.setEnabled(false); com.sunclient.config.Config.save(); mc.stop(); }
                 break;
             case 13: // every kit's HUD
                 if (!"false".equals(System.getProperty("sunclient.autotest.kits")) && kitIndex < Presets.ALL.size()) {
