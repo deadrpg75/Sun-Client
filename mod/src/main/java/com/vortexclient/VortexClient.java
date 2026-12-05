@@ -72,6 +72,7 @@ public class VortexClient {
         ClientEvents events = new ClientEvents();
         EventBus.register(events);
         EventBus.register(com.vortexclient.gui.InvitePopup.INSTANCE);
+        EventBus.register(com.vortexclient.util.BackgroundMute.INSTANCE);
         EventBus.register(com.vortexclient.gui.NameTagIcons.INSTANCE);
         com.vortexclient.util.MacActivity.begin();
         // offer crosshairs from resource packs for the Vortex library (checked after every resource reload)
