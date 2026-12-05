@@ -119,3 +119,14 @@ tasks.register<Exec>("macZip") {
     doFirst { out.parentFile.mkdirs(); out.delete() }
     commandLine("/usr/bin/ditto", "-c", "-k", "--norsrc", "--noextattr", "--noacl", "--keepParent", "/Applications/Sun Client.app", out.absolutePath)
 }
+
+// ./gradlew :launcher:macDmg  ->  build/release/SunClient-<version>-macos-arm64.dmg: the drag-to-Applications disk image
+// people download (packaging/macos/make-dmg.sh). The .zip stays on releases for the in-app updater.
+tasks.register<Exec>("macDmg") {
+    group = "distribution"
+    description = "Disk image of /Applications/Sun Client.app for a GitHub release"
+    dependsOn("app")
+    val out = layout.buildDirectory.file("release/SunClient-${project.version}-macos-arm64.dmg").get().asFile
+    doFirst { out.parentFile.mkdirs() }
+    commandLine("bash", file("packaging/macos/make-dmg.sh").absolutePath, "/Applications/Sun Client.app", out.absolutePath)
+}
