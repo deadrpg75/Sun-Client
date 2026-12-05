@@ -19,9 +19,11 @@ final class Instance {
     String name;
     /** Minecraft version (GameVersion id). Instances made before 0.5 are 1.8.9. */
     String version = GameVersion.LEGACY.id;
-    /** 1.8.9 only: "forge" (default) or "legacy-fabric". Modern versions always use Fabric. */
+    /** 1.8.9 only: "forge" or "legacy-fabric" (instances saved without it are Forge). Modern versions always use Fabric. */
     String loader = LOADER_FORGE;
     static final String LOADER_FORGE = "forge", LOADER_LEGACY_FABRIC = "legacy-fabric";
+    /** Loader for new 1.8.9 instances: the one last played (Settings.lastLoader), Legacy Fabric until then. */
+    static volatile String preferredLoader = LOADER_LEGACY_FABRIC;
     long created, lastPlayed;
     /** Position on the Instances page (-1 = by creation time). */
     int order = -1;

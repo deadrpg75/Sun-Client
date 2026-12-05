@@ -188,6 +188,8 @@ final class GameLauncher {
         GameVersion v = instance.game();
         Addons.installBundledMod(instance, log);
         if (!v.modern()) {
+            if (!instance.loader.equals(s.lastLoader)) { s.lastLoader = instance.loader; s.save(); }
+            Instance.preferredLoader = s.lastLoader;
             String java = legacyJava(paths, s, log);
             Platform.JavaInfo info = Platform.inspect(java);
             log.line("Using " + info);

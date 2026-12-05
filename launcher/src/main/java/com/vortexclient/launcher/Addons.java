@@ -89,17 +89,12 @@ final class Addons {
             // older names of this mod (Vertex, Vortex): a second copy would load the mod twice
             if ((n.matches("vertex-.*\\.jar") || n.matches("vortex-.*\\.jar")) && !n.equals(MOD_FILE)) f.delete();
         }
-        if (instance.legacyFabric()) {
-            // the 1.8.9 Sun Client mod is a Forge mod; its Legacy Fabric build doesn't exist yet
-            if (target.delete()) log.line("Sun Client mod removed from " + instance.name + ": it doesn't run on Legacy Fabric yet.");
-            return;
-        }
         if (!instance.includeVortex) {
             if (target.delete()) log.line("Sun Client mod switched off for " + instance.name + ".");
             return;
         }
         // each Minecraft version has its own Sun Client build (Forge 1.8.9 / Fabric 1.21.11); in mods/ it's always sun-client.jar
-        InputStream in = Addons.class.getResourceAsStream("/" + instance.game().modResource);
+        InputStream in = Addons.class.getResourceAsStream("/" + (instance.legacyFabric() ? "sun-client-legacyfabric.jar" : instance.game().modResource));
         if (in == null) {
             log.line("Launcher was built without a bundled mod; using whatever is in the mods folder.");
             return;
