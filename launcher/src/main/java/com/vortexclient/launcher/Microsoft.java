@@ -23,10 +23,10 @@ final class Microsoft {
     private Microsoft() {}
 
     /**
-     * Mojang has approved the bundled app ID for Minecraft sign-in. While false, offline names work for everyone;
-     * set it to true in the release that follows the approval (the updater delivers it), and offline names go away.
+     * Mojang has approved the bundled app ID for Minecraft sign-in, so offline names are gone (except with
+     * -Dsun.devOffline=true or without an app ID). While false, offline names worked for everyone.
      */
-    static final boolean APPROVED = false;
+    static final boolean APPROVED = true;
 
     static final String DEVICE_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";
     static final String TOKEN_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";

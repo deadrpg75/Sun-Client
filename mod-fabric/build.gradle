@@ -5,7 +5,7 @@ plugins {
 	id "legacy-looming" version "1.16-SNAPSHOT"
 }
 
-version = "0.5.6"
+version = "0.5.7"
 group = "com.vortexclient"
 base { archivesName = "sun-client-legacyfabric" }
 
