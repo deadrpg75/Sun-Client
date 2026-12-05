@@ -69,7 +69,142 @@ export function createAudio() {
     const drone = ctx.createOscillator(); drone.type = 'sine'; drone.frequency.value = midi(38);
     const dg = ctx.createGain(); dg.gain.value = 0.05; drone.connect(dg).connect(music); drone.start();
 
+    buildBeds();
+
     document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : on && ctx.resume(); });
+  }
+
+  // ---------------------------------------------------------------- the epilogue's sound beds and hits
+
+  let rumble, sub, voidG, shimmerG, riseG, riseBP, riseOsc, cliffG, duck = 1;
+  function buildBeds() {
+    // rumble of falling through rock
+    const rs = ctx.createBufferSource(); rs.buffer = noise; rs.loop = true;
+    const rl = ctx.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 120; rl.Q.value = 0.9;
+    rumble = ctx.createGain(); rumble.gain.value = 0; rs.connect(rl).connect(rumble).connect(master); rs.start();
+    const so = ctx.createOscillator(); so.frequency.value = 36; sub = ctx.createGain(); sub.gain.value = 0;
+    so.connect(sub).connect(master); so.start();
+    // the void: a low, slowly beating drone and a cold shimmer above it
+    voidG = ctx.createGain(); voidG.gain.value = 0;
+    const vlp = ctx.createBiquadFilter(); vlp.type = 'lowpass'; vlp.frequency.value = 320; vlp.Q.value = 0.7;
+    vlp.connect(voidG); voidG.connect(master); voidG.connect(verbIn);
+    for (const [n, det] of [[26, -6], [26, 5], [33, 3], [38, -4]]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midi(n); o.detune.value = det;
+      const g = ctx.createGain(); g.gain.value = 0.05; o.connect(g).connect(vlp); o.start();
+    }
+    shimmerG = ctx.createGain(); shimmerG.gain.value = 0; shimmerG.connect(verbIn); shimmerG.connect(master);
+    for (const [n, rate] of [[81, 0.13], [88, 0.19], [93, 0.11]]) {
+      const o = ctx.createOscillator(); o.frequency.value = midi(n);
+      const g = ctx.createGain(); g.gain.value = 0.006;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = rate; const lg = ctx.createGain(); lg.gain.value = 0.006;
+      lfo.connect(lg).connect(g.gain); o.connect(g).connect(shimmerG); o.start(); lfo.start();
+    }
+    // rising up the cliff: filtered air sweeping up with a climbing tone
+    const ns = ctx.createBufferSource(); ns.buffer = noise; ns.loop = true;
+    riseBP = ctx.createBiquadFilter(); riseBP.type = 'bandpass'; riseBP.Q.value = 1.1; riseBP.frequency.value = 300;
+    riseG = ctx.createGain(); riseG.gain.value = 0; ns.connect(riseBP).connect(riseG); riseG.connect(master); riseG.connect(verbIn); ns.start();
+    riseOsc = ctx.createOscillator(); riseOsc.type = 'triangle'; riseOsc.frequency.value = midi(50);
+    const rog = ctx.createGain(); rog.gain.value = 0.18; riseOsc.connect(rog).connect(riseG); riseOsc.start();
+    // evening breeze on the cliff
+    const cs = ctx.createBufferSource(); cs.buffer = noise; cs.loop = true; cs.playbackRate.value = 0.7;
+    const cbp = ctx.createBiquadFilter(); cbp.type = 'bandpass'; cbp.frequency.value = 420; cbp.Q.value = 0.5;
+    cliffG = ctx.createGain(); cliffG.gain.value = 0; cs.connect(cbp).connect(cliffG).connect(master); cs.start();
+  }
+  // a short burst of filtered noise
+  function burst(t, { type = 'lowpass', f0 = 800, f1 = f0, q = 0.8, gain = 0.3, a = 0.005, d = 0.3, pan = 0, verb = 0, rate = 1 }) {
+    const s = ctx.createBufferSource(); s.buffer = noise; s.playbackRate.value = rate;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + a + d);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+    s.connect(f).connect(g);
+    let out = g;
+    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
+    out.connect(master); if (verb) { const v = ctx.createGain(); v.gain.value = verb; out.connect(v).connect(verbIn); }
+    s.start(t, Math.random() * 2); s.stop(t + a + d + 0.05);
+  }
+  // a low impact: a falling sine plus a dark thump of noise
+  function boom(t, { f0 = 70, f1 = 28, gain = 0.6, d = 2.2, verb = 0.6, noiseGain = 0.35 }) {
+    const o = ctx.createOscillator(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d * 0.8);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(master); const v = ctx.createGain(); v.gain.value = verb; g.connect(v).connect(verbIn);
+    o.start(t); o.stop(t + d + 0.1);
+    burst(t, { f0: 260, f1: 60, q: 0.6, gain: noiseGain, d: d * 0.6, verb });
+  }
+  function tone(t, n, { type = 'sawtooth', gain = 0.05, a = 0.02, d = 3, lp = 1800, lp1 = 500, verb = 0.6, det = 0 }) {
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = midi(n); o.detune.value = det;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(lp, t); f.frequency.exponentialRampToValueAtTime(lp1, t + d);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(f).connect(g); g.connect(master); const v = ctx.createGain(); v.gain.value = verb; g.connect(v).connect(verbIn);
+    o.start(t); o.stop(t + d + 0.1);
+  }
+  function bark(t) {
+    // one woof: a quick falling tone through a mouth-like band, with breath on top
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(330, t); o.frequency.linearRampToValueAtTime(430, t + 0.03); o.frequency.exponentialRampToValueAtTime(190, t + 0.16);
+    const sh = ctx.createWaveShaper(); const c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 2.2); } sh.curve = c;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(900, t); bp.frequency.exponentialRampToValueAtTime(520, t + 0.16); bp.Q.value = 1.6;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.012); g.gain.setValueAtTime(0.42, t + 0.07); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(sh).connect(bp).connect(lp).connect(g);
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (p) { p.pan.value = 0.25; g.connect(p).connect(master); } else g.connect(master);
+    const v = ctx.createGain(); v.gain.value = 0.25; g.connect(v).connect(verbIn);
+    o.start(t); o.stop(t + 0.25);
+    burst(t, { type: 'bandpass', f0: 1300, f1: 700, q: 1, gain: 0.12, a: 0.008, d: 0.12, pan: 0.25 });
+  }
+  function cue(name) {
+    if (!started || !ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.01;
+    switch (name) {
+      case 'dig':
+        boom(t, { f0: 110, f1: 40, gain: 0.45, d: 0.7, verb: 0.15, noiseGain: 0.4 });
+        for (let i = 0; i < 14; i++) burst(t + 0.02 + Math.random() * 0.5, { f0: 700 + Math.random() * 900, f1: 300, q: 1.2, gain: 0.07 + Math.random() * 0.05, d: 0.06, pan: (Math.random() - 0.5) * 1.2 });
+        break;
+      case 'cave': boom(t, { f0: 62, f1: 26, gain: 0.5, d: 3.2, verb: 0.9 }); tone(t + 0.05, 38, { gain: 0.05, d: 4, lp: 700, lp1: 120 }); break;
+      case 'deep': boom(t, { f0: 48, f1: 22, gain: 0.45, d: 3.5, verb: 0.8, noiseGain: 0.2 }); tone(t, 33, { gain: 0.06, d: 5, lp: 500, lp1: 90 }); break;
+      case 'crack':
+        for (let i = 0; i < 5; i++) burst(t + i * 0.07 + Math.random() * 0.03, { type: 'highpass', f0: 2500, f1: 1400, q: 0.7, gain: 0.18, d: 0.05, pan: (Math.random() - 0.5) });
+        boom(t, { f0: 90, f1: 40, gain: 0.25, d: 0.8, verb: 0.3 }); break;
+      case 'break':
+        burst(t, { type: 'highpass', f0: 3000, f1: 900, q: 0.5, gain: 0.45, d: 0.45, verb: 0.5 });
+        for (let i = 0; i < 18; i++) burst(t + Math.random() * 0.35, { type: 'bandpass', f0: 1500 + Math.random() * 3000, f1: 900, q: 2, gain: 0.06, d: 0.05, pan: (Math.random() - 0.5) * 1.6 });
+        boom(t, { f0: 80, f1: 24, gain: 0.75, d: 4.5, verb: 1.1, noiseGain: 0.45 });
+        tone(t + 0.1, 26, { gain: 0.08, d: 6, lp: 900, lp1: 80 }); tone(t + 0.1, 33, { gain: 0.06, d: 6, lp: 900, lp1: 80, det: 4 });
+        break;
+      case 'reveal':
+        boom(t, { f0: 58, f1: 30, gain: 0.55, d: 5, verb: 1.2, noiseGain: 0.25 });
+        for (const n of [38, 45, 50, 54, 57, 62]) for (const det of [-6, 6]) tone(t + 0.03, n, { gain: 0.022, a: 0.04, d: 7, lp: 2600, lp1: 300, verb: 0.9, det });
+        break;
+      case 'whoosh':
+        burst(t, { type: 'bandpass', f0: 260, f1: 2800, q: 1.4, gain: 0.32, a: 0.9, d: 0.9, verb: 0.4, rate: 0.8 }); break;
+      case 'summit':
+        for (const [n, k] of [[50, 0], [57, 0], [62, 0.2], [66, 0.4], [69, 0.6], [73, 0.8], [76, 1.0]]) {
+          tone(t + k * 0.35, n, { type: 'triangle', gain: 0.05, a: 0.06, d: 7, lp: 3200, lp1: 900, verb: 0.9 });
+          tone(t + k * 0.35, n, { type: 'sawtooth', gain: 0.012, a: 0.6, d: 7, lp: 1800, lp1: 600, verb: 0.9, det: 7 });
+        }
+        break;
+      case 'step': burst(t, { type: 'bandpass', f0: 750 + Math.random() * 400, f1: 420, q: 0.9, gain: 0.11, a: 0.004, d: 0.09, pan: -0.25 }); break;
+      case 'sit': burst(t, { f0: 1200, f1: 400, q: 0.5, gain: 0.08, a: 0.04, d: 0.3, pan: -0.15 }); break;
+      case 'bark': bark(t); break;
+    }
+  }
+  // every frame while the epilogue runs: { under, speed, void, rise, cliff, active }
+  function epi(s) {
+    if (!started || !ctx) return;
+    const now = ctx.currentTime, on = !!s.active;
+    const under = on ? s.under || 0 : 0, vd = on ? s.void || 0 : 0, rise = on ? s.rise || 0 : 0, cliff = on ? s.cliff || 0 : 0;
+    const fall = Math.min(1, (s.speed || 0) / 25);
+    rumble.gain.setTargetAtTime(under * (0.1 + 0.5 * fall), now, 0.15);
+    sub.gain.setTargetAtTime(under * 0.12 * fall, now, 0.2);
+    voidG.gain.setTargetAtTime(vd * 0.5, now, 0.6);
+    shimmerG.gain.setTargetAtTime(vd * 0.9, now, 0.8);
+    riseG.gain.setTargetAtTime(Math.sin(Math.PI * Math.min(1, rise)) * 0.16, now, 0.3);
+    riseBP.frequency.setTargetAtTime(300 + 2600 * rise * rise, now, 0.3);
+    riseOsc.frequency.setTargetAtTime(midi(50) * Math.pow(2, rise * 1.5), now, 0.3);
+    cliffG.gain.setTargetAtTime(cliff * 0.05, now, 0.8);
+    // the music steps back underground and in the void, and comes home at the cliff
+    duck = on ? Math.max(0.12, 1 - 0.88 * Math.max(under, vd * (1 - cliff))) : 1;
+    music.gain.setTargetAtTime(0.8 * duck, now, 0.5);
   }
 
   function pad(notes, t, dur) {
@@ -183,5 +318,5 @@ export function createAudio() {
     let s = 0; for (const v of d) s += v * v; return 10 * Math.log10(s / d.length + 1e-12);
   }
 
-  return { update, toggle, start, level, get on() { return on; }, get playing() { return started; }, onChange: f => listeners.add(f) };
+  return { update, cue, epi, toggle, start, level, get on() { return on; }, get playing() { return started; }, onChange: f => listeners.add(f) };
 }

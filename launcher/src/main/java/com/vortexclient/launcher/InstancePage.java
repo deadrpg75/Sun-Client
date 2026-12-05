@@ -126,7 +126,7 @@ final class InstancePage extends JPanel {
             content.add(hint);
             content.add(Ui.rule());
         }
-        if (!in.modern() && Addons.optifine(in.mods()) == null) {
+        if (!in.modern() && !in.legacyFabric() && Addons.optifine(in.mods()) == null) {   // OptiFine is a Forge mod
             Ui.Row hint = new Ui.Row(14);
             hint.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
             hint.add(Ui.flex(Ui.label("OptiFine is the biggest FPS boost for 1.8.9. Install opens its official download page and adds it here as soon as the download finishes.", Ui.REGULAR, 13f, Ui.MUTED)));

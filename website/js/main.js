@@ -7,6 +7,7 @@ import { createLeafFX } from './leaves.js';
 import { createLens } from './lens.js';
 import { createBlockClouds } from './clouds.js';
 import { createAudio } from './audio.js';
+import { createBeyond } from './beyond.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -114,6 +115,7 @@ scene.add(clouds.mesh);
 const leafFX = createLeafFX(scene, world.atlas);
 const lens = createLens($('#lens'), world.atlas);
 const audio = createAudio();
+let beyond = null;
 const soundBtn = $('#sound');
 const showSound = () => {
   soundBtn.classList.toggle('off', !audio.on);
@@ -130,8 +132,8 @@ const AZ = 0.35;
 const sunDir = new THREE.Vector3();
 const tmpColor = new THREE.Color();
 
-function applySun(e) {
-  sunDir.set(Math.sin(AZ) * Math.cos(e), Math.sin(e), Math.cos(AZ) * Math.cos(e));
+function applySun(e, az = AZ) {
+  sunDir.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e));
   const s = skyAt(Math.sin(e));
   skyU.sunDir.value.copy(sunDir);
   skyU.zen.value.set(...s.zen); skyU.hor.value.set(...s.hor); skyU.glowCol.value.set(...s.glow);
@@ -158,6 +160,29 @@ function applySun(e) {
 let p = 0, pTarget = 0;
 const scrollP = () => { const end = Math.min(document.getElementById('lobby').offsetTop, document.documentElement.scrollHeight - innerHeight); return end > 0 ? clamp(scrollY / end, 0, 1) : 0; };
 addEventListener('scroll', () => { pTarget = scrollP(); }, { passive: true });
+
+// beyond the lobby: q = 0..1 through #beyond, which starts where the lobby fills the screen
+const beyondEl = $('#beyond');
+const qStart = () => beyondEl.offsetTop - innerHeight;
+const scrollQ = () => { const a = qStart(), b = document.documentElement.scrollHeight - innerHeight; return b > a ? clamp((scrollY - a) / (b - a), 0, 1) : 0; };
+let q = 0, qTarget = 0;
+// arriving at the lobby from above holds the page still for a moment, then asks you to keep going
+const keepCue = $('#keepCue');
+let lockUntil = 0, lastY = scrollY, atLobbySince = 0;
+const locked = () => performance.now() < lockUntil;
+const jump = y => scrollTo({ top: y, behavior: 'instant' });
+addEventListener('scroll', () => {
+  const s = qStart(), y = scrollY;
+  if (locked()) { if (Math.abs(y - s) > 1) jump(s); }
+  else if (lastY < s - 1 && y >= s - 1 && !mobile) { lockUntil = performance.now() + 1200; jump(s); }
+  else if (photo.on && y > s + 2) jump(s);
+  lastY = scrollY; qTarget = scrollQ();
+}, { passive: true });
+for (const ev of ['wheel', 'touchmove']) addEventListener(ev, e => { if (locked()) e.preventDefault(); }, { passive: false });
+addEventListener('keydown', e => {
+  if (locked() && [' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home'].includes(e.key) && !e.target.closest('input, select, textarea')) e.preventDefault();
+}, { passive: false });
+$('#backLobby').onclick = () => scrollTo({ top: qStart(), behavior: 'smooth' });
 
 const orbit = { yaw: 0, pitch: 0, zoom: 1, yawT: 0, pitchT: 0, zoomT: 1 };
 const pos = new THREE.Vector3(), tgt = new THREE.Vector3(), rel = new THREE.Vector3();
@@ -451,6 +476,7 @@ let last = performance.now();
 let lastP = 0;
 let veilAmt = 0, veilShown = 0;
 const cloudVeil = document.getElementById('cloudveil');
+const finaleEl = $('#finale');
 // branches knocking the camera: layered sines read as handheld jitter, plus a little roll
 const shakeV = new THREE.Vector3();
 function shakeCamera(a) {
@@ -464,8 +490,8 @@ function shakeCamera(a) {
 }
 const lastCam = new THREE.Vector3();
 function frame(now) {
-  const rawDt = (now - last) / 1000;
-  const dt = Math.min(0.05, rawDt); last = now;
+  const rawDt = Math.max(0, (now - last) / 1000);
+  const dt = Math.min(0.05, rawDt); last = Math.max(last, now);
   adaptResolution(rawDt);
   clock += dt;
   p += (pTarget - p) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 4.5));
@@ -495,28 +521,45 @@ function frame(now) {
   key.target.position.set(0, 0.9, 0);
   hemi.intensity += 0.5 * k;
 
+  // the epilogue takes the camera, lights and sky over once you scroll past the lobby
+  q += (qTarget - q) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 4.5));
+  if (Math.abs(qTarget - q) < 1e-5) q = qTarget;
+  if (q > 0 && !beyond.ready) beyond.prepare();
+  const BY = beyond.update(q, dt, clock);
+  document.body.classList.toggle('in-beyond', !!BY.active && q > 0.004);
+  document.body.classList.toggle('cine', !!BY.cine);
+  finaleEl.classList.toggle('on', !!BY.text);
+  // the prompt to keep going: after the hold, or after a few seconds in the lobby
+  const atLobby = Math.abs(scrollY - qStart()) < 30 && !photo.on;
+  if (!atLobby) atLobbySince = 0; else if (!atLobbySince) atLobbySince = now;
+  const cueOn = atLobby && !locked() && qTarget < 0.004 && now - atLobbySince > (lockUntil ? 0 : 4000) && p > 0.99;
+  keepCue.classList.toggle('show', cueOn); document.body.classList.toggle('keep-on', cueOn);
+
   sky.position.copy(camera.position);
   const still = photo.on && photo.freeze;
-  world.update(clock, dt, reduceMotion || still);
+  if (world.group.visible) world.update(clock, dt, reduceMotion || still);
   clouds.update(clock, camera);
   // flying through a cloud block whites the view out softly
-  veilAmt += (clouds.inside(camera.position) - veilAmt) * (1 - Math.exp(-dt * 8));
+  veilAmt += ((BY.active ? 0 : clouds.inside(camera.position)) - veilAmt) * (1 - Math.exp(-dt * 8));
   const vo = Math.min(0.92, veilAmt * 1.4);
   if (Math.abs(vo - veilShown) > 0.005) { veilShown = vo; cloudVeil.style.opacity = vo.toFixed(3); }
   const camSpeed = dt > 0 ? camera.position.distanceTo(lastCam) / dt : 0; lastCam.copy(camera.position);
   const camDir = p >= lastP ? 1 : -1; lastP = p;
-  if (!still) leafFX.update(camera, dt, clock, p > 0.985 ? 0 : world.leafNear(camera.position, 3));
+  if (!still) leafFX.update(camera, dt, clock, p > 0.985 || BY.active ? 0 : world.leafNear(camera.position, 3));
   // inside a crown: pieces rush past the lens, a leafy vignette closes in and the camera shakes
-  const leafy = still || photo.on || p > 0.985 ? 0 : Math.min(1, world.leafNear(camera.position, 2) * 1.8);
+  const leafy = still || photo.on || p > 0.985 || BY.active ? 0 : Math.min(1, world.leafNear(camera.position, 2) * 1.8);
   lens.update(dt, leafy, camSpeed, camDir);
   audio.update(dt, p, lens.amount, camSpeed);
   if (!reduceMotion) shakeCamera(lens.amount * (0.3 + 0.7 * Math.min(1, camSpeed / 2.5)));
-  if (!still) party.forEach(m => m.player.update(clock, dt));
+  if (!still && !BY.below) party.forEach(m => m.player.update(clock, dt));
   atmos.render(camera);
   requestAnimationFrame(frame);
 }
 
-if (location.search.includes('debug')) window.__sun = { renderer, scene, camera, world, lens, leafFX, audio, HERO_P, camPath, lookPath, party, photo, sun, atmos, setP: v => { scrollTo(0, v * document.getElementById("lobby").offsetTop); }, step: () => { pTarget = p = scrollP(); frame(performance.now()); } };
+beyond = createBeyond({ renderer, scene, camera, world, clouds, party, skyU, atmos, sun, hemi, key, applySun, audio, mobile, reduceMotion,
+  flash: $('#epiflash'), pixelRatio: () => renderer.getPixelRatio() });
+
+if (location.search.includes('debug')) window.__sun = { beyond, setQ: v => { const a = qStart(), b = document.documentElement.scrollHeight - innerHeight; lockUntil = 0; lastY = 1e9; scrollTo({ top: a + v * (b - a), behavior: 'instant' }); }, renderer, scene, camera, world, lens, leafFX, audio, HERO_P, camPath, lookPath, party, photo, sun, atmos, setP: v => { scrollTo(0, v * document.getElementById("lobby").offsetTop); }, step: () => { pTarget = p = scrollP(); qTarget = q = scrollQ(); frame(performance.now()); }, tick: (ms = 33) => frame(last + ms) };
 
 // ---------------------------------------------------------------- start
 
@@ -528,7 +571,9 @@ if (location.search.includes('debug')) window.__sun = { renderer, scene, camera,
   layout(); party.forEach(m => m.player.root.position.copy(m.player.target));
   renderMembers();
   resize();
-  pTarget = p = scrollP();
+  pTarget = p = scrollP(); qTarget = q = scrollQ();
   last = performance.now(); frame(last);
+  // build the world below once the page has settled
+  setTimeout(() => (window.requestIdleCallback || (f => f()))(() => beyond.prepare(), { timeout: 3000 }), 2500);
   setTimeout(() => $('#veil').classList.add('gone'), 150);
 })();

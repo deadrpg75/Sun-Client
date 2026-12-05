@@ -64,6 +64,7 @@ final class Instances {
         Instance in = Instance.load(dir);
         in.name = name.trim().isEmpty() ? "New instance" : name.trim();
         in.version = v.id;
+        if (!v.modern()) in.loader = Instance.preferredLoader;   // the loader you last played 1.8.9 with
         in.created = System.currentTimeMillis();
         in.save();
         list.add(in);
@@ -151,6 +152,7 @@ final class Instances {
         boolean shaders = SolarPresets.wantsShaders(in);
         boolean empty = "Empty".equals(in.preset);            // an empty Fabric instance only gets Fabric API
         for (String[] m : templateMods(in.game())) {
+            if (in.legacyFabric()) break;                    // the 1.8.9 template's mods (OptiFine, Phosphor…) are Forge mods
             if (empty && !"fabric-api".equals(m[1])) continue;
             if (("shaders".equals(m[3]) || "shaderpack".equals(m[3])) && !shaders) continue;
             if ("optifine".equals(m[0])) {

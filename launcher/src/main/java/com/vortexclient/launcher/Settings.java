@@ -49,6 +49,8 @@ final class Settings {
     String quickPlay = "";
     /** Home's Play card: "instance" plays the selected instance, "server" joins {@link #playServer}. */
     String playMode = "instance";
+    /** Loader of the last 1.8.9 instance played; new 1.8.9 instances use it (Instance.preferredLoader). */
+    String lastLoader = Instance.LOADER_LEGACY_FABRIC;
     /** The server the Play card joins, encoded like a Quick Play server tile ("address|version|name"). */
     String playServer = "";
     /** Last selected instance per version (version id -> instance id). */
@@ -72,6 +74,7 @@ final class Settings {
         loadProperties();
         Microsoft.settingsClientId = msClientId;
         accounts.load(this);
+        Instance.preferredLoader = lastLoader;
         return this;
     }
 
@@ -100,6 +103,7 @@ final class Settings {
             gameVersion = p.getProperty("gameVersion", gameVersion);
             quickPlay = p.getProperty("quickPlay", quickPlay);
             playMode = p.getProperty("playMode", playMode);
+            lastLoader = Instance.LOADER_FORGE.equals(p.getProperty("lastLoader")) ? Instance.LOADER_FORGE : Instance.LOADER_LEGACY_FABRIC;
             playServer = p.getProperty("playServer", playServer);
             for (GameVersion v : GameVersion.ALL) {
                 String id = p.getProperty("selected." + v.id);
@@ -139,6 +143,7 @@ final class Settings {
         p.setProperty("gameVersion", gameVersion);
         p.setProperty("quickPlay", quickPlay);
         p.setProperty("playMode", playMode);
+        p.setProperty("lastLoader", lastLoader);
         p.setProperty("playServer", playServer);
         if (!msClientId.isEmpty()) p.setProperty("msClientId", msClientId);
         for (java.util.Map.Entry<String, String> e : selectedFor.entrySet()) p.setProperty("selected." + e.getKey(), e.getValue());

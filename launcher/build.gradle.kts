@@ -63,10 +63,28 @@ val buildModern26 = tasks.register<Exec>("buildModern26") {
     outputs.dir(modern26Dir.resolve("build/libs"))
 }
 
+// The 1.8.9 client on Legacy Fabric (mod-fabric/: same sources as mod/, own Gradle on Java 25, Java 8 target)
+val legacyFabricDir = rootProject.file("mod-fabric")
+val buildLegacyFabric = tasks.register<Exec>("buildLegacyFabric") {
+    workingDir = legacyFabricDir
+    environment("JAVA_HOME", jdk25())
+    commandLine(gradlew(legacyFabricDir), "build", "-q", "--console=plain")
+    inputs.dir(rootProject.file("mod/src/main"))
+    inputs.dir(rootProject.file("net/src"))
+    inputs.dir(legacyFabricDir.resolve("src"))
+    inputs.file(legacyFabricDir.resolve("build.gradle"))
+    outputs.dir(legacyFabricDir.resolve("build/libs"))
+}
+
 tasks.processResources {
-    dependsOn(modJar, syncDefaultInstance, buildModern, buildModern26)
+    dependsOn(modJar, syncDefaultInstance, buildModern, buildModern26, buildLegacyFabric)
     from(modJar) {
         rename { "sun-client.jar" }
+    }
+    from(legacyFabricDir.resolve("build/libs")) {
+        include("sun-client-legacyfabric-*.jar")
+        exclude("*-sources.jar")
+        rename { "sun-client-legacyfabric.jar" }
     }
     from(modernDir.resolve("build/libs")) {
         include("sun-client-modern-*.jar")
