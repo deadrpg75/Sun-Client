@@ -35,6 +35,8 @@ public final class ClientSettings {
     public String clickSound = "Classic";
     public int uiVolume = 100;
     public boolean menuMusic = true;
+    /** Silence the game while its window isn't in front (Solar Settings → Sound). */
+    public boolean muteUnfocused = true;
     public String skinSource = "Online";
     public boolean showSkin = true;
     public String titlePhoto = "Cherry Grove";

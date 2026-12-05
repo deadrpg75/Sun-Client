@@ -30,6 +30,8 @@ public final class ClientSettings {
     public String clickSound = "Classic";
     public int uiVolume = 100;            // percent
     public boolean menuMusic = true;
+    /** Silence the game while its window isn't in front (Solar Settings → Sound). */
+    public boolean muteUnfocused = true;
     public String skinSource = "Online";
     public boolean showSkin = true;
     /** Kept so older files still load; the turning model was removed. */

@@ -115,6 +115,7 @@ public final class SunClient implements ClientModInitializer {
         if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();
         com.sunclient.hooks.RetinaSwitch.tick(mc);
         com.sunclient.hooks.SunNetGame.tick(mc);
+        com.sunclient.hooks.BackgroundMute.tick(mc);
         com.sunclient.ui.InvitePopup.INSTANCE.tick(mc);
         Config.tick();
         AutoTest.tick(mc);

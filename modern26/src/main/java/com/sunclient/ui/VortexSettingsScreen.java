@@ -89,6 +89,8 @@ public class VortexSettingsScreen extends VortexScreen {
         });
         y = row(x, y, colW, "Title music", "Minecraft's music on the title screen.", toggleControl("music", s.menuMusic, new Runnable() {
             public void run() { s.menuMusic = !s.menuMusic; } }));
+        y = row(x, y, colW, "Mute when unfocused", "The game goes quiet while you're in another app, and comes back when you click into it.", toggleControl("mute", s.muteUnfocused, new Runnable() {
+            public void run() { s.muteUnfocused = !s.muteUnfocused; } }));
 
         y = section("Display", null, x, y);
         final String[] RETINA = {"Off", "Menus only (Recommended)", "Full"};
