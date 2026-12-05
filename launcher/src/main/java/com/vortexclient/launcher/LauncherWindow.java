@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.5.7";
+    static final String VERSION = "0.5.8";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
