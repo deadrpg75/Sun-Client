@@ -9,6 +9,11 @@ export const BOT = -104;                    // bottom of the bedrock
 export const SHAFT = new THREE.Vector2(0.5, 2.6);
 export const B_TOP = 10;                    // the other world's cliff top
 export const EDGE_Z = 26;                   // its edge, facing the sunset
+export const WL = 2;                        // the ocean's surface around the second world
+export const SEABED = -22;                  // and its floor
+export const STEP = 2;                      // grass terraces down to the sea: 1 block high, this deep
+export const SHORE = EDGE_Z + (B_TOP - WL) * STEP;   // where the lowest terrace meets the water
+const SLOPE_END = SHORE + Math.ceil((WL - 1 - SEABED) / 2);   // under water the steps keep going, steeper
 export const CAVES = [
   { c: [SHAFT.x + 3, -30, SHAFT.y - 2], r: [8, 5, 7], floor: -33 },
   { c: [SHAFT.x - 6, -78, SHAFT.y + 3], r: [11, 6.5, 10], floor: -82, lava: [SHAFT.x - 8.5, SHAFT.y + 4.5, 4.6] },
@@ -17,7 +22,7 @@ export const CAVES = [
 // ---------------------------------------------------------------- block textures
 
 const TILE = { grass_top: 0, grass_side: 1, dirt: 2, stone: 3, coal: 4, iron: 5, gold: 6, redstone: 7, lapis: 8, diamond: 9,
-  deepslate: 10, ds_redstone: 11, ds_diamond: 12, ds_gold: 13, bedrock: 14, log_side: 15, log_top: 16, leaves: 17 };
+  deepslate: 10, ds_redstone: 11, ds_diamond: 12, ds_gold: 13, bedrock: 14, log_side: 15, log_top: 16, leaves: 17, sand: 18, spruce_log: 19, spruce_top: 20, spruce_leaves: 21, gravel: 22 };
 
 function tiles() {
   const r = rng(90210);
@@ -65,11 +70,18 @@ function tiles() {
   each((x, y) => put(TILE.bedrock, x, y, r() < 0.5 ? pick([0x1c1c1c, 0x2e2e2e, 0x3a3a3a]) : pick([0x575757, 0x6e6e6e, 0x8c8c8c, 0x4a4a4a])));
   for (let x = 0; x < 16; x++) { const b = pick([0x3b2027, 0x4a2a31, 0x2d181d]); for (let y = 0; y < 16; y++) put(TILE.log_side, x, y, r() < 0.3 ? pick([0x3b2027, 0x4a2a31, 0x2d181d, 0x55323a]) : b); }
   each((x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); put(TILE.log_top, x, y, d > 6.5 ? 0x3b2027 : Math.floor(d) % 2 ? 0xc58c95 : 0xb27880); });
+  // taiga: spruce bark, its rings, needles; sand and gravel for the sea floor
+  for (let x = 0; x < 16; x++) { const b = pick([0x3a2814, 0x45301a, 0x2f2010]); for (let y = 0; y < 16; y++) put(TILE.spruce_log, x, y, r() < 0.35 ? pick([0x3a2814, 0x4f371e, 0x2a1c0e, 0x56402a]) : b); }
+  each((x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); put(TILE.spruce_top, x, y, d > 6.5 ? 0x3a2814 : Math.floor(d) % 2 ? 0x7a5a36 : 0x6a4c2c); });
+  each((x, y) => { if (r() < 0.12) put(TILE.spruce_leaves, x, y, 0, 0); else put(TILE.spruce_leaves, x, y, pick([0x2f4a2c, 0x3a5a34, 0x26402a, 0x345231, 0x2a4630, 0x41633a])); });
+  each((x, y) => put(TILE.sand, x, y, pick([0xd9c98f, 0xe2d39c, 0xcfbe84, 0xd5c48a, 0xe8daa8])));
+  each((x, y) => put(TILE.gravel, x, y, pick([0x7d7670, 0x8f8780, 0x6a635e, 0x9e958c, 0x5a5450])));
   each((x, y) => { if (r() < 0.18) put(TILE.leaves, x, y, 0, 0); else put(TILE.leaves, x, y, pick([0xf6b8d0, 0xf0a2c0, 0xfacfe0, 0xe88cb2, 0xf4c2d6, 0xd9799f])); });
 
   const tex = new THREE.DataArrayTexture(data, 16, 16, n);
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestMipmapLinearFilter; tex.generateMipmaps = true;
+  tex.anisotropy = 8;                          // crisp blocks at grazing angles (ground, cliff faces)
   tex.needsUpdate = true;
   return tex;
 }
@@ -90,13 +102,14 @@ const frag = `
   uniform sampler2DArray uTiles;
   uniform vec3 uSunDir, uSunCol, uAmb, uCam, uLanternCol, uLavaCol;
   uniform vec4 uTorch[${NT}]; uniform vec4 uLava;
-  uniform float uTime, uBot, uUnder, uOre;
+  uniform float uTime, uBot, uUnder, uOre, uWL, uUW; uniform vec3 uWaterFog;
   varying vec3 vW; varying vec3 vN; varying vec2 vSO; varying float vType;
   float h3(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
   float tileAt(vec3 b, float surf, vec3 n){
     float d = surf - 1.0 - b.y, r = h3(b), r2 = h3(b + 17.3), vein = h3(floor(b / 2.0) + 3.1);
     float k = b.y - uBot;
     if (k < 5.0 && (k < 0.5 || r < 1.0 - k * 0.22)) return 14.0;
+    if (b.x < -100.0 && b.y < uWL - 0.5 && d < 2.5) return 18.0;     // sand on the terraces under the sea
     if (d < 0.5) return n.y > 0.5 ? 0.0 : n.y < -0.5 ? 2.0 : 1.0;
     if (d < 3.0 + floor(r2 * 2.0)) return 2.0;
     if (b.y < -56.0 + floor(r2 * 5.0)) {
@@ -117,11 +130,12 @@ const frag = `
   void main(){
     vec3 n = normalize(vN);
     vec3 b = floor(vW - n * 0.5);
-    float t = vType >= 0.0 ? (vType == 15.0 && abs(n.y) > 0.5 ? 16.0 : vType) : tileAt(b, vSO.x, n);
+    float t = vType >= 0.0 ? (vType == 15.0 && abs(n.y) > 0.5 ? 16.0 : vType == 19.0 && abs(n.y) > 0.5 ? 20.0 : vType) : tileAt(b, vSO.x, n);
     vec2 c = abs(n.x) > 0.5 ? vec2(-vW.z * n.x, vW.y) : abs(n.z) > 0.5 ? vec2(vW.x * n.z, vW.y) : vec2(vW.x, vW.z);
     vec4 tx = textureGrad(uTiles, vec3(fract(c), t), dFdx(c), dFdy(c));
     if (tx.a < 0.5) discard;
     vec3 alb = tx.rgb * (0.93 + 0.07 * h3(b + 5.0));
+    if (vW.x < -100.0 && t < 1.5) alb *= vec3(0.8, 0.9, 0.78);          // cooler taiga grass
     float face = n.y > 0.5 ? 1.0 : n.y < -0.5 ? 0.62 : abs(n.x) > 0.5 ? 0.76 : 0.88;
     // daylight: outer faces, and the first few blocks down the shaft
     float sky = max(vSO.y, smoothstep(vSO.x - 9.0, vSO.x, vW.y)) * (1.0 - uUnder * (1.0 - vSO.y));
@@ -136,9 +150,24 @@ const frag = `
     U += uLanternCol * (max(dot(n, dc) * inversesqrt(dcc + 1e-4), 0.0) * 0.7 + 0.3) / (1.0 + dcc * 0.03);
     vec3 dl = uLava.xyz - vW; float dll = dot(dl, dl);
     U += uLavaCol * uLava.w * (max(dot(n, dl) * inversesqrt(dll + 1e-4), 0.0) * 0.8 + 0.2) / (1.0 + dll * 0.018);
+    // under the sea: sunlight fades with depth, dances in caustics, and turns blue
+    float sub = uWL - vW.y;
+    if (sub > 0.0 && vW.x < -100.0) {
+      vec2 cp = vW.xz * 0.45;
+      float ca = 0.0;
+      for (int k = 0; k < 3; k++) {
+        float fk = float(k);
+        vec2 q = cp * (1.0 + fk * 0.7) + vec2(uTime * (0.31 + fk * 0.1), -uTime * (0.23 - fk * 0.05));
+        vec2 w = sin(q + sin(q.yx * 1.7 + fk));
+        ca += pow(0.5 + 0.5 * sin(dot(w, vec2(2.3, 1.9)) + q.x - q.y), 6.0);
+      }
+      vec3 absorb = exp(-sub * vec3(0.32, 0.09, 0.055));
+      L = L * absorb * (0.55 + 1.4 * ca * max(n.y, 0.25) * exp(-sub * 0.05)) + uWaterFog * 1.6 * face;
+    }
     vec3 col = alb * (L + U);
     float g = glow(t);
     if (g > 0.0) col += alb * g * uOre * (0.75 + 0.25 * sin(uTime * 2.3 + h3(b) * 6.28));
+    if (uUW > 0.0) { float fd = length(uCam - vW); col = mix(col, uWaterFog, uUW * (1.0 - exp(-fd * 0.075))); }
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -166,7 +195,7 @@ function subtract(a0, a1, list) {
 }
 
 // cols: [{ x, z, surf, iv: [[b0, b1], ...] }] in block units; returns one geometry of the visible faces
-function columnsGeometry(cols, edgeOut = true) {
+function columnsGeometry(cols, edgeOut = true, type = -1) {
   const map = new Map(cols.map(c => [c.x + ',' + c.z, c]));
   const P = [], Nn = [], SO = [], I = [];
   const quad = (corners, x, y0, y1, z, n, so) => {
@@ -189,7 +218,7 @@ function columnsGeometry(cols, edgeOut = true) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
   geo.setAttribute('aSO', new THREE.Float32BufferAttribute(SO, 2));
-  geo.setAttribute('aType', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3).fill(-1), 1));
+  geo.setAttribute('aType', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3).fill(type), 1));
   geo.setIndex(P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1));
   geo.computeBoundingSphere();
   return geo;
@@ -199,9 +228,10 @@ function columnsGeometry(cols, edgeOut = true) {
 function blocksGeometry(blocks) {
   const P = [], Nn = [], SO = [], T = [], I = [];
   const ALL = [...FACES.map(F => ({ n: F.n, c: F.c })), { n: [0, 1, 0], c: TOP }, { n: [0, -1, 0], c: BOTTOM }];
-  const has = new Set(blocks.map(b => b.x + ',' + b.y + ',' + b.z + ',' + b.t));
+  const has = new Set(blocks.map(b => b.x + ',' + b.y + ',' + b.z + ',' + b.t)), any = new Set(blocks.map(b => b.x + ',' + b.y + ',' + b.z));
   for (const b of blocks) for (const F of ALL) {
-    if (b.t === TILE.log_side && has.has((b.x + F.n[0]) + ',' + (b.y + F.n[1]) + ',' + (b.z + F.n[2]) + ',' + b.t)) continue;
+    if ((b.t === TILE.log_side || b.t === TILE.spruce_log) && has.has((b.x + F.n[0]) + ',' + (b.y + F.n[1]) + ',' + (b.z + F.n[2]) + ',' + b.t)) continue;
+    if (b.t === TILE.spruce_leaves && any.has((b.x + F.n[0]) + ',' + (b.y + F.n[1]) + ',' + (b.z + F.n[2]))) continue;
     const s = P.length / 3;
     for (const k of F.c) { P.push(b.x + k[0], b.y + k[1], b.z + k[2]); Nn.push(...F.n); SO.push(999, 1); T.push(b.t); }
     I.push(s, s + 1, s + 2, s, s + 2, s + 3);
@@ -235,6 +265,7 @@ export function buildDepths({ heightAt, mobile }) {
     uAmb: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() }, uLanternCol: { value: new THREE.Vector3() },
     uLavaCol: { value: new THREE.Vector3(1.0, 0.36, 0.08) }, uTorch: { value: Array.from({ length: NT }, () => new THREE.Vector4()) },
     uLava: { value: new THREE.Vector4() }, uTime: { value: 0 }, uBot: { value: BOT }, uUnder: { value: 0 }, uOre: { value: 1 },
+    uWL: { value: WL }, uUW: { value: 0 }, uWaterFog: { value: new THREE.Vector3(0.03, 0.15, 0.17) },
   };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vert, fragmentShader: frag });
 
@@ -277,29 +308,89 @@ export function buildDepths({ heightAt, mobile }) {
   // world B: rolling grass falling away to a straight cliff at z = EDGE_Z, the same bedrock floor
   const colsB = [];
   const BX0 = -220, BX1 = -124, BZ0 = -70;
-  for (let z = BZ0; z < EDGE_Z; z++) for (let x = BX0; x < BX1; x++) {
-    const seat = Math.max(0, 1 - Math.hypot((x + 172) / 9, (z - 24) / 7));
-    let h = B_TOP + Math.round((vnoise(x * 0.06 + 40, z * 0.06 + 3) - 0.45) * 6 * (1 - seat) + vnoise(x * 0.17, z * 0.17) * 1.2 * (1 - seat));
-    if (z > EDGE_Z - 4) h = Math.min(h, B_TOP + 1);
-    if (seat > 0) h = B_TOP;
-    colsB.push({ x, z, surf: h, iv: [[BOT, h]] });
+  for (let z = BZ0; z < SLOPE_END; z++) for (let x = BX0; x < BX1; x++) {
+    let h;
+    if (z >= EDGE_Z) {
+      // stepping down from the seat to the sea, one block at a time; the step edges wander a little
+      const k = z - EDGE_Z + Math.round((vnoise(x * 0.09 + 11, 5) - 0.5) * 2.4) * (z > EDGE_Z + 1 ? 1 : 0);
+      h = B_TOP - 1 - Math.floor(Math.max(0, k) / STEP);
+      if (h < WL) h = Math.max(SEABED, WL - 1 - 2 * Math.max(0, z - SHORE));
+    } else {
+      const seat = Math.max(0, 1 - Math.hypot((x + 172) / 9, (z - 24) / 7));
+      h = B_TOP + Math.round((vnoise(x * 0.06 + 40, z * 0.06 + 3) - 0.45) * 6 * (1 - seat) + vnoise(x * 0.17, z * 0.17) * 1.2 * (1 - seat));
+      if (z > EDGE_Z - 4) h = Math.min(h, B_TOP + 1);
+      if (seat > 0) h = B_TOP;
+    }
+    colsB.push({ x, z, surf: h, iv: [[SEABED, h]] });
   }
   const massB = new THREE.Mesh(columnsGeometry(colsB), mat);
   massB.frustumCulled = false;
   const surfB = (x, z) => { const c = colsB[(Math.floor(z) - BZ0) * (BX1 - BX0) + (Math.floor(x) - BX0)]; return c ? c.surf : B_TOP; };
 
-  // a cherry tree beside the seat
+  // a spruce forest over the cliff, kept clear round the seat, Steve's path and the camera's last move
   const blocks = [];
-  const TX = -178, TZ = 21, ty = surfB(TX, TZ);
-  for (let y = ty; y < ty + 5; y++) blocks.push({ x: TX, y, z: TZ, t: TILE.log_side });
-  blocks.push({ x: TX + 1, y: ty + 4, z: TZ, t: TILE.log_side }, { x: TX + 2, y: ty + 5, z: TZ, t: TILE.log_side }, { x: TX - 1, y: ty + 4, z: TZ + 1, t: TILE.log_side });
-  const lr = rng(77);
-  for (let dy = -1; dy <= 3; dy++) for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 5; dx++) {
-    const e = (dx - 0.5) ** 2 / 20 + dz * dz / 16 + (dy - 0.8) ** 2 / 5;
-    if (e < 1 && lr() < 0.93 && !(dx === 0 && dz === 0 && dy < 2)) blocks.push({ x: TX + dx, y: ty + 5 + dy, z: TZ + dz, t: TILE.leaves });
+  const spruce = (X, Z, y0, H, rr, list = blocks) => {
+    for (let y = y0; y < y0 + H; y++) list.push({ x: X, y, z: Z, t: TILE.spruce_log });
+    // needles: wide at the bottom, stepping in and out up to a single tip
+    const top = y0 + H, levels = H - 2;
+    for (let k = 0; k <= levels; k++) {
+      const y = top - k;
+      let r = k === 0 ? 0 : k === 1 ? 1 : 1 + ((k - 2) % 2) + Math.floor((k - 2) / 3);
+      r = Math.min(r, 3);
+      if (y < y0 + 2) break;
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (r > 0 && Math.abs(dx) === r && Math.abs(dz) === r) continue;
+        if (dx === 0 && dz === 0 && y < top) continue;
+        if (r >= 2 && Math.abs(dx) + Math.abs(dz) > r + 1 && rr() < 0.6) continue;
+        list.push({ x: X + dx, y, z: Z + dz, t: TILE.spruce_leaves });
+      }
+    }
+    list.push({ x: X, y: top + 1, z: Z, t: TILE.spruce_leaves });
+  };
+  const SEAT_X = -171.7;
+  const clear = (x, z) => (x > SEAT_X - 5.5 && x < SEAT_X + 9 && z > EDGE_Z - 10) || (x > SEAT_X - 7 && x < SEAT_X + 1.5 && z > EDGE_Z - 17 && z < EDGE_Z - 6) || (Math.abs(x - SEAT_X) < 3 && z > EDGE_Z - 4);
+  const fr = rng(4242);
+  const GAP = mobile ? 5 : 4;
+  for (let gz = BZ0 + 3; gz < EDGE_Z - 1; gz += GAP) for (let gx = BX0 + 3; gx < BX1 - 3; gx += GAP) {
+    const x = gx + Math.floor(fr() * (GAP - 1)), z = Math.min(EDGE_Z - 2, gz + Math.floor(fr() * (GAP - 1)));
+    const dSeat = Math.hypot(x - SEAT_X, z - EDGE_Z);
+    if (dSeat > 58 || clear(x, z) || fr() < 0.12 + dSeat / 160) continue;
+    spruce(x, z, surfB(x, z), 6 + Math.floor(fr() * 6), fr);
   }
-  for (let k = 0; k < 7; k++) { const dx = Math.floor(lr() * 8) - 3, dz = Math.floor(lr() * 8) - 4; blocks.push({ x: TX + dx, y: ty + 3, z: TZ + dz, t: TILE.leaves }); }
+  // two tall ones framing the seat
+  spruce(SEAT_X - 7, EDGE_Z - 3, B_TOP, 12, fr); spruce(SEAT_X + 11, EDGE_Z - 5, B_TOP, 10, fr);
   const tree = new THREE.Mesh(blocksGeometry(blocks), mat);
+  tree.frustumCulled = false;
+
+  // the sea floor: sand and gravel dunes under the camera's climb, out past where the water swallows the view
+  const colsS = [], colsG = [];
+  for (let z = SLOPE_END; z < SLOPE_END + 70; z++) for (let x = BX0 - 10; x < BX1 + 10; x++) {
+    const h = SEABED + Math.round(vnoise(x * 0.08 + 7, z * 0.08) * 4 + vnoise(x * 0.3, z * 0.3) * 1.2);
+    (vnoise(x * 0.15 + 30, z * 0.15) > 0.72 ? colsG : colsS).push({ x, z, surf: h, iv: [[SEABED - 2, h]] });
+  }
+  const floor = new THREE.Group();
+  floor.add(new THREE.Mesh(columnsGeometry(colsS, false, TILE.sand), mat), new THREE.Mesh(columnsGeometry(colsG, false, TILE.gravel), mat));
+  floor.children.forEach(m => { m.frustumCulled = false; });
+
+  // spruce islands far out on either side of the sunset
+  const far = [];
+  const isl = (cx, cz, R, H, seed) => {
+    const ir = rng(seed), cols = [];
+    for (let z = Math.floor(cz - R); z < cz + R; z++) for (let x = Math.floor(cx - R); x < cx + R; x++) {
+      const d = Math.hypot((x - cx) / R, (z - cz) / (R * 0.7)) + (vnoise(x * 0.12 + seed, z * 0.12) - 0.5) * 0.5;
+      if (d > 1) continue;
+      const h = WL + Math.round((1 - d * d) * H + vnoise(x * 0.2, z * 0.2) * 2);
+      cols.push({ x, z, surf: h, iv: [[SEABED, h]] });
+      if (d < 0.75 && ir() < 0.07) far.push([x, z, h]);
+    }
+    return cols;
+  };
+  const colsF = [...isl(-262, 175, 30, 14, 11), ...isl(-95, 205, 38, 18, 23), ...isl(-330, 280, 26, 10, 37)];
+  const farMass = new THREE.Mesh(columnsGeometry(colsF), mat); farMass.frustumCulled = false;
+  const farTrees = []; const fr2 = rng(99);
+  for (const [x, z, h] of far) spruce(x, z, h, 7 + Math.floor(fr2() * 7), fr2, farTrees);
+  const farTree = new THREE.Mesh(blocksGeometry(farTrees), mat); farTree.frustumCulled = false;
+  const ty = B_TOP, TX = SEAT_X - 7, TZ = EDGE_Z - 3;
 
   // lava lake in the deep cave
   const lavaU = { uTime: U.uTime };
@@ -360,6 +451,6 @@ export function buildDepths({ heightAt, mobile }) {
   motes.frustumCulled = false;
 
   const groupA = new THREE.Group(); groupA.add(massA, lavaMesh, sticks, heads);
-  const groupB = new THREE.Group(); groupB.add(massB, tree);
+  const groupB = new THREE.Group(); groupB.add(massB, tree, floor, farMass, farTree);
   return { U, PU, groupA, groupB, motes, torches, lavaPos: new THREE.Vector3(lava[0], CAVES[1].floor + 0.5, lava[1]), surfB, tree: { x: TX, z: TZ, top: ty + 5 } };
 }

@@ -1,5 +1,5 @@
-// The cliff scene: Alex and her dog sit at the edge of the world watching the sunset; Steve walks up from
-// behind the camera, sits on her right and puts his arm around her; the dog barks once at them, then goes
+// The cliff scene: Alex and her dog sit at the edge of the cliff watching the sun go down over the sea; Steve
+// walks up from behind the camera, sits on her right and puts his arm around her back; the dog barks once at them, then goes
 // back to the sunset. Everything is timed from start(t).
 import * as THREE from 'three';
 import { Player, loadSkin } from './player.js';
@@ -114,7 +114,8 @@ function sitEdge(pl, t, seed, lean = 0) {
 export function createCast({ scene }) {
   const group = new THREE.Group(); group.visible = false; scene.add(group);
   const SEAT_Z = EDGE_Z + 0.04, HIP_Y = B_TOP + 0.03 - 12 * S;
-  const ALEX_X = -171.7, STEVE_X = ALEX_X - 0.64, DOG = new THREE.Vector3(ALEX_X + 0.82, B_TOP, EDGE_Z - 0.55);
+  const ALEX_X = -171.7, STEVE_X = ALEX_X - 0.66,    // shoulder to shoulder
+  DOG = new THREE.Vector3(ALEX_X + 0.82, B_TOP, EDGE_Z - 0.55);
   const START = new THREE.Vector3(STEVE_X - 2.4, B_TOP, EDGE_Z - 12.5);
   const STAND = new THREE.Vector3(STEVE_X, B_TOP, EDGE_Z - 0.5);
 
@@ -141,6 +142,9 @@ export function createCast({ scene }) {
     alex.root.position.set(ALEX_X, HIP_Y, SEAT_Z); alex.root.rotation.y = 0;
     alex.j.head.rotation.z += 0.2 * hug; alex.j.upper.rotation.z += 0.06 * hug;
     alex.j.head.rotation.y = lerp(alex.j.head.rotation.y, -0.18, hug * 0.6);
+    // her near hand comes off the edge into her lap as he sits, out of the way of his arm
+    const lap = sm(3.6, 4.6, u);
+    alex.j.rArm.rotation.set(lerp(-0.35, -0.85, lap), lerp(0, -0.12, lap), lerp(-0.16, 0.3, lap));
     // she glances back when he arrives
     const glance = sm(3.0, 3.6, u) * (1 - sm(4.4, 5.0, u));
     alex.j.head.rotation.y -= glance * 0.75; alex.j.head.rotation.x -= glance * 0.05;
@@ -172,11 +176,12 @@ export function createCast({ scene }) {
         j.rLeg.rotation.x *= s; j.lLeg.rotation.x *= s;
         j.upper.rotation.x += Math.sin(s * Math.PI) * 0.25;
         j.rArm.rotation.x = lerp(0, -0.35, s); j.lArm.rotation.x = lerp(0, -0.35, s);
+        j.lArm.rotation.z = lerp(0, -0.06, s);          // near hand tucked by his side, clear of hers
         once('sit', u > S1 - 0.3);
-        // left arm round her shoulders, leaning in
-        const a = sm(4.9, 5.9, u);
-        j.lArm.rotation.set(lerp(j.lArm.rotation.x, -0.05, a), lerp(0, 0.66, a), lerp(0.16, 1.78, a));
-        j.upper.rotation.z = -0.07 * a; j.head.rotation.z = -0.12 * a; j.head.rotation.y = lerp(j.head.rotation.y, 0.16, a);
+        // left arm up and round her shoulders: raised across her upper back, hand on her far shoulder
+        const a = sm(4.9, 5.9, u), a1 = sm(4.9, 5.4, u), a2 = sm(5.2, 5.9, u);
+        j.lArm.rotation.set(lerp(j.lArm.rotation.x, 0, a1), lerp(0, 0.42, a2), lerp(-0.06, 2.12, a));
+        j.upper.rotation.z = -0.1 * a; j.head.rotation.z = -0.12 * a; j.head.rotation.y = lerp(j.head.rotation.y, 0.16, a);
       }
     }
 
@@ -199,6 +204,6 @@ export function createCast({ scene }) {
     return { u, events: out, text: u > 8.9 };
   }
   // where the camera should look: between their heads
-  const focus = new THREE.Vector3(ALEX_X - 0.1, B_TOP + 1.0, SEAT_Z);
+  const focus = new THREE.Vector3(ALEX_X - 0.5, B_TOP + 1.0, SEAT_Z);
   return { group, start, reset, update, focus, get started() { return t0 >= 0; } };
 }

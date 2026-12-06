@@ -229,7 +229,9 @@ function placeCamera() {
 const SOL = solSkin();
 const SOL_ICON = headIcon(SOL);
 const party = [];
-const store = (() => { try { return JSON.parse(localStorage.getItem('sunclient.party')) || {}; } catch { return {}; } })();
+// first visit: show the two people behind Sun Client (shllok and deadrpg); a visitor's own party replaces it once saved
+const DEFAULT_PARTY = { you: 'gay_af_', friends: ['macepace'] };
+const store = (() => { try { return JSON.parse(localStorage.getItem('sunclient.party')) || DEFAULT_PARTY; } catch { return DEFAULT_PARTY; } })();
 const save = () => { try { localStorage.setItem('sunclient.party', JSON.stringify({ you: party[0]?.name || '', friends: party.slice(1).map(m => m.name) })); } catch {} };
 const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 let clock = 0;
@@ -483,11 +485,13 @@ addEventListener('resize', resize);
 
 // dynamic resolution: keep it smooth, photos still render at full size
 const PR_MAX = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
+// keep it sharp: on desktop never drop below the screen's own resolution (or 1x), on phones not below 0.75
+const PR_MIN = mobile ? 0.75 : Math.min(PR_MAX, Math.max(1, (window.devicePixelRatio || 1) * 0.75));
 let prNow = PR_MAX, slow = 0, fast = 0, frameAvg = 1 / 60;
 function adaptResolution(rawDt) {
   if (rawDt > 0.25 || document.hidden) return;
   frameAvg += (rawDt - frameAvg) * 0.05;
-  if (frameAvg > 1 / 48) { fast = 0; if (++slow > 45 && prNow > 0.75) { prNow = Math.max(0.75, prNow - 0.25); slow = 0; frameAvg = 1 / 60; renderer.setPixelRatio(prNow); resize(); } }
+  if (frameAvg > 1 / 40) { fast = 0; if (++slow > 45 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - 0.25); slow = 0; frameAvg = 1 / 60; renderer.setPixelRatio(prNow); resize(); } }
   else if (frameAvg < 1 / 100) { slow = 0; if (++fast > 240 && prNow < PR_MAX) { prNow = Math.min(PR_MAX, prNow + 0.25); fast = 0; renderer.setPixelRatio(prNow); resize(); } }
   else { slow = 0; fast = 0; }
 }

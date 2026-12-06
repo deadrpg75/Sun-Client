@@ -1,9 +1,11 @@
 // The epilogue after the lobby, driven by scroll (q = 0..1 through #beyond): the camera twirls down into
-// the ground, falls through the shaft past caves, ores and a lava lake, breaks through bedrock into the
-// void, pulls back to show two worlds ending side by side, swoops under the second one, climbs its cliff
-// face and settles behind Alex and her dog at the edge, where the last scene plays on its own clock.
+// the ground, falls through the shaft past caves, ores and a lava lake, breaks through bedrock and drops
+// into the void, plunges into a dark sea, rises through it among bubbles and light shafts, breaks the
+// surface in front of a spruce-topped cliff where Alex sits watching the horizon, then swings up and round
+// to settle behind her and her dog, where the last scene plays on its own clock.
 import * as THREE from 'three';
-import { buildDepths, BOT, SHAFT, B_TOP, EDGE_Z, CAVES } from './depths.js';
+import { buildDepths, BOT, SHAFT, B_TOP, EDGE_Z, CAVES, WL, SHORE } from './depths.js';
+import { buildOcean } from './ocean.js';
 import { createCast } from './cast.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -15,34 +17,33 @@ const near = (a, ref) => a + TAU * Math.round((ref - a) / TAU);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // scroll beats
-export const Q = { twirl: 0.08, desc: 0.46, far: 0.58, hold: 0.64, climb: 0.92, seq: 0.935 };
+export const Q = { twirl: 0.08, desc: 0.44, plunge: 0.5, surface: 0.775, bob: 0.81, climb: 0.93, seq: 0.94 };
+const DIVE = 0.478;                                   // the void starts going dark
 const SUN_E = 0.048;                                  // sunset elevation (radians)
 
 export function createBeyond(env) {
   const { renderer, scene, camera, world, clouds, party, skyU, atmos, sun, hemi, key, applySun, audio, flash, mobile } = env;
-  let D = null, cast = null;
+  let D = null, cast = null, O = null;
 
   // ---------------------------------------------------------------- paths
 
   const SX = SHAFT.x, SZ = SHAFT.y;
-  const F = V(-94, BOT - 56, -195), L0 = V(-94, BOT + 14, 0);
-  const pull = new THREE.CatmullRomCurve3([V(SX, BOT - 5, SZ), V(SX - 2, BOT - 16, SZ - 9), V(-25, BOT - 42, -95), V(-66, BOT - 50, -150), F], false, 'centripetal');
-  const climbPos = new THREE.CatmullRomCurve3([F, V(-128, BOT - 44, -150), V(-182, BOT - 18, -62), V(-207, BOT - 9, 18), V(-197, BOT + 4, 62),
-    V(-181, -46, 54), V(-175, -8, 45), V(-170.6, 11.9, 33.6), V(-166.6, 13.7, 26.8), V(-171.0, 12.55, 20.6)], false, 'centripetal');
-  const climbLook = new THREE.CatmullRomCurve3([L0, V(-150, BOT + 8, -20), V(-205, BOT + 2, 40), V(-238, BOT + 16, 52), V(-189, BOT + 36, 26),
-    V(-176, -26, 26), V(-172, 4, 26), V(-171.9, 10.8, 26), V(-171.9, 10.8, 26), V(-171.8, 10.2, 32)], false, 'centripetal');
-  const SETTLE = V(-171.15, 12.35, 21.3);
   const dirAngles = d => [Math.atan2(-d.x, -d.z), Math.asin(clamp(d.y / d.length(), -1, 1))];
-  const [yawF0, pitchF] = dirAngles(L0.clone().sub(F));
-  // the climb's orientation, sampled and unwrapped so the yaw never jumps
-  const NS = 800, climbYaw = new Float32Array(NS + 1), climbPitch = new Float32Array(NS + 1);
-  {
-    let prev = yawF0; const a = new THREE.Vector3(), b = new THREE.Vector3();
-    for (let i = 0; i <= NS; i++) {
-      climbPos.getPoint(i / NS, a); climbLook.getPoint(i / NS, b);
-      const [y, p] = dirAngles(b.sub(a)); prev = near(y, prev); climbYaw[i] = prev; climbPitch[i] = p;
-    }
-  }
+  // under the sea: up from the dunes towards the light and the cliff
+  const swimPos = new THREE.CatmullRomCurve3([V(-166, -14.5, 92), V(-168.5, -14, 85), V(-170.5, -12, 78), V(-171.2, -5, 72), V(-171.5, WL - 0.7, 67.2), V(-171.5, WL + 1.7, 66.4)], false, 'centripetal');
+  const swimLook = new THREE.CatmullRomCurve3([V(-168, -14, 70), V(-170, -2, 60), V(-171, 3, 50), V(-171.4, 4.5, 38), V(-171.6, 6.2, 28), V(-171.7, 6.8, 26)], false, 'centripetal');
+  // from the surface up past the cliff and round behind the three of them
+  const climbPos = new THREE.CatmullRomCurve3([V(-171.5, WL + 1.7, 66.4), V(-170.8, 5.4, 50), V(-169, 8.6, 38), V(-167.6, 11.2, 30.5), V(-165.7, 12.5, 25.6), V(-167.3, 13.3, 21.9), V(-170.8, 12.6, 20.7), V(-171.55, 12.35, 21.3)], false, 'centripetal');
+  const climbLook = new THREE.CatmullRomCurve3([V(-171.7, 6.8, 26), V(-171.7, 9.4, 26), V(-171.7, 10.2, 26), V(-171.65, 10.7, 26), V(-171.5, 10.8, 26.4), V(-171.6, 10.6, 28.8), V(-172.0, 10.3, 31.2), V(-172.15, 10.2, 32)], false, 'centripetal');
+  const NS = 800;
+  const angles = (P, L) => {
+    const Y = new Float32Array(NS + 1), Pt = new Float32Array(NS + 1); let prev = null; const a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let i = 0; i <= NS; i++) { P.getPoint(i / NS, a); L.getPoint(i / NS, b); const [y, p] = dirAngles(b.sub(a)); prev = prev === null ? y : near(y, prev); Y[i] = prev; Pt[i] = p; }
+    return [Y, Pt];
+  };
+  const [swimYaw, swimPitch] = angles(swimPos, swimLook);
+  const [climbYaw, climbPitch] = angles(climbPos, climbLook);
+  { const off = TAU * Math.round((swimYaw[NS] - climbYaw[0]) / TAU); climbYaw.forEach((v, i) => { climbYaw[i] = v + off; }); }
   const sample = (arr, t) => { const f = clamp(t, 0, 1) * NS, i = Math.min(NS - 1, Math.floor(f)); return lerp(arr[i], arr[i + 1], f - i); };
 
   // ---------------------------------------------------------------- state
@@ -50,7 +51,7 @@ export function createBeyond(env) {
   const eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const tgtS = V(SHAFT.x, 0, SHAFT.y);
   const P0 = new THREE.Vector3(), pos = new THREE.Vector3(), tmp = new THREE.Vector3();
-  let prevQ = 0, prevY = 1, shake = 0, flashA = 0, flashCol = '0,0,0', twirlEnd = null, descEndYaw = 0, active = false;
+  let prevQ = 0, prevY = 1, shake = 0, flashA = 0, flashCol = '0,0,0', active = false, burst = 0;
   const fired = new Set();
   const cue = (name, cond) => { if (cond && !fired.has(name)) { fired.add(name); audio.cue(name); return true; } return false; };
 
@@ -59,6 +60,8 @@ export function createBeyond(env) {
     D = buildDepths({ heightAt: world.heightAt, mobile });
     D.groupA.visible = D.groupB.visible = D.motes.visible = false;
     scene.add(D.groupA, D.groupB, D.motes);
+    O = buildOcean({ WL, skyU, sunDir: atmos.uniforms.uSunDir, sunCol: atmos.uniforms.uSunCol, island: [-220, -70, -124, SHORE], mobile });
+    O.group.visible = false; scene.add(O.group, O.vol);
     cast = createCast({ scene });
   }
 
@@ -75,7 +78,7 @@ export function createBeyond(env) {
     if (q <= 0.0005 || !D) {
       if (active) {
         active = false; hideWorld(false);
-        if (D) { D.groupA.visible = D.groupB.visible = D.motes.visible = false; cast.group.visible = false; cast.reset(); }
+        if (D) { D.groupA.visible = D.groupB.visible = D.motes.visible = false; cast.group.visible = false; cast.reset(); O.group.visible = O.vol.visible = false; }
         atmos.uniforms.uRays.value = 0.55; fired.clear(); flash.style.opacity = 0; renderer.toneMappingExposure = 1.15;
       }
       audio.epi({ active: false });
@@ -113,30 +116,36 @@ export function createBeyond(env) {
       let lift = 0;
       for (const C of CAVES) lift = Math.max(lift, sm(C.c[1] + C.r[1] + 3, C.c[1] + C.r[1] - 1, y) * (1 - sm(C.floor + 1, C.floor - 2, y)));
       pitch = lerp(-Math.PI / 2 + 1e-4, -1.18, sm(0, 0.06, u)) + 0.5 * lift;
-    } else if (q < Q.far) {
-      // out of the bottom into the void, turning to look up at the worlds while pulling back
-      const u = (q - Q.desc) / (Q.far - Q.desc);
-      pull.getPoint(easeIO(u), pos);
-      const yd = thStart + TURN + TAU * 1.1, yf = near(yawF0, yd);
-      const w = sm(0.08, 0.9, u);
-      yaw = lerp(yd, yf, w); pitch = lerp(-1.18, pitchF, w);
-      roll = Math.sin(Math.PI * w) * 0.18;
-    } else if (q < Q.hold) {
-      const u = (q - Q.far) / (Q.hold - Q.far);
-      pos.copy(F); yaw = near(yawF0, thStart + TURN + TAU * 1.1); pitch = pitchF + Math.sin(u * Math.PI) * 0.015;
+    } else if (q < Q.plunge) {
+      // out of the bottom into the void, still falling, turning slowly into the dark
+      const u = (q - Q.desc) / (Q.plunge - Q.desc);
+      pos.set(SX + Math.sin(u * 3) * 0.6, BOT - 5 - 70 * (u * 0.6 + 0.4 * u * u), SZ + Math.cos(u * 2) * 0.6);
+      yaw = thStart + TURN + TAU * 1.1 + u * 1.6;
+      pitch = lerp(-1.18, -1.42, sm(0, 1, u));
+      roll = Math.sin(u * Math.PI) * 0.12;
+    } else if (q < Q.surface) {
+      // in the sea: rising from the dunes towards the surface, the cliff above
+      const u = (q - Q.plunge) / (Q.surface - Q.plunge), s = easeIO(u) * 0.8 + u * 0.2;
+      swimPos.getPoint(s, pos);
+      yaw = sample(swimYaw, s); pitch = sample(swimPitch, s) + Math.sin(t * 0.9) * 0.01 * (1 - u);
+      roll = Math.sin(t * 0.7) * 0.03 * (1 - u);
+    } else if (q < Q.bob) {
+      // bobbing on the swell, looking up at her on the edge of the cliff
+      swimPos.getPoint(1, pos); pos.y += Math.sin(t * 1.3) * 0.12 + Math.sin(t * 2.1) * 0.05;
+      yaw = swimYaw[NS]; pitch = swimPitch[NS] + Math.sin(t * 1.3 + 0.6) * 0.01;
+      roll = Math.sin(t * 0.9) * 0.025;
     } else if (q < Q.climb) {
-      // past the second world's underside, round its corner and up the cliff face to the top
-      const u = (q - Q.hold) / (Q.climb - Q.hold);
+      // up out of the water, past the cliff top and round behind them
+      const u = (q - Q.bob) / (Q.climb - Q.bob);
       const s = easeIO(u) * 0.85 + u * 0.15;
       climbPos.getPoint(s, pos);
-      const base = near(yawF0, thStart + TURN + TAU * 1.1) - yawF0;
-      yaw = sample(climbYaw, s) + base; pitch = sample(climbPitch, s);
-      roll = -0.42 * Math.sin(Math.PI * sm(0.04, 0.42, s)) + 0.12 * Math.sin(Math.PI * sm(0.55, 0.85, s));
+      if (s < 0.05) pos.y += (Math.sin(t * 1.3) * 0.12) * (1 - s / 0.05);
+      yaw = sample(climbYaw, s); pitch = sample(climbPitch, s);
+      roll = -0.16 * Math.sin(Math.PI * sm(0.25, 0.8, s));
     } else {
       const u = (q - Q.climb) / (1 - Q.climb);
-      climbPos.getPoint(1, tmp); pos.lerpVectors(tmp, SETTLE, easeIO(u));
-      const base = near(yawF0, thStart + TURN + TAU * 1.1) - yawF0;
-      yaw = climbYaw[NS] + base + Math.sin(t * 0.21) * 0.006; pitch = climbPitch[NS] + Math.sin(t * 0.17) * 0.004;
+      climbPos.getPoint(1, pos);
+      yaw = climbYaw[NS] + Math.sin(t * 0.21) * 0.006; pitch = climbPitch[NS] + Math.sin(t * 0.17) * 0.004 + 0 * u;
     }
     camera.position.copy(pos); aim(yaw, pitch, roll);
 
@@ -144,15 +153,20 @@ export function createBeyond(env) {
     const cy = camera.position.y;
     const below = cy < 0.03 || q >= Q.twirl;
     hideWorld(below);
-    D.groupA.visible = below;
-    D.groupB.visible = q > Q.desc - 0.03;
-    cast.group.visible = q > Q.hold;
-    D.motes.visible = below;
+    const sea = q >= Q.plunge;
+    const uw = sea ? sm(WL + 0.15, WL - 0.25, cy) : 0;   // how far under the water the camera is
+    D.groupA.visible = below && !sea;
+    D.groupB.visible = O.group.visible = q > DIVE;
+    cast.group.visible = sea;
+    D.motes.visible = below && !sea;
+    O.vol.visible = uw > 0.5; O.vol.position.copy(camera.position);
+    O.shafts.visible = O.bubbles.visible = uw > 0;
+    O.shafts.position.set(-171, WL, 76);
     const inRock = below && q < Q.desc + 0.012;
 
     // ------------------------------------------------ light + sky
     const sunset = q > Q.twirl + 0.08;
-    const voidAmt = sunset ? (q < Q.desc ? 1 : 1 - 0.72 * sm(-70, 12, cy)) : 0;
+    const voidAmt = sunset ? (sea ? 0 : 1) : 0;
     if (sunset) {
       applySun(SUN_E, 0);
       const vz = [0.018, 0.011, 0.04], vh = [0.15, 0.085, 0.2];
@@ -170,18 +184,28 @@ export function createBeyond(env) {
       atmos.uniforms.uRays.value = inRock ? 0 : 0.55;
     }
     if (inRock && cy < -6) { atmos.uniforms.uHor.value.set(0, 0, 0); atmos.uniforms.uMist.value = 0; atmos.uniforms.uRays.value = 0; }
+    if (uw > 0) { atmos.uniforms.uHor.value.lerp(tmp.set(0.006, 0.035, 0.045), uw); atmos.uniforms.uRays.value *= 1 - uw; }
 
     // block light: daylight copied from the atmosphere, tinted purple in the void
     const A = atmos.uniforms;
     U.uSunDir.value.copy(A.uSunDir.value);
     U.uSunCol.value.copy(A.uSunCol.value).multiplyScalar(sunset ? 1.15 : 1.0);
     if (sunset) U.uAmb.value.set(lerp(0.4, 1.5, voidAmt), lerp(0.36, 1.05, voidAmt), lerp(0.4, 2.0, voidAmt));
+    // by the sea the low sun is softer and the sky fills the shade
+    if (sea) { U.uSunCol.value.multiplyScalar(0.3); U.uAmb.value.set(0.74, 0.72, 0.76); }
     else U.uAmb.value.copy(A.uAmb.value).multiplyScalar(1.1);
     U.uCam.value.copy(camera.position);
     U.uTime.value = t;
     const lantern = inRock ? sm(0.2, -3, cy) : 0;
     U.uLanternCol.value.set(1.0, 0.8, 0.6).multiplyScalar(1.7 * lantern);
-    U.uOre.value = 1 - 0.6 * sm(Q.desc, Q.far, q);
+    U.uOre.value = 1 - 0.6 * sm(Q.desc, Q.plunge, q);
+    U.uUW.value = uw;
+    // the sea: its clock, the camera, how far down we are; bubbles rise faster while we swim up
+    O.U.uTime.value = t; O.U.uCam.value.copy(camera.position); O.U.uUW.value = uw;
+    O.U.uExp.value = renderer.toneMappingExposure / 1.15;
+    burst *= Math.exp(-dt * 0.9);
+    O.BU.uRise.value += dt * (1.1 + 3.5 * burst + (q < Q.surface && q > prevQ ? 1.2 : 0));
+    O.BU.uAlpha.value = uw * (0.55 + 0.45 * burst); O.BU.uPR.value = env.pixelRatio();
     D.torches.forEach((tr, i) => { const f = 0.85 + 0.1 * Math.sin(t * 13 + tr.ph) + 0.05 * Math.sin(t * 29 + tr.ph * 2); U.uTorch.value[i].set(tr.pos.x, tr.pos.y + 0.1, tr.pos.z, 2.8 * f); });
     U.uLava.value.set(D.lavaPos.x, D.lavaPos.y, D.lavaPos.z, 2.4 * (0.92 + 0.08 * Math.sin(t * 1.7)));
 
@@ -194,7 +218,7 @@ export function createBeyond(env) {
     D.PU.uPR.value = env.pixelRatio();
 
     // the cliff: sun just above the horizon, Alex, Steve and the dog lit warm from behind
-    if (q > Q.hold) {
+    if (sea) {
       const fc = cast.focus;
       sun.target.position.copy(fc); sun.position.copy(fc).addScaledVector(A.uSunDir.value, 60);
       const sc = sun.shadow.camera;
@@ -219,8 +243,9 @@ export function createBeyond(env) {
       if (prevY > -56 && cy <= -56 && q < Q.desc) audio.cue('deep');
       if (prevY > BOT + 6 && cy <= BOT + 6 && q < Q.desc) audio.cue('crack');
       if (prevY > BOT && cy <= BOT && q < Q.desc + 0.01) { audio.cue('break'); shake = 1.1; flashA = 0.75; flashCol = '200,170,255'; }
-      if (prevQ < Q.far - 0.025 && q >= Q.far - 0.025) audio.cue('reveal');
-      if (prevQ < Q.hold + 0.04 && q >= Q.hold + 0.04) audio.cue('whoosh');
+      if (prevQ < Q.plunge && q >= Q.plunge) { audio.cue('plunge'); burst = 1; shake = Math.max(shake, 0.5); }
+      if (sea && prevY < WL && cy >= WL) { audio.cue('surface'); shake = Math.max(shake, 0.25); }
+      if (prevQ < Q.bob + 0.01 && q >= Q.bob + 0.01) audio.cue('whoosh');
       if (prevQ < Q.climb - 0.05 && q >= Q.climb - 0.05) audio.cue('summit');
     }
     if (shake > 0.002 && !env.reduceMotion) {
@@ -232,13 +257,16 @@ export function createBeyond(env) {
     flashA *= Math.exp(-dt * 3.2);
     // passing through the ground itself: dark for a moment
     const groundDark = q < Q.twirl + 0.01 ? 1 - sm(0.0, 0.9, Math.abs(cy - 0.1)) : 0;
-    const fo = Math.max(flashA, groundDark * 0.9);
+    // falling into the dark, then opening our eyes under the sea
+    const dive = q < Q.desc ? 0 : sm(DIVE, Q.plunge, q) * (1 - sm(Q.plunge, Q.plunge + 0.022, q));
+    const fo = Math.max(flashA, groundDark * 0.9, dive);
     flash.style.opacity = fo.toFixed(3);
-    flash.style.background = groundDark > flashA ? 'rgb(18,11,6)' : `rgb(${flashCol})`;
+    flash.style.background = dive >= Math.max(flashA, groundDark * 0.9) ? (q < Q.plunge ? 'rgb(6,4,14)' : 'rgb(3,16,24)') : groundDark > flashA ? 'rgb(18,11,6)' : `rgb(${flashCol})`;
 
     // continuous sound beds
     const speed = dt > 0 ? Math.abs(cy - prevY) / dt : 0;
-    audio.epi({ under: inRock ? 1 : 0, speed: inRock ? speed : 0, void: q > Q.desc ? voidAmt * (q < Q.climb ? 1 : 0.3) : 0, rise: q > Q.hold && q < Q.climb ? sm(Q.hold, Q.climb - 0.03, q) : 0, cliff: sm(Q.climb - 0.06, Q.climb, q), active: true });
+    audio.epi({ under: inRock ? 1 : 0, speed: inRock ? speed : 0, void: q > Q.desc && !sea ? voidAmt : 0, water: uw, swim: uw * (q > prevQ ? 1 : 0.4), sea: sea ? (1 - uw) * (1 - 0.6 * sm(Q.bob, Q.climb, q)) : 0,
+      rise: q > Q.bob && q < Q.climb ? sm(Q.bob, Q.climb - 0.03, q) : 0, cliff: sm(Q.climb - 0.06, Q.climb, q), active: true });
 
     prevQ = q; prevY = cy;
     return { active: true, below, text: cs.text && q > Q.seq, cine: q > 0.004 && !(cs.text && q > Q.seq) };
