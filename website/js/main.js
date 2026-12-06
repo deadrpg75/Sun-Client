@@ -126,6 +126,26 @@ const showSound = () => {
 soundBtn.onclick = () => { if (audio.on && !audio.playing) audio.start(); else audio.toggle(); showSound(); };
 addEventListener('pointerdown', () => setTimeout(showSound), true); addEventListener('keydown', () => setTimeout(showSound), true);
 showSound();
+
+// first visit: ask once whether to turn sound on (the click counts as the gesture browsers need)
+const soundAsk = $('#soundAsk');
+const askSeen = (() => { try { return localStorage.getItem('sunclient.soundAsked') === '1'; } catch { return true; } })();
+const closeSoundAsk = () => {
+  try { localStorage.setItem('sunclient.soundAsked', '1'); } catch {}
+  soundAsk.classList.add('leaving');
+  setTimeout(() => { soundAsk.hidden = true; }, 380);
+};
+if (!askSeen) {
+  soundAsk.hidden = false;
+  $('#soundYes').onclick = () => {
+    if (!audio.on) audio.toggle(); else audio.start();
+    showSound(); closeSoundAsk();
+  };
+  $('#soundNo').onclick = () => {
+    if (audio.on) audio.toggle();
+    showSound(); closeSoundAsk();
+  };
+} else soundAsk.hidden = true;
 const toLin = a => a.map(v => Math.pow(v, 2.2));
 
 const AZ = 0.35;
