@@ -534,6 +534,10 @@ function frame(now) {
   if (!atLobby) atLobbySince = 0; else if (!atLobbySince) atLobbySince = now;
   const cueOn = atLobby && !locked() && qTarget < 0.004 && now - atLobbySince > (lockUntil ? 0 : 4000) && p > 0.99;
   keepCue.classList.toggle('show', cueOn); document.body.classList.toggle('keep-on', cueOn);
+  // browsers only allow sound after a click or key press; scrolling alone never unlocks it
+  const soundWait = cueOn && !audio.playing && audio.on;
+  const cueText = keepCue.querySelector('span');
+  if (cueText) cueText.textContent = soundWait ? 'Keep scrolling. Click anywhere for sound.' : 'Keep scrolling. The world goes deeper.';
 
   sky.position.copy(camera.position);
   const still = photo.on && photo.freeze;
