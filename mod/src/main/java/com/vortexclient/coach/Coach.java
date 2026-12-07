@@ -250,14 +250,14 @@ public final class Coach {
 
         List<Line> out = new ArrayList<Line>();
         List<Entry> near = closest(m);
-        out.add(new Line("title", "☀ Sun Coach", null));
+        out.add(new Line("title", "Sol", null));
         if (!near.isEmpty()) {
             pending = near;
             out.add(new Line("text", "I'm not sure what you mean. Did you mean one of these?", null));
             for (int i = 0; i < near.size(); i++) out.add(new Line("step", (i + 1) + ". " + near.get(i).name, null));
-            out.add(new Line("muted", "Reply with /coach and the number.", null));
+            out.add(new Line("muted", "Reply with the number.", null));
         } else {
-            out.add(new Line("text", "I don't know that one yet. Try /coach list to see everything I can explain.", null));
+            out.add(new Line("text", "I don't know that one yet. Type list to see everything I can explain.", null));
         }
         return out;
     }
@@ -265,10 +265,10 @@ public final class Coach {
     private List<Line> which(List<Entry> choices, String question) {
         pending = new ArrayList<Entry>(choices);
         List<Line> out = new ArrayList<Line>();
-        out.add(new Line("title", "☀ Sun Coach", null));
+        out.add(new Line("title", "Sol", null));
         out.add(new Line("text", question, null));
         for (int i = 0; i < choices.size(); i++) out.add(new Line("step", (i + 1) + ". " + choices.get(i).name, null));
-        out.add(new Line("muted", "Reply with /coach and the number or the name, e.g. /coach 1", null));
+        out.add(new Line("muted", "Reply with the number or the name.", null));
         return out;
     }
 
@@ -289,19 +289,19 @@ public final class Coach {
             out.add(new Line("label", "Common mistakes", null));
             for (String s : e.mistakes) out.add(new Line("step", "• " + s, null));
         }
-        if (e.clip != null) out.add(new Line("link", "▶ Watch our clip", e.clip));
-        for (String q : e.videos) out.add(new Line("link", "▶ Videos on YouTube", youtube(q)));
+        if (e.clip != null) out.add(new Line("link", "→ Watch our clip", e.clip));
+        for (String q : e.videos) out.add(new Line("link", "→ Videos on YouTube", youtube(q)));
         return out;
     }
 
     private List<Line> help() {
         List<Line> out = new ArrayList<Line>();
-        out.add(new Line("title", "☀ Sun Coach", null));
+        out.add(new Line("title", "Sol", null));
         out.add(new Line("text", "Ask me how to do a PvP technique, for example:", null));
-        out.add(new Line("step", "/coach how do i w tap", null));
-        out.add(new Line("step", "/coach block hitting", null));
-        out.add(new Line("step", "/coach how to escape combos", null));
-        out.add(new Line("muted", "/coach list shows everything I can explain.", null));
+        out.add(new Line("step", "how do i w tap", null));
+        out.add(new Line("step", "block hitting", null));
+        out.add(new Line("step", "how to escape combos", null));
+        out.add(new Line("muted", "Type list to see everything I can explain, or match for your last match report.", null));
         return out;
     }
 
@@ -312,7 +312,7 @@ public final class Coach {
             byCategory.get(e.category).add(e.name);
         }
         List<Line> out = new ArrayList<Line>();
-        out.add(new Line("title", "☀ Sun Coach: 1.8 techniques", null));
+        out.add(new Line("title", "Everything I can explain (1.8)", null));
         for (Map.Entry<String, List<String>> c : byCategory.entrySet()) {
             out.add(new Line("label", c.getKey(), null));
             StringBuilder sb = new StringBuilder();

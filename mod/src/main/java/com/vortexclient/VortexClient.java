@@ -39,6 +39,7 @@ public class VortexClient {
     public static final KeyBinding INVITE_ACCEPT = new KeyBinding("Party invite: accept", Keyboard.KEY_Y, NAME);
     public static final KeyBinding INVITE_REJECT = new KeyBinding("Party invite: reject", Keyboard.KEY_N, NAME);
     public static final KeyBinding ADD_WAYPOINT = new KeyBinding("Waypoints: add one here", Keyboard.KEY_J, NAME);
+    public static final KeyBinding SOL_AI = new KeyBinding("Sol AI: open", Keyboard.KEY_K, NAME);
     public static final KeyBinding SORT_HOTBAR = new KeyBinding("Sundial: sort hotbar (inventory open)", Keyboard.KEY_NONE, NAME);
 
     public static ModuleManager modules;
@@ -60,6 +61,7 @@ public class VortexClient {
         platform.registerKey(INVITE_ACCEPT);
         platform.registerKey(INVITE_REJECT);
         platform.registerKey(ADD_WAYPOINT);
+        platform.registerKey(SOL_AI);
 
         com.vortexclient.gui.Theme.applySaved();
         modules = new ModuleManager();

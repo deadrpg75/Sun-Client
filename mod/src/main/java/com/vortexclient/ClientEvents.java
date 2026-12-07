@@ -132,6 +132,11 @@ public class ClientEvents {
             mc.displayGuiScreen(new com.vortexclient.gui.EmoteWheel());
             return;
         }
+        if (key == VortexClient.SOL_AI.getKeyCode() && !Keyboard.isRepeatEvent() && com.vortexclient.module.mods.SunCoach.INSTANCE != null
+                && com.vortexclient.module.mods.SunCoach.INSTANCE.isEnabled()) {
+            mc.displayGuiScreen(new com.vortexclient.gui.SolAIScreen(null));
+            return;
+        }
         if (key == VortexClient.INVENTORY_HUD.getKeyCode() && !Keyboard.isRepeatEvent()
                 && com.vortexclient.module.hud.InventoryHud.INSTANCE != null) com.vortexclient.module.hud.InventoryHud.INSTANCE.onKey();
         if (key == VortexClient.ADD_WAYPOINT.getKeyCode() && !Keyboard.isRepeatEvent() && mc.thePlayer != null

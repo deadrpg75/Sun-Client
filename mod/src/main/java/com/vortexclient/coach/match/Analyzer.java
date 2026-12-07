@@ -49,7 +49,7 @@ public final class Analyzer {
 
         public List<Coach.Line> lines(boolean all) {
             List<Coach.Line> out = new ArrayList<Coach.Line>();
-            out.add(new Coach.Line("title", "☀ Match report" + (opponent.isEmpty() ? "" : " · vs " + opponent) + " · " + time(seconds * 20), null));
+            out.add(new Coach.Line("title", "Match report" + (opponent.isEmpty() ? "" : " · vs " + opponent) + " · " + time(seconds * 20), null));
             StringBuilder s = new StringBuilder();
             s.append("Hits ").append(hitsLanded);
             if (swings >= 10) s.append(" · Accuracy ").append(pct(hitsLanded, swings));
@@ -65,10 +65,10 @@ public final class Analyzer {
                 for (int i = 0; i < shown; i++) {
                     Moment m = problems.get(i);
                     out.add(new Coach.Line("step", (i + 1) + ". " + (m.t >= 0 ? "[" + time(m.t) + "] " : "") + m.title, null));
-                    out.add(new Coach.Line("muted", "   " + m.advice, null));
-                    if (m.technique != null) out.add(Coach.Line.command("   ▶ Learn: " + m.techniqueName, "/coach " + m.techniqueName));
+                    out.add(new Coach.Line("muted", m.advice, null));
+                    if (m.technique != null) out.add(Coach.Line.command("→ Learn: " + m.techniqueName, m.techniqueName));
                 }
-                if (shown < problems.size()) out.add(Coach.Line.command("+ " + (problems.size() - shown) + " more (click, or /coach match all)", "/coach match all"));
+                if (shown < problems.size()) out.add(Coach.Line.command("+ " + (problems.size() - shown) + " more: show everything", "match all"));
             }
             if (!good.isEmpty()) {
                 out.add(new Coach.Line("label", "What went well", null));
