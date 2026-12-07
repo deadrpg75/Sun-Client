@@ -22,6 +22,8 @@ import java.util.Map;
  * Test hooks: -Dsun.update.api=&lt;url of a releases JSON, file: allowed&gt;, -Dsun.update.yes=true (no dialog).
  */
 final class Updater {
+    /** Test hook: -Dsun.update.slowKBs=N throttles the download to N KB/s (to watch the in-game progress). */
+    private static final int SLOW_KBS = Integer.getInteger("sun.update.slowKBs", 0);
     static final String REPO = "deadrpg75/Sun-Client";
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
@@ -238,6 +240,7 @@ final class Updater {
             for (int n; (n = in.read(buf)) > 0; ) {
                 out.write(buf, 0, n);
                 done += n;
+                if (SLOW_KBS > 0) try { Thread.sleep(n * 1000L / (SLOW_KBS * 1024L)); } catch (InterruptedException e) { throw new IOException("Interrupted"); }
                 if (progress != null && (done - lastReport > 512 * 1024 || done == r.size)) { progress.at(done, r.size); lastReport = done; }
             }
         } finally {

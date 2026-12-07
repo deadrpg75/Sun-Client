@@ -1,0 +1,17 @@
+plugins {
+	id "net.fabricmc.fabric-loom-remap" version "1.19-SNAPSHOT"
+	id "ploceus" version "1.19.2"
+}
+version = "1.0"
+group = "bench"
+base { archivesName = "ornithe-bench" }
+repositories { maven { url = "https://maven.ornithemc.net/releases/" } }
+ploceus { setIntermediaryGeneration(2) }
+dependencies {
+	minecraft "com.mojang:minecraft:1.8.9"
+	mappings ploceus.featherMappings("2")
+	modImplementation "net.fabricmc:fabric-loader:0.20.1"
+}
+loom { clientOnlyMinecraftJar(); mixin { defaultRefmapName = "loaderbench.refmap.json"; useLegacyMixinAp = true } }
+java { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
+tasks.withType(JavaCompile).configureEach { it.options.release = 8 }

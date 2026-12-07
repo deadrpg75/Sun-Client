@@ -217,7 +217,17 @@ final class LauncherWindow {
         String shots = System.getProperty("sun.shots");
         if (shots != null) { Shots.run(this, new File(shots)); return; }
         if (Boolean.getBoolean("sun.perf")) { Shots.perf(this); return; }
-        if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(updatesRequired() ? 600 : 4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
+        final String autoPlay = System.getProperty("sun.play");          // test hook: play this instance id now
+        if (autoPlay != null && instances.get(autoPlay) != null) {
+            select(instances.get(autoPlay));
+            new javax.swing.Timer(1000, e -> { ((javax.swing.Timer) e.getSource()).stop(); play(); }).start();
+        }
+        if (settings.playAfterUpdate) {                                 // Play was pressed during the update: go on
+            settings.playAfterUpdate = false;
+            settings.save();
+            new javax.swing.Timer(700, e -> { ((javax.swing.Timer) e.getSource()).stop(); play(); }).start();
+        }
+        if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(updatesRequired() || dryRun() ? 600 : 4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
         if (!settings.tourDone) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
     }
 
@@ -268,6 +278,10 @@ final class LauncherWindow {
                 return;
             }
             if (status != null) status.accept("Sun Client " + r.version + " is available.");
+            if ((Updater.canInstall() || dryRun()) && !running && !launching) {   // installed builds update themselves, no questions
+                autoUpdate(r, wantedPlay, status);
+                return;
+            }
             if (updatesRequired()) required = r;
             else if (!manual && r.version.equals(settings.skippedUpdate)) return;
             offerUpdate(r, status);
@@ -325,6 +339,73 @@ final class LauncherWindow {
             System.exit(0);
         });
     }
+
+    /** "UPDATING 42%" while the launcher downloads an update (Play shows it and waits), else null. */
+    volatile String updateText;
+    /** 0..1 while downloading, -1 when unknown. */
+    volatile float updateFrac = -1;
+    private boolean playAfterUpdate;
+
+    /**
+     * Downloads the update right away with its progress on PLAY, then installs it and restarts the launcher. Play
+     * can't start the game meanwhile; if it was pressed, the new launcher starts the game by itself
+     * (Settings.playAfterUpdate).
+     */
+    private void autoUpdate(final Updater.Release r, boolean wantedPlay, final java.util.function.Consumer<String> status) {
+        updating = true;
+        playAfterUpdate = wantedPlay;
+        updateText = "UPDATING";
+        updateFrac = 0;
+        refreshPlayButtons();
+        setStatus("Updating to Sun Client " + r.version + "…", Ui.MUTED);
+        log.line("Updating to Sun Client " + r.version + "…");
+        final File[] zip = new File[1];
+        job(new Job() {
+            public void run() throws Exception {
+                zip[0] = Updater.download(paths, r, (done, total) -> SwingUtilities.invokeLater(() -> {
+                    updateFrac = total > 0 ? Math.min(1f, done / (float) total) : -1;
+                    updateText = updateFrac >= 0 ? "UPDATING " + Math.round(updateFrac * 100) + "%" : "UPDATING";
+                    String t = "Updating to Sun Client " + r.version + "… " + (total > 0 ? Math.round(updateFrac * 100) + "% · " + (done >> 20) + " of " + Math.max(1, total >> 20) + " MB" : (done >> 20) + " MB");
+                    setStatus(t, Ui.MUTED);
+                    if (status != null) status.accept(t);
+                    refreshPlayButtons();
+                    home.repaint();
+                }));
+                log.line("Update " + r.version + " downloaded and verified (SHA-256 " + r.sha256 + ")");
+                if (!dryRun()) Updater.installAndRestart(paths, zip[0]);
+            }
+        }, err -> {
+            updating = false;
+            if (err != null) {
+                updateText = null;
+                updateFrac = -1;
+                refreshPlayButtons();
+                home.repaint();
+                required = updatesRequired() ? r : null;          // Play offers it again
+                setStatus("Update failed: " + err.getMessage(), Ui.RED);
+                if (status != null) status.accept("Update failed: " + err.getMessage());
+                log.line("Update failed: " + err);
+                return;
+            }
+            if (dryRun()) {
+                log.line("Dry run: Sun Client " + r.version + " would be installed now" + (playAfterUpdate ? ", then the game starts." : "."));
+                updateText = "RESTARTING";
+                updateFrac = 1;
+                refreshPlayButtons();
+                home.repaint();
+                return;
+            }
+            updateText = "RESTARTING";
+            refreshPlayButtons();
+            setStatus("Restarting into Sun Client " + r.version + "…", Ui.MUTED);
+            settings.playAfterUpdate = playAfterUpdate;
+            settings.save();
+            System.exit(0);
+        });
+    }
+
+    /** Test runs (-Dsun.update.dryrun=true): no installed build needed, downloads but doesn't install. */
+    private static boolean dryRun() { return Boolean.getBoolean("sun.update.dryrun"); }
 
     /** Installs the mods of the default "Max FPS" instance (first start), in the background. */
     void finishDefaultSetup() {
@@ -653,8 +734,9 @@ final class LauncherWindow {
 
     void play() {
         if (launching || running) return;
+        if (updateText != null) { playAfterUpdate = true; setStatus("Sun Client is updating; the game starts right after.", Ui.MUTED); return; }
         if (required != null) { offerUpdate(required, null); return; }          // updates are mandatory
-        if (updatesRequired() && !updateChecked) {                           // wait for the check, then play
+        if ((updatesRequired() || dryRun()) && !updateChecked) {                           // wait for the check, then play
             playAfterCheck = true;
             setStatus("Checking for updates…", Ui.MUTED);
             if (!updating) checkForUpdates(false, null);
@@ -753,7 +835,7 @@ final class LauncherWindow {
         play();
     }
 
-    String playLabel() { return launching ? "Launching…" : running ? "Playing" : "Play"; }
+    String playLabel() { return updateText != null ? (updateFrac >= 0 ? "Updating " + Math.round(updateFrac * 100) + "%" : "Updating…") : launching ? "Launching…" : running ? "Playing" : "Play"; }
 
     void refreshPlayButtons() {
         topbar.refresh();

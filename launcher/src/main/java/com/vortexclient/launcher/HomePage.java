@@ -507,8 +507,8 @@ final class HomePage extends JPanel {
             g2.setColor(soft);
             g2.drawString(app.selected() == null ? "" : "Ready when you are.", m, 80 + slide);
 
-            String st = app.running ? "PLAYING" : app.launching ? "LAUNCHING" : "READY TO PLAY";
-            Color dot = app.running ? new Color(0x7CE3A6) : app.launching ? gold : new Color(0x7CE3A6);
+            String st = app.updateText != null ? "UPDATING" : app.running ? "PLAYING" : app.launching ? "LAUNCHING" : "READY TO PLAY";
+            Color dot = app.running ? new Color(0x7CE3A6) : app.launching || app.updateText != null ? gold : new Color(0x7CE3A6);
             g2.setFont(Ui.font(Ui.SEMIBOLD, 11f));
             FontMetrics fm = g2.getFontMetrics();
             int sw = trackedWidth(g2, st, 0.12f) + 34, sx = w - m - sw - 92, sy = 38 + (int) slide;
@@ -517,7 +517,7 @@ final class HomePage extends JPanel {
             g2.setColor(new Color(255, 255, 255, 30));
             g2.draw(Ui.rr(sx + 0.5, sy + 0.5, sw - 1, 27, 13.5));
             float pulse = 0.6f + 0.4f * (float) Math.sin(now / 420.0);
-            g2.setColor(Ui.alpha(dot, (int) (255 * (app.launching ? pulse : 1))));
+            g2.setColor(Ui.alpha(dot, (int) (255 * (app.launching || app.updateText != null ? pulse : 1))));
             g2.fill(new Ellipse2D.Float(sx + 13, sy + 11, 6, 6));
             g2.setColor(white);
             drawTracked(g2, st, sx + 25, sy + 18.5f, 0.12f);
@@ -799,14 +799,21 @@ final class HomePage extends JPanel {
 
         /** The gold PLAY / JOIN button (also the big one in focus mode). */
         private void playButton(Graphics2D g2, float px, float py, float pw, float ph, float r, float hv, long now, float size) {
-            boolean busy = app.launching || app.running;
+            boolean busy = app.launching || app.running || app.updateText != null;
             Color ta = busy ? new Color(0xE9DCC4) : Ui.mix(new Color(0xFFE29E), new Color(0xFFF0C8), hv),
                     tb = busy ? new Color(0xC9B89A) : Ui.mix(new Color(0xFFB54D), new Color(0xFFC766), hv);
             g2.setPaint(new GradientPaint(px, py, ta, px, py + ph, tb));
             g2.fill(Ui.rr(px, py, pw, ph, r));
             g2.setColor(new Color(255, 255, 255, 120));
             g2.draw(Ui.rr(px + 0.5, py + 0.5, pw - 1, ph - 1, r));
-            if (app.launching) {                 // a shimmer runs across while the game starts
+            if (app.updateFrac >= 0 && app.updateText != null) {      // update download: the button fills up
+                Shape clip = g2.getClip();
+                g2.clip(Ui.rr(px, py, pw, ph, r));
+                g2.setPaint(new GradientPaint(px, py, new Color(0xFFE29E), px, py + ph, new Color(0xFFB54D)));
+                g2.fill(new java.awt.geom.Rectangle2D.Float(px, py, pw * app.updateFrac, ph));
+                g2.setClip(clip);
+            }
+            if (app.launching || app.updateText != null) {                 // a shimmer runs across while the game starts / updates
                 float sxm = px + ((now % 1400L) / 1400f) * (pw + 120) - 60;
                 Shape clip = g2.getClip();
                 g2.clip(Ui.rr(px, py, pw, ph, r));
@@ -815,7 +822,7 @@ final class HomePage extends JPanel {
                 g2.setClip(clip);
             }
             boolean join = serverMode() && QuickPlay.playServer(app.settings) != null;
-            String label = app.running ? "PLAYING" : app.launching ? "LAUNCHING" : join ? "JOIN" : "PLAY";
+            String label = app.updateText != null ? app.updateText : app.running ? "PLAYING" : app.launching ? "LAUNCHING" : join ? "JOIN" : "PLAY";
             g2.setFont(Ui.display(2, size));
             int lw = trackedWidth(g2, label, 0.2f);
             float lx = px + pw / 2f - (lw + (busy ? 0 : 22)) / 2f;

@@ -1,0 +1,2 @@
+{ "schemaVersion": 1, "id": "loaderbench", "version": "1.0", "name": "Loader Bench", "environment": "client",
+  "mixins": ["loaderbench.mixins.json"], "depends": { "fabricloader": "*" } }

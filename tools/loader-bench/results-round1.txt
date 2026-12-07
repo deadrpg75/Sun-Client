@@ -1,0 +1,12 @@
+## forge
+loader forge, display 854x480, render distance 8
+BENCH forward  median  550  avg  545  min  372  max  737  (9 samples)
+BENCH ground   median 1766  avg 1694  min 1416  max 1862  (9 samples)
+BENCH sky      median 1522  avg 1573  min 1212  max 1874  (9 samples)
+
+## fabric
+loader fabric, display 854x480, render distance 8
+BENCH forward  median  736  avg  700  min  376  max  944  (9 samples)
+BENCH ground   median 1248  avg 1112  min  651  max 1504  (9 samples)
+BENCH sky      median 1265  avg 1273  min  997  max 1528  (9 samples)
+

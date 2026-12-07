@@ -28,6 +28,11 @@ public class SolarSprint extends GuiScreen {
     private final List<float[]> trees = new ArrayList<float[]>();    // x, z
     private int lane = 1, state, coins;                               // 0 ready, 1 running, 2 crashed
     private float laneX = 0, y, vy, slide, speed = START_SPEED, run, distance, nextSpawn = 30, crashT;
+    // TNT blast: set when you run into a TNT block. boomT counts up from the hit; boomX / boomZ = centre of the blast.
+    private boolean boom;
+    private float boomT, boomX, boomZ;
+    private final List<float[]> debris = new ArrayList<float[]>();   // x, y, z, vx, vy, vz, spin, block index
+    private static final float BOOM_TIME = 1.1f;
     private long last = System.currentTimeMillis();
 
     public SolarSprint(GuiScreen parent) { this.parent = parent; reset(); }
@@ -36,6 +41,7 @@ public class SolarSprint extends GuiScreen {
         things.clear(); trees.clear();
         for (int i = 0; i < 26; i++) trees.add(new float[]{(rnd.nextBoolean() ? -1 : 1) * (5 + rnd.nextFloat() * 6), -i * 4.5f - rnd.nextFloat() * 3});
         lane = 1; laneX = 0; y = 0; vy = 0; slide = 0; speed = START_SPEED; distance = 0; coins = 0; state = 0; nextSpawn = 26; crashT = 0;
+        boom = false; boomT = 0; debris.clear();
     }
 
     @Override
@@ -44,7 +50,7 @@ public class SolarSprint extends GuiScreen {
     @Override
     protected void keyTyped(char c, int key) {
         if (key == Keyboard.KEY_ESCAPE) { mc.displayGuiScreen(parent); return; }
-        if (state == 2) { if (key == Keyboard.KEY_SPACE || key == Keyboard.KEY_R) reset(); return; }
+        if (state == 2) { if (boom && boomT < BOOM_TIME) return; if (key == Keyboard.KEY_SPACE || key == Keyboard.KEY_R) reset(); return; }
         if (state == 0 && (key == Keyboard.KEY_SPACE || key == Keyboard.KEY_W || key == Keyboard.KEY_UP)) { state = 1; return; }
         if (key == Keyboard.KEY_A || key == Keyboard.KEY_LEFT) lane = Math.max(0, lane - 1);
         if (key == Keyboard.KEY_D || key == Keyboard.KEY_RIGHT) lane = Math.min(2, lane + 1);
@@ -64,7 +70,18 @@ public class SolarSprint extends GuiScreen {
     }
 
     private void step(float dt) {
-        if (state == 2) { crashT += dt; return; }
+        if (state == 2) {
+            crashT += dt;
+            if (boom) {
+                boomT += dt;
+                for (float[] d : debris) {                 // debris flies out and falls
+                    d[0] += d[3] * dt; d[1] += d[4] * dt; d[2] += d[5] * dt;
+                    d[4] -= 14 * dt;
+                    if (d[1] < 0) { d[1] = 0; d[4] = -d[4] * 0.35f; d[3] *= 0.6f; d[5] *= 0.6f; }
+                }
+            }
+            return;
+        }
         laneX += ((lane - 1) * LANE - laneX) * Math.min(1, dt * 14);
         if (state != 1) { run += dt * 6; return; }
         speed = Math.min(MAX_SPEED, speed + dt * 0.18f);
@@ -85,9 +102,23 @@ public class SolarSprint extends GuiScreen {
             if ((int) t[0] != lane || Math.abs(t[1]) > 0.45f || t[3] != 0) continue;
             int kind = (int) t[2];
             if (kind == COIN) { t[3] = 1; coins++; continue; }
-            boolean hit = kind == TNT || kind == FENCE && y < 0.95f || kind == BEAM && slide <= 0 && y < 1.6f;
+            if (kind == TNT) { t[3] = 2; explode(t[0], t[1]); return; }   // the TNT is used up by the blast
+            boolean hit = kind == FENCE && y < 0.95f || kind == BEAM && slide <= 0 && y < 1.6f;
             if (hit) crash();
         }
+    }
+
+    private void explode(float lane0, float z) {
+        boomX = (lane0 - 1) * LANE;
+        boomZ = z;
+        boom = true; boomT = 0;
+        debris.clear();
+        for (int i = 0; i < 14; i++) {
+            double a = rnd.nextDouble() * Math.PI * 2, up = 0.4 + rnd.nextDouble() * 0.9;
+            float sp = 5 + rnd.nextFloat() * 6;
+            debris.add(new float[]{boomX, 0.5f, boomZ, (float) (Math.cos(a) * sp * 0.6), (float) (up * sp), (float) (Math.sin(a) * sp), rnd.nextFloat() * 10, i % 3});
+        }
+        crash();
     }
 
     private void crash() {
@@ -96,6 +127,37 @@ public class SolarSprint extends GuiScreen {
         int score = score();
         Integer best = s.best.get("sprint");
         if (best == null || score > best) { s.best.put("sprint", score); s.save(); }
+    }
+
+    /** Fireball (lava cubes growing and fading), TNT debris and dust, drawn inside the same 3D pass. */
+    private void drawBlast() {
+        float t = Math.min(1, boomT / BOOM_TIME);
+        GlStateManager.pushMatrix();
+        float grow = 0.6f + Math.min(boomT, 0.6f) * 4.5f;
+        // fireball: a few cubes of lava / TNT around the centre, spreading and fading out
+        IBlockState lava = Blocks.lava.getDefaultState(), tnt = Blocks.tnt.getDefaultState();
+        for (int i = 0; i < 6; i++) {
+            float a = i * 1.05f + boomT * 1.5f;
+            float dx = (float) Math.cos(a) * grow * 0.35f, dz = (float) Math.sin(a) * grow * 0.35f;
+            float s = Math.max(0.05f, grow * (0.8f - t * 0.6f));
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(boomX + dx, 0.5f + grow * 0.25f, boomZ + dz);
+            GlStateManager.scale(s, s, s);
+            GlStateManager.translate(-0.5f, -0.5f, -0.5f);
+            Render3D.block(i % 2 == 0 ? lava : tnt, 0, 0, 0, 1f);
+            GlStateManager.popMatrix();
+        }
+        // debris: small TNT and sand-coloured blocks flying out and falling
+        for (float[] d : debris) {
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(d[0], d[1] + 0.12f, d[2]);
+            GlStateManager.rotate(d[6] + boomT * 300, 1, 1, 0);
+            GlStateManager.scale(0.22f, 0.22f, 0.22f);
+            GlStateManager.translate(-0.5f, -0.5f, -0.5f);
+            Render3D.block(d[7] == 0 ? tnt : Blocks.sand.getDefaultState(), 0, 0, 0, 1f);
+            GlStateManager.popMatrix();
+        }
+        GlStateManager.popMatrix();
     }
 
     private int score() { return (int) distance + coins * 10; }
@@ -108,7 +170,8 @@ public class SolarSprint extends GuiScreen {
         step(dt);
         Sky.draw(width, height, distance * 0.02f);
 
-        Render3D.begin(60, laneX * 0.55f, 3.1f, 5.6f, 0, 17);
+        float shake = boom && boomT < 0.8f ? (float) Math.sin(boomT * 90) * 0.35f * (1 - boomT / 0.8f) : 0;
+        Render3D.begin(60, laneX * 0.55f + shake, 3.1f, 5.6f, 0, 17);
         float off = distance % 1;
         IBlockState grass = Blocks.grass.getDefaultState(), planks = Blocks.planks.getDefaultState();
         // the track: a gravel bed with oak plank edges, grass fields either side
@@ -134,7 +197,7 @@ public class SolarSprint extends GuiScreen {
         // obstacles and coins
         float spin = now / 300f;
         for (float[] t : things) {
-            if (t[1] < -62 || t[3] != 0) continue;
+            if (t[1] < -62 || t[3] != 0) continue;   // taken coins and blown-up TNT are gone
             float cx = (t[0] - 1) * LANE - 0.5f;
             switch ((int) t[2]) {
                 case FENCE:
@@ -163,10 +226,18 @@ public class SolarSprint extends GuiScreen {
                     break;
             }
         }
-        // you, running away from the camera
-        float trip = state == 2 ? Math.min(1, crashT * 3) * 70 : 0;
-        Render3D.player(laneX, y, 0, 180, trip, state == 0 ? -1 : run, Math.min(1, slide * 4), -1, 0);
+        // the blast: a growing fireball, flying TNT debris and a flash
+        if (boom) drawBlast();
+        // you, running away from the camera (until the blast throws you out of sight)
+        if (!boom || boomT < 0.12f) {
+            float trip = state == 2 ? Math.min(1, crashT * 3) * 70 : 0;
+            Render3D.player(laneX, y, 0, 180, trip, state == 0 ? -1 : run, Math.min(1, slide * 4), -1, 0);
+        }
         Render3D.end();
+        if (boom && boomT < 0.35f) {
+            int a = (int) (Math.max(0, 1 - boomT / 0.35f) * 200);
+            drawRect(0, 0, width, height, (a << 24) | 0xFFF2B0);
+        }
 
         FontRenderer fr = fontRendererObj;
         GlStateManager.pushMatrix();
@@ -177,6 +248,6 @@ public class SolarSprint extends GuiScreen {
         Integer best = ClientSettings.get().best.get("sprint");
         fr.drawStringWithShadow("§7Best §f" + (best == null ? 0 : best), 12, 38, 0xFFFFFF);
         if (state == 0) Panel.center(this, "Solar Sprint", "A / D switch lanes, Space jumps fences, S slides under beams, dodge TNT. Space to run!");
-        if (state == 2) Panel.center(this, "Wiped out!", "Score " + score() + "  (" + coins + " sun coins)   §7Space to run again, Esc to leave");
+        if (state == 2 && (!boom || boomT >= BOOM_TIME)) Panel.center(this, "Wiped out!", "Score " + score() + "  (" + coins + " sun coins)   §7Space to run again, Esc to leave");
     }
 }

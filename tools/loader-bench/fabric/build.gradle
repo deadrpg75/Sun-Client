@@ -1,0 +1,22 @@
+plugins {
+	id "net.fabricmc.fabric-loom-remap" version "1.16-SNAPSHOT"
+	id "legacy-looming" version "1.16-SNAPSHOT"
+}
+version = "1.0"
+group = "bench"
+base { archivesName = "fabric-bench" }
+dependencies {
+	minecraft "com.mojang:minecraft:1.8.9"
+	mappings(legacy.yarn("1.8.9", "604"))
+	modImplementation "net.fabricmc:fabric-loader:0.20.1"
+}
+loom { clientOnlyMinecraftJar(); mixin { defaultRefmapName = "loaderbench.refmap.json"; useLegacyMixinAp = true } }
+java { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
+tasks.withType(JavaCompile).configureEach { it.options.release = 8 }
+
+// This network blocks Mojang's servers: use the libraries the Sun Client launcher already downloaded.
+def localLibs = new File(System.getProperty("user.home"), "Library/Application Support/SunClient/libraries")
+repositories.removeIf { it instanceof MavenArtifactRepository && it.url.toString().contains("minecraft.net") }
+def lr = repositories.maven { name = "sunLocalLibs"; url = localLibs.toURI(); metadataSources { artifact() } }
+repositories.remove(lr)
+repositories.add(0, lr)

@@ -31,6 +31,7 @@ public final class AutoTest {
 
     private static final boolean ON = Boolean.getBoolean("sunclient.autotest");
     private static int step, wait;
+    private static com.sunclient.ui.SolarSprint sprintTest;
     private static long stepStart;
     private static final List<Integer> samples = new ArrayList<>();
     private static final StringBuilder report = new StringBuilder();
@@ -104,6 +105,7 @@ public final class AutoTest {
                 if (screenIndex > 0) shot(mc, SCREEN_NAMES[screenIndex - 1]);
                 if (screenIndex >= SCREEN_NAMES.length) {
                     if (Boolean.getBoolean("sunclient.autotest.menusOnly")) { mc.stop(); break; }
+                    if (Boolean.getBoolean("sunclient.autotest.sprint")) { step = 80; break; }
                     step = 5;
                     break;
                 }
@@ -178,6 +180,25 @@ public final class AutoTest {
             case 69: step = 12; mc.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30;  break;
             case 30:
                 if (after(20)) { shot(mc, "08_pause"); mc.gui.setScreen(null); step = 13; kitIndex = 0; }
+                break;
+            case 80: // Solar Sprint: the Minigames tab, a run, a TNT blast
+                mc.gui.setScreen(new com.sunclient.ui.MinigamesScreen(null));
+                step = 81;
+                break;
+            case 81:
+                if (after(25)) { shot(mc, "30_minigames_tab"); sprintTest = new com.sunclient.ui.SolarSprint(null); mc.gui.setScreen(sprintTest); step = 82; }
+                break;
+            case 82:
+                if (after(25)) { shot(mc, "31_sprint_ready"); sprintTest.testStart(); step = 83; }
+                break;
+            case 83:
+                if (after(90)) { shot(mc, "32_sprint_running"); sprintTest.testBlast(); step = 84; }
+                break;
+            case 84:
+                if (after(10)) { shot(mc, "33_sprint_blast"); step = 85; }
+                break;
+            case 85:
+                if (after(90)) { shot(mc, "34_sprint_after"); mc.stop(); }
                 break;
             case 70: // 3D Skins: you from the front with the voxel layer, the same without, then first person
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);

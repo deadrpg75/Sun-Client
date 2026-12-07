@@ -24,7 +24,7 @@ public class AfterglowMod extends Module {
     public final NumberSetting length = add(new NumberSetting("Rewind length", 30, 10, 300, 10, " s"));
     public final ModeSetting fps = add(new ModeSetting("Frame rate", "60 fps", "30 fps"));
     public final ModeSetting quality = add(new ModeSetting("Quality", "High", "Medium", "Low"));
-    public final ModeSetting resolution = add(new ModeSetting("Resolution", "1080p", "720p", "Native"));
+    public final ModeSetting resolution = add(new ModeSetting("Resolution", "Native", "1080p", "720p"));
     public final ActionSetting folder = add(new ActionSetting("Recordings", "Open folder", new Runnable() {
         public void run() { com.vortexclient.util.Afterglow.openFolder(); }
     }));
@@ -37,7 +37,7 @@ public class AfterglowMod extends Module {
 
     public int fpsValue() { return fps.is("30 fps") ? 30 : 60; }
 
-    public int kbps() { return quality.is("Low") ? 8000 : quality.is("Medium") ? 16000 : 30000; }
+    public int kbps() { return quality.is("Low") ? 12000 : quality.is("Medium") ? 25000 : 50000; }
 
     @Override
     protected void onDisable() { com.vortexclient.util.Afterglow.stopAll(); }

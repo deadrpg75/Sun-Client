@@ -42,7 +42,7 @@ final class InstancePage extends JPanel {
     void refreshPlay() {
         for (Ui.Button b : playButtons) {
             b.setText(app.playLabel());
-            b.setEnabled(!app.launching && !app.running);
+            b.setEnabled(!app.launching && !app.running && app.updateText == null);
         }
     }
 

@@ -1,0 +1,9 @@
+pluginManagement {
+	repositories {
+		maven { url = "https://maven.fabricmc.net/" }
+		maven { url = "https://maven.ornithemc.net/releases/" }
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+rootProject.name = "ornithe-bench"

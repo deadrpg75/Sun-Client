@@ -1,0 +1,48 @@
+## forge
+loader forge, display 854x480, render distance 8
+BENCH forward  median  795  avg  839  min  464  max 1184  (9 samples)
+BENCH ground   median 2648  avg 2483  min 1398  max 2890  (9 samples)
+BENCH sky      median 2341  avg 2291  min 1804  max 2500  (9 samples)
+
+loader forge, display 854x480, render distance 8
+BENCH forward  median 1073  avg 1056  min  902  max 1150  (9 samples)
+BENCH ground   median 2972  avg 2988  min 2884  max 3117  (9 samples)
+BENCH sky      median 2589  avg 2581  min 2398  max 2711  (9 samples)
+
+loader forge, display 854x480, render distance 8
+BENCH forward  median  940  avg  892  min  692  max 1033  (9 samples)
+BENCH ground   median 2889  avg 2849  min 2620  max 3038  (9 samples)
+BENCH sky      median 2563  avg 2543  min 2421  max 2643  (9 samples)
+
+## fabric
+loader fabric, display 854x480, render distance 8
+BENCH forward  median 1319  avg 1280  min 1037  max 1372  (9 samples)
+BENCH ground   median 2864  avg 2859  min 2344  max 3219  (9 samples)
+BENCH sky      median 2735  avg 2668  min 2380  max 2864  (9 samples)
+
+loader fabric, display 854x480, render distance 8
+BENCH forward  median 1508  avg 1519  min 1469  max 1573  (9 samples)
+BENCH ground   median 3005  avg 3021  min 2768  max 3253  (9 samples)
+BENCH sky      median 2810  avg 2799  min 2741  max 2874  (9 samples)
+
+loader fabric, display 854x480, render distance 8
+BENCH forward  median 1256  avg 1258  min 1236  max 1292  (9 samples)
+BENCH ground   median 2105  avg 2274  min 1994  max 2642  (9 samples)
+BENCH sky      median 1917  avg 1865  min 1533  max 2040  (9 samples)
+
+## ornithe
+loader ornithe, display 854x480, GL viewport 854x480, render distance 8
+BENCH forward  median  792  avg  806  min  758  max  869  (9 samples)
+BENCH ground   median 1246  avg 1280  min 1136  max 1447  (9 samples)
+BENCH sky      median 1421  avg 1437  min 1320  max 1572  (9 samples)
+
+loader ornithe, display 854x480, GL viewport 854x480, render distance 8
+BENCH forward  median  849  avg  843  min  740  max  919  (9 samples)
+BENCH ground   median 1205  avg 1199  min  948  max 1398  (9 samples)
+BENCH sky      median 1429  avg 1415  min 1307  max 1531  (9 samples)
+
+loader ornithe, display 854x480, GL viewport 854x480, render distance 8
+BENCH forward  median  802  avg  800  min  748  max  853  (9 samples)
+BENCH ground   median 1259  avg 1206  min  829  max 1431  (9 samples)
+BENCH sky      median 1355  avg 1342  min 1003  max 1646  (9 samples)
+

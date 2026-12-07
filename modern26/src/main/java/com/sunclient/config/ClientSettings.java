@@ -42,6 +42,8 @@ public final class ClientSettings {
     public String titlePhoto = "Cherry Grove";
     public int cherryView = 0;
     public boolean sharpText = true;
+    /** Solar Sprint best distance-and-coins score. */
+    public int bestSprint = 0;
     /** Retina on macOS: with lowResWorld ("Menus only", the default) menus are 2x and the game 1x, so FPS is the same as off. */
     public boolean retina = true;
     public boolean lowResWorld = true;

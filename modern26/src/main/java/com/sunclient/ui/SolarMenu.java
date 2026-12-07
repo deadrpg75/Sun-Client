@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 public final class SolarMenu {
     private SolarMenu() {}
 
-    public static final String[] TABS = {"Mods", "Appearance", "Settings", "Cosmetics", "Waypoints"};
+    public static final String[] TABS = {"Mods", "Appearance", "Settings", "Cosmetics", "Waypoints", "Minigames"};
 
     public static String icon(String tab) {
         switch (tab) {
@@ -24,6 +24,7 @@ public final class SolarMenu {
             case "Settings": return new VortexSettingsScreen(root, true);
             case "Cosmetics": return new CosmeticsScreen(root);
             case "Waypoints": return new WaypointsScreen(root);
+            case "Minigames": return new MinigamesScreen(root);
             default: return new ModMenuScreen(root);
         }
     }
