@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sun Client · The Sun always comes before the moon.</title>
+<meta name="description" content="Sun Client is a fast Minecraft client for macOS and Windows with built-in mods, a HUD you arrange yourself and a lobby for you and your friends.">
+<meta name="theme-color" content="#0C1630">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Sora-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/Inter-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="sunGrad" x1="0" y1="6" x2="0" y2="14" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFCF6B"/><stop offset="1" stop-color="#FF9A4D"/></linearGradient>
+    <clipPath id="sunClip"><rect width="24" height="14.2"/></clipPath>
+    <symbol id="mark" viewBox="0 0 24 24">
+      <circle cx="12" cy="14" r="7" fill="url(#sunGrad)" clip-path="url(#sunClip)"/>
+      <rect x="1.5" y="14.6" width="21" height="1.9" rx=".95" fill="currentColor"/>
+      <rect x="6" y="18.2" width="12" height="1.5" rx=".75" fill="currentColor" opacity=".59"/>
+      <rect x="9" y="21.2" width="6" height="1.4" rx=".7" fill="currentColor" opacity=".31"/>
+    </symbol>
+  </defs>
+</svg>
+
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="lens" aria-hidden="true"></canvas>
+<div id="cloudveil" aria-hidden="true"></div>
+<div id="epiflash" aria-hidden="true"></div>
+<div class="cine-bars" aria-hidden="true"><i></i><i></i></div>
+
+<div class="veil" id="veil"><svg class="veil-mark"><use href="#mark"/></svg><span>Raising the sun…</span></div>
+
+<header class="nav">
+  <a class="brand" href="#hero"><svg><use href="#mark"/></svg><span>SUN CLIENT</span></a>
+  <nav>
+    <a href="#speed">Speed</a><a href="#hud">HUD</a><a href="#versions">Versions</a><a href="#mods">Mods</a><a href="#lobby">Lobby</a>
+  </nav>
+  <button class="sound" id="sound" type="button" aria-label="Turn sound off" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="wave" d="M19 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+  <a class="btn btn-sun small" href="https://github.com/deadrpg75/Sun-Client/releases/latest">Download</a>
+</header>
+
+<main>
+  <section id="hero" class="center">
+    <div class="hero reveal">
+      <svg class="hero-mark"><use href="#mark"/></svg>
+      <h1>SUN CLIENT</h1>
+      <p class="tagline">The Sun always comes before the moon.</p>
+      <div class="actions">
+        <a class="btn btn-sun" href="https://github.com/deadrpg75/Sun-Client/releases/latest">Download free</a>
+        <a class="btn btn-glass" href="#lobby">Open the lobby</a>
+      </div>
+    </div>
+    <a class="scroll-cue" href="#speed"><span>Scroll to dive below the clouds</span><i></i></a>
+  </section>
+
+  <section id="speed" class="left">
+    <div class="card reveal">
+      <p class="eyebrow">Frames first</p>
+      <h2><span class="count" data-to="1611">0</span> FPS</h2>
+      <p>In a crowd of 30 armoured mobs on an M4, running natively on Apple Silicon. That's <b>2.7×</b> the Rosetta build, with Retina menus and a 1x world for speed.</p>
+      <div class="stats">
+        <div><b><span class="count" data-to="2000">0</span>+</b><span>looking at the sky</span></div>
+        <div><b><span class="count" data-to="1554">0</span></b><span>full scene, 1.8.9</span></div>
+        <div><b>1 click</b><span>Max FPS instance</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="hud" class="right">
+    <div class="card reveal">
+      <p class="eyebrow">Solar HUD</p>
+      <h2>Your HUD, right where you want it</h2>
+      <p>Drag, resize and snap every piece. Start from a layout (Minimalist, PvP, Crystal, SMP or Info) and make it yours.</p>
+      <div class="hud-demo" aria-hidden="true">
+        <div class="hb" style="left:14px;top:14px"><b id="hFps">1611</b> FPS</div>
+        <div class="hb" style="left:14px;top:46px"><b id="hCps">12 | 9</b> CPS</div>
+        <div class="hb" style="left:14px;top:78px">XYZ <b id="hXyz">128 64 -312</b></div>
+        <div class="keys" style="right:14px;top:14px">
+          <span></span><span class="k" data-k="w">W</span><span></span>
+          <span class="k" data-k="a">A</span><span class="k" data-k="s">S</span><span class="k" data-k="d">D</span>
+          <span class="k wide" data-k="l">LMB</span><span class="k wide2" data-k="r">RMB</span>
+        </div>
+        <div class="armour" style="left:14px;bottom:14px">
+          <div><i style="--c:#7fe0f0"></i><em style="width:92%"></em></div>
+          <div><i style="--c:#7fe0f0"></i><em style="width:76%"></em></div>
+          <div><i style="--c:#7fe0f0"></i><em style="width:88%"></em></div>
+          <div><i style="--c:#7fe0f0"></i><em style="width:34%" class="low"></em></div>
+        </div>
+        <div class="hb" style="right:14px;bottom:14px">Speed II <b id="hPot">1:24</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="versions" class="center">
+    <div class="card wide reveal">
+      <p class="eyebrow">One launcher</p>
+      <h2>Three versions, each tuned for speed</h2>
+      <div class="versions">
+        <div class="ver"><b>1.8.9</b><span>Forge</span><p>The PvP classic. Old combat, every Solar mod.</p></div>
+        <div class="ver"><b>1.21.11</b><span>Fabric</span><p>Modern combat with a Sodium-tuned Max FPS setup.</p></div>
+        <div class="ver"><b>26.3</b><span>Fabric</span><p>The newest drop. Vulkan or OpenGL.</p></div>
+      </div>
+      <p class="platforms"><span>macOS · Apple Silicon</span><span>Windows</span></p>
+    </div>
+  </section>
+
+  <section id="mods" class="left">
+    <div class="card reveal">
+      <p class="eyebrow">Built in</p>
+      <h2>40+ Solar mods, no hunting around</h2>
+      <ul class="mods">
+        <li><b>Telescope</b>Smooth zoom</li><li><b>Waypoints</b>Sun pillars</li><li><b>3D Skins</b>Voxel outer layer</li>
+        <li><b>Afterglow</b>Save clips</li><li><b>Halo</b>Hitboxes</li><li><b>Gravity</b>Item physics</li>
+        <li><b>Sundial</b>Hotbar sorter</li><li><b>Sunburn</b>Hit colour</li><li><b>Focal Point</b>Target crosshair</li>
+        <li><b>Golden Hour</b>Pick the time</li><li><b>Clear Skies</b>No rain</li><li><b>Highlight</b>Block outline</li>
+        <li><b>Motion Blur</b>Smooth frames</li><li><b>Music</b>Now playing</li><li><b>Emotes</b>Wave, clap, groove</li>
+      </ul>
+      <p class="fair"><svg><use href="#mark"/></svg>Nothing plays for you: no reach, no freelook, no unfair advantage.</p>
+    </div>
+  </section>
+
+  <section id="lobby">
+    <div class="lobby-ui">
+      <div class="panel party reveal">
+        <p class="eyebrow">Party · <span id="partyCount">1</span>/4</p>
+        <h3>Your lobby</h3>
+        <form id="youForm" class="field" autocomplete="off">
+          <label for="you">Your Minecraft username</label>
+          <div class="row"><input id="you" placeholder="Username" maxlength="16" spellcheck="false"><button class="btn btn-ink" type="submit">Show me</button></div>
+          <p class="err" id="youErr" role="alert"></p>
+        </form>
+        <ul class="members" id="members"></ul>
+        <form id="addForm" class="field" autocomplete="off">
+          <label for="add">Invite friends</label>
+          <div class="row"><input id="add" placeholder="Friend's username" maxlength="16" spellcheck="false"><button class="btn btn-ink" type="submit" aria-label="Add to party">Add</button></div>
+          <p class="err" id="addErr" role="alert"></p>
+        </form>
+        <p class="hint">Skins come from public Minecraft profiles.</p>
+      </div>
+
+      <div class="emote-bar panel reveal">
+        <select id="emoteTarget" aria-label="Who does the emote"></select>
+        <div class="emotes" id="emotes"></div>
+      </div>
+
+      <div class="side reveal">
+        <button class="btn btn-sun" id="photoBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo mode</button>
+        <div class="panel photo" id="photoPanel" hidden>
+          <div class="ph-head"><h3>Photo</h3><button class="x" id="photoClose" aria-label="Close photo mode">×</button></div>
+          <p class="lbl">Shape</p>
+          <div class="seg" id="aspect">
+            <button data-v="16:9" class="on">16:9</button><button data-v="1:1">1:1</button><button data-v="4:5">4:5</button><button data-v="9:16">9:16</button>
+          </div>
+          <p class="lbl">Resolution</p>
+          <div class="seg" id="res">
+            <button data-v="1920">HD</button><button data-v="2560">2K</button><button data-v="3840" class="on">4K</button><button data-v="7680">8K</button>
+          </div>
+          <p class="dims" id="dims">3840 × 2160</p>
+          <p class="lbl">Camera</p>
+          <div class="seg" id="shots">
+            <button data-v="front" class="on">Front</button><button data-v="hero">Low</button><button data-v="wide">Wide</button><button data-v="close">Close</button>
+          </div>
+          <label class="slider"><span>Zoom</span><input type="range" id="zoom" min="0.5" max="2" step="0.01" value="1"></label>
+          <label class="tog"><input type="checkbox" id="tTags" checked><span>Name tags</span></label>
+          <label class="tog"><input type="checkbox" id="tMark" checked><span>Sun Client watermark</span></label>
+          <label class="tog"><input type="checkbox" id="tClear"><span>Transparent background</span></label>
+          <label class="tog"><input type="checkbox" id="tFreeze"><span>Freeze the moment</span></label>
+          <button class="btn btn-sun full" id="shoot">Download PNG</button>
+          <p class="status" id="shotStatus" role="status"></p>
+        </div>
+      </div>
+
+      <div class="guide" id="guide" hidden></div>
+      <p class="drag-hint" id="dragHint">Drag to look around</p>
+      <a class="keep-cue" id="keepCue" href="#beyond"><span>Keep scrolling. The world goes deeper.</span><i></i></a>
+
+      <div class="lobby-foot">
+        <a class="btn btn-glass" href="https://github.com/deadrpg75/Sun-Client/releases/latest">Download for macOS</a>
+        <a class="btn btn-glass" href="https://github.com/deadrpg75/Sun-Client/releases/latest">Download for Windows</a>
+        <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="beyond" aria-label="Beyond the lobby">
+    <div class="finale" id="finale">
+      <p class="eyebrow">Sun Client</p>
+      <h2>Worlds end.<br>Friends don't.</h2>
+      <p class="sub">From 1.8.9 to 26.3, 1,600+ FPS on Apple Silicon, the mods you want built in and your party one click away. Free for macOS and Windows.</p>
+      <div class="actions">
+        <a class="btn btn-sun" href="https://github.com/deadrpg75/Sun-Client/releases/latest">Download free</a>
+        <button class="btn btn-glass" id="backLobby" type="button">Back to the lobby</button>
+      </div>
+      <p class="tagline">The Sun always comes before the moon.</p>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="js/main.js"></script>
+<div class="sound-ask" id="soundAsk" role="dialog" aria-modal="true" aria-labelledby="soundAskTitle" hidden>
+  <div class="sound-ask-card">
+    <p class="eyebrow">Sun Client</p>
+    <h3 id="soundAskTitle">Turn on sound?</h3>
+    <p>Music, wind and the cinematic cues play while you scroll. You can change this any time with the sound button.</p>
+    <div class="sound-ask-actions">
+      <button type="button" class="sound-ask-no" id="soundNo">No sound</button>
+      <button type="button" class="sound-ask-yes" id="soundYes">Turn on sound</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
