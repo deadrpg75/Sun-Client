@@ -5,6 +5,9 @@
   "refmap": "mixins.vortex.refmap.json",
   "compatibilityLevel": "JAVA_8",
   "client": [
+    "MixinCoachChat",
+    "MixinCoachPackets",
+    "AccessorEntityPlayerSP",
     "MixinEntityRendererMods",
     "MixinItemRendererMods",
     "MixinGuiIngameScoreboard",

@@ -1,0 +1,995 @@
+{
+  "version": "1.8",
+  "groups": [
+    {
+      "id": "clicking",
+      "name": "Clicking",
+      "aliases": [
+        "click",
+        "clicking",
+        "cps",
+        "click faster",
+        "clicking method",
+        "click method"
+      ],
+      "members": [
+        "jitter_click",
+        "butterfly_click",
+        "drag_click"
+      ]
+    },
+    {
+      "id": "bridging",
+      "name": "Bridging",
+      "aliases": [
+        "bridge",
+        "bridging",
+        "bridge faster",
+        "build bridge"
+      ],
+      "members": [
+        "speed_bridge",
+        "god_bridge",
+        "moonwalk",
+        "breezily",
+        "ninja_bridge",
+        "telly_bridge"
+      ]
+    },
+    {
+      "id": "clutching",
+      "name": "Clutching",
+      "aliases": [
+        "clutch",
+        "clutching",
+        "clutches"
+      ],
+      "members": [
+        "block_clutch",
+        "water_clutch",
+        "ladder_clutch",
+        "pearl"
+      ]
+    },
+    {
+      "id": "tapping",
+      "name": "Tapping (sprint resets)",
+      "aliases": [
+        "tap",
+        "tapping",
+        "taps"
+      ],
+      "members": [
+        "w_tap",
+        "s_tap",
+        "ad_tap",
+        "sprint_reset"
+      ]
+    }
+  ],
+  "techniques": [
+    {
+      "id": "w_tap",
+      "name": "W-Tap",
+      "category": "Combat",
+      "aliases": [
+        "w tap",
+        "w taps",
+        "w tapping",
+        "w-tapping",
+        "wtapping"
+      ],
+      "summary": "Let go of W for a split second as you hit, so your sprint resets and every hit deals full sprint knockback.",
+      "steps": [
+        "Sprint at your opponent and hit them.",
+        "Right as the hit lands, release W for a moment (about 1-2 ticks).",
+        "Press W again straight away to start sprinting again before the next hit.",
+        "Repeat on every hit to keep them pushed back."
+      ],
+      "mistakes": [
+        "Holding W off too long: you slow down and they catch up.",
+        "Tapping before the hit instead of on it."
+      ],
+      "videos": [
+        "minecraft 1.8 w tap tutorial"
+      ]
+    },
+    {
+      "id": "s_tap",
+      "name": "S-Tap",
+      "category": "Combat",
+      "aliases": [
+        "s tap",
+        "s taps",
+        "s tapping",
+        "stapping"
+      ],
+      "summary": "Tap S right after you hit to stop moving forward for a moment, so the gap opens and they can't hit you back.",
+      "steps": [
+        "Hit your opponent while sprinting.",
+        "Tap S briefly right after the hit to step back.",
+        "Go forward again with W and hit as they come back into range."
+      ],
+      "mistakes": [
+        "Holding S: you walk away and lose the fight's tempo.",
+        "Using it when they're already far away (W-tap is better there)."
+      ],
+      "videos": [
+        "minecraft 1.8 s tap tutorial"
+      ]
+    },
+    {
+      "id": "ad_tap",
+      "name": "A/D Tap (strafe tap)",
+      "category": "Combat",
+      "aliases": [
+        "a tap",
+        "d tap",
+        "ad tap",
+        "a d tap",
+        "strafe tap",
+        "strafe tapping"
+      ],
+      "summary": "Switch strafe direction (A to D or D to A) as you hit. It resets your sprint like a W-tap but keeps you moving sideways, so you're harder to hit.",
+      "steps": [
+        "Strafe one way while sprinting in.",
+        "As your hit lands, switch to the other strafe key.",
+        "Keep W held the whole time."
+      ],
+      "mistakes": [
+        "Switching too slowly, so you just walk in a straight line."
+      ],
+      "videos": [
+        "minecraft 1.8 a d tap strafe tap"
+      ]
+    },
+    {
+      "id": "sprint_reset",
+      "name": "Sprint Resetting",
+      "category": "Combat",
+      "aliases": [
+        "sprint reset",
+        "sprint resetting",
+        "reset sprint",
+        "resetting sprint",
+        "sprint resets"
+      ],
+      "summary": "In 1.8 only a hit made while sprinting deals extra knockback, and hitting stops your sprint. Restarting it after every hit is called a sprint reset. W-tap, S-tap, A/D tap and block hitting are all ways to do it.",
+      "steps": [
+        "Learn W-tap first: it's the easiest sprint reset.",
+        "Then try A/D tap or block hitting for fights where you also want to dodge hits.",
+        "Practise on a training server until it happens without thinking."
+      ],
+      "mistakes": [
+        "Holding W and clicking: only your first hit gets sprint knockback."
+      ],
+      "videos": [
+        "minecraft 1.8 sprint reset explained"
+      ]
+    },
+    {
+      "id": "block_hit",
+      "name": "Block Hitting",
+      "category": "Combat",
+      "aliases": [
+        "block hit",
+        "block hitting",
+        "blockhit",
+        "blockhitting",
+        "block hits",
+        "bh"
+      ],
+      "summary": "Right-click to block with your sword between hits. It resets your sprint, slows you down a little and halves some damage you take.",
+      "steps": [
+        "Hold your sword and hit as normal.",
+        "Quickly right-click (block) between left clicks.",
+        "Keep the rhythm: hit, block, hit, block.",
+        "Use it most when trading hits up close."
+      ],
+      "mistakes": [
+        "Blocking too long: blocking slows you, so they get away or get extra hits.",
+        "Block hitting while running away."
+      ],
+      "videos": [
+        "minecraft 1.8 block hitting tutorial"
+      ]
+    },
+    {
+      "id": "strafing",
+      "name": "Strafing",
+      "category": "Combat",
+      "aliases": [
+        "strafe",
+        "strafing",
+        "circle strafe",
+        "circle strafing",
+        "strafes"
+      ],
+      "summary": "Move sideways (A or D) while you fight, so your opponent has to turn to hit you and misses more.",
+      "steps": [
+        "Keep W held and add A or D.",
+        "Strafe in the same direction they're turning to make them lose aim, or switch to catch them off guard.",
+        "Keep your crosshair on them while you move."
+      ],
+      "mistakes": [
+        "Strafing so much you stop going towards them.",
+        "Always strafing the same way: good players read it."
+      ],
+      "videos": [
+        "minecraft 1.8 strafing pvp tutorial"
+      ]
+    },
+    {
+      "id": "comboing",
+      "name": "Comboing",
+      "category": "Combat",
+      "aliases": [
+        "combo",
+        "comboing",
+        "combos",
+        "keep combo",
+        "combo someone",
+        "get combos",
+        "combo people"
+      ],
+      "summary": "Hitting someone over and over without letting them hit you back, by resetting your sprint and staying at the right distance.",
+      "steps": [
+        "Land the first hit (see Spacing).",
+        "Sprint reset on every hit (W-tap is easiest).",
+        "Stay at the edge of your reach: close enough to hit, far enough that they can't.",
+        "Follow their knockback with your crosshair."
+      ],
+      "mistakes": [
+        "Getting too close so they can hit back.",
+        "Forgetting to reset sprint, so the knockback is too small."
+      ],
+      "videos": [
+        "minecraft 1.8 how to combo"
+      ]
+    },
+    {
+      "id": "escape_combo",
+      "name": "Escaping Combos",
+      "category": "Combat",
+      "aliases": [
+        "escape combo",
+        "escaping combos",
+        "get out of combo",
+        "break combo",
+        "combo break",
+        "combo breaking",
+        "getting comboed",
+        "stop getting comboed",
+        "comboed",
+        "out of a combo"
+      ],
+      "summary": "When you're being comboed, change direction and timing so the next hit misses or so you get a hit back.",
+      "steps": [
+        "Strafe hard to one side instead of going straight back.",
+        "Jump just as they hit you to take less ground knockback.",
+        "Turn and look at them so you're ready to hit the moment you land.",
+        "Use a rod or block hit to break their rhythm."
+      ],
+      "mistakes": [
+        "Running straight back: that's exactly what keeps the combo going.",
+        "Clicking wildly without looking at them."
+      ],
+      "videos": [
+        "minecraft 1.8 how to escape combos"
+      ]
+    },
+    {
+      "id": "kb_displace",
+      "name": "Knockback Displacement",
+      "category": "Combat",
+      "aliases": [
+        "knockback displace",
+        "knockback displacement",
+        "kb displace",
+        "kb displacement",
+        "displace",
+        "displacement",
+        "kb",
+        "knockback",
+        "displace knockback"
+      ],
+      "summary": "Flicking your camera left or right in the same tick as you hit someone. Knockback goes the way you're facing when the hit lands, so the flick sends them sideways in the direction you turned.",
+      "steps": [
+        "Line up your hit on the opponent as normal.",
+        "Right as you click, flick your camera quickly to the left or right.",
+        "The hit and the flick have to happen in the same tick, so the knockback follows your new direction.",
+        "Use it to push them sideways: off a ledge, off the bridge, or into a worse position."
+      ],
+      "mistakes": [
+        "Flicking a moment before or after the hit: then the knockback goes straight back as normal.",
+        "Flicking so far that your crosshair leaves them before the hit registers."
+      ],
+      "videos": [
+        "minecraft 1.8 knockback displacement"
+      ]
+    },
+    {
+      "id": "hit_select",
+      "name": "Hit Selecting",
+      "category": "Combat",
+      "aliases": [
+        "hit select",
+        "hit selecting",
+        "hitselect",
+        "hitselecting",
+        "hit selection"
+      ],
+      "summary": "Instead of clicking as fast as possible, you wait and only click when your hit will land and count, so you win the trade.",
+      "steps": [
+        "Don't spam-click while they're out of reach.",
+        "Click right as they enter your reach.",
+        "Pair it with a sprint reset so that hit has full knockback."
+      ],
+      "mistakes": [
+        "Waiting too long and letting them hit first."
+      ],
+      "videos": [
+        "minecraft 1.8 hit selecting explained"
+      ]
+    },
+    {
+      "id": "crits",
+      "name": "Critical Hits",
+      "category": "Combat",
+      "aliases": [
+        "crit",
+        "crits",
+        "critical",
+        "critical hit",
+        "critical hits",
+        "jump crit",
+        "jump crits",
+        "crit hits"
+      ],
+      "summary": "A hit made while you're falling deals 50% more damage and shows crit particles. Jump, then hit on the way down.",
+      "steps": [
+        "Jump near your opponent.",
+        "Hit while you're coming down, not on the way up.",
+        "Use it when they can't hit you back, like after knocking them away."
+      ],
+      "mistakes": [
+        "Jumping in close fights: you lose sprint and they combo you.",
+        "Hitting at the top of the jump: no crit."
+      ],
+      "videos": [
+        "minecraft 1.8 critical hits pvp"
+      ]
+    },
+    {
+      "id": "trading",
+      "name": "Trading Hits",
+      "category": "Combat",
+      "aliases": [
+        "trade",
+        "trading",
+        "trades",
+        "trading hits",
+        "trade hits",
+        "win trades"
+      ],
+      "summary": "When you both hit each other at the same time. Winning trades is about getting the first hit and having the better follow-up.",
+      "steps": [
+        "Block hit up close to take less damage in trades.",
+        "Make sure your hit is sprint-reset so they fly further than you.",
+        "Use the higher ground if you can: it helps your hits land first."
+      ],
+      "mistakes": [
+        "Trading at low health instead of backing off and healing."
+      ],
+      "videos": [
+        "minecraft 1.8 how to win trades"
+      ]
+    },
+    {
+      "id": "spacing",
+      "name": "Spacing & Reach",
+      "category": "Combat",
+      "aliases": [
+        "spacing",
+        "reach",
+        "range",
+        "distance",
+        "first hit",
+        "getting first hit",
+        "get first hit"
+      ],
+      "summary": "Controlling the distance so your hits land at the edge of your reach while theirs don't. It decides who gets the first hit.",
+      "steps": [
+        "Walk in at an angle instead of straight on.",
+        "Slow down for a moment just outside their reach so they swing early.",
+        "Then sprint in and hit first."
+      ],
+      "mistakes": [
+        "Running in at full speed: you both hit at once and it's a coin flip."
+      ],
+      "videos": [
+        "minecraft 1.8 spacing first hit pvp"
+      ]
+    },
+    {
+      "id": "aim",
+      "name": "Aim & Tracking",
+      "category": "Combat",
+      "aliases": [
+        "aim",
+        "aiming",
+        "tracking",
+        "track",
+        "crosshair placement",
+        "better aim",
+        "improve aim"
+      ],
+      "summary": "Keeping your crosshair on the opponent's body as you both move.",
+      "steps": [
+        "Find a mouse sensitivity you can control and stop changing it.",
+        "Aim at their chest, not their head.",
+        "Move your mouse with your whole arm for big turns, your wrist for small ones.",
+        "Practise on aim training maps or against strafing bots."
+      ],
+      "mistakes": [
+        "Changing sensitivity every day.",
+        "Looking at their feet or the ground during fights."
+      ],
+      "videos": [
+        "minecraft 1.8 how to improve aim pvp"
+      ]
+    },
+    {
+      "id": "jitter_click",
+      "name": "Jitter Clicking",
+      "category": "Clicking",
+      "aliases": [
+        "jitter",
+        "jitter click",
+        "jitter clicking",
+        "jitterclick",
+        "jitterclicking"
+      ],
+      "summary": "Tensing your arm so your finger vibrates on the mouse button, which gives high CPS with one finger.",
+      "steps": [
+        "Rest your hand on the mouse and tense your forearm.",
+        "Let the tension make your finger shake on the left button.",
+        "Keep your aim steady: the shaking should be in your finger, not the mouse."
+      ],
+      "mistakes": [
+        "Doing it for long sessions: take breaks, it can strain your arm.",
+        "Shaky aim from shaking the whole mouse."
+      ],
+      "videos": [
+        "minecraft how to jitter click"
+      ]
+    },
+    {
+      "id": "butterfly_click",
+      "name": "Butterfly Clicking",
+      "category": "Clicking",
+      "aliases": [
+        "butterfly",
+        "butterfly click",
+        "butterfly clicking",
+        "butterflyclick"
+      ],
+      "summary": "Clicking the same button with two fingers one after the other, for very high CPS. Some servers limit how high CPS can go, so check the server rules.",
+      "steps": [
+        "Put your index and middle finger on the left mouse button.",
+        "Alternate them quickly: one goes down as the other comes up.",
+        "Start slow and keep it even, then speed up."
+      ],
+      "mistakes": [
+        "Clicking with both fingers at once.",
+        "Not checking the server's CPS rules."
+      ],
+      "videos": [
+        "minecraft how to butterfly click"
+      ]
+    },
+    {
+      "id": "drag_click",
+      "name": "Drag Clicking",
+      "category": "Clicking",
+      "aliases": [
+        "drag click",
+        "drag clicking",
+        "dragclick",
+        "dragclicking"
+      ],
+      "summary": "Dragging your finger across the mouse button so it bounces and registers many clicks. It needs a mouse that supports it, and many servers limit CPS, so check the rules.",
+      "steps": [
+        "Put a little grip on the button (dry finger).",
+        "Drag your finger down across the button with light pressure.",
+        "Most useful for bridging and placing blocks fast."
+      ],
+      "mistakes": [
+        "Pressing too hard: the button won't bounce.",
+        "Using it where the server's CPS limit would flag you."
+      ],
+      "videos": [
+        "minecraft how to drag click"
+      ]
+    },
+    {
+      "id": "rod",
+      "name": "Fishing Rod",
+      "category": "Items",
+      "aliases": [
+        "rod",
+        "rods",
+        "rodding",
+        "fishing rod",
+        "rod combo",
+        "rod hit",
+        "rod hitting",
+        "rod pvp"
+      ],
+      "summary": "A rod hit pulls the opponent towards you a little and makes them flinch, which stops their sprint and sets up your next sword hit.",
+      "steps": [
+        "Cast the rod when they're 3-6 blocks away.",
+        "Switch to your sword the moment it hits.",
+        "Hit them as they come in, ideally with a sprint reset."
+      ],
+      "mistakes": [
+        "Rodding up close: just use the sword.",
+        "Taking too long to switch back to the sword."
+      ],
+      "videos": [
+        "minecraft 1.8 fishing rod pvp tutorial"
+      ]
+    },
+    {
+      "id": "bow",
+      "name": "Bow PvP",
+      "category": "Items",
+      "aliases": [
+        "bow",
+        "bows",
+        "bow spam",
+        "bow spamming",
+        "bow pvp",
+        "punch bow",
+        "bow boost",
+        "bow boosting"
+      ],
+      "summary": "Using the bow at range: quick half-charged shots to stop someone's sprint, and full shots for damage.",
+      "steps": [
+        "Use quick, partly charged shots to interrupt someone running at you.",
+        "Fully charge for long-distance damage.",
+        "Lead your shot: aim where they're going, not where they are.",
+        "A Punch bow can knock someone off a ledge."
+      ],
+      "mistakes": [
+        "Fully charging every shot when they're close."
+      ],
+      "videos": [
+        "minecraft 1.8 bow pvp tutorial"
+      ]
+    },
+    {
+      "id": "pearl",
+      "name": "Ender Pearls",
+      "category": "Items",
+      "aliases": [
+        "pearl",
+        "pearls",
+        "pearling",
+        "ender pearl",
+        "ender pearls",
+        "pearl clutch",
+        "pearl clutching"
+      ],
+      "summary": "Throw a pearl to teleport. You use it to save yourself from the void, escape a fight, or close the distance fast.",
+      "steps": [
+        "To save yourself, throw it at the nearest solid block as soon as you're knocked off.",
+        "To escape, throw it behind cover or far away.",
+        "Look a bit above where you want to land: pearls arc down."
+      ],
+      "mistakes": [
+        "Throwing it too late when you fall.",
+        "Pearling into the open where they can follow."
+      ],
+      "videos": [
+        "minecraft ender pearl clutch tutorial"
+      ]
+    },
+    {
+      "id": "gapple",
+      "name": "Golden Apples",
+      "category": "Items",
+      "aliases": [
+        "gapple",
+        "gapples",
+        "gap",
+        "gaps",
+        "gapping",
+        "golden apple",
+        "golden apples"
+      ],
+      "summary": "Eating a golden apple gives Absorption hearts and Regeneration. Timing it right wins fights.",
+      "steps": [
+        "Eat one before a fight you know is coming, or when you get a gap.",
+        "Back off or block off with blocks first so they can't hit you while eating.",
+        "Don't wait until you're on 1 heart."
+      ],
+      "mistakes": [
+        "Eating in front of them in a fight.",
+        "Eating at full health for no reason."
+      ],
+      "videos": [
+        "minecraft 1.8 when to eat golden apples pvp"
+      ]
+    },
+    {
+      "id": "potting",
+      "name": "Potting",
+      "category": "Items",
+      "aliases": [
+        "pot",
+        "pots",
+        "potting",
+        "splash pot",
+        "splash potion",
+        "health pot",
+        "healing pot",
+        "pot pvp",
+        "refill pots"
+      ],
+      "summary": "Throwing healing potions at your own feet in pot PvP. The goal is to heal without wasting potions or losing the fight.",
+      "steps": [
+        "Look straight down (or slightly down while backing away) and throw.",
+        "Put potions in your hotbar in the same order every time.",
+        "Pot when you've got space, not in the middle of a combo.",
+        "Refill your hotbar from your inventory when it's safe."
+      ],
+      "mistakes": [
+        "Throwing too far forward so you miss the potion.",
+        "Potting at almost full health and running out later."
+      ],
+      "videos": [
+        "minecraft 1.8 how to pot pvp"
+      ]
+    },
+    {
+      "id": "soup",
+      "name": "Soup PvP",
+      "category": "Items",
+      "aliases": [
+        "soup",
+        "soups",
+        "souping",
+        "soup pvp",
+        "soup refill",
+        "refill soup"
+      ],
+      "summary": "In soup PvP, right-clicking a mushroom stew heals you instantly. Speed of eating and refilling is everything.",
+      "steps": [
+        "Fill your hotbar with soup and keep your sword in the first slot.",
+        "Click through your soups quickly when low, then go back to your sword.",
+        "Refill from your inventory when you have time (shift-click soups in)."
+      ],
+      "mistakes": [
+        "Running out of hotbar soup in the middle of a fight."
+      ],
+      "videos": [
+        "minecraft soup pvp tutorial refill"
+      ]
+    },
+    {
+      "id": "hotbar",
+      "name": "Hotbar & Inventory",
+      "category": "Items",
+      "aliases": [
+        "hotbar",
+        "hotbar setup",
+        "inventory",
+        "inventory management",
+        "slot",
+        "slots",
+        "hotkeys",
+        "keybinds",
+        "hotbar layout"
+      ],
+      "summary": "Putting your items in the same slots every time, so your fingers know where everything is.",
+      "steps": [
+        "Sword in slot 1, then the items you use most next to it (rod, blocks, pearls, gapple).",
+        "Use the same layout in every game mode you can.",
+        "Practise switching with the number keys, not the scroll wheel."
+      ],
+      "mistakes": [
+        "Changing your layout often.",
+        "Scrolling to items in a fight."
+      ],
+      "videos": [
+        "minecraft pvp hotbar setup"
+      ]
+    },
+    {
+      "id": "speed_bridge",
+      "name": "Speed Bridging",
+      "category": "Bridging",
+      "aliases": [
+        "speed bridge",
+        "speed bridging",
+        "speedbridge",
+        "speedbridging"
+      ],
+      "summary": "Walking backwards while crouching (sneaking) for a moment at each block edge to place the next block. It's safe and quite fast.",
+      "steps": [
+        "Look down and back at the edge of the block you're standing on.",
+        "Walk backwards holding S.",
+        "Tap shift (sneak) right at the edge and place the block.",
+        "Get into a rhythm: walk, shift, place."
+      ],
+      "mistakes": [
+        "Tapping shift too late and falling off.",
+        "Looking around instead of keeping the same angle."
+      ],
+      "videos": [
+        "minecraft 1.8 speed bridging tutorial"
+      ]
+    },
+    {
+      "id": "god_bridge",
+      "name": "God Bridging",
+      "category": "Bridging",
+      "aliases": [
+        "god bridge",
+        "god bridging",
+        "godbridge",
+        "godbridging"
+      ],
+      "summary": "Bridging forward without crouching, by clicking fast at a precise angle. It needs high CPS and practice, and it only works in some directions.",
+      "steps": [
+        "Face straight along the bridge and look down at a specific angle (just over the block edge).",
+        "Walk forward and right-click fast and steadily.",
+        "Practise the angle in a safe place over a floor."
+      ],
+      "mistakes": [
+        "The wrong angle: blocks place on the side instead of in front."
+      ],
+      "videos": [
+        "minecraft how to god bridge 1.8"
+      ]
+    },
+    {
+      "id": "moonwalk",
+      "name": "Moonwalking",
+      "category": "Bridging",
+      "aliases": [
+        "moonwalk",
+        "moonwalking",
+        "moon walk",
+        "moon walking"
+      ],
+      "summary": "A fast diagonal bridge where you walk backwards at an angle and click steadily, without crouching.",
+      "steps": [
+        "Stand on the corner of a block, facing diagonally back.",
+        "Hold S and one strafe key (A or D).",
+        "Look down at the right angle and right-click at a steady speed."
+      ],
+      "mistakes": [
+        "Clicking too slowly: you walk off before the block places."
+      ],
+      "videos": [
+        "minecraft moonwalk bridging tutorial"
+      ]
+    },
+    {
+      "id": "breezily",
+      "name": "Breezily Bridging",
+      "category": "Bridging",
+      "aliases": [
+        "breezily",
+        "breezily bridge",
+        "breezily bridging",
+        "breezy",
+        "breezy bridge"
+      ],
+      "summary": "A fast straight bridge where you switch A and D while walking backwards, placing a block with each wiggle.",
+      "steps": [
+        "Stand facing backwards along the bridge.",
+        "Hold S and tap A and D one after the other.",
+        "Right-click on each tap to place a block on each side of your path."
+      ],
+      "mistakes": [
+        "Uneven A/D timing: the bridge zigzags or you fall."
+      ],
+      "videos": [
+        "minecraft breezily bridging tutorial"
+      ]
+    },
+    {
+      "id": "ninja_bridge",
+      "name": "Ninja Bridging",
+      "category": "Bridging",
+      "aliases": [
+        "ninja",
+        "ninja bridge",
+        "ninja bridging"
+      ],
+      "summary": "Like speed bridging, but you tap shift less often (about every second block), so it's faster.",
+      "steps": [
+        "Start like speed bridging, walking backwards.",
+        "Place a block, then sneak only on every other edge.",
+        "Keep a steady rhythm."
+      ],
+      "mistakes": [
+        "Skipping too many sneaks and falling off."
+      ],
+      "videos": [
+        "minecraft ninja bridging tutorial"
+      ]
+    },
+    {
+      "id": "telly_bridge",
+      "name": "Telly Bridging",
+      "category": "Bridging",
+      "aliases": [
+        "telly",
+        "telly bridge",
+        "telly bridging",
+        "tellybridge"
+      ],
+      "summary": "Sprint-jumping forward and turning to place blocks under you mid-air. It's very fast and useful in Bed Wars rushes, but hard to learn.",
+      "steps": [
+        "Sprint forward and jump.",
+        "While in the air, quickly turn and place a block below and behind you.",
+        "Turn back and keep sprint-jumping."
+      ],
+      "mistakes": [
+        "Turning too slowly so there's no block when you land."
+      ],
+      "videos": [
+        "minecraft telly bridging tutorial"
+      ]
+    },
+    {
+      "id": "block_clutch",
+      "name": "Block Clutch",
+      "category": "Clutching",
+      "aliases": [
+        "block clutch",
+        "block clutching",
+        "blockclutch"
+      ],
+      "summary": "Placing a block under or next to you as you fall off an edge, to save yourself.",
+      "steps": [
+        "Keep blocks in your hotbar.",
+        "When you're knocked off, look down at the side of the block you came from.",
+        "Right-click fast to place a block to land on."
+      ],
+      "mistakes": [
+        "Looking straight down at the void: there's nothing to place against."
+      ],
+      "videos": [
+        "minecraft block clutch tutorial"
+      ]
+    },
+    {
+      "id": "water_clutch",
+      "name": "Water Bucket Clutch",
+      "category": "Clutching",
+      "aliases": [
+        "water",
+        "water clutch",
+        "water bucket",
+        "water bucket clutch",
+        "mlg",
+        "water mlg",
+        "mlg water"
+      ],
+      "summary": "Placing water right before you hit the ground, so you take no fall damage.",
+      "steps": [
+        "Hold the water bucket while falling.",
+        "Look straight down.",
+        "Right-click just before you land (about 2-3 blocks above the ground), then pick the water back up."
+      ],
+      "mistakes": [
+        "Placing it too early, so it's not there in time when you land."
+      ],
+      "videos": [
+        "minecraft water bucket mlg tutorial"
+      ]
+    },
+    {
+      "id": "ladder_clutch",
+      "name": "Ladder Clutch",
+      "category": "Clutching",
+      "aliases": [
+        "ladder clutch",
+        "ladder",
+        "ladders",
+        "ladder mlg"
+      ],
+      "summary": "Placing a ladder on a wall as you fall past it, to stop yourself.",
+      "steps": [
+        "Fall close to a wall.",
+        "Look at the wall and right-click with a ladder as you pass.",
+        "Hold forward into the ladder to grab it."
+      ],
+      "mistakes": [
+        "Falling too far from the wall."
+      ],
+      "videos": [
+        "minecraft ladder clutch tutorial"
+      ]
+    },
+    {
+      "id": "bed_defense",
+      "name": "Bed Defence",
+      "category": "Bed Wars",
+      "aliases": [
+        "bed defense",
+        "bed defence",
+        "defend bed",
+        "defending bed",
+        "bed defending",
+        "defence",
+        "defense"
+      ],
+      "summary": "Covering your bed in layers of blocks so it's hard and slow to break.",
+      "steps": [
+        "Start with wool, then add a layer of wood or end stone.",
+        "Glass helps against explosions.",
+        "Add obsidian when you can afford it.",
+        "Keep checking on it during the game."
+      ],
+      "mistakes": [
+        "One layer of wool only.",
+        "Never going back to check the bed."
+      ],
+      "videos": [
+        "hypixel bedwars bed defense tutorial"
+      ]
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing (Bed Wars)",
+      "category": "Bed Wars",
+      "aliases": [
+        "rush",
+        "rushing",
+        "rush bed",
+        "bed rush",
+        "rushing bed"
+      ],
+      "summary": "Bridging to another team's base early to break their bed before they defend it.",
+      "steps": [
+        "Grab blocks and a pickaxe from the first resources.",
+        "Bridge fast to the nearest base (speed or telly bridging).",
+        "Break their bed, then deal with them or get out."
+      ],
+      "mistakes": [
+        "Rushing with no blocks to get back."
+      ],
+      "videos": [
+        "hypixel bedwars how to rush"
+      ]
+    },
+    {
+      "id": "sumo",
+      "name": "Sumo",
+      "category": "Game modes",
+      "aliases": [
+        "sumo",
+        "sumo duels",
+        "sumo duel"
+      ],
+      "summary": "A mode where you only win by knocking the other player off a small platform. Knockback and position matter more than damage.",
+      "steps": [
+        "Stay in the middle of the platform.",
+        "Use W-tap to push them back, and strafe to turn them towards the edge.",
+        "Use knockback displacement (flick left or right as you hit) to push them sideways off the edge."
+      ],
+      "mistakes": [
+        "Fighting with your back to the edge."
+      ],
+      "videos": [
+        "sumo duels tutorial minecraft"
+      ]
+    }
+  ]
+}

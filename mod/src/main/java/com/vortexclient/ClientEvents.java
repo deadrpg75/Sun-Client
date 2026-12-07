@@ -109,6 +109,7 @@ public class ClientEvents {
             return;
         }
         if (event.buttonstate) CpsCounter.click(event.button);
+        if (event.buttonstate && event.button == 0) com.vortexclient.module.mods.SunCoach.onClick();
         if (event.dwheel != 0 && VortexClient.modules.zoom.onScroll(event.dwheel)) event.setCanceled(true);
     }
 
@@ -434,6 +435,7 @@ public class ClientEvents {
     @SubscribeEvent
     public void onAttack(com.vortexclient.event.AttackEntityEvent event) {
         if (event.entityPlayer != mc.thePlayer || !(event.target instanceof net.minecraft.entity.EntityLivingBase)) return;
+        com.vortexclient.module.mods.SunCoach.onAttack(event.target);
         if (com.vortexclient.module.hud.ComboHud.INSTANCE != null && com.vortexclient.module.hud.ComboHud.INSTANCE.isEnabled())
             com.vortexclient.module.hud.ComboHud.INSTANCE.onHit();
         if (com.vortexclient.module.hud.ReachHud.INSTANCE != null && com.vortexclient.module.hud.ReachHud.INSTANCE.isEnabled())
@@ -452,6 +454,7 @@ public class ClientEvents {
         if (event.type != 2 && event.message != null && com.vortexclient.module.mods.AutoGG.INSTANCE != null)
             com.vortexclient.module.mods.AutoGG.INSTANCE.onChat(event.message.getFormattedText());
         if (event.type == 2 || event.message == null) return;
+        com.vortexclient.module.mods.SunCoach.onChat(net.minecraft.util.EnumChatFormatting.getTextWithoutFormattingCodes(event.message.getUnformattedText()));
         net.minecraft.util.IChatComponent original = event.message;
         com.vortexclient.module.mods.ChatTimestamps t = com.vortexclient.module.mods.ChatTimestamps.INSTANCE;
         if (t != null && t.isEnabled()) event.message = t.stamp(event.message);

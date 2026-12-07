@@ -50,6 +50,15 @@ public class AutoGG extends Module {
         INSTANCE = this;
     }
 
+    /** True for a server's end-of-game line ("Winner: …", "1st Killer - …"), colours already removed. Used by Sun Coach too. */
+    public static boolean isGameEnd(String line) {
+        line = line.trim();
+        if (line.isEmpty() || line.length() > 120) return false;
+        if (line.matches("^(\\[[^]]+] ?)?\\w{1,16}: .*") && !line.startsWith("Winner") && !line.startsWith("Top Seeker") && !line.startsWith("Murderer")) return false;
+        for (Pattern p : TRIGGERS) if (p.matcher(line).matches()) return true;
+        return false;
+    }
+
     /** Called with every chat message (not the action bar). */
     public void onChat(String formatted) {
         if (!isEnabled() || mc.thePlayer == null || sendIn >= 0) return;

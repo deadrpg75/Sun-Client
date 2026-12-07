@@ -61,6 +61,7 @@ public class ModuleManager {
         add(new com.vortexclient.module.mods.ClearWeather());
         add(new com.vortexclient.module.mods.Skybeat());
         add(new com.vortexclient.module.mods.ChatTimestamps());
+        add(new com.vortexclient.module.mods.SunCoach());
         add(new com.vortexclient.module.mods.ChatTweaks());
         add(new com.vortexclient.module.mods.AutoGG());
         add(new com.vortexclient.module.mods.TntCountdown());
