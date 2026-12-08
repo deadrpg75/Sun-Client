@@ -236,7 +236,8 @@ public final class SunLobby extends VortexScreen {
     private void dayTabs(float x, float y, float h) {
         float size = 7.5f, gap = 15;
         boolean paper = Theme.isDaybreak();
-        int ink = paper ? 0xFF24170F : 0xFFFFFFFF;
+        int ink = 0xFF24170F;
+        if (!paper) backdropTabs(x, y, h, size, gap);
         for (int i = 0; i < DAY_TABS.length; i++) {
             final int idx = i;
             boolean on = i == tab;
@@ -245,10 +246,18 @@ public final class SunLobby extends VortexScreen {
             boolean over = hit(x - 3, y, tw + 6, h, () -> setTab(idx));
             float f = fade("tab" + i, over || on);
             float ty = y + (h - Text.height(size)) / 2f;
-            Text.draw(DAY_TABS[i], x, ty, size, face, RenderUtil.lerpColor(paper ? 0xFF8A7262 : 0xC0FFFFFF, ink, f));
+            Text.draw(DAY_TABS[i], x, ty, size, face, RenderUtil.lerpColor(0xFF8A7262, ink, f));
             if (on) RenderUtil.roundedRect(x, ty + Text.height(size) + 3, tw, 1.2f, 0.6f, ink);
             x += tw + gap;
         }
+    }
+
+    /** Over the scene: an off-white pill behind the tab words so they stay readable on any photo. */
+    private void backdropTabs(float x, float y, float h, float size, float gap) {
+        float w = -gap;
+        for (String t : DAY_TABS) w += Text.width(t, size, Text.SEMIBOLD) + gap;
+        RenderUtil.roundedRect(x - 12, y + 1.5f, w + 24, h, h / 2f, 0x30000000);
+        RenderUtil.roundedRect(x - 12, y, w + 24, h, h / 2f, 0xF2FFF7EE);
     }
 
     private void themeSwitch(float x, float y, float w, float h) {
@@ -320,7 +329,8 @@ public final class SunLobby extends VortexScreen {
         bx += chip("quit", "QUIT", bx, by, mc::stop) + 10;
         Text.draw("Right Shift in game for Solar Mods", bx, by + (18 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, 0xC8FFFFFF);
         String head = Theme.LIGHT ? "First light." : "Golden hour.";
-        Text.draw(greeting().toUpperCase() + ", " + mc.getUser().getName().toUpperCase(), m + 1, 46, 6.5f, Text.BOLD, 0xFFFFB27A);
+        Text.draw(greeting().toUpperCase() + ", " + mc.getUser().getName().toUpperCase(), m + 1, 46, 6.5f, Text.BOLD, 0xFFFFC49A);
+        for (int k = 3; k >= 1; k--) Text.draw(head, m, 55 + k * 0.6f, 30, Text.DISPLAY, 0x26000000);
         Text.draw(head, m, 55, 30, Text.DISPLAY, 0xFFFFFFFF);
     }
 
