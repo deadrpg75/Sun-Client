@@ -2,7 +2,7 @@
 // cherry trees, a lake, flowers and falling petals. Everything is generated, no game assets.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildAtlas, canopyMaterials, TILES } from './foliage.js?v=69e24c3';
+import { buildAtlas, canopyMaterials, TILES } from './foliage.js?v=9053ec3';
 
 export function rng(seed) {
   return function () {
@@ -130,6 +130,8 @@ export function buildWorld(opts = {}) {
     const rl = lakeDist(x, z);
     if (rl < 14) { const k = smooth(14, 6, rl); h = h * (1 - k) + (WATER - 3 + (rl / 14) * 2.5) * k; }
     if (rl > 12) h = Math.max(h, WATER + 1);
+    // a flat spot for the launch pad
+    if (opts.pad) { const k = smooth(opts.pad[2] + 5, opts.pad[2], Math.hypot(x - c - opts.pad[0], z - c - opts.pad[1])); h = h * (1 - k) + H0 * k; }
     height[z * N + x] = Math.min(44, Math.round(h));
   }
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
@@ -163,6 +165,7 @@ export function buildWorld(opts = {}) {
     const dx = x - c, dz = z - c, d = Math.hypot(dx, dz);
     if (d < 12 || lakeDist(x, z) < 16) continue;
     if (dz > -2 && dz < 18 && Math.abs(dx) < 10) continue;
+    if (opts.pad && Math.hypot(dx - opts.pad[0], dz - opts.pad[1]) < opts.pad[2] + 6) continue;
     if (trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 6)) continue;
     trees.push([x, z]);
     const base = height[z * N + x] + 1, th = 4 + Math.floor(r() * 3);

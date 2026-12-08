@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=69e24c3';
-import { Player, loadSkin, solSkin, headIcon, EMOTES } from './player.js?v=69e24c3';
-import { capture, download } from './photo.js?v=69e24c3';
-import { createAtmosphere, CLOUD_BOTTOM, CLOUD_TOP } from './atmosphere.js?v=69e24c3';
-import { createLeafFX } from './leaves.js?v=69e24c3';
-import { createLens } from './lens.js?v=69e24c3';
-import { createBlockClouds } from './clouds.js?v=69e24c3';
-import { createAudio } from './audio.js?v=69e24c3';
-import { createBeyond } from './beyond.js?v=69e24c3';
+import { buildWorld } from './world.js?v=9053ec3';
+import { Player, loadSkin, solSkin, headIcon, EMOTES } from './player.js?v=9053ec3';
+import { capture, download } from './photo.js?v=9053ec3';
+import { createAtmosphere, CLOUD_BOTTOM, CLOUD_TOP } from './atmosphere.js?v=9053ec3';
+import { createLeafFX } from './leaves.js?v=9053ec3';
+import { createLens } from './lens.js?v=9053ec3';
+import { createBlockClouds } from './clouds.js?v=9053ec3';
+import { createAudio } from './audio.js?v=9053ec3';
+import { createRocket, PAD, FQ, FEATURES } from './rocket.js?v=9053ec3';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -34,13 +34,13 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
 
 const skyU = {
   sunDir: { value: new THREE.Vector3(0, 0, 1) }, zen: { value: new THREE.Vector3() }, hor: { value: new THREE.Vector3() },
-  glowCol: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Vector3() }, glowAmt: { value: 1 }, stars: { value: 1 },
+  glowCol: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Vector3() }, glowAmt: { value: 1 }, stars: { value: 1 }, space: { value: 0 },
 };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 64, 32), new THREE.ShaderMaterial({
   uniforms: skyU, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
   vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform vec3 sunDir, zen, hor, glowCol, sunCol; uniform float glowAmt, stars; varying vec3 vDir;
+    uniform vec3 sunDir, zen, hor, glowCol, sunCol; uniform float glowAmt, stars, space; varying vec3 vDir;
     float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     void main(){
       vec3 d = normalize(vDir); float y = d.y;
@@ -53,7 +53,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 64, 32), new THREE.Sha
       vec3 up = abs(sunDir.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
       vec3 tx = normalize(cross(up, sunDir)), ty = cross(sunDir, tx);
       float dd = dot(d, sunDir), m = 0.0;
-      if (dd > 0.0 && y > -0.02) {
+      if (dd > 0.0 && y > -0.02 && space < 0.5) {
         vec2 q = vec2(dot(d, tx), dot(d, ty)) / dd;
         float s = 0.06, aa = fwidth(q.x) * 1.2;
         m = (1.0 - smoothstep(s - aa, s + aa, abs(q.x))) * (1.0 - smoothstep(s - aa, s + aa, abs(q.y)));
@@ -63,6 +63,15 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 64, 32), new THREE.Sha
       if (stars > 0.001 && y > 0.0) {
         vec3 cell = floor(d * 220.0); float h = hash(cell);
         col += vec3(step(0.9968, h) * stars * smoothstep(0.0, 0.3, y) * (0.55 + 0.45 * hash(cell + 3.0)));
+      }
+      if (space > 0.001) {
+        // space: near-black with a thin band of light along the horizon and the planet's blue glow below
+        vec3 sp = vec3(0.006, 0.008, 0.02) + vec3(0.02, 0.028, 0.06) * pow(1.0 - abs(y), 8.0);
+        sp += (vec3(0.05, 0.13, 0.3) * exp(y * 7.0) + vec3(0.008, 0.02, 0.05)) * smoothstep(0.02, -0.06, y);
+        col = mix(col, sp, space);
+        vec3 cl = floor(d * 300.0); float hs = hash(cl);
+        col += vec3(0.85, 0.9, 1.0) * step(0.9958, hs) * space * (0.35 + 0.65 * hash(cl + 5.0)) * smoothstep(-0.25, 0.05, y);
+        m *= 1.0 - space;
       }
       vec3 lin = pow(max(col, 0.0), vec3(2.2)) + sunCol * m * 3.0;
       gl_FragColor = vec4(lin, 1.0);
@@ -106,7 +115,7 @@ let HERO_P = 0.9;
 for (let q = 0.84; q < 1; q += 0.002) if (camPath.getPoint(q).z < 11.6) { HERO_P = q; break; }
 const atmos = createAtmosphere(renderer, scene, camera, mobile);
 const world = buildWorld({
-  hero: camPath.getPoint(HERO_P), density: mobile ? 0.55 : 1, tile: mobile ? 512 : 768,
+  hero: camPath.getPoint(HERO_P), pad: [PAD.x, PAD.z, PAD.r], density: mobile ? 0.55 : 1, tile: mobile ? 512 : 768,
   aniso: renderer.capabilities.getMaxAnisotropy(), sunDir: atmos.uniforms.uSunDir, sunCol: atmos.uniforms.uSunCol,
 });
 scene.add(world.group);
@@ -115,7 +124,7 @@ scene.add(clouds.mesh);
 const leafFX = createLeafFX(scene, world.atlas);
 const lens = createLens($('#lens'), world.atlas);
 const audio = createAudio();
-let beyond = null;
+let rocket = null;
 const soundBtn = $('#sound');
 const showSound = () => {
   soundBtn.classList.toggle('off', !audio.on);
@@ -177,32 +186,29 @@ function applySun(e, az = AZ) {
 // ---------------------------------------------------------------- camera path
 
 
-let p = 0, pTarget = 0;
-const scrollP = () => { const end = Math.min(document.getElementById('lobby').offsetTop, document.documentElement.scrollHeight - innerHeight); return end > 0 ? clamp(scrollY / end, 0, 1) : 0; };
-addEventListener('scroll', () => { pTarget = scrollP(); }, { passive: true });
-
-// beyond the lobby: q = 0..1 through #beyond, which starts where the lobby fills the screen
-const beyondEl = $('#beyond');
-const qStart = () => beyondEl.offsetTop - innerHeight;
-const scrollQ = () => { const a = qStart(), b = document.documentElement.scrollHeight - innerHeight; return b > a ? clamp((scrollY - a) / (b - a), 0, 1) : 0; };
-let q = 0, qTarget = 0;
-// arriving at the lobby from above holds the page still for a moment, then asks you to keep going
-const keepCue = $('#keepCue');
-let lockUntil = 0, lastY = scrollY, atLobbySince = 0;
-const locked = () => performance.now() < lockUntil;
-const jump = y => scrollTo({ top: y, behavior: 'instant' });
-addEventListener('scroll', () => {
-  const s = qStart(), y = scrollY;
-  if (locked()) { if (Math.abs(y - s) > 1) jump(s); }
-  else if (lastY < s - 1 && y >= s - 1 && !mobile) { lockUntil = performance.now() + 1200; jump(s); }
-  else if (photo.on && y > s + 2) jump(s);
-  lastY = scrollY; qTarget = scrollQ();
-}, { passive: true });
-for (const ev of ['wheel', 'touchmove']) addEventListener(ev, e => { if (locked()) e.preventDefault(); }, { passive: false });
-addEventListener('keydown', e => {
-  if (locked() && [' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home'].includes(e.key) && !e.target.closest('input, select, textarea')) e.preventDefault();
-}, { passive: false });
-$('#backLobby').onclick = () => scrollTo({ top: qStart(), behavior: 'smooth' });
+// the page starts in the lobby (p = 1 on the old story path); after liftoff, F = 0..1 through #flight
+const p = 1;
+history.scrollRestoration = 'manual'; scrollTo(0, 0);
+const flightEl = $('#flight');
+const scrollF = () => { const a = flightEl.offsetTop, b = document.documentElement.scrollHeight - innerHeight; return b > a ? clamp((scrollY - a) / (b - a), 0, 1) : 0; };
+let F = 0, FTarget = 0;
+addEventListener('scroll', () => { FTarget = scrollF(); }, { passive: true });
+const root = document.documentElement;
+root.classList.add('grounded');
+$('#liftoff').onclick = () => {
+  if (photo.on) setPhoto(false);
+  audio.start(); showSound();
+  rocket.liftoff(clock);
+};
+const backToLobby = () => {
+  const fl = $('#epiflash'); fl.style.transition = 'opacity .45s'; fl.style.opacity = 1;
+  setTimeout(() => {
+    rocket.reset(); root.classList.add('grounded'); scrollTo({ top: 0, behavior: 'instant' }); F = FTarget = 0;
+    orbit.yawT = orbit.yaw = 0; orbit.pitchT = orbit.pitch = 0;
+    fl.style.opacity = 0;
+  }, 480);
+};
+$('#backLobby').onclick = backToLobby;
 
 const orbit = { yaw: 0, pitch: 0, zoom: 1, yawT: 0, pitchT: 0, zoomT: 1 };
 const pos = new THREE.Vector3(), tgt = new THREE.Vector3(), rel = new THREE.Vector3();
@@ -434,44 +440,6 @@ $('#shoot').onclick = async () => {
   } finally { btn.disabled = false; }
 };
 
-// ---------------------------------------------------------------- story UI
-
-const sections = [...document.querySelectorAll('main section')];
-const navLinks = [...document.querySelectorAll('.nav nav a')];
-const io = new IntersectionObserver(entries => {
-  entries.forEach(en => {
-    if (en.isIntersecting) {
-      en.target.classList.add('in');
-      if (en.target.id === 'speed') countUp(en.target);
-      navLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
-    }
-  });
-}, { threshold: 0.4 });
-sections.forEach(s => io.observe(s));
-
-function countUp(root) {
-  if (root.dataset.counted) return; root.dataset.counted = 1;
-  root.querySelectorAll('.count').forEach(el => {
-    const to = +el.dataset.to, t0 = performance.now(), dur = reduceMotion ? 1 : 1600;
-    const step = now => { const k = clamp((now - t0) / dur, 0, 1); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 4))).toLocaleString('en-US'); if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  });
-}
-
-// HUD demo
-const keyEls = Object.fromEntries([...document.querySelectorAll('.keys .k')].map(k => [k.dataset.k, k]));
-const PATTERN = ['w', 'w', 'wd', 'wd', 'wl', 'w', 'wa', 'wal', 'w', 's', 'sl', 'd', 'dl', 'wr', 'w'];
-let pi = 0, potion = 84, xyz = [128, 64, -312];
-setInterval(() => {
-  const on = PATTERN[pi++ % PATTERN.length];
-  for (const k in keyEls) keyEls[k].classList.toggle('on', on.includes(k));
-  $('#hFps').textContent = 1580 + Math.round(Math.random() * 70);
-  $('#hCps').textContent = `${10 + Math.round(Math.random() * 4)} | ${7 + Math.round(Math.random() * 4)}`;
-  if (on.includes('w')) xyz[2] -= 1; if (on.includes('d')) xyz[0] += 1; if (on.includes('a')) xyz[0] -= 1; if (on.includes('s')) xyz[2] += 1;
-  $('#hXyz').textContent = xyz.join(' ');
-}, 220);
-setInterval(() => { potion = potion > 0 ? potion - 1 : 90; $('#hPot').textContent = `${Math.floor(potion / 60)}:${String(potion % 60).padStart(2, '0')}`; }, 1000);
-
 // ---------------------------------------------------------------- loop
 
 function resize() {
@@ -500,7 +468,9 @@ let last = performance.now();
 let lastP = 0;
 let veilAmt = 0, veilShown = 0;
 const cloudVeil = document.getElementById('cloudveil');
-const finaleEl = $('#finale');
+const ui = { count: $('#countdown'), flyCue: $('#flyCue'), moon: $('#moonText'), sun: $('#sunText'), feats: [...document.querySelectorAll('#features .feat')], dots: $('#featDots'), cta: $('#cta') };
+let lastCount = null, lastCard = -2;
+const setOn = (el, on) => { if (el && el.classList.contains('on') !== on) el.classList.toggle('on', on); };
 // branches knocking the camera: layered sines read as handheld jitter, plus a little roll
 const shakeV = new THREE.Vector3();
 function shakeCamera(a) {
@@ -513,23 +483,18 @@ function shakeCamera(a) {
   camera.rotateX(n(9.3, 15.1, 27.7, 2) * 0.008 * a);
 }
 const lastCam = new THREE.Vector3();
-function frame(now) {
+function frame(now, noLoop) {
   const rawDt = Math.max(0, (now - last) / 1000);
   const dt = Math.min(0.05, rawDt); last = Math.max(last, now);
   adaptResolution(rawDt);
   clock += dt;
-  p += (pTarget - p) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 4.5));
-  if (Math.abs(pTarget - p) < 1e-5) p = pTarget;
-
-  const ol = 1 - Math.exp(-dt * 7);
-  orbit.yaw += (orbit.yawT - orbit.yaw) * ol; orbit.pitch += (orbit.pitchT - orbit.pitch) * ol; orbit.zoom += (orbit.zoomT - orbit.zoom) * ol;
-
+  F += (FTarget - F) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 4));
+  if (Math.abs(FTarget - F) < 1e-5) F = FTarget;
   const e = 0.022 + 0.34 * Math.pow(clamp(p / 0.96, 0, 1), 0.9);
   applySun(e);
   atmos.uniforms.uTime.value = clock;
   atmos.uniforms.uMist.value = 0.032 - 0.022 * smooth(0.55, 1, p);
   const k = placeCamera();
-  document.body.classList.toggle('in-lobby', p > 0.93);
 
   // shadows: whole valley during the story, tight and crisp around the party in the lobby
   const half = 80 - 68 * k;
@@ -545,30 +510,34 @@ function frame(now) {
   key.target.position.set(0, 0.9, 0);
   hemi.intensity += 0.5 * k;
 
-  // the epilogue takes the camera, lights and sky over once you scroll past the lobby
-  q += (qTarget - q) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 4.5));
-  if (Math.abs(qTarget - q) < 1e-5) q = qTarget;
-  if (q > 0 && !beyond.ready) beyond.prepare();
-  const BY = beyond.update(q, dt, clock);
-  document.body.classList.toggle('in-beyond', !!BY.active && q > 0.004);
-  document.body.classList.toggle('cine', !!BY.cine);
-  finaleEl.classList.toggle('on', !!BY.text);
-  // the prompt to keep going: after the hold, or after a few seconds in the lobby
-  const atLobby = Math.abs(scrollY - qStart()) < 30 && !photo.on;
-  if (!atLobby) atLobbySince = 0; else if (!atLobbySince) atLobbySince = now;
-  const cueOn = atLobby && !locked() && qTarget < 0.004 && now - atLobbySince > (lockUntil ? 0 : 4000) && p > 0.99;
-  keepCue.classList.toggle('show', cueOn); document.body.classList.toggle('keep-on', cueOn);
-  // browsers only allow sound after a click or key press; scrolling alone never unlocks it
-  const soundWait = cueOn && !audio.playing && audio.on;
-  const cueText = keepCue.querySelector('span');
-  if (cueText) cueText.textContent = soundWait ? 'Keep scrolling. Click anywhere for sound.' : 'Keep scrolling. The world goes deeper.';
+  // the rocket takes the camera, lights and sky over once LIFTOFF is pressed
+  const R = rocket.update(dt, clock, F);
+  document.body.classList.toggle('away', R.away);
+  document.body.classList.toggle('flying', R.flying);
+  if (R.ready && root.classList.contains('grounded')) { root.classList.remove('grounded'); scrollTo({ top: flightEl.offsetTop, behavior: 'instant' }); FTarget = F = 0; }
+  if (R.count !== lastCount) {
+    lastCount = R.count; ui.count.classList.remove('tick');
+    if (R.count) { ui.count.textContent = R.count; void ui.count.offsetWidth; ui.count.classList.add('tick'); }
+    ui.count.classList.toggle('word', R.count === 'LIFTOFF'); setOn(ui.count, !!R.count);
+  }
+  setOn(ui.flyCue, R.flying && F < 0.01);
+  ui.moon.style.opacity = R.moon.toFixed(3); ui.moon.style.transform = `translateY(${(1 - R.moon) * 18}px)`;
+  ui.sun.style.opacity = R.sun.toFixed(3); ui.sun.style.transform = `translateY(${(1 - R.sun) * 18}px) scale(${0.96 + 0.04 * R.sun})`;
+  if (R.card !== lastCard) {
+    lastCard = R.card;
+    ui.feats.forEach((f, i) => setOn(f, i === R.card));
+    [...ui.dots.children].forEach((d, i) => setOn(d, i === R.card));
+    setOn(ui.dots, R.card >= 0);
+  }
+  setOn(ui.cta, R.cta);
+  const BY = { active: R.cam };
 
   sky.position.copy(camera.position);
   const still = photo.on && photo.freeze;
   if (world.group.visible) world.update(clock, dt, reduceMotion || still);
-  clouds.update(clock, camera);
+  if (clouds.mesh.visible) clouds.update(clock, camera);
   // flying through a cloud block whites the view out softly
-  veilAmt += ((BY.active ? 0 : clouds.inside(camera.position)) - veilAmt) * (1 - Math.exp(-dt * 8));
+  veilAmt += ((clouds.mesh.visible ? clouds.inside(camera.position) : 0) - veilAmt) * (1 - Math.exp(-dt * 8));
   const vo = Math.min(0.92, veilAmt * 1.4);
   if (Math.abs(vo - veilShown) > 0.005) { veilShown = vo; cloudVeil.style.opacity = vo.toFixed(3); }
   const camSpeed = dt > 0 ? camera.position.distanceTo(lastCam) / dt : 0; lastCam.copy(camera.position);
@@ -578,16 +547,24 @@ function frame(now) {
   const leafy = still || photo.on || p > 0.985 || BY.active ? 0 : Math.min(1, world.leafNear(camera.position, 2) * 1.8);
   lens.update(dt, leafy, camSpeed, camDir);
   audio.update(dt, p, lens.amount, camSpeed);
-  if (!reduceMotion) shakeCamera(lens.amount * (0.3 + 0.7 * Math.min(1, camSpeed / 2.5)));
-  if (!still && !BY.below) party.forEach(m => m.player.update(clock, dt));
+  if (!reduceMotion) shakeCamera(lens.amount * (0.3 + 0.7 * Math.min(1, camSpeed / 2.5)) + R.shake);
+  if (!still) party.forEach(m => m.player.update(clock, dt));
   atmos.render(camera);
-  requestAnimationFrame(frame);
+  if (!noLoop) requestAnimationFrame(frame);
 }
 
-beyond = createBeyond({ renderer, scene, camera, world, clouds, party, skyU, atmos, sun, hemi, key, applySun, audio, mobile, reduceMotion,
-  flash: $('#epiflash'), pixelRatio: () => renderer.getPixelRatio() });
+rocket = createRocket({ scene, camera, party, skyU, atmos, sun, hemi, key, audio, world, clouds, mobile, reduceMotion });
+// the feature cards' progress dots
+for (let i = 0; i < FEATURES; i++) $('#featDots').append(document.createElement('i'));
 
-if (location.search.includes('debug')) window.__sun = { beyond, setQ: v => { const a = qStart(), b = document.documentElement.scrollHeight - innerHeight; lockUntil = 0; lastY = 1e9; scrollTo({ top: a + v * (b - a), behavior: 'instant' }); }, renderer, scene, camera, world, lens, leafFX, audio, HERO_P, camPath, lookPath, party, photo, sun, atmos, setP: v => { scrollTo(0, v * document.getElementById("lobby").offsetTop); }, step: () => { pTarget = p = scrollP(); qTarget = q = scrollQ(); frame(performance.now()); }, tick: (ms = 33) => frame(last + ms) };
+if (location.search.includes('debug')) window.__sun = {
+  rocket, renderer, scene, camera, world, audio, party, photo, sun, atmos, skyU,
+  setF: v => { const a = flightEl.offsetTop, b = document.documentElement.scrollHeight - innerHeight; scrollTo({ top: a + v * (b - a), behavior: 'instant' }); FTarget = F = v; },
+  liftoff: () => $('#liftoff').click(),
+  // skip the launch: everyone aboard, rocket hovering, scrolling unlocked
+  skip: () => { $('#liftoff').click(); for (let i = 0; i < 1200 && rocket.state !== 'air'; i++) frame(last + 33, true); frame(last + 33, true); },
+  step: () => frame(performance.now(), true), tick: (ms = 33) => frame(last + ms, true),
+};
 
 // ---------------------------------------------------------------- start
 
@@ -599,9 +576,7 @@ if (location.search.includes('debug')) window.__sun = { beyond, setQ: v => { con
   layout(); party.forEach(m => m.player.root.position.copy(m.player.target));
   renderMembers();
   resize();
-  pTarget = p = scrollP(); qTarget = q = scrollQ();
+  $('#lobby').classList.add('in');
   last = performance.now(); frame(last);
-  // build the world below once the page has settled
-  setTimeout(() => (window.requestIdleCallback || (f => f()))(() => beyond.prepare(), { timeout: 3000 }), 2500);
   setTimeout(() => $('#veil').classList.add('gone'), 150);
 })();

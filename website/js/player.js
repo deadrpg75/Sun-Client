@@ -1,7 +1,7 @@
 // Player model with the standard 64x64 skin layout (base + outer layer, classic or slim arms),
 // skin lookup by username, name tags and the lobby emotes.
 import * as THREE from 'three';
-import { rng } from './world.js?v=69e24c3';
+import { rng } from './world.js?v=9053ec3';
 
 const S = 0.9375 / 16;
 const D = Math.PI / 180;
@@ -204,7 +204,7 @@ export class Player {
   leave(t) { this.leaveAt = t; }
 
   update(t, dt) {
-    const j = this.j; if (!j) return;
+    const j = this.j; if (!j || this.manual) return;   // manual: something else (the rocket) poses this player
     const r = this.root;
     const k = 1 - Math.exp(-dt * 6);
     r.position.x += (this.target.x - r.position.x) * k;

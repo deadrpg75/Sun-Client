@@ -1,7 +1,7 @@
 // Rustling through a crown: blossoms, petals and leaves whoosh past the lens (sharp in the middle distance,
 // blurred as they brush the glass), a leafy vignette with dappled light closes in, and main.js shakes the
 // camera by the same amount. Nothing sticks. Drawn on a 2D canvas over the scene, so photos never include it.
-import { rand } from './lensart.js?v=69e24c3';
+import { rand } from './lensart.js?v=9053ec3';
 
 // kind, render size, variant (leaf 1 = young bronze leaf, petal/blossom = pink tone)
 const KINDS = [['blossom', 900, 0], ['petal', 640, 0], ['leaf', 1024, 0], ['blossom', 900, 1], ['petal', 640, 2],
@@ -34,14 +34,14 @@ export function createLens(canvas, atlas) {
   let built = 0;
   const done = (i, img) => { pieces[i] = { kind: KINDS[i][0], img: sprites(img) }; built++; };
   const onMain = async () => {
-    const { renderPiece } = await import('./lensart.js?v=69e24c3');
+    const { renderPiece } = await import('./lensart.js?v=9053ec3');
     const idle = window.requestIdleCallback || (f => setTimeout(f, 50));
     let i = 0; const next = () => { if (i < KINDS.length) { const [k, S, v] = KINDS[i]; done(i, renderPiece(k, S, 1000 + i * 77, v)); i++; idle(next); } };
     idle(next);
   };
   setTimeout(() => {
     try {
-      const wk = new Worker(new URL('./lensart.js?v=69e24c3', import.meta.url), { type: 'module' });
+      const wk = new Worker(new URL('./lensart.js?v=9053ec3', import.meta.url), { type: 'module' });
       let failed = false;
       wk.onmessage = e => {
         if (e.data.type === 'atlas') {
