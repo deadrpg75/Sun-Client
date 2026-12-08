@@ -76,7 +76,7 @@ export function createAudio() {
 
   // ---------------------------------------------------------------- the epilogue's sound beds and hits
 
-  let rumble, sub, voidG, shimmerG, riseG, riseBP, riseOsc, cliffG, waterG, waterLP, seaG, duck = 1, lastEpi = 0, bubbleAcc = 0;
+  let fallsG, fallsLP, rumble, sub, voidG, shimmerG, riseG, riseBP, riseOsc, cliffG, waterG, waterLP, seaG, duck = 1, lastEpi = 0, bubbleAcc = 0;
   function buildBeds() {
     // rumble of falling through rock
     const rs = ctx.createBufferSource(); rs.buffer = noise; rs.loop = true;
@@ -122,6 +122,16 @@ export function createAudio() {
     const wash = ctx.createGain(); wash.gain.value = 0.55;
     const wl = ctx.createOscillator(); wl.frequency.value = 0.09; const wlg = ctx.createGain(); wlg.gain.value = 0.45; wl.connect(wlg).connect(wash.gain); wl.start();
     seaG = ctx.createGain(); seaG.gain.value = 0; ss.connect(sbp).connect(wash).connect(seaG).connect(master); ss.start();
+    // the waterfall: a broad roar with a low thunder under it, muffled while under water
+    const fs = ctx.createBufferSource(); fs.buffer = noise; fs.loop = true; fs.playbackRate.value = 0.85;
+    const fhi = ctx.createBiquadFilter(); fhi.type = 'bandpass'; fhi.frequency.value = 900; fhi.Q.value = 0.35;
+    const flo = ctx.createBiquadFilter(); flo.type = 'lowpass'; flo.frequency.value = 160; flo.Q.value = 0.8;
+    const fmix = ctx.createGain(); fmix.gain.value = 1;
+    const flg = ctx.createGain(); flg.gain.value = 1.6;
+    fs.connect(fhi).connect(fmix); fs.connect(flo).connect(flg).connect(fmix);
+    fallsLP = ctx.createBiquadFilter(); fallsLP.type = 'lowpass'; fallsLP.frequency.value = 6000; fallsLP.Q.value = 0.5;
+    fallsG = ctx.createGain(); fallsG.gain.value = 0;
+    fmix.connect(fallsLP).connect(fallsG); fallsG.connect(master); fallsG.connect(verbIn); fs.start();
   }
   // one bubble: a quick sine that pops upward in pitch
   function bubble(t, { f = 500 + Math.random() * 700, gain = 0.05, muffle = 1 } = {}) {
@@ -229,6 +239,7 @@ export function createAudio() {
     }
   }
   // every frame while the epilogue runs: { under, speed, void, rise, cliff, active }
+  const lerpF = (a, b, t) => a + (b - a) * t;
   function epi(s) {
     if (!started || !ctx) return;
     const now = ctx.currentTime, on = !!s.active;
@@ -244,13 +255,16 @@ export function createAudio() {
     cliffG.gain.setTargetAtTime(cliff * 0.05, now, 0.8);
     const water = on ? s.water || 0 : 0, swim = on ? s.swim || 0 : 0, sea = on ? s.sea || 0 : 0;
     waterG.gain.setTargetAtTime(water * 0.32, now, 0.25);
+    const falls = on ? s.falls || 0 : 0, fu = on ? s.fallsUnder || 0 : 0;
+    fallsG.gain.setTargetAtTime(falls * (0.32 - 0.14 * fu), now, 0.3);
+    fallsLP.frequency.setTargetAtTime(lerpF(6000, 420, fu), now, 0.15);
     seaG.gain.setTargetAtTime(sea * 0.09, now, 0.6);
     // bubbles while under: a steady trickle, more while swimming up
     const dtA = Math.min(0.1, Math.max(0, now - lastEpi)); lastEpi = now;
     bubbleAcc += dtA * water * (3 + 9 * swim);
     while (bubbleAcc > 1) { bubbleAcc -= 1; bubble(now + 0.02 + Math.random() * 0.08, { gain: 0.025 + Math.random() * 0.035 }); }
     // the music steps back underground and in the void, and comes home at the cliff
-    duck = on ? Math.max(0.12, 1 - 0.88 * Math.max(under, vd * (1 - cliff), water * 0.75)) : 1;
+    duck = on ? Math.max(0.12, 1 - 0.88 * Math.max(under, vd * (1 - cliff), water * 0.75, falls * 0.5)) : 1;
     music.gain.setTargetAtTime(0.8 * duck, now, 0.5);
   }
 
