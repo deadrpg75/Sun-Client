@@ -28,7 +28,13 @@ final class Auth {
         Http.Response r = Http.send("POST", cfg.authUrl + "/v1/accounts:signInWithIdp?key=" + Http.enc(cfg.apiKey),
                 NetJson.write(NetJson.map("postBody", postBody, "requestUri", "http://localhost", "returnSecureToken", true, "returnIdpCredential", true)), null, null);
         Map<String, Object> m = NetJson.obj(NetJson.parse(r.body));
-        if (r.code != 200 || m == null || m.get("idToken") == null) throw new IOException("Firebase sign-in failed (" + r.code + "): " + r.body);
+        if (r.code != 200 || m == null || m.get("idToken") == null) {
+            String b = r.body == null ? "" : r.body;
+            if (b.contains("INVALID_CREDENTIAL_OR_PROVIDER_ID") || b.contains("OPERATION_NOT_ALLOWED") || b.contains("CONFIGURATION_NOT_FOUND"))
+                throw new IOException("SunNet isn't set up for Microsoft sign-in yet: turn on the Microsoft provider in Firebase (docs/SUNNET.md)");
+            if (b.contains("INVALID_IDP_RESPONSE")) throw new IOException("Firebase didn't accept your Microsoft sign-in. Sign out and in again in Settings → Account");
+            throw new IOException("SunNet sign-in failed (" + r.code + ")");
+        }
         s.uid = NetJson.str(m.get("localId"));
         s.email = m.get("email") == null ? "" : NetJson.str(m.get("email"));
         s.idToken = NetJson.str(m.get("idToken"));

@@ -74,7 +74,13 @@ final class AccountPanel extends Ui.Col {
                 add(Ui.label("Go to " + shortUrl(code.verificationUri) + " and enter this code:", Ui.REGULAR, 13f, Ui.TEXT_2));
                 add(Ui.label(code.userCode, Ui.BOLD, 26f, Ui.TEXT));
                 Ui.Row r = new Ui.Row(6);
-                r.add(new Ui.Button("Copy code", null, Ui.Button.SECONDARY, 32, () -> { copy(code.userCode); say("Code copied.", Ui.MUTED); }));
+                final Ui.Button copyBtn = new Ui.Button("Copy code", null, Ui.Button.SECONDARY, 32, null);
+                copyBtn.action = () -> {
+                    copy(code.userCode);
+                    copyBtn.setText("Copied!");
+                    new javax.swing.Timer(2000, e -> { ((javax.swing.Timer) e.getSource()).stop(); copyBtn.setText("Copy code"); }).start();
+                };
+                r.add(copyBtn);
                 r.add(new Ui.Button("Open page", null, Ui.Button.SECONDARY, 32, () -> browse(code.verificationUri)));
                 add(r);
                 add(Ui.label("Waiting for you to finish signing in…", Ui.REGULAR, 12.5f, Ui.MUTED));
