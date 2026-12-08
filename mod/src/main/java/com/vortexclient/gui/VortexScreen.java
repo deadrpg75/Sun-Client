@@ -260,7 +260,7 @@ public abstract class VortexScreen extends GuiScreen {
 
     protected void back() {
         // the Right Shift menu closes to the game, so the next Right Shift can bring the same page back
-        if (inMenu() && mc.theWorld != null && parent instanceof HudEditorScreen && ((VortexScreen) parent).parent == null
+        if (inMenu() && mc.theWorld != null && (parent instanceof OrbitScreen || parent instanceof HudEditorScreen && ((VortexScreen) parent).parent == null)
                 && com.vortexclient.config.ClientSettings.get().reopenMenu) { mc.displayGuiScreen(null); return; }
         mc.displayGuiScreen(parent);
     }

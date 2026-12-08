@@ -24,8 +24,8 @@ public final class SolarMenu {
         return new ModMenuScreen(root);
     }
 
-    /** What the Right Shift key opens: always the logo screen, so the sunrise intro plays every time. */
-    public static GuiScreen start() { return new HudEditorScreen(null); }
+    /** What the Right Shift key opens: the orbit (hold, point at a planet, let go). */
+    public static GuiScreen start() { return new OrbitScreen(); }
 
     /** The logo screen's Solar Mods button: the page you left last time ("Reopen last page"), else Mods. */
     public static GuiScreen resume(GuiScreen root) {

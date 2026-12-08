@@ -283,27 +283,40 @@ public class ModMenuScreen extends VortexScreen {
         boolean over = hit(x, y, w, h, toggle, opts);
         float f = fade("card" + m.getId(), over);
         boolean on = m.isEnabled();
-        MenuStyle.box(x, y, w, h, 6, RenderUtil.lerpColor(0x30000000, 0x1EFFFFFF, f), RenderUtil.lerpColor(0x24FFFFFF, 0x58FFFFFF, f));
+        float a = fade("on" + m.getId(), on);
+        // glass card: warm tint, border and glow while the mod is on, brighter on hover
+        if (a > 0.02f) Shape.shadow(x, y + 3, w, h, 9, 9, Theme.alpha(0xFF8A5C, Math.round(0x30 * a)));
+        int top = RenderUtil.lerpColor(RenderUtil.lerpColor(0x0FFFFFFF, 0x1AFFFFFF, f), RenderUtil.lerpColor(0x2EFFAA6E, 0x3CFFAA6E, f), a);
+        int bottom = RenderUtil.lerpColor(0x06FFFFFF, 0x0CFFFFFF, f);
+        int edge = RenderUtil.lerpColor(RenderUtil.lerpColor(0x1CFFFFFF, 0x40FFFFFF, f), RenderUtil.lerpColor(0x70FFAF78, 0xA0FFBF8C, f), a);
+        Shape.box(x, y, w, h, 9, top, bottom, 0.6f, edge);
+        Shape.box(x + 6, y + 0.6f, w - 12, 0.5f, 0.25f, Theme.alpha(0xFFFFFF, Math.round(0x22 + 0x20 * f)));   // top highlight
         com.vortexclient.module.Impact.Level lvl = com.vortexclient.module.Impact.module(m, quality());
-        RenderUtil.circle(x + 9, y + 9, 2, com.vortexclient.module.Impact.color(lvl));
-        int ink = on ? 0xFFFFFFFF : RenderUtil.lerpColor(0xFFA9AEB6, 0xFFFFFFFF, f);
-        ModIcons.draw(m, x + w / 2f, y + 20, 9.5f, ink);
-        Text.centered(Text.trim(m.getName(), w - 12, 8.5f, Text.MEDIUM), x + w / 2f, y + 35.5f, 8.5f, Text.MEDIUM, ink);
+        Shape.circle(x + 9, y + 9, 2, com.vortexclient.module.Impact.color(lvl));
+        int ink = RenderUtil.lerpColor(RenderUtil.lerpColor(0xFFA9AEB6, 0xFFFFFFFF, f), 0xFFFFF3EA, a);
+        if (a > 0.02f) Shape.glow(x + w / 2f, y + 20, 7, 9, Theme.alpha(0xFF9A5C, Math.round(0x50 * a)));
+        ModIcons.draw(m, x + w / 2f, y + 20, 9.5f, RenderUtil.lerpColor(ink, 0xFFFFD2A8, a * 0.6f));
+        Text.centered(Text.trim(m.getName(), w - 12, 8.5f, Text.SEMIBOLD), x + w / 2f, y + 35.5f, 8.5f, Text.SEMIBOLD, ink);
         if (over) hint = m.getDescription() + "  ·  " + com.vortexclient.module.Impact.label(lvl, quality());
 
-        float bx = x + 4, bw = w - 8;
+        // bottom row: Options pill on the left, an on/off switch on the right
+        float rowY = y + h - 21, bx = x + 6;
         boolean has = !m.getSettings().isEmpty();
-        boolean oo = has && hit(bx, y + 51, bw, 15, opts, opts);
+        float ow = w - 12 - 28;
+        boolean oo = has && hit(bx, rowY, ow, 15, opts, opts);
         float of = fade("opt" + m.getId(), oo);
-        RenderUtil.roundedRect(bx, y + 51, bw, 15, 3, RenderUtil.lerpColor(0x24FFFFFF, 0x44FFFFFF, of));
-        Text.centered(has ? "OPTIONS" : "NO OPTIONS", bx + bw / 2f, y + 51 + (15 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, has ? Theme.INK : Theme.INK_FAINT);
-        if (has) Icons.sliders(bx + bw - 10, y + 58.5f, RenderUtil.lerpColor(Theme.INK_SOFT, 0xFFFFFFFF, of));
+        Shape.box(bx, rowY, ow, 15, 7.5f, RenderUtil.lerpColor(0x12FFFFFF, 0x2CFFFFFF, of), RenderUtil.lerpColor(0x0AFFFFFF, 0x22FFFFFF, of), 0.5f, 0x1CFFFFFF);
+        Text.centered(has ? "Options" : "No options", bx + ow / 2f, rowY + (15 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, has ? Theme.INK : Theme.INK_FAINT);
 
-        boolean so = hit(bx, y + 69, bw, 15, toggle, opts);
-        float sf = fade("sw" + m.getId(), so), a = fade("on" + m.getId(), on);
-        int fill = RenderUtil.lerpColor(RenderUtil.lerpColor(MenuStyle.OFF, MenuStyle.OFF_HI, sf), RenderUtil.lerpColor(MenuStyle.ON, MenuStyle.ON_HI, sf), a);
-        RenderUtil.roundedRect(bx, y + 69, bw, 15, 3, fill);
-        Text.centered(on ? "ENABLED" : "DISABLED", bx + bw / 2f, y + 69 + (15 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, 0xFFFFFFFF);
+        float tw = 22, th = 12, tx = x + w - 6 - tw, ty = rowY + 1.5f;
+        boolean so = hit(tx - 2, rowY, tw + 4, 15, toggle, opts);
+        float sf = fade("sw" + m.getId(), so);
+        int track = RenderUtil.lerpColor(RenderUtil.lerpColor(0x26FFFFFF, 0x38FFFFFF, sf), RenderUtil.lerpColor(0xFFFF9A66, 0xFFFFAD80, sf), a);
+        if (a > 0.02f) Shape.shadow(tx, ty + 1, tw, th, th / 2f, 4, Theme.alpha(0xFF8A5C, Math.round(0x70 * a)));
+        Shape.box(tx, ty, tw, th, th / 2f, track);
+        float kr = th / 2f - 1.6f, kx = tx + th / 2f + (tw - th) * a;
+        Shape.shadow(kx - kr, ty + th / 2f - kr + 0.6f, kr * 2, kr * 2, kr, 1.5f, 0x50000000);
+        Shape.circle(kx, ty + th / 2f, kr, 0xFFFFFFFF);
     }
 
     /** The crosshair at its real in-game size over a sky/grass backdrop and a dark one. */
