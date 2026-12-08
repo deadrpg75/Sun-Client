@@ -62,7 +62,7 @@ public abstract class VortexScreen extends GuiScreen {
             return;
         }
         int realW = width, realH = height;
-        ui = PANEL_POINTS / RenderUtil.pointsPerUnit();
+        ui = Look.panelPoints() / RenderUtil.pointsPerUnit();
         float pw = Math.min(PANEL_W, realW / ui - 24), ph = Math.min(PANEL_H, realH / ui - 24);
         panelX = (realW - pw * ui) / 2f;
         panelY = (realH - ph * ui) / 2f;

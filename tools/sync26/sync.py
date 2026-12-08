@@ -22,6 +22,7 @@ KEEP = {
     'hooks/HudAlpha.java', 'module/hud/ScoreboardHud.java', 'mixin/gui/GuiRenderStateMixin.java', 'mixin/gui/GuiRendererMixin.java',
     'module/mods/SkinLayers3D.java', 'mixin/render/PlayerModelMixin.java', 'mixin/render/PlayerModelAccess.java',
     'mixin/render/AvatarRendererMixin.java', 'mixin/render/ModelPartMixin.java',
+    'ui/Preview.java', 'mixin/render/GuiSkinRendererMixin.java',
 }
 
 SUBS = [

@@ -24,6 +24,7 @@ public abstract class ClientPacketListenerMixin {
     @Inject(method = "handleDamageEvent", at = @At("TAIL"))
     private void sun$damage(ClientboundDamageEventPacket p, CallbackInfo ci) {
         Stats.damage(p.entityId(), p.sourceCauseId());
+        com.sunclient.module.mods.SunCoach.onDamage(p.entityId(), p.sourceCauseId(), p.sourceDirectId());
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && p.sourceCauseId() == mc.player.getId() && p.entityId() != mc.player.getId() && level != null) {
             Entity target = level.getEntity(p.entityId());
@@ -39,7 +40,7 @@ public abstract class ClientPacketListenerMixin {
         if (level == null) return;
         Entity e = p.getEntity(level);
         if (e == null) return;
-        if (p.getEventId() == 35) Modules.TOTEMS.popped(e, Stats.totemPop(e));
+        if (p.getEventId() == 35) { Modules.TOTEMS.popped(e, Stats.totemPop(e)); com.sunclient.module.mods.SunCoach.onTotem(e); }
         else if (p.getEventId() == 3) Stats.died(e);
     }
 

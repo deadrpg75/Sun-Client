@@ -26,6 +26,7 @@
     "gui.GuiTextRenderStateMixin",
     "gui.ScreenThemeMixin",
     "render.GameRendererMixin",
+    "render.GuiSkinRendererMixin",
     "render.ItemInHandRendererMixin",
     "render.LevelRendererMixin",
     "render.LightTextureMixin",

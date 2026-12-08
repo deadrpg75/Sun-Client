@@ -220,7 +220,11 @@ public class SunmarketScreen extends VortexScreen {
         last = now;
         boolean over = hover(x, y, w, h);
         spin += dt * (over ? 0 : 18);
-        float look = over ? Math.max(-40, Math.min(40, (mx - (x + w / 2f)) * 0.6f)) : (float) Math.sin(spin / 30f) * 25;
+        String cape = it == null ? "" : it.part("cape");
+        Identifier tex = cape.isEmpty() ? null : Cosmetics.capeTexture(cape);
+        String move = it == null ? null : !it.part("emote").isEmpty() ? it.part("emote") : "pose".equals(it.kind) ? it.name.toLowerCase(java.util.Locale.ROOT) : null;
+        // with a cape the player turns all the way round so you see it on the back
+        float look = over ? Math.max(-40, Math.min(40, (mx - (x + w / 2f)) * 0.6f)) * (tex != null ? 4.5f : 1) : tex != null ? spin * 2.2f % 360 : (float) Math.sin(spin / 30f) * 25;
         if (wide == null) {
             wide = new PlayerModel(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
             slim = new PlayerModel(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM), true);
@@ -230,15 +234,13 @@ public class SunmarketScreen extends VortexScreen {
         Shape.box(x + w / 2f - pw * 0.45f, py + ph - 2, pw * 0.9f, 4, 2, 0x40000000);
         if (skin != null) {
             PlayerModel model = skin.model() == PlayerModelType.SLIM ? slim : wide;
+            Preview.pose(model, move, (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f, tex);
             RenderUtil.G.pose().pushMatrix();
             RenderUtil.G.pose().identity();
             int x0 = (int) realX(px), y0 = (int) realY(py), x1 = (int) realX(px + pw), y1 = (int) realY(py + ph);
             RenderUtil.G.submitSkinRenderState(model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, -5, look, -1.0625f, x0, y0, x1, y1);
             RenderUtil.G.pose().popMatrix();
         }
-        String cape = it == null ? "" : it.part("cape");
-        Identifier tex = cape.isEmpty() ? null : Cosmetics.capeTexture(cape);
-        if (tex != null) CosmeticsScreen.capeSwatch(tex, x + w - 22, y + 12, 18);
         Text.centered(over ? "Move to turn" : "Hover to turn", x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
     }
 

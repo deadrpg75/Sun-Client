@@ -45,6 +45,15 @@ public final class FilePick {
         }
     }
 
+    /** Opens a web link in the default browser. */
+    public static void browse(String url) {
+        try {
+            if (OS.contains("mac")) new ProcessBuilder("open", url).start();
+            else if (OS.startsWith("windows")) new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
+            else new ProcessBuilder("xdg-open", url).start();
+        } catch (Exception ignored) {}
+    }
+
     /** Shows a file in Finder / Explorer. */
     public static void reveal(File f) {
         try {

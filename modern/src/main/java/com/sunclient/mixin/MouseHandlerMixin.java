@@ -20,7 +20,7 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onButton", at = @At("HEAD"))
     private void sun$click(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
-        if (action == 1 && minecraft.screen == null) Stats.click(info.button());
+        if (action == 1 && minecraft.screen == null) { Stats.click(info.button()); if (info.button() == 0) com.sunclient.module.mods.SunCoach.onClick(); }
     }
 
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)

@@ -8,13 +8,15 @@ layout(location = 0) in vec2 texCoord;
 
 layout(std140) uniform GlassConfig {
     float Density;
+    float Blur;
+    float Points;
 };
 
 layout(location = 0) out vec4 fragColor;
 
 void main() {
     vec2 screen = vec2(textureSize(InSampler, 0)), at = texCoord * screen;
-    float u = 1.6 * Density, radius = 14.0 * u;
+    float u = Points * Density, radius = 14.0 * u;
     vec2 size = min(vec2(660.0, 390.0), screen / u - 24.0) * u;
     vec2 p = at - screen * 0.5, q = abs(p) - size * 0.5 + radius;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
@@ -27,7 +29,7 @@ void main() {
     float a = 0.0;
     for (int i = 0; i < 36; i++) {
         a += 2.39996;
-        float r = sqrt((float(i) + 0.5) / 36.0) * 9.0 * Density;
+        float r = sqrt((float(i) + 0.5) / 36.0) * Blur * Density;
         c += texture(InSampler, clamp((from + vec2(cos(a), sin(a)) * r) / screen, 0.001, 0.999)).rgb;
     }
     c /= 36.0;

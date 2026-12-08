@@ -36,7 +36,7 @@ public final class SunClient implements ClientModInitializer {
     public static final String VERSION = "0.5.0";
 
     public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sunclient", "main"));
-    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT, WAYPOINT;
+    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT, WAYPOINT, SOL_AI;
 
     @Override
     public void onInitializeClient() {
@@ -51,6 +51,7 @@ public final class SunClient implements ClientModInitializer {
         INVITE_ACCEPT = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.invite_accept", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY));
         INVITE_REJECT = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.invite_reject", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
         WAYPOINT = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.waypoint", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY));
+        SOL_AI = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.sol_ai", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY));
         com.sunclient.hooks.SunNetGame.start();
 
         HudElementRegistry.attachElementAfter(VanillaHudElements.SUBTITLES, Identifier.fromNamespaceAndPath("sunclient", "hud"), HudRenderer::render);
@@ -73,8 +74,14 @@ public final class SunClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Config.save());
         ClientLifecycleEvents.CLIENT_STARTED.register(AutoTest::started);
         ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> { Stats.reset(); Stats.joinedAt = System.currentTimeMillis(); });
-        ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) Modules.AUTO_GG.onMessage(msg.getString()); });
-        ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> Modules.AUTO_GG.onMessage(msg.getString()));
+        ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) { Modules.AUTO_GG.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); } });
+        ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> { Modules.AUTO_GG.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); });
+        // Sol AI: /sol and /coach open its window; your attacks go to its match recorder
+        net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(cmd -> !com.sunclient.module.mods.SunCoach.onCommand(cmd));
+        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (level.isClientSide()) com.sunclient.module.mods.SunCoach.onAttack(entity);
+            return net.minecraft.world.InteractionResult.PASS;
+        });
 
         // SunNet party invites: drawn over every menu and clickable there
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
@@ -110,6 +117,7 @@ public final class SunClient implements ClientModInitializer {
     private static void tick(Minecraft mc) {
         Theme.pollAuto();
         while (MENU.consumeClick()) if (mc.screen == null) mc.setScreen(com.sunclient.ui.SolarMenu.start());   // the sun first; it opens Solar Mods
+        while (SOL_AI.consumeClick()) if (mc.screen == null && Modules.SOL_AI.on()) mc.setScreen(new com.sunclient.ui.SolAIScreen(null));
         while (WAYPOINT.consumeClick()) if (mc.screen == null && Modules.WAYPOINTS.on()) Modules.WAYPOINTS.addHere();
         while (HUD_EDITOR.consumeClick()) if (mc.screen == null) mc.setScreen(new HudEditorScreen(null));
         if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();

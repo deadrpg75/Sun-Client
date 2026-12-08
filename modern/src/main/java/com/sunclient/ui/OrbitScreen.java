@@ -12,10 +12,11 @@ import net.minecraft.client.gui.screens.Screen;
  * open it; a quick tap leaves the orbit open to click. The planet you point at is previewed in a card on the right.
  */
 public class OrbitScreen extends VortexScreen {
-    private static final String[] NAMES = {"Mods", "Sunmarket", "Locker", "Waypoints", "HUD", "Settings"};
-    private static final String[] ICONS = {"mods", "solar_flare", "cosmetics", "waypoints", "edit_hud", "settings"};
+    private static final String[] NAMES = {"Mods", "Sol AI", "Sunmarket", "Locker", "Waypoints", "HUD", "Settings"};
+    private static final String[] ICONS = {"mods", "solar", "solar_flare", "cosmetics", "waypoints", "edit_hud", "settings"};
     private static final String[] TEXT = {
             "Turn mods on and off, pick a setup and tune every option.",
+            "Your PvP coach: ask how to do any technique, and read your report after each match.",
             "Capes, emotes, poses and bundles. Try anything on before you buy.",
             "Capes, your name tag sun and what others see on you.",
             "Your saved spots in this world, with beams you can see from afar.",
@@ -52,7 +53,8 @@ public class OrbitScreen extends VortexScreen {
     private boolean card;
 
     private void layout() {
-        S = Math.min(height, width * 0.62f);
+        // small enough that the lowest planet labels stay above the hint and the hotbar
+        S = Math.min(Math.min(height, width * 0.62f), (height / 2f - 26) / 0.45f);
         card = width >= height * 1.45f;
         R = S * 0.31f;
         br = Math.max(11, S * 0.055f);
@@ -129,7 +131,7 @@ public class OrbitScreen extends VortexScreen {
 
         String tip = held ? "Move toward a planet and let go of Right Shift" : "Click a planet · the sun opens your last page · Esc closes";
         float ts = q(Math.max(5.5f, S * 0.021f));
-        Text.centered(tip, cx, height - ts * 3.2f, ts, Text.MEDIUM, Theme.alpha(0xE8D8E2, Math.round(0xC8 * e)));
+        Text.centered(tip, cx, Math.min(height - ts * 3.2f, height - 24 - ts * 1.6f), ts, Text.MEDIUM, Theme.alpha(0xE8D8E2, Math.round(0xC8 * e)));
     }
 
     private String subtitle(int i) {
@@ -140,14 +142,15 @@ public class OrbitScreen extends VortexScreen {
                 for (Module m : Modules.all()) if (m.isEnabled()) on++;
                 return on + " on";
             }
-            case 1: {
+            case 1: return com.sunclient.module.Modules.SOL_AI.on() ? "Coach" : "Off";
+            case 2: {
                 int sale = 0;
                 for (Store.Item it : Store.items()) if (it.was > it.price) sale++;
                 return sale > 0 ? sale + " on sale" : "Shop";
             }
-            case 2: return "none".equals(s.cape) ? "No cape" : com.sunclient.util.Cosmetics.capeName(s.cape) + " cape";
-            case 3: return "This world";
-            case 4: return "Edit layout";
+            case 3: return "none".equals(s.cape) ? "No cape" : com.sunclient.util.Cosmetics.capeName(s.cape) + " cape";
+            case 4: return "This world";
+            case 5: return "Edit layout";
             default: return s.theme == null ? "Theme" : s.theme;
         }
     }
@@ -207,17 +210,18 @@ public class OrbitScreen extends VortexScreen {
     private Screen target(int i) {
         switch (i) {
             case 0: return new ModMenuScreen(this);
-            case 1: return new SunmarketScreen(this);
-            case 2: return new CosmeticsScreen(this);
-            case 3: return new WaypointsScreen(this);
-            case 4: return new HudEditorScreen(this);
+            case 1: return new SolAIScreen(this);
+            case 2: return new SunmarketScreen(this);
+            case 3: return new CosmeticsScreen(this);
+            case 4: return new WaypointsScreen(this);
+            case 5: return new HudEditorScreen(this);
             default: return new VortexSettingsScreen(this, true);
         }
     }
 
     private void go(int i) {
         UiSound.click();
-        ClientSettings.get().lastMenu = i == 1 || i == 2 ? "Cosmetics" : i == 3 ? "Waypoints" : i == 5 ? "Settings" : "Mods";
+        if (i != 1) ClientSettings.get().lastMenu = i == 2 || i == 3 ? "Cosmetics" : i == 4 ? "Waypoints" : i == 6 ? "Settings" : "Mods";
         mc.setScreen(target(i));
     }
 

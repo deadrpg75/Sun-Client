@@ -213,7 +213,9 @@ public class CosmeticsScreen extends VortexSettingsScreen {
         last = now;
         boolean over = hover(x, y, w, h);
         spin += dt * (over ? 0 : 18);
-        float look = over ? Math.max(-40, Math.min(40, (mx - (x + w / 2f)) * 0.6f)) : (float) Math.sin(spin / 30f) * 25;
+        Identifier cape = Cosmetics.capeTexture(focus != null ? focus : s.cape);
+        // with a cape the player turns all the way round so you see it on the back
+        float look = over ? Math.max(-40, Math.min(40, (mx - (x + w / 2f)) * 0.6f)) * (cape != null ? 4.5f : 1) : cape != null ? spin * 2.2f % 360 : (float) Math.sin(spin / 30f) * 25;
 
         String name = mc.getUser().getName();
         float tagY = y + 10;
@@ -231,15 +233,13 @@ public class CosmeticsScreen extends VortexSettingsScreen {
         Shape.box(x + w / 2f - pw * 0.45f, py + ph - 2, pw * 0.9f, 4, 2, 0x40000000);
         if (skin != null) {
             Model.Simple model = skin.model() == PlayerModelType.SLIM ? slim : wide;
+            Preview.pose(model, null, (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f, cape);
             RenderUtil.G.pose().pushMatrix();
             RenderUtil.G.pose().identity();
             int x0 = (int) realX(px), y0 = (int) realY(py), x1 = (int) realX(px + pw), y1 = (int) realY(py + ph);
             RenderUtil.G.skin(model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, -5, look, -1.0625f, x0, y0, x1, y1);
             RenderUtil.G.pose().popMatrix();
         }
-        // the cape as a swatch at the side (the GUI player model has no cape layer)
-        Identifier cape = Cosmetics.capeTexture(focus != null ? focus : s.cape);
-        if (cape != null) capeSwatch(cape, x + w - 22, y + 30, 18);
         Text.centered(over ? "Move to turn" : "Hover to turn", x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
     }
 

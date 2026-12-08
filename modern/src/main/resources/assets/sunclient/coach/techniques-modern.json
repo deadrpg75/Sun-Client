@@ -1,0 +1,929 @@
+{
+ "techniques": [
+  {
+   "id": "w_tap",
+   "name": "W-Tap",
+   "category": "Combat",
+   "aliases": [
+    "w tap",
+    "w taps",
+    "w tapping",
+    "w-tapping",
+    "wtapping"
+   ],
+   "summary": "Let go of W for a split second as you hit, so your sprint resets and every hit deals full sprint knockback.",
+   "steps": [
+    "Sprint at your opponent and hit them.",
+    "Right as the hit lands, release W for a moment (about 1-2 ticks).",
+    "Press W again straight away to start sprinting again before the next hit.",
+    "Repeat on every hit to keep them pushed back."
+   ],
+   "mistakes": [
+    "Holding W off too long: you slow down and they catch up.",
+    "Tapping before the hit instead of on it."
+   ],
+   "videos": [
+    "minecraft w tap tutorial 1.21"
+   ]
+  },
+  {
+   "id": "s_tap",
+   "name": "S-Tap",
+   "category": "Combat",
+   "aliases": [
+    "s tap",
+    "s taps",
+    "s tapping",
+    "stapping"
+   ],
+   "summary": "Tap S right after you hit to stop moving forward for a moment, so the gap opens and they can't hit you back.",
+   "steps": [
+    "Hit your opponent while sprinting.",
+    "Tap S briefly right after the hit to step back.",
+    "Go forward again with W and hit as they come back into range."
+   ],
+   "mistakes": [
+    "Holding S: you walk away and lose the fight's tempo.",
+    "Using it when they're already far away (W-tap is better there)."
+   ],
+   "videos": [
+    "minecraft s tap tutorial 1.21"
+   ]
+  },
+  {
+   "id": "strafing",
+   "name": "Strafing",
+   "category": "Combat",
+   "aliases": [
+    "strafe",
+    "strafing",
+    "circle strafe",
+    "circle strafing",
+    "strafes"
+   ],
+   "summary": "Move sideways (A or D) while you fight, so your opponent has to turn to hit you and misses more.",
+   "steps": [
+    "Keep W held and add A or D.",
+    "Strafe in the same direction they're turning to make them lose aim, or switch to catch them off guard.",
+    "Keep your crosshair on them while you move."
+   ],
+   "mistakes": [
+    "Strafing so much you stop going towards them.",
+    "Always strafing the same way: good players read it."
+   ],
+   "videos": [
+    "minecraft strafing pvp tutorial 1.21"
+   ]
+  },
+  {
+   "id": "escape_combo",
+   "name": "Escaping Combos",
+   "category": "Combat",
+   "aliases": [
+    "escape combo",
+    "escaping combos",
+    "get out of combo",
+    "break combo",
+    "combo break",
+    "combo breaking",
+    "getting comboed",
+    "stop getting comboed",
+    "comboed",
+    "out of a combo"
+   ],
+   "summary": "When you're being comboed, change direction and timing so the next hit misses or so you get a hit back.",
+   "steps": [
+    "Strafe hard to one side instead of going straight back.",
+    "Jump just as they hit you to take less ground knockback.",
+    "Turn and look at them so you're ready to hit the moment you land.",
+    "Use a rod or block hit to break their rhythm."
+   ],
+   "mistakes": [
+    "Running straight back: that's exactly what keeps the combo going.",
+    "Clicking wildly without looking at them."
+   ],
+   "videos": [
+    "minecraft how to escape combos 1.21"
+   ]
+  },
+  {
+   "id": "spacing",
+   "name": "Spacing & Reach",
+   "category": "Combat",
+   "aliases": [
+    "spacing",
+    "reach",
+    "range",
+    "distance",
+    "first hit",
+    "getting first hit",
+    "get first hit"
+   ],
+   "summary": "Controlling the distance so your hits land at the edge of your reach while theirs don't. It decides who gets the first hit.",
+   "steps": [
+    "Walk in at an angle instead of straight on.",
+    "Slow down for a moment just outside their reach so they swing early.",
+    "Then sprint in and hit first."
+   ],
+   "mistakes": [
+    "Running in at full speed: you both hit at once and it's a coin flip."
+   ],
+   "videos": [
+    "minecraft spacing first hit pvp 1.21"
+   ]
+  },
+  {
+   "id": "aim",
+   "name": "Aim & Tracking",
+   "category": "Combat",
+   "aliases": [
+    "aim",
+    "aiming",
+    "tracking",
+    "track",
+    "crosshair placement",
+    "better aim",
+    "improve aim"
+   ],
+   "summary": "Keeping your crosshair on the opponent's body as you both move.",
+   "steps": [
+    "Find a mouse sensitivity you can control and stop changing it.",
+    "Aim at their chest, not their head.",
+    "Move your mouse with your whole arm for big turns, your wrist for small ones.",
+    "Practise on aim training maps or against strafing bots."
+   ],
+   "mistakes": [
+    "Changing sensitivity every day.",
+    "Looking at their feet or the ground during fights."
+   ],
+   "videos": [
+    "minecraft how to improve aim pvp 1.21"
+   ]
+  },
+  {
+   "id": "trading",
+   "name": "Trading Hits",
+   "category": "Combat",
+   "aliases": [
+    "trade",
+    "trading",
+    "trades",
+    "trading hits",
+    "trade hits",
+    "win trades"
+   ],
+   "summary": "When you both hit each other at the same time. Winning trades is about getting the first hit and having the better follow-up.",
+   "steps": [
+    "Block hit up close to take less damage in trades.",
+    "Make sure your hit is sprint-reset so they fly further than you.",
+    "Use the higher ground if you can: it helps your hits land first."
+   ],
+   "mistakes": [
+    "Trading at low health instead of backing off and healing."
+   ],
+   "videos": [
+    "minecraft how to win trades 1.21"
+   ]
+  },
+  {
+   "id": "pearl",
+   "name": "Ender Pearls",
+   "category": "Items",
+   "aliases": [
+    "pearl",
+    "pearls",
+    "pearling",
+    "ender pearl",
+    "ender pearls",
+    "pearl clutch",
+    "pearl clutching"
+   ],
+   "summary": "Throw a pearl to teleport. You use it to save yourself from the void, escape a fight, or close the distance fast.",
+   "steps": [
+    "To save yourself, throw it at the nearest solid block as soon as you're knocked off.",
+    "To escape, throw it behind cover or far away.",
+    "Look a bit above where you want to land: pearls arc down."
+   ],
+   "mistakes": [
+    "Throwing it too late when you fall.",
+    "Pearling into the open where they can follow."
+   ],
+   "videos": [
+    "minecraft ender pearl clutch tutorial 1.21"
+   ]
+  },
+  {
+   "id": "gapple",
+   "name": "Golden Apples",
+   "category": "Items",
+   "aliases": [
+    "gapple",
+    "gapples",
+    "gap",
+    "gaps",
+    "gapping",
+    "golden apple",
+    "golden apples"
+   ],
+   "summary": "Eating a golden apple gives Absorption hearts and Regeneration. Timing it right wins fights.",
+   "steps": [
+    "Eat one before a fight you know is coming, or when you get a gap.",
+    "Back off or block off with blocks first so they can't hit you while eating.",
+    "Don't wait until you're on 1 heart."
+   ],
+   "mistakes": [
+    "Eating in front of them in a fight.",
+    "Eating at full health for no reason."
+   ],
+   "videos": [
+    "minecraft when to eat golden apples pvp 1.21"
+   ]
+  },
+  {
+   "id": "potting",
+   "name": "Potting",
+   "category": "Items",
+   "aliases": [
+    "pot",
+    "pots",
+    "potting",
+    "splash pot",
+    "splash potion",
+    "health pot",
+    "healing pot",
+    "pot pvp",
+    "refill pots"
+   ],
+   "summary": "Throwing healing potions at your own feet in pot PvP. The goal is to heal without wasting potions or losing the fight.",
+   "steps": [
+    "Look straight down (or slightly down while backing away) and throw.",
+    "Put potions in your hotbar in the same order every time.",
+    "Pot when you've got space, not in the middle of a combo.",
+    "Refill your hotbar from your inventory when it's safe."
+   ],
+   "mistakes": [
+    "Throwing too far forward so you miss the potion.",
+    "Potting at almost full health and running out later."
+   ],
+   "videos": [
+    "minecraft how to pot pvp 1.21"
+   ]
+  },
+  {
+   "id": "hotbar",
+   "name": "Hotbar & Inventory",
+   "category": "Items",
+   "aliases": [
+    "hotbar",
+    "hotbar setup",
+    "inventory",
+    "inventory management",
+    "slot",
+    "slots",
+    "hotkeys",
+    "keybinds",
+    "hotbar layout"
+   ],
+   "summary": "Putting your items in the same slots every time, so your fingers know where everything is.",
+   "steps": [
+    "Sword in slot 1, then the items you use most next to it (rod, blocks, pearls, gapple).",
+    "Use the same layout in every game mode you can.",
+    "Practise switching with the number keys, not the scroll wheel."
+   ],
+   "mistakes": [
+    "Changing your layout often.",
+    "Scrolling to items in a fight."
+   ],
+   "videos": [
+    "minecraft pvp hotbar setup 1.21"
+   ]
+  },
+  {
+   "id": "speed_bridge",
+   "name": "Speed Bridging",
+   "category": "Bridging",
+   "aliases": [
+    "speed bridge",
+    "speed bridging",
+    "speedbridge",
+    "speedbridging"
+   ],
+   "summary": "Walking backwards while crouching (sneaking) for a moment at each block edge to place the next block. It's safe and quite fast.",
+   "steps": [
+    "Look down and back at the edge of the block you're standing on.",
+    "Walk backwards holding S.",
+    "Tap shift (sneak) right at the edge and place the block.",
+    "Get into a rhythm: walk, shift, place."
+   ],
+   "mistakes": [
+    "Tapping shift too late and falling off.",
+    "Looking around instead of keeping the same angle."
+   ],
+   "videos": [
+    "minecraft speed bridging tutorial 1.21"
+   ]
+  },
+  {
+   "id": "breezily",
+   "name": "Breezily Bridging",
+   "category": "Bridging",
+   "aliases": [
+    "breezily",
+    "breezily bridge",
+    "breezily bridging",
+    "breezy",
+    "breezy bridge"
+   ],
+   "summary": "A fast straight bridge where you switch A and D while walking backwards, placing a block with each wiggle.",
+   "steps": [
+    "Stand facing backwards along the bridge.",
+    "Hold S and tap A and D one after the other.",
+    "Right-click on each tap to place a block on each side of your path."
+   ],
+   "mistakes": [
+    "Uneven A/D timing: the bridge zigzags or you fall."
+   ],
+   "videos": [
+    "minecraft breezily bridging tutorial 1.21"
+   ]
+  },
+  {
+   "id": "ninja_bridge",
+   "name": "Ninja Bridging",
+   "category": "Bridging",
+   "aliases": [
+    "ninja",
+    "ninja bridge",
+    "ninja bridging"
+   ],
+   "summary": "Like speed bridging, but you tap shift less often (about every second block), so it's faster.",
+   "steps": [
+    "Start like speed bridging, walking backwards.",
+    "Place a block, then sneak only on every other edge.",
+    "Keep a steady rhythm."
+   ],
+   "mistakes": [
+    "Skipping too many sneaks and falling off."
+   ],
+   "videos": [
+    "minecraft ninja bridging tutorial 1.21"
+   ]
+  },
+  {
+   "id": "telly_bridge",
+   "name": "Telly Bridging",
+   "category": "Bridging",
+   "aliases": [
+    "telly",
+    "telly bridge",
+    "telly bridging",
+    "tellybridge"
+   ],
+   "summary": "Sprint-jumping forward and turning to place blocks under you mid-air. It's very fast and useful in Bed Wars rushes, but hard to learn.",
+   "steps": [
+    "Sprint forward and jump.",
+    "While in the air, quickly turn and place a block below and behind you.",
+    "Turn back and keep sprint-jumping."
+   ],
+   "mistakes": [
+    "Turning too slowly so there's no block when you land."
+   ],
+   "videos": [
+    "minecraft telly bridging tutorial 1.21"
+   ]
+  },
+  {
+   "id": "block_clutch",
+   "name": "Block Clutch",
+   "category": "Clutching",
+   "aliases": [
+    "block clutch",
+    "block clutching",
+    "blockclutch"
+   ],
+   "summary": "Placing a block under or next to you as you fall off an edge, to save yourself.",
+   "steps": [
+    "Keep blocks in your hotbar.",
+    "When you're knocked off, look down at the side of the block you came from.",
+    "Right-click fast to place a block to land on."
+   ],
+   "mistakes": [
+    "Looking straight down at the void: there's nothing to place against."
+   ],
+   "videos": [
+    "minecraft block clutch tutorial 1.21"
+   ]
+  },
+  {
+   "id": "water_clutch",
+   "name": "Water Bucket Clutch",
+   "category": "Clutching",
+   "aliases": [
+    "water",
+    "water clutch",
+    "water bucket",
+    "water bucket clutch",
+    "mlg",
+    "water mlg",
+    "mlg water"
+   ],
+   "summary": "Placing water right before you hit the ground, so you take no fall damage.",
+   "steps": [
+    "Hold the water bucket while falling.",
+    "Look straight down.",
+    "Right-click just before you land (about 2-3 blocks above the ground), then pick the water back up."
+   ],
+   "mistakes": [
+    "Placing it too early, so it's not there in time when you land."
+   ],
+   "videos": [
+    "minecraft water bucket mlg tutorial 1.21"
+   ]
+  },
+  {
+   "id": "ladder_clutch",
+   "name": "Ladder Clutch",
+   "category": "Clutching",
+   "aliases": [
+    "ladder clutch",
+    "ladder",
+    "ladders",
+    "ladder mlg"
+   ],
+   "summary": "Placing a ladder on a wall as you fall past it, to stop yourself.",
+   "steps": [
+    "Fall close to a wall.",
+    "Look at the wall and right-click with a ladder as you pass.",
+    "Hold forward into the ladder to grab it."
+   ],
+   "mistakes": [
+    "Falling too far from the wall."
+   ],
+   "videos": [
+    "minecraft ladder clutch tutorial 1.21"
+   ]
+  },
+  {
+   "id": "bed_defense",
+   "name": "Bed Defence",
+   "category": "Bed Wars",
+   "aliases": [
+    "bed defense",
+    "bed defence",
+    "defend bed",
+    "defending bed",
+    "bed defending",
+    "defence",
+    "defense"
+   ],
+   "summary": "Covering your bed in layers of blocks so it's hard and slow to break.",
+   "steps": [
+    "Start with wool, then add a layer of wood or end stone.",
+    "Glass helps against explosions.",
+    "Add obsidian when you can afford it.",
+    "Keep checking on it during the game."
+   ],
+   "mistakes": [
+    "One layer of wool only.",
+    "Never going back to check the bed."
+   ],
+   "videos": [
+    "hypixel bedwars bed defense tutorial 1.21"
+   ]
+  },
+  {
+   "id": "rushing",
+   "name": "Rushing (Bed Wars)",
+   "category": "Bed Wars",
+   "aliases": [
+    "rush",
+    "rushing",
+    "rush bed",
+    "bed rush",
+    "rushing bed"
+   ],
+   "summary": "Bridging to another team's base early to break their bed before they defend it.",
+   "steps": [
+    "Grab blocks and a pickaxe from the first resources.",
+    "Bridge fast to the nearest base (speed or telly bridging).",
+    "Break their bed, then deal with them or get out."
+   ],
+   "mistakes": [
+    "Rushing with no blocks to get back."
+   ],
+   "videos": [
+    "hypixel bedwars how to rush 1.21"
+   ]
+  },
+  {
+   "id": "sumo",
+   "name": "Sumo",
+   "category": "Game modes",
+   "aliases": [
+    "sumo",
+    "sumo duels",
+    "sumo duel"
+   ],
+   "summary": "A mode where you only win by knocking the other player off a small platform. Knockback and position matter more than damage.",
+   "steps": [
+    "Stay in the middle of the platform.",
+    "Use W-tap to push them back, and strafe to turn them towards the edge.",
+    "Use knockback displacement (flick left or right as you hit) to push them sideways off the edge."
+   ],
+   "mistakes": [
+    "Fighting with your back to the edge."
+   ],
+   "videos": [
+    "sumo duels tutorial minecraft 1.21"
+   ]
+  },
+  {
+   "id": "cooldown",
+   "name": "Attack Cooldown",
+   "category": "Combat",
+   "aliases": [
+    "cooldown",
+    "attack cooldown",
+    "attack timing",
+    "hit timing",
+    "spam clicking",
+    "spam click",
+    "attack speed",
+    "charge"
+   ],
+   "summary": "Since 1.9 every weapon has a cooldown. A hit before it refills does a fraction of the damage and knockback, so timing beats clicking fast.",
+   "steps": [
+    "Turn on the attack indicator (Options → Video Settings → Attack Indicator) so you can see the cooldown.",
+    "Swords refill in about 0.6 s, axes in about 1 s: count the rhythm, don't spam.",
+    "Hit the moment the indicator fills. Use the time in between to strafe and set up your spacing.",
+    "Swap to a weapon whose cooldown is ready instead of swinging an empty one."
+   ],
+   "mistakes": [
+    "Spam clicking: every early hit resets the cooldown and does almost nothing.",
+    "Standing still while waiting for the cooldown: keep moving."
+   ],
+   "videos": [
+    "minecraft 1.21 attack cooldown pvp guide"
+   ]
+  },
+  {
+   "id": "crits",
+   "name": "Critical Hits",
+   "category": "Combat",
+   "aliases": [
+    "crit",
+    "crits",
+    "critical",
+    "critical hit",
+    "critical hits",
+    "jump crit",
+    "jump hits",
+    "criting"
+   ],
+   "summary": "A hit while falling (after the top of a jump) with a full cooldown does 50% more damage. In 1.9+ crits are a big part of sword and axe damage.",
+   "steps": [
+    "Wait for a full attack cooldown.",
+    "Jump, and hit on the way down (not on the way up).",
+    "You must not be sprinting at the moment of the hit, so stop sprinting just before you swing.",
+    "Time the jump so you land the crit as they step into reach."
+   ],
+   "mistakes": [
+    "Hitting on the way up: no crit.",
+    "Sprint-hitting: a sprint hit can't crit, you get knockback instead.",
+    "Jumping up close when they're ready to hit: you can't dodge in the air."
+   ],
+   "videos": [
+    "minecraft 1.21 critical hits pvp tutorial"
+   ]
+  },
+  {
+   "id": "sprint_reset",
+   "name": "Sprint Resetting",
+   "category": "Combat",
+   "aliases": [
+    "sprint reset",
+    "sprint resetting",
+    "sprint knockback",
+    "knockback hits",
+    "kb"
+   ],
+   "summary": "A sprinting hit with a full cooldown deals extra knockback and ends your sprint. Re-sprint before the next hit to keep them pushed back.",
+   "steps": [
+    "Sprint at them and hit with a full cooldown.",
+    "Release W (or the sprint key) for a moment right after the hit.",
+    "Press it again so you're sprinting for your next hit."
+   ],
+   "mistakes": [
+    "Resetting so long that you fall out of reach.",
+    "Sprint hits with no cooldown: the knockback is tiny."
+   ],
+   "videos": [
+    "minecraft 1.21 sprint reset pvp"
+   ]
+  },
+  {
+   "id": "shield",
+   "name": "Shield Use",
+   "category": "Combat",
+   "aliases": [
+    "shield",
+    "shielding",
+    "blocking",
+    "block with shield",
+    "shield block",
+    "shield pvp"
+   ],
+   "summary": "A raised shield blocks almost all melee and arrow damage from the front. Raise it when they're about to hit, drop it when you want to hit back.",
+   "steps": [
+    "Keep the shield in your offhand (swap with F).",
+    "Hold right click to raise it; it takes a quarter second to come up.",
+    "Raise it as they swing, drop it right after, and hit back while their cooldown refills.",
+    "Face them: a shield doesn't block hits from the side or behind."
+   ],
+   "mistakes": [
+    "Holding it up all the time: you never hit and an axe will disable it.",
+    "Raising it too late: it isn't up yet when the hit lands."
+   ],
+   "videos": [
+    "minecraft shield pvp tutorial 1.21"
+   ]
+  },
+  {
+   "id": "axe_shield",
+   "name": "Breaking Shields with an Axe",
+   "category": "Combat",
+   "aliases": [
+    "axe",
+    "axe pvp",
+    "shield break",
+    "break shield",
+    "disable shield",
+    "shield disable",
+    "axe shield",
+    "stun slam"
+   ],
+   "summary": "Any axe hit on a raised shield disables it for 5 seconds. Swap to your axe when they block, then go back to your sword.",
+   "steps": [
+    "Keep an axe on your hotbar next to your sword.",
+    "When they raise their shield, swap to the axe and hit the shield.",
+    "The shield goes down for 5 seconds: swap back and get your hits in.",
+    "With a mace, an axe hit right before a mace smash is the classic shield-break combo."
+   ],
+   "mistakes": [
+    "Hitting the shield with your sword: it just gets blocked.",
+    "Forgetting to swap back: axes are slow."
+   ],
+   "videos": [
+    "minecraft axe disable shield pvp"
+   ]
+  },
+  {
+   "id": "mace",
+   "name": "Mace PvP",
+   "category": "Combat",
+   "aliases": [
+    "mace",
+    "mace pvp",
+    "smash",
+    "smash attack",
+    "density",
+    "breach",
+    "wind burst",
+    "mace combo",
+    "elytra mace"
+   ],
+   "summary": "The mace does more damage the further you fall onto your target. Gain height (wind charges, elytra, pearls) and land the smash attack.",
+   "steps": [
+    "Get above them: a wind charge at your feet launches you up.",
+    "Fall onto them and hit as you land: the further you fell, the bigger the hit.",
+    "Wind Burst launches you up again after a hit, so you can chain smashes.",
+    "Breach goes through armour, Density adds damage per block fallen.",
+    "Disable their shield with an axe first, or the smash gets blocked."
+   ],
+   "mistakes": [
+    "Smashing into a raised shield.",
+    "Missing the timing and taking full fall damage."
+   ],
+   "videos": [
+    "minecraft mace pvp guide"
+   ]
+  },
+  {
+   "id": "wind_charge",
+   "name": "Wind Charges",
+   "category": "Items",
+   "aliases": [
+    "wind charge",
+    "wind charges",
+    "wind",
+    "windcharge",
+    "wind jump",
+    "wind charge jump",
+    "wind clutch"
+   ],
+   "summary": "Wind charges knock back everything they hit, you included. Use them to jump high, cancel falls and push enemies away.",
+   "steps": [
+    "Throw one at your feet while jumping to launch high (great before a mace smash).",
+    "Throw one at the ground just before landing to cancel fall damage.",
+    "Hit an enemy with one to knock them off an edge or away from you."
+   ],
+   "mistakes": [
+    "Throwing it too far below you: it misses and you fall."
+   ],
+   "videos": [
+    "minecraft wind charge tricks pvp"
+   ]
+  },
+  {
+   "id": "crystal",
+   "name": "End Crystal PvP",
+   "category": "Combat",
+   "aliases": [
+    "crystal",
+    "crystals",
+    "crystal pvp",
+    "cpvp",
+    "end crystal",
+    "end crystals",
+    "crystaling",
+    "obsidian"
+   ],
+   "summary": "End crystals explode when hit. Place obsidian next to the enemy, put a crystal on it and break it at once for huge damage.",
+   "steps": [
+    "Carry obsidian, crystals and a sword or totem in the offhand.",
+    "Place obsidian at their feet or next to them.",
+    "Place a crystal on it and hit it immediately: place-break, place-break.",
+    "Stand where the blast is blocked from you (behind a block or lower than them).",
+    "Wear Blast Protection on at least one armour piece."
+   ],
+   "mistakes": [
+    "Breaking a crystal right next to yourself without cover.",
+    "Running out of totems: count them."
+   ],
+   "videos": [
+    "minecraft crystal pvp guide 1.21"
+   ]
+  },
+  {
+   "id": "anchor",
+   "name": "Respawn Anchors",
+   "category": "Combat",
+   "aliases": [
+    "anchor",
+    "anchors",
+    "respawn anchor",
+    "anchor pvp",
+    "glowstone"
+   ],
+   "summary": "Outside the Nether a charged respawn anchor explodes when used. Place, charge with glowstone and use it next to the enemy.",
+   "steps": [
+    "Place the anchor next to them.",
+    "Charge it with one glowstone.",
+    "Use it (right click without glowstone) to blow it up.",
+    "Put a block between you and the anchor first so the blast doesn't hit you."
+   ],
+   "mistakes": [
+    "Using it with nothing to shield you."
+   ],
+   "videos": [
+    "minecraft respawn anchor pvp"
+   ]
+  },
+  {
+   "id": "totem",
+   "name": "Totem Swapping",
+   "category": "Items",
+   "aliases": [
+    "totem",
+    "totems",
+    "totem swap",
+    "totem of undying",
+    "offhand totem",
+    "retotem",
+    "re totem"
+   ],
+   "summary": "A totem in your offhand saves you from death once. After it pops, get the next one into your offhand straight away.",
+   "steps": [
+    "Keep a totem in your offhand all the time in crystal and mace fights.",
+    "Bind the offhand swap (F) somewhere easy to reach.",
+    "When one pops, open your inventory and hover a totem, then press the swap key to move it to your offhand.",
+    "Keep spare totems on the hotbar so you can swap without the inventory."
+   ],
+   "mistakes": [
+    "Fighting with no totem in your offhand.",
+    "Waiting after a pop: the next hit kills you."
+   ],
+   "videos": [
+    "minecraft totem swap tutorial"
+   ]
+  },
+  {
+   "id": "elytra",
+   "name": "Elytra Combat",
+   "category": "Items",
+   "aliases": [
+    "elytra",
+    "elytra pvp",
+    "flying",
+    "fireworks",
+    "elytra mace"
+   ],
+   "summary": "An elytra gives you height and speed: fly above them and dive in with a mace, or escape when low.",
+   "steps": [
+    "Fly with fireworks to gain height above your target.",
+    "Dive steeply onto them and swap to the mace for the smash.",
+    "Fly away and heal when low, then come back."
+   ],
+   "mistakes": [
+    "Fighting on the ground with the elytra on: it replaces your chestplate."
+   ],
+   "videos": [
+    "minecraft elytra mace pvp"
+   ]
+  },
+  {
+   "id": "combo_modern",
+   "name": "Comboing",
+   "category": "Combat",
+   "aliases": [
+    "combo",
+    "comboing",
+    "combos",
+    "combo pvp",
+    "hit combos"
+   ],
+   "summary": "In 1.9+ a combo is a rhythm: full-cooldown sprint hits with a reset in between, crits when they're slowed, staying just inside reach.",
+   "steps": [
+    "Open with a sprint hit for knockback.",
+    "Reset your sprint while the cooldown refills.",
+    "Follow them and land the next full hit as they come back into reach.",
+    "Mix in crits when they stop moving."
+   ],
+   "mistakes": [
+    "Hitting with half cooldown: the combo falls apart."
+   ],
+   "videos": [
+    "minecraft 1.21 combo pvp"
+   ]
+  }
+ ],
+ "groups": [
+  {
+   "id": "bridging",
+   "name": "Bridging",
+   "aliases": [
+    "bridge",
+    "bridging",
+    "bridges"
+   ],
+   "members": [
+    "speed_bridge",
+    "breezily",
+    "ninja_bridge",
+    "telly_bridge"
+   ]
+  },
+  {
+   "id": "clutching",
+   "name": "Clutching",
+   "aliases": [
+    "clutch",
+    "clutches",
+    "clutching"
+   ],
+   "members": [
+    "water_clutch",
+    "block_clutch",
+    "ladder_clutch",
+    "wind_charge",
+    "pearl"
+   ]
+  },
+  {
+   "id": "tapping",
+   "name": "Tapping",
+   "aliases": [
+    "tapping",
+    "taps"
+   ],
+   "members": [
+    "w_tap",
+    "s_tap",
+    "sprint_reset"
+   ]
+  },
+  {
+   "id": "explosives",
+   "name": "Crystal & Anchor PvP",
+   "aliases": [
+    "explosives",
+    "explosion pvp"
+   ],
+   "members": [
+    "crystal",
+    "anchor",
+    "totem"
+   ]
+  }
+ ]
+}

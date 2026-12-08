@@ -29,6 +29,7 @@
     "gui.ScreenThemeMixin",
     "render.EntityRendererMixin",
     "render.GameRendererMixin",
+    "render.GuiSkinRendererMixin",
     "render.ItemInHandRendererMixin",
     "render.LevelRendererMixin",
     "render.LightTextureMixin",

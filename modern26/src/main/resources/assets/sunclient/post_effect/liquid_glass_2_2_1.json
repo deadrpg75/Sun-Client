@@ -18,7 +18,17 @@
           {
             "name": "Density",
             "type": "float",
-            "value": 1.0
+            "value": 2.0
+          },
+          {
+            "name": "Blur",
+            "type": "float",
+            "value": 15.4
+          },
+          {
+            "name": "Points",
+            "type": "float",
+            "value": 1.85
           }
         ]
       }

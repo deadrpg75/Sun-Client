@@ -433,7 +433,7 @@ public class ModMenuScreen extends VortexScreen {
             float bw = 110;
             chip("resetlook", "RESET TO DEFAULT", x, y, bw, 18, false, Theme.ACCENT, new Runnable() { public void run() {
                 s.menuBackground = "Translucent"; s.menuTint = "Graphite"; s.liquidGlass = s.sunIntro = s.rememberSearch = s.reopenMenu = true; s.menuTranslucent = 62; s.menuSolid = 92;
-                s.lookScheme = "Sunset"; s.lookCorners = "Round"; s.lookButtons = "Pill"; s.lookToggles = "Switch"; s.lookCards = "Raised"; s.lookEdges = "Hairline"; s.glassBlur = "Soft"; s.persist(); } });
+                s.lookScheme = "Sunset"; s.lookCorners = "Round"; s.lookButtons = "Pill"; s.lookToggles = "Switch"; s.lookCards = "Raised"; s.lookEdges = "Hairline"; s.glassBlur = "Soft"; s.lookSize = "Normal"; s.lookHeadings = "Sora"; s.persist(); } });
         }
         unclip();
         scrollMax = Math.max(0, y + 24 + scroll - (viewTop + viewH));
@@ -486,6 +486,8 @@ public class ModMenuScreen extends VortexScreen {
         }
         y += 28;
 
+        y = lookRow("Size", Look.SIZES, s.lookSize, x, y, w, new LookPick() { public void pick(String v) { s.lookSize = v; } });
+        y = lookRow("Headings", Look.HEADINGS, s.lookHeadings, x, y, w, new LookPick() { public void pick(String v) { s.lookHeadings = v; } });
         y = lookRow("Corners", Look.CORNERS, s.lookCorners, x, y, w, new LookPick() { public void pick(String v) { s.lookCorners = v; } });
         y = lookRow("Buttons", Look.BUTTONS, s.lookButtons, x, y, w, new LookPick() { public void pick(String v) { s.lookButtons = v; } });
         y = lookRow("Switches", Look.TOGGLES, s.lookToggles, x, y, w, new LookPick() { public void pick(String v) { s.lookToggles = v; } });

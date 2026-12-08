@@ -11,7 +11,8 @@ import net.minecraft.resources.Identifier;
 public final class Glass {
     private Glass() {}
 
-    private static final Identifier[] IDS = {Identifier.fromNamespaceAndPath("sunclient", "liquid_glass_1"), Identifier.fromNamespaceAndPath("sunclient", "liquid_glass_2")};
+    /** post_effect/liquid_glass_{density}_{size}_{blur}: density 1 or 2 pixels per point, Look size, Look blur. */
+    private static final Identifier[] IDS = new Identifier[12];
 
     public static boolean on() { return ClientSettings.get().liquidGlass; }
 
@@ -21,7 +22,10 @@ public final class Glass {
     public static Identifier effect() {
         Minecraft mc = Minecraft.getInstance();
         if (!on() || mc.level == null || !(mc.screen instanceof VortexScreen) || !((VortexScreen) mc.screen).inMenu()) return null;
-        return IDS[mc.getWindow().getWidth() > mc.getWindow().getScreenWidth() * 1.4f ? 1 : 0];
+        int d = mc.getWindow().getWidth() > mc.getWindow().getScreenWidth() * 1.4f ? 2 : 1, sz = Look.sizeIndex(), bl = Look.blur() > 10 ? 1 : 0;
+        int i = (d - 1) * 6 + sz * 2 + bl;
+        if (IDS[i] == null) IDS[i] = Identifier.fromNamespaceAndPath("sunclient", "liquid_glass_" + d + "_" + sz + "_" + bl);
+        return IDS[i];
     }
 
     static boolean draw(float x, float y, float w, float h, float r, int tint) {

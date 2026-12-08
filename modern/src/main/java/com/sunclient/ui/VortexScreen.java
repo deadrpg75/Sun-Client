@@ -58,7 +58,7 @@ public abstract class VortexScreen extends Screen {
 
     /** The panel's layout size for this window: PANEL_W x PANEL_H units, shrunk to fit with a margin. */
     private void layoutPanel(int realW, int realH) {
-        ui = PANEL_POINTS / RenderUtil.pointsPerUnit();
+        ui = Look.panelPoints() / RenderUtil.pointsPerUnit();
         panelW = Math.min(PANEL_W, realW / ui - 24);
         panelH = Math.min(PANEL_H, realH / ui - 24);
         panelX = (realW - panelW * ui) / 2f;

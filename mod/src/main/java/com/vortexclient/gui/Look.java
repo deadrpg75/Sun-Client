@@ -26,6 +26,9 @@ public final class Look {
     public static final String[] CARDS = {"Raised", "Flat", "Outline"};
     public static final String[] EDGES = {"Hairline", "Glow", "None"};
     public static final String[] BLURS = {"Off", "Soft", "Strong"};
+    public static final String[] SIZES = {"Compact", "Normal", "Large"};
+    private static final float[] SIZE = {1.35f, 1.6f, 1.85f};
+    public static final String[] HEADINGS = {"Sora", "Inter"};
 
     private static ClientSettings s() { return ClientSettings.get(); }
 
@@ -52,6 +55,14 @@ public final class Look {
     public static float r(float base) { return base * CORNER[index(CORNERS, s().lookCorners)]; }
 
     public static float blur() { int i = index(BLURS, s().glassBlur); return i == 2 ? 12f : 7f; }
+
+    /** Screen points per layout unit of the Right Shift panel (the Size option). */
+    public static float panelPoints() { return SIZE[index(SIZES, s().lookSize)]; }
+
+    public static int sizeIndex() { return index(SIZES, s().lookSize); }
+
+    /** Headings in Inter instead of Sora (the Headings option). */
+    public static boolean interHeadings() { return "Inter".equals(s().lookHeadings); }
 
     public static boolean blurOn() { return s().liquidGlass; }
 

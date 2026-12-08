@@ -209,7 +209,7 @@ public final class AutoTest {
                 if (after(25)) { shot(mc, "40_orbit_mods"); com.sunclient.ui.OrbitScreen.testPick = 1; mc.gui.setScreen(new com.sunclient.ui.OrbitScreen()); step++; }
                 break;
             case 91:
-                if (after(25)) { shot(mc, "41_orbit_market"); com.sunclient.config.ClientSettings.get().menuMod = ""; com.sunclient.config.ClientSettings.get().menuQuery = "";
+                if (after(25)) { shot(mc, "41_orbit_sol"); com.sunclient.config.ClientSettings.get().menuMod = ""; com.sunclient.config.ClientSettings.get().menuQuery = "";
                     mc.gui.setScreen(new ModMenuScreen(new com.sunclient.ui.OrbitScreen())); step++; }
                 break;
             case 92:
@@ -238,6 +238,24 @@ public final class AutoTest {
                     shot(mc, "47_market_aurora");
                     com.sunclient.config.ClientSettings cs = com.sunclient.config.ClientSettings.get();
                     cs.lookScheme = lookWas[0]; cs.lookCorners = lookWas[1]; cs.lookButtons = lookWas[2]; cs.lookToggles = lookWas[3]; cs.lookCards = lookWas[4]; cs.lookEdges = lookWas[5];
+                    mc.gui.setScreen(new com.sunclient.ui.SolAIScreen(new com.sunclient.ui.OrbitScreen()).ask("how do i do a mace combo"));
+                    step++;
+                }
+                break;
+            case 98:
+                if (after(25)) {
+                    shot(mc, "48_sol");
+                    com.sunclient.config.ClientSettings cs = com.sunclient.config.ClientSettings.get();
+                    lookWas = new String[]{cs.lookSize, cs.lookHeadings, cs.glassBlur};
+                    cs.lookSize = "Large"; cs.lookHeadings = "Inter"; cs.glassBlur = "Strong";
+                    mc.gui.setScreen(new ModMenuScreen(new com.sunclient.ui.OrbitScreen()).show(1)); step++;
+                }
+                break;
+            case 99:
+                if (after(25)) {
+                    shot(mc, "49_look_large");
+                    com.sunclient.config.ClientSettings cs = com.sunclient.config.ClientSettings.get();
+                    cs.lookSize = lookWas[0]; cs.lookHeadings = lookWas[1]; cs.glassBlur = lookWas[2];
                     cs.persist();
                     com.sunclient.ui.OrbitScreen.testOpen = -1; com.sunclient.ui.OrbitScreen.testPick = -1;
                     mc.stop();

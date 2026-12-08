@@ -77,6 +77,7 @@ public final class Modules {
     public static final BasicHuds.PotionCounter POTION_COUNTER = add(new BasicHuds.PotionCounter().named("Potion Counter", "How many healing potions you have left"));
     public static final ScoreboardHud SCOREBOARD = add(new ScoreboardHud().named("Scoreboard", "Resize and move the scoreboard, hide the score numbers, and restyle it"));
     public static final com.sunclient.module.mods.Waypoints WAYPOINTS = add(new com.sunclient.module.mods.Waypoints());
+    public static final com.sunclient.module.mods.SunCoach SOL_AI = add(new com.sunclient.module.mods.SunCoach());
     public static final com.sunclient.module.mods.MotionBlur MOTION_BLUR = add(new com.sunclient.module.mods.MotionBlur());
     public static final com.sunclient.module.mods.NickHider NICK_HIDER = add(new com.sunclient.module.mods.NickHider());
     public static final com.sunclient.module.mods.SkinLayers3D SKIN_LAYERS_3D = add(new com.sunclient.module.mods.SkinLayers3D());

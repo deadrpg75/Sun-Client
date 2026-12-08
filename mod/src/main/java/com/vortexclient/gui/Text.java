@@ -20,6 +20,12 @@ public final class Text {
 
     private Text() {}
 
+    /** The face actually used: headings fall back to Inter when Look → Headings is Inter. */
+    private static String face(String w) {
+        if (!Look.interHeadings()) return w;
+        return DISPLAY.equals(w) ? BOLD : DISPLAY_LIGHT.equals(w) ? REGULAR : w;
+    }
+
     private static boolean sharp() { return ClientSettings.get().sharpText; }
 
     private static FontRenderer mcFont() { return Minecraft.getMinecraft().fontRendererObj; }
@@ -32,6 +38,7 @@ public final class Text {
 
     public static float draw(String s, float x, float y, float size, String weight, int color) {
         if (s == null || s.isEmpty()) return 0;
+        weight = face(weight);
         if (sharp()) return TTF.get(weight, size).draw(s, x, y, color);
         float sc = mcScale(size);
         GlStateManager.pushMatrix();
@@ -52,6 +59,7 @@ public final class Text {
 
     public static float width(String s, float size, String weight) {
         if (s == null) return 0;
+        weight = face(weight);
         if (sharp()) return TTF.get(weight, size).width(s);
         return mcFont().getStringWidth(mcText(s, weight)) * mcScale(size);
     }

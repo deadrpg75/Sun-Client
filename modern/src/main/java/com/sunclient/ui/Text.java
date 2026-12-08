@@ -30,7 +30,14 @@ public final class Text {
         return 26;
     }
 
+    /** The face actually used: headings fall back to Inter when Look → Headings is Inter. */
+    private static String face(String w) {
+        if (!Look.interHeadings()) return w;
+        return DISPLAY.equals(w) ? BOLD : DISPLAY_LIGHT.equals(w) ? REGULAR : w;
+    }
+
     private static FontDescription font(String weight, int base) {
+        weight = face(weight);
         String key = weight + base;
         FontDescription f = FONTS.get(key);
         if (f == null) {
@@ -56,7 +63,7 @@ public final class Text {
         return Component.literal(s).withStyle(st -> st.withFont(f));
     }
 
-    private static boolean sora(String w) { return DISPLAY.equals(w) || DISPLAY_LIGHT.equals(w); }
+    private static boolean sora(String w) { w = face(w); return DISPLAY.equals(w) || DISPLAY_LIGHT.equals(w); }
 
     /** Draws and returns the width. */
     public static float draw(String s, float x, float y, float size, String weight, int color) {
