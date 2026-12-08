@@ -49,6 +49,19 @@ final class Render3D {
         GlStateManager.alphaFunc(516, 0.1f);
         GlStateManager.disableBlend();
         GlStateManager.color(1, 1, 1, 1);
+        lightmap(false);
+    }
+
+    /**
+     * The world's lightmap texture unit stays switched on after the world draws; left on, it multiplies the skin
+     * and blocks by whatever lightmap coordinate was last used (a dark or patchy player). Through GlStateManager
+     * so its texture cache stays right.
+     */
+    private static void lightmap(boolean on) {
+        GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        if (on) GlStateManager.enableTexture2D(); else GlStateManager.disableTexture2D();
+        GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlStateManager.enableTexture2D();
     }
 
     static void end() {
@@ -58,6 +71,11 @@ final class Render3D {
         GlStateManager.popMatrix();
         GlStateManager.disableDepth();
         GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.disableLighting();
+        GlStateManager.disableRescaleNormal();
+        GlStateManager.enableCull();
+        GlStateManager.shadeModel(GL11.GL_FLAT);
         GlStateManager.color(1, 1, 1, 1);
         GlStateManager.enableTexture2D();
     }
@@ -96,11 +114,22 @@ final class Render3D {
      * {@code wingsSpread} &lt; 0 = no wings.
      */
     static void player(float x, float y, float z, float yaw, float bodyPitch, float run, float slide, float wingsSpread, float flap) {
+        player(x, y, z, yaw, bodyPitch, run, slide, wingsSpread, flap, SkinManager.skin(), SkinManager.slim(), 1f);
+    }
+
+    /** Someone's player model ({@code skin}, slim arms) at {@code alpha}: below 1 it's a see-through ghost. */
+    static void player(float x, float y, float z, float yaw, float bodyPitch, float run, float slide, float wingsSpread, float flap,
+                       net.minecraft.util.ResourceLocation skin, boolean slimArms, float alpha) {
         if (wide == null) { wide = new ModelPlayer(0f, false); slim = new ModelPlayer(0f, true); wings = new Wings(); }
-        ModelPlayer m = SkinManager.slim() ? slim : wide;
-        for (ModelRenderer r : new ModelRenderer[]{m.bipedHead, m.bipedBody, m.bipedRightArm, m.bipedLeftArm, m.bipedRightLeg, m.bipedLeftLeg}) {
+        ModelPlayer m = slimArms ? slim : wide;
+        for (ModelRenderer r : new ModelRenderer[]{m.bipedHead, m.bipedBody, m.bipedRightArm, m.bipedLeftArm, m.bipedRightLeg, m.bipedLeftLeg,
+                m.bipedHeadwear, m.bipedBodyWear, m.bipedRightArmwear, m.bipedLeftArmwear, m.bipedRightLegwear, m.bipedLeftLegwear}) {
             r.rotateAngleX = r.rotateAngleY = r.rotateAngleZ = 0;
+            r.showModel = true;
+            r.isHidden = false;
         }
+        m.isChild = false;
+        m.isSneak = false;
         boolean thin = m == slim;
         m.bipedHead.setRotationPoint(0, 0, 0);
         m.bipedBody.setRotationPoint(0, 0, 0);
@@ -148,24 +177,25 @@ final class Render3D {
         GlStateManager.enableAlpha();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
-        GlStateManager.color(1, 1, 1, 1);
+        boolean ghost = alpha < 1;
+        if (ghost) {                                    // ghosts: see-through, a little pale, never hide what's behind
+            GlStateManager.depthMask(false);
+            GlStateManager.color(0.85f, 0.92f, 1f, alpha);
+        } else GlStateManager.color(1, 1, 1, 1);
         GlStateManager.disableCull();
-        mc.getTextureManager().bindTexture(SkinManager.skin());
+        mc.getTextureManager().bindTexture(skin);
         float sc = 0.0625f;
         for (ModelRenderer part : new ModelRenderer[]{m.bipedHead, m.bipedBody, m.bipedRightArm, m.bipedLeftArm,
                 m.bipedRightLeg, m.bipedLeftLeg, m.bipedHeadwear, m.bipedBodyWear, m.bipedRightArmwear,
                 m.bipedLeftArmwear, m.bipedRightLegwear, m.bipedLeftLegwear}) {
             part.render(sc);
         }
-        if (wingsSpread >= 0) wings.render(sc, wingsSpread, flap);
+        if (wingsSpread >= 0 && !ghost) wings.render(sc, wingsSpread, flap);
+        if (ghost) GlStateManager.depthMask(true);
         GlStateManager.enableCull();
         GlStateManager.popMatrix();
         RenderHelper.disableStandardItemLighting();
         GlStateManager.disableRescaleNormal();
-        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
-        GlStateManager.disableTexture2D();
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
-        GlStateManager.enableTexture2D();
         GlStateManager.color(1, 1, 1, 1);
     }
 }

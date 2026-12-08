@@ -135,6 +135,7 @@ final class AccountPanel extends Ui.Col {
                 Microsoft.Tokens tokens = Microsoft.pollDeviceCode(d, c);
                 SwingUtilities.invokeLater(() -> { if (!c.get()) { say("Signing in to Minecraft…", Ui.MUTED); build(); } });
                 final Microsoft.Profile p = Microsoft.minecraft(tokens);
+                Accounts.connectSunNet(p);
                 SwingUtilities.invokeLater(() -> {
                     if (c.get()) return;
                     app.settings.accounts.addMicrosoft(p, app.settings);

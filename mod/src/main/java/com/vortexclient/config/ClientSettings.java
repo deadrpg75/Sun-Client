@@ -32,6 +32,7 @@ public final class ClientSettings {
     public boolean menuMusic = true;
     /** Silence the game while its window isn't in front (Solar Settings → Sound). */
     public boolean muteUnfocused = true;
+    public boolean radialPause = true;     // Esc menu drawn as a ring (gui/PauseRadial)
     public String skinSource = "Online";
     public boolean showSkin = true;
     /** Kept so older files still load; the turning model was removed. */

@@ -14,6 +14,7 @@ public final class SolarMenu {
             case "Settings": return "settings";
             case "Cosmetics": return "cosmetics";
             case "Waypoints": return "waypoints";
+            case "Minigames": return "solar";
             default: return "mods";
         }
     }
@@ -29,8 +30,11 @@ public final class SolarMenu {
         }
     }
 
-    /** What the Right Shift key opens: the orbit (hold, point at a planet, let go). */
-    public static Screen start() { return new OrbitScreen(); }
+    /**
+     * What the Right Shift key opens: the logo screen over the HUD editor (drag HUD elements right there; its Solar
+     * Mods button opens the tabbed menu). The sunrise intro plays only the first time in a game session.
+     */
+    public static Screen start() { return new HudEditorScreen(null); }
 
     /** The logo screen's Solar Mods button: the page you left last time ("Reopen last page"), else Mods. */
     public static Screen resume(Screen root) {

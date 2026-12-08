@@ -77,7 +77,7 @@ public final class SunClient implements ClientModInitializer {
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) { Modules.AUTO_GG.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); } });
         ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> { Modules.AUTO_GG.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); });
         // Sol AI: /sol and /coach open its window; your attacks go to its match recorder
-        net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(cmd -> !com.sunclient.module.mods.SunCoach.onCommand(cmd));
+        net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(cmd -> !com.sunclient.module.mods.SunCoach.onCommand(cmd) && !com.sunclient.hooks.PartyCommand.onCommand(cmd));
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide()) com.sunclient.module.mods.SunCoach.onAttack(entity);
             return net.minecraft.world.InteractionResult.PASS;

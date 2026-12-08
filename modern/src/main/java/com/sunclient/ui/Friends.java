@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Your party and friends in the lobby, from SunNet (as on 1.8.9). Only Sun Client accounts can party up or be friends:
- * sign in with Google on the launcher's Friends page; add people by Sun Client username or Sun ID.
+ * sign in with Microsoft on the launcher's Friends page; add people by Minecraft name, Sun Client username or Sun ID.
  */
 public final class Friends {
     private Friends() {}
@@ -28,7 +28,7 @@ public final class Friends {
     /** What to do before you can party up. */
     public static String hint() {
         SunNet n = net();
-        if (n == null || !n.configured() || !n.signedIn()) return "Sign in with Google in the launcher (Friends) to party up";
+        if (n == null || !n.configured() || !n.signedIn()) return "Sign in with Microsoft in the launcher (Friends) to party up";
         if (!n.live()) return "Connecting to SunNet…";
         return "Pick your Sun Client username in the launcher (Friends) first";
     }

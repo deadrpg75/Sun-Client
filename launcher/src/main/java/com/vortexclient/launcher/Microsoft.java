@@ -30,7 +30,8 @@ final class Microsoft {
 
     static final String DEVICE_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";
     static final String TOKEN_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
-    static final String SCOPE = "XboxLive.signin offline_access";
+    /** openid / profile also give an ID token, which signs you in to SunNet (friends and parties). */
+    static final String SCOPE = "XboxLive.signin offline_access openid profile";
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
     /** Set from Settings.msClientId on load. */
@@ -72,12 +73,12 @@ final class Microsoft {
     }
 
     static final class Tokens {
-        String accessToken, refreshToken;
+        String accessToken, refreshToken, idToken = "";
     }
 
     /** A signed-in Minecraft profile. */
     static final class Profile {
-        String name, uuid, mcToken, refreshToken;
+        String name, uuid, mcToken, refreshToken, idToken = "";
         long mcExpires;
         boolean owns;
     }
@@ -133,6 +134,7 @@ final class Microsoft {
         Tokens t = new Tokens();
         t.accessToken = Json.str(j.get("access_token"));
         t.refreshToken = Json.str(j.get("refresh_token"));
+        if (j.get("id_token") != null) t.idToken = Json.str(j.get("id_token"));
         return t;
     }
 
@@ -184,6 +186,7 @@ final class Microsoft {
         p.mcToken = Json.str(mj.get("access_token"));
         p.mcExpires = System.currentTimeMillis() + Math.max(600, Json.num(mj.get("expires_in"))) * 1000L;
         p.refreshToken = ms.refreshToken;
+        p.idToken = ms.idToken;
 
         // 4. Ownership: the Java profile only exists for accounts that own the game (or have it through Game Pass).
         Resp prof = get("https://api.minecraftservices.com/minecraft/profile", p.mcToken);

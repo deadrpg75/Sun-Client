@@ -42,6 +42,15 @@
           "$uid": { ".write": "auth != null && (auth.uid === $uid || data.parent().parent().child('leader').val() === auth.uid)" }
         }
       }
+    },
+    "games": {
+      "$id": {
+        ".read": "auth != null && root.child('parties').child($id).child('members').child(auth.uid).exists()",
+        "meta": { ".write": "auth != null && root.child('parties').child($id).child('leader').val() === auth.uid" },
+        "players": {
+          "$uid": { ".write": "auth != null && auth.uid === $uid && (root.child('parties').child($id).child('members').child(auth.uid).exists() || !newData.exists())" }
+        }
+      }
     }
   }
 }

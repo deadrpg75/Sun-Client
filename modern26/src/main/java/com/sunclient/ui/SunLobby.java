@@ -33,7 +33,7 @@ public final class SunLobby extends VortexScreen {
     private long toastAt;
     private final Petals petals = new Petals();
     private Model.Simple wide, slim;
-    private final Field partyField = new Field("Username or Sun ID"), friendField = new Field("Username or Sun ID"), skinField = new Field("Account name");
+    private final Field partyField = new Field("Minecraft name, username or Sun ID"), friendField = new Field("Minecraft name, username or Sun ID"), skinField = new Field("Account name");
 
     public SunLobby() { super(null); }
 
@@ -1242,7 +1242,7 @@ public final class SunLobby extends VortexScreen {
         Text.draw("Sign in to party up", cx, cy, 9, Text.SEMIBOLD, Theme.INK_STRONG);
         float ly = cy + 16;
         for (String l : Text.wrap("Parties and friends are for Sun Client accounts. Open the launcher, go to Friends and continue "
-                + "with Google, then pick your username. Everyone gets a permanent Sun ID too: add people by either.", cw, 7, Text.REGULAR)) {
+                + "with your Microsoft account. Add people by their Minecraft name, Sun Client username or Sun ID.", cw, 7, Text.REGULAR)) {
             Text.draw(l, cx, ly, 7, Text.REGULAR, Theme.INK_SOFT);
             ly += 9.5f;
         }

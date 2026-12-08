@@ -78,6 +78,32 @@ final class Accounts {
     // ------------------------------------------------------------------ changes
 
     /** Adds or updates a Microsoft account after sign-in and selects it. */
+    /**
+     * Signs in to SunNet with this Microsoft sign-in (its ID token) when SunNet is set up and you're not signed in
+     * yet, so friends and parties just work with the account you play on. Quiet on failure (shown on Friends).
+     */
+    static void connectSunNet(Microsoft.Profile p) {
+        com.vortexclient.net.SunNet n = com.vortexclient.net.SunNet.current();
+        if (n == null || !n.configured() || p == null || p.idToken == null || p.idToken.isEmpty()) return;
+        try {
+            if (!n.signedIn()) n.signInMicrosoft(p.idToken, p.name);
+            else n.linkMinecraft(p.name);
+        } catch (Exception e) {
+            System.err.println("SunNet sign-in with Microsoft failed: " + e.getMessage());
+        }
+    }
+
+    /** Signs in to SunNet with the selected Microsoft account (fresh tokens). Throws with a message for the player. */
+    void connectSunNet() throws Exception {
+        Account a = selected();
+        if (a == null || !a.microsoft()) throw new Microsoft.AuthException("Sign in with Microsoft first (Settings → Account).");
+        Microsoft.Tokens t = Microsoft.refresh(a.refreshToken);
+        if (t.idToken.isEmpty()) throw new Microsoft.AuthException("Microsoft didn't send an ID token. Sign out and sign in with Microsoft again.");
+        com.vortexclient.net.SunNet n = com.vortexclient.net.SunNet.current();
+        if (n == null || !n.configured()) throw new Exception("SunNet isn't set up in this build.");
+        n.signInMicrosoft(t.idToken, a.name);
+    }
+
     void addMicrosoft(Microsoft.Profile p, Settings s) {
         Account a = null;
         for (Account x : list) if (x.microsoft() && x.uuid.equals(p.uuid)) a = x;
@@ -145,6 +171,7 @@ final class Accounts {
             if (log != null) log.line("Refreshing Microsoft sign-in for " + a.name + "…");
             Microsoft.Profile p = Microsoft.minecraft(Microsoft.refresh(a.refreshToken));
             addMicrosoft(p, s);
+            connectSunNet(p);
             a = selected();
         }
         return new Session(a.name, a.uuid, a.mcToken, "msa");

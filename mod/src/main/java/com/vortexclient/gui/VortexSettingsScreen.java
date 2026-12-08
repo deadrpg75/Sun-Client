@@ -85,6 +85,8 @@ public class VortexSettingsScreen extends VortexScreen {
         });
         y = row(x, y, colW, "Title music", "Minecraft's music on the title screen.", toggleControl("music", s.menuMusic, new Runnable() {
             public void run() { s.menuMusic = !s.menuMusic; } }));
+        y = row(x, y, colW, "Radial pause menu", "Esc opens the pause menu as a ring: every button where it sits in the normal menu. Off = the normal menu.", toggleControl("radialpause", s.radialPause, new Runnable() {
+            public void run() { s.radialPause = !s.radialPause; } }));
         y = row(x, y, colW, "Mute when unfocused", "The game goes quiet while you're in another app, and comes back when you click into it.", toggleControl("mute", s.muteUnfocused, new Runnable() {
             public void run() { s.muteUnfocused = !s.muteUnfocused; } }));
 

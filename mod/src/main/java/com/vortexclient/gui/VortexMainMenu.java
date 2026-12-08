@@ -61,7 +61,7 @@ public class VortexMainMenu extends GuiScreen {
     private float camX, passScroll, knob = -1;
     private boolean partyOpen;
     private String toast = "";
-    private final Field partyField = new Field("Username or Sun ID"), friendField = new Field("Username or Sun ID"),
+    private final Field partyField = new Field("Minecraft name, username or Sun ID"), friendField = new Field("Minecraft name, username or Sun ID"),
             skinField = new Field("Minecraft account");
     private float zoom = 1f;
     private int mx, my;
@@ -208,10 +208,10 @@ public class VortexMainMenu extends GuiScreen {
         act("Sending…", new NetAction() { public String run() throws Exception { return net().addFriend(n); } });
     }
 
-    /** Parties and friends need a Sun Client account (Google sign-in in the launcher). */
+    /** Parties and friends need a Sun Client account (Microsoft sign-in in the launcher). */
     private static String signInHint() {
         com.vortexclient.net.SunNet n = net();
-        if (n == null || !n.configured() || !n.signedIn()) return "Sign in with Google in the launcher (Friends) to party up";
+        if (n == null || !n.configured() || !n.signedIn()) return "Sign in with Microsoft in the launcher (Friends) to party up";
         if (!n.live()) return "Connecting to SunNet…";
         return "Pick your Sun Client username in the launcher (Friends) first";
     }
@@ -1644,7 +1644,7 @@ public class VortexMainMenu extends GuiScreen {
         Text.draw("Sign in to party up", cx, cy, 9, Text.SEMIBOLD, Theme.INK_STRONG);
         float ly = cy + 16;
         for (String l : Text.wrap("Parties and friends are for Sun Client accounts. Open the launcher, go to Friends and continue "
-                + "with Google, then pick your username. Everyone gets a permanent Sun ID too: add people by either.", cw, 7, Text.REGULAR)) {
+                + "with your Microsoft account. Add people by their Minecraft name, Sun Client username or Sun ID.", cw, 7, Text.REGULAR)) {
             Text.draw(l, cx, ly, 7, Text.REGULAR, Theme.INK_SOFT);
             ly += 9.5f;
         }

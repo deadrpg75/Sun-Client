@@ -150,6 +150,8 @@ public class ClientEvents {
     @SubscribeEvent
     public void onGuiOpen(GuiOpenEvent event) {
         if (event.gui instanceof GuiMainMenu) event.gui = new VortexMainMenu();
+        else if (event.gui != null && event.gui.getClass() == GuiIngameMenu.class && com.vortexclient.config.ClientSettings.get().radialPause)
+            event.gui = new com.vortexclient.gui.PauseRadial();
     }
 
     /** Themed backdrop behind vanilla screens (drawn over vanilla's dirt / dark tint). */

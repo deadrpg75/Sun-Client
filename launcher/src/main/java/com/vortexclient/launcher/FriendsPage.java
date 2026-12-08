@@ -9,7 +9,7 @@ import java.awt.event.*;
 import java.util.List;
 
 /**
- * Friends (SunNet): sign in with Google, pick your Sun Client username, set your status, see who's online (in the
+ * Friends (SunNet): sign in with your Microsoft account, pick your Sun Client username, set your status, see who's online (in the
  * launcher or in game), add friends by Sun Client username, and run your party: invites, promote (you become a
  * member), remove, view someone's profile.
  */
@@ -116,12 +116,15 @@ final class FriendsPage extends JPanel {
     private void signIn(final SunNet net) {
         Ui.Col c = new Ui.Col(10);
         c.add(Ui.label("Sign in to Sun Client", Ui.SEMIBOLD, 16f, Ui.TEXT));
-        c.add(new Ui.Para("Use your Google account. Then pick a Sun Client username: friends find you by it, whatever Minecraft name you play with.",
-                Ui.font(Ui.REGULAR, 13.5f), Ui.MUTED, 3, 560));
-        if (net.config.google()) {
-            c.add(Ui.natural(new Ui.Button("Continue with Google", Icons.USER.size(14), Ui.Button.PRIMARY, 38, () ->
-                    run("Finish signing in in your browser…", () -> { net.signInGoogle(url -> app.openUrl(url)); app.notificationsReady(); return "Signed in"; }))));
-        } else c.add(Ui.label("Google sign-in switches on once googleClientId is in sunnet.properties.", Ui.MEDIUM, 13f, Ui.MUTED));
+        c.add(new Ui.Para("Uses the Microsoft account you play Minecraft with. Friends can add you to their party by your Minecraft name, "
+                + "your Sun Client username or your Sun ID.", Ui.font(Ui.REGULAR, 13.5f), Ui.MUTED, 3, 560));
+        Accounts.Account acc = app.settings.accounts.selected();
+        if (acc != null && acc.microsoft()) {
+            c.add(Ui.natural(new Ui.Button("Continue as " + acc.name, Icons.USER.size(14), Ui.Button.PRIMARY, 38, () ->
+                    run("Signing in with Microsoft…", () -> { app.settings.accounts.connectSunNet(); app.notificationsReady(); return "Signed in"; }))));
+        } else {
+            c.add(Ui.natural(new Ui.Button("Sign in with Microsoft", Icons.USER.size(14), Ui.Button.PRIMARY, 38, () -> app.showAccount())));
+        }
         if (net.config.testServer()) {
             final Ui.Field email = new Ui.Field("", "Email (test server)", Icons.USER);
             email.setPreferredSize(new Dimension(280, 36));

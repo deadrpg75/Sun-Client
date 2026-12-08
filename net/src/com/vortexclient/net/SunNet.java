@@ -108,12 +108,30 @@ public final class SunNet {
 
     // ------------------------------------------------------------------ sign in / out
 
-    /** Opens a web page in the user's browser (the launcher passes Desktop.browse). */
-    public interface Opener { void open(String url) throws Exception; }
-
-    public void signInGoogle(final Opener browser) throws Exception {
-        Auth.google(config, session, new Auth.Browser() { public void open(String url) throws Exception { browser.open(url); } });
+    /**
+     * Signs in to SunNet with the Microsoft account you play with (its OpenID ID token from the launcher's sign-in).
+     * Your Minecraft name becomes findable (add people to parties by it) and is your Sun Client username if you
+     * don't have one yet and it's free.
+     */
+    public void signInMicrosoft(String idToken, String mcName) throws Exception {
+        Auth.microsoft(config, session, idToken);
         startStreams();
+        linkMinecraft(mcName);
+    }
+
+    /** Records your Minecraft name on your SunNet account (mc/{name}), and takes it as your username if you have none. */
+    public void linkMinecraft(String mcName) {
+        if (!signedIn() || mcName == null || !mcName.matches("[A-Za-z0-9_]{1,16}")) return;
+        try {
+            String key = mcName.toLowerCase(Locale.ROOT);
+            Object owner = db.get("mc/" + key + "/uid");
+            if (owner == null || session.uid.equals(owner)) db.patch("mc/" + key, NetJson.map("uid", session.uid));
+            db.patch("profiles/" + session.uid, NetJson.map("mcName", mcName));
+            Object name = db.get("profiles/" + session.uid + "/sunName");
+            if ((name == null || name.toString().isEmpty()) && mcName.length() >= 3) {
+                try { claimName(mcName); } catch (Exception taken) { /* they pick one on the Friends page */ }
+            }
+        } catch (Exception e) { lastError = e.getMessage(); }
     }
 
     public void signInDeveloper(String email) throws Exception { Auth.developer(config, session, email); startStreams(); }
@@ -310,6 +328,16 @@ public final class SunNet {
         return p;
     }
 
+    /** A minigame room for your party (solo when you're not in one or not signed in). Close it when you leave. */
+    public GameRoom room() {
+        if (!signedIn()) return new GameRoom(db, "", "me", "me");
+        Party p = party();
+        return new GameRoom(db, p.id, session.uid, p.leader);
+    }
+
+    /** A solo room for when SunNet isn't available at all. */
+    public static GameRoom soloRoom() { return new GameRoom(null, "", "me", "me"); }
+
     public boolean isLeader() { Party p = party(); return p.id.isEmpty() || session.uid.equals(p.leader); }
 
     // ------------------------------------------------------------------ actions (blocking: call off the UI thread)
@@ -439,7 +467,7 @@ public final class SunNet {
         return NetJson.map("state", state, "inGame", inGame, "server", server, "lastSeen", NetJson.map(".sv", "timestamp"));
     }
 
-    /** Finds a player by Sun Client username or Sun ID (either works, any case; a leading # is ignored). */
+    /** Finds a player by Sun Client username, Sun ID or Minecraft name (any case; a leading # is ignored). */
     public String uidOf(String who) throws Exception {
         String w = who.trim();
         if (w.startsWith("#")) w = w.substring(1).trim();
@@ -452,7 +480,11 @@ public final class SunNet {
             Object u = db.get("names/" + w.toLowerCase(Locale.ROOT));
             if (u != null) return u.toString();
         }
-        throw new Exception("No Sun Client player with the username or ID " + w);
+        if (w.matches("[A-Za-z0-9_]{1,16}")) {          // a Minecraft name someone signed in with
+            Object u = db.get("mc/" + w.toLowerCase(Locale.ROOT) + "/uid");
+            if (u != null) return u.toString();
+        }
+        throw new Exception("No Sun Client player called " + w + " (Minecraft name, Sun Client username or Sun ID)");
     }
 
     /** A player's current username (their profile), or what you typed if it isn't loaded yet. */

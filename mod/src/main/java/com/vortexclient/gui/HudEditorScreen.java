@@ -120,6 +120,9 @@ public class HudEditorScreen extends VortexScreen {
     /** Screenshot tests: seconds into the sunrise; -1 = the clock. */
     public static float testIntro = -1;
     private long introStart, rollLast;
+    /** The intro plays once per game session; after that the logo screen opens without animation. */
+    private static boolean introSeen;
+    private boolean playIntro;
     private float roll;
 
     private static float ease(float x) { float u = 1 - Math.max(0, Math.min(1, x)); return 1 - u * u * u; }
@@ -132,8 +135,8 @@ public class HudEditorScreen extends VortexScreen {
      */
     private void centre() {
         long now = System.nanoTime();
-        if (introStart == 0) introStart = now;
-        float t = testIntro >= 0 ? testIntro : com.vortexclient.config.ClientSettings.get().sunIntro ? (now - introStart) / 1e9f : 99;
+        if (introStart == 0) { introStart = now; playIntro = !introSeen; introSeen = true; }
+        float t = testIntro >= 0 ? testIntro : playIntro && com.vortexclient.config.ClientSettings.get().sunIntro ? (now - introStart) / 1e9f : 99;
         float dt = rollLast == 0 ? 0 : Math.min(0.1f, (now - rollLast) / 1e9f);
         rollLast = now;
         float k = 1.5f * VortexScreen.PANEL_POINTS / RenderUtil.pointsPerUnit();

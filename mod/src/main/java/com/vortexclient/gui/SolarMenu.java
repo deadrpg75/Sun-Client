@@ -7,12 +7,13 @@ import net.minecraft.client.gui.GuiScreen;
 public final class SolarMenu {
     private SolarMenu() {}
 
-    public static final String[] TABS = {"Mods", "Appearance", "Settings", "Cosmetics", "Waypoints"};
+    public static final String[] TABS = {"Mods", "Appearance", "Settings", "Cosmetics", "Waypoints", "Minigames"};
 
     public static String icon(String tab) {
         if (tab.equals("Settings")) return "settings";
         if (tab.equals("Cosmetics")) return "cosmetics";
         if (tab.equals("Waypoints")) return "waypoints";
+        if (tab.equals("Minigames")) return "solar";
         return "mods";
     }
 
@@ -21,11 +22,15 @@ public final class SolarMenu {
         if (tab.equals("Settings")) return new VortexSettingsScreen(root, true);
         if (tab.equals("Cosmetics")) return new CosmeticsScreen(root);
         if (tab.equals("Waypoints")) return new WaypointsScreen(root);
+        if (tab.equals("Minigames")) return new com.vortexclient.minigame.MinigamesScreen(root);
         return new ModMenuScreen(root);
     }
 
-    /** What the Right Shift key opens: the orbit (hold, point at a planet, let go). */
-    public static GuiScreen start() { return new OrbitScreen(); }
+    /**
+     * What the Right Shift key opens: the logo screen over the HUD editor (drag HUD elements right there; its Solar
+     * Mods button opens the tabbed menu). The sunrise intro plays only the first time in a game session.
+     */
+    public static GuiScreen start() { return new HudEditorScreen(null); }
 
     /** The logo screen's Solar Mods button: the page you left last time ("Reopen last page"), else Mods. */
     public static GuiScreen resume(GuiScreen root) {
