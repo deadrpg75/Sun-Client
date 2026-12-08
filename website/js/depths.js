@@ -4,7 +4,7 @@
 // are textured in the shader from their world position (stone, ores, deepslate, bedrock by depth), so the
 // masses are just the exposed faces of block columns.
 import * as THREE from 'three';
-import { rng } from './world.js';
+import { rng } from './world.js?v=69e24c3';
 
 export const BOT = -104;                    // bottom of the bedrock
 export const SHAFT = new THREE.Vector2(0.5, 2.6);

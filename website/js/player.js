@@ -1,7 +1,7 @@
 // Player model with the standard 64x64 skin layout (base + outer layer, classic or slim arms),
 // skin lookup by username, name tags and the lobby emotes.
 import * as THREE from 'three';
-import { rng } from './world.js';
+import { rng } from './world.js?v=69e24c3';
 
 const S = 0.9375 / 16;
 const D = Math.PI / 180;

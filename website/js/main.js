@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { buildWorld } from './world.js';
-import { Player, loadSkin, solSkin, headIcon, EMOTES } from './player.js';
-import { capture, download } from './photo.js';
-import { createAtmosphere, CLOUD_BOTTOM, CLOUD_TOP } from './atmosphere.js';
-import { createLeafFX } from './leaves.js';
-import { createLens } from './lens.js';
-import { createBlockClouds } from './clouds.js';
-import { createAudio } from './audio.js';
-import { createBeyond } from './beyond.js';
+import { buildWorld } from './world.js?v=69e24c3';
+import { Player, loadSkin, solSkin, headIcon, EMOTES } from './player.js?v=69e24c3';
+import { capture, download } from './photo.js?v=69e24c3';
+import { createAtmosphere, CLOUD_BOTTOM, CLOUD_TOP } from './atmosphere.js?v=69e24c3';
+import { createLeafFX } from './leaves.js?v=69e24c3';
+import { createLens } from './lens.js?v=69e24c3';
+import { createBlockClouds } from './clouds.js?v=69e24c3';
+import { createAudio } from './audio.js?v=69e24c3';
+import { createBeyond } from './beyond.js?v=69e24c3';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

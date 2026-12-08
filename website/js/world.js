@@ -2,7 +2,7 @@
 // cherry trees, a lake, flowers and falling petals. Everything is generated, no game assets.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildAtlas, canopyMaterials, TILES } from './foliage.js';
+import { buildAtlas, canopyMaterials, TILES } from './foliage.js?v=69e24c3';
 
 export function rng(seed) {
   return function () {

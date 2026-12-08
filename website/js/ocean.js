@@ -3,7 +3,7 @@
 // faces, foam where it meets the cliff), its underside seen from below (Snell's window), a blue volume that
 // replaces the sky while the camera is under, and bubbles rising past the camera.
 import * as THREE from 'three';
-import { rng } from './world.js';
+import { rng } from './world.js?v=69e24c3';
 
 export function buildOcean({ WL, skyU, sunDir, sunCol, island, mobile }) {
   const U = {

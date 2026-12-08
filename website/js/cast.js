@@ -2,9 +2,9 @@
 // walks up from behind the camera, sits on her right and puts his arm around her back; the dog barks once at them, then goes
 // back to the sunset. Everything is timed from start(t).
 import * as THREE from 'three';
-import { Player, loadSkin } from './player.js';
-import { rng } from './world.js';
-import { B_TOP, EDGE_Z } from './depths.js';
+import { Player, loadSkin } from './player.js?v=69e24c3';
+import { rng } from './world.js?v=69e24c3';
+import { B_TOP, EDGE_Z } from './depths.js?v=69e24c3';
 
 const S = 0.9375 / 16;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
