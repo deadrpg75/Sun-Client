@@ -107,6 +107,110 @@ public final class RenderUtil {
         q.submit();
     }
 
+
+    // ------------------------------------------------------------------ smooth boxes (gradients, borders, soft shadows)
+
+    private static final int SHAPE_SEG = 10;
+
+    /** Points around a rounded box pushed out by {@code off} (in when negative), 4 x (SHAPE_SEG + 1) of them. */
+    private static float[] path(float x, float y, float w, float h, float r, float off) {
+        off = Math.max(off, -Math.min(w, h) / 2f + 0.01f);           // never turn inside out
+        float rr = Math.max(0, r + off);
+        float ix = x + r, iy = y + r, ax = x + w - r, ay = y + h - r;   // corner centres
+        float[] p = new float[4 * (SHAPE_SEG + 1) * 2];
+        int k = 0;
+        for (int c = 0; c < 4; c++) {
+            boolean right = c == 0 || c == 1, upper = c == 0 || c == 3;
+            float mx = right ? ax : ix, my = upper ? iy : ay;
+            for (int i = 0; i <= SHAPE_SEG; i++) {
+                if (r + off <= 0) {
+                    // radius gone: the corner is the square corner of the box pushed in
+                    p[k++] = right ? x + w + off : x - off;
+                    p[k++] = upper ? y - off : y + h + off;
+                    continue;
+                }
+                double an = Math.toRadians(-90 + c * 90 + 90.0 * i / SHAPE_SEG);
+                p[k++] = mx + (float) Math.cos(an) * rr;
+                p[k++] = my + (float) Math.sin(an) * rr;
+            }
+        }
+        return p;
+    }
+
+    private static int grad(float py, float y, float h, int top, int bottom) {
+        return top == bottom ? top : lerpColor(top, bottom, Math.max(0, Math.min(1, (py - y) / Math.max(0.001f, h))));
+    }
+
+    private static int fadeAlpha(int c, float a) { return (Math.round((c >>> 24) * Math.max(0, Math.min(1, a))) << 24) | (c & 0xFFFFFF); }
+
+    /** Strip between two paths; colours per point from the gradient (or fixed when top == bottom). */
+    private static void strip(Quads q, float[] a, float[] b, float y, float h, int topA, int botA, int topB, int botB) {
+        int n = a.length / 2;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            q.quad(a[i * 2], a[i * 2 + 1], grad(a[i * 2 + 1], y, h, topA, botA),
+                    b[i * 2], b[i * 2 + 1], grad(b[i * 2 + 1], y, h, topB, botB),
+                    b[j * 2], b[j * 2 + 1], grad(b[j * 2 + 1], y, h, topB, botB),
+                    a[j * 2], a[j * 2 + 1], grad(a[j * 2 + 1], y, h, topA, botA));
+        }
+    }
+
+    /** A rounded box with a vertical gradient and an inside border bw wide (0 = none), edges anti-aliased per pixel. */
+    public static void shapeBox(float x, float y, float w, float h, float r, int top, int bottom, float bw, int border) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
+        float px = pixel() / poseScale(), in = Math.min(px / 2f, Math.min(w, h) / 4f);
+        boolean edge = bw > 0 && visible(border);
+        Quads q = new Quads();
+        float inner = edge ? -bw - in : -in;
+        if (visible(top) || visible(bottom)) {
+            float[] p = path(x, y, w, h, r, inner);
+            float cx = x + w / 2f, cy = y + h / 2f;
+            int cc = grad(cy, y, h, top, bottom), n = p.length / 2;
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n;
+                q.quad(cx, cy, cc, p[i * 2], p[i * 2 + 1], grad(p[i * 2 + 1], y, h, top, bottom),
+                        p[j * 2], p[j * 2 + 1], grad(p[j * 2 + 1], y, h, top, bottom), cx, cy, cc);
+            }
+        }
+        int ot, ob;
+        if (edge) {
+            float b0 = -bw + in;
+            if (b0 > -in) b0 = -in;
+            strip(q, path(x, y, w, h, r, inner), path(x, y, w, h, r, b0), y, h, top, bottom, border, border);
+            if (b0 < -in) strip(q, path(x, y, w, h, r, b0), path(x, y, w, h, r, -in), y, h, border, border, border, border);
+            ot = ob = border;
+        } else { ot = top; ob = bottom; }
+        strip(q, path(x, y, w, h, r, -in), path(x, y, w, h, r, in), y, h, ot, ob, ot & 0xFFFFFF, ob & 0xFFFFFF);
+        q.submit();
+    }
+
+    /** A soft shadow or glow: the box's shape blurred by {@code blur} each way. */
+    public static void shapeShadow(float x, float y, float w, float h, float r, float blur, int color) {
+        if (w <= 0 || h <= 0 || !visible(color)) return;
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2f));
+        blur = Math.max(0.5f, blur);
+        int steps = 8;
+        Quads q = new Quads();
+        float[] first = path(x, y, w, h, r, -blur);
+        float cx = x + w / 2f, cy = y + h / 2f;
+        int n = first.length / 2;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            q.quad(cx, cy, color, first[i * 2], first[i * 2 + 1], color, first[j * 2], first[j * 2 + 1], color, cx, cy, color);
+        }
+        float[] prev = first;
+        float prevA = 1;
+        for (int k = 1; k <= steps; k++) {
+            float d = -blur + 2 * blur * k / steps, t = (d + blur) / (2 * blur), sm = t * t * (3 - 2 * t), a = (1 - sm) * (1 - sm);
+            float[] cur = path(x, y, w, h, r, d);
+            strip(q, prev, cur, y, h, fadeAlpha(color, prevA), fadeAlpha(color, prevA), fadeAlpha(color, a), fadeAlpha(color, a));
+            prev = cur;
+            prevA = a;
+        }
+        q.submit();
+    }
+
     private static float poseScale() { return Math.max(0.05f, G == null ? 1f : Math.abs(G.pose().m00())); }
 
     /** The bright edge of a glass box: light from the top left, so the rim shines there and at the bottom right. */

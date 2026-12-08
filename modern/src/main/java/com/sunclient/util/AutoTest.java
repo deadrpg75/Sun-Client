@@ -84,6 +84,8 @@ public final class AutoTest {
         SunClient.LOG.info("[autotest] screenshot {}", name);
     }
 
+    private static String[] lookWas;
+
     private static boolean after(int ticks) {
         if (wait < ticks) { wait++; return false; }
         wait = 0;
@@ -145,6 +147,7 @@ public final class AutoTest {
                 break;
             case 9:
                 if (Boolean.getBoolean("sunclient.autotest.skins3d")) { step = 70; break; }
+                if (Boolean.getBoolean("sunclient.autotest.orbit")) { step = 90; break; }
                 mc.player.setYRot(135);
                 mc.player.setXRot(5);
                 if (after(20)) { shot(mc, "04_world_hud"); step++; }
@@ -183,6 +186,46 @@ public final class AutoTest {
                 break;
             case 30:
                 if (after(20)) { shot(mc, "08_pause"); mc.setScreen(null); step = 40; }
+                break;
+            // ---- the Right Shift orbit, Mods, Locker, Sunmarket, Look options; then a different look (-Dsunclient.autotest.orbit=true)
+            case 90:
+                if (wait == 0) { com.sunclient.ui.OrbitScreen.testOpen = 1; com.sunclient.ui.OrbitScreen.testPick = 0; mc.setScreen(new com.sunclient.ui.OrbitScreen()); }
+                if (after(25)) { shot(mc, "40_orbit_mods"); com.sunclient.ui.OrbitScreen.testPick = 1; mc.setScreen(new com.sunclient.ui.OrbitScreen()); step++; }
+                break;
+            case 91:
+                if (after(25)) { shot(mc, "41_orbit_market"); com.sunclient.config.ClientSettings.get().menuMod = ""; com.sunclient.config.ClientSettings.get().menuQuery = "";
+                    mc.setScreen(new ModMenuScreen(new com.sunclient.ui.OrbitScreen())); step++; }
+                break;
+            case 92:
+                if (after(25)) { shot(mc, "42_mods"); mc.setScreen(new com.sunclient.ui.CosmeticsScreen(new com.sunclient.ui.OrbitScreen())); step++; }
+                break;
+            case 93:
+                if (after(25)) { shot(mc, "43_locker"); mc.setScreen(new com.sunclient.ui.SunmarketScreen(new com.sunclient.ui.OrbitScreen())); step++; }
+                break;
+            case 94:
+                if (after(25)) { shot(mc, "44_market"); mc.setScreen(new ModMenuScreen(new com.sunclient.ui.OrbitScreen()).show(1)); step++; }
+                break;
+            case 95:
+                if (after(25)) {
+                    shot(mc, "45_look");
+                    com.sunclient.config.ClientSettings cs = com.sunclient.config.ClientSettings.get();
+                    lookWas = new String[]{cs.lookScheme, cs.lookCorners, cs.lookButtons, cs.lookToggles, cs.lookCards, cs.lookEdges};
+                    cs.lookScheme = "Aurora"; cs.lookCorners = "Square"; cs.lookButtons = "Notch"; cs.lookToggles = "Dot"; cs.lookCards = "Outline"; cs.lookEdges = "Glow";
+                    mc.setScreen(new ModMenuScreen(new com.sunclient.ui.OrbitScreen()).show(1)); step++;
+                }
+                break;
+            case 96:
+                if (after(25)) { shot(mc, "46_look_aurora"); mc.setScreen(new com.sunclient.ui.SunmarketScreen(new com.sunclient.ui.OrbitScreen())); step++; }
+                break;
+            case 97:
+                if (after(25)) {
+                    shot(mc, "47_market_aurora");
+                    com.sunclient.config.ClientSettings cs = com.sunclient.config.ClientSettings.get();
+                    cs.lookScheme = lookWas[0]; cs.lookCorners = lookWas[1]; cs.lookButtons = lookWas[2]; cs.lookToggles = lookWas[3]; cs.lookCards = lookWas[4]; cs.lookEdges = lookWas[5];
+                    cs.persist();
+                    com.sunclient.ui.OrbitScreen.testOpen = -1; com.sunclient.ui.OrbitScreen.testPick = -1;
+                    mc.stop();
+                }
                 break;
             case 40: { // waypoints in the world and the newer HUDs
                 if (wait == 0) {

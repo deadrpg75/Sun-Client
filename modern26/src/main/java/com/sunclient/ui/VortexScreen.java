@@ -288,7 +288,7 @@ public abstract class VortexScreen extends Screen {
 
     protected void back() {
         // the Right Shift menu closes to the game, so the next Right Shift can bring the same page back
-        if (inMenu() && mc.level != null && parent instanceof HudEditorScreen && ((VortexScreen) parent).parent == null
+        if (inMenu() && mc.level != null && (parent instanceof OrbitScreen || parent instanceof HudEditorScreen && ((VortexScreen) parent).parent == null)
                 && com.sunclient.config.ClientSettings.get().reopenMenu) { mc.gui.setScreen(null); return; }
         mc.gui.setScreen(parent);
     }

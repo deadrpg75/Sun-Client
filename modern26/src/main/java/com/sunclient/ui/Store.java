@@ -22,6 +22,16 @@ public final class Store {
         public int price, tier, was;
         public boolean featured;
 
+        /** One part of the look ("cape", "emote", "pose", "spawn"), or "" when the item doesn't set it. */
+        public String part(String key) {
+            if (key.equals("emote") && !emote.isEmpty()) return emote;
+            for (String p : look.split(",")) {
+                int c = p.indexOf(':');
+                if (c > 0 && p.substring(0, c).trim().equals(key)) return p.substring(c + 1).trim();
+            }
+            return "";
+        }
+
         /** How many things the item holds (a bundle counts the parts of its look). */
         public int parts() {
             if (!"bundle".equals(kind)) return 1;
