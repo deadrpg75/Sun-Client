@@ -296,17 +296,18 @@ public final class AutoShot {
         }
         if (Boolean.getBoolean("vortex.autoshot.orbit") && worldPhase == 0) {
             // the Right Shift orbit: opening, resting, pointing at Mods, pointing at Locker; then Mods from it
-            int[] at = {60, 90, 120, 150, 180};
+            int[] at = {60, 90, 120, 150, 180, 210};
             for (int i = 0; i < at.length; i++) {
                 if (worldFrames == at[i] - 18) {
                     com.vortexclient.gui.OrbitScreen.testOpen = i == 0 ? 0.45f : 1f;
                     com.vortexclient.gui.OrbitScreen.testPick = i == 2 ? 0 : i == 3 ? 2 : -1;
                     if (i == 4) com.vortexclient.config.ClientSettings.get().menuMod = "";
-                    mc.displayGuiScreen(i == 4 ? new com.vortexclient.gui.ModMenuScreen(new com.vortexclient.gui.OrbitScreen()) : new com.vortexclient.gui.OrbitScreen());
+                    mc.displayGuiScreen(i == 4 ? new com.vortexclient.gui.ModMenuScreen(new com.vortexclient.gui.OrbitScreen())
+                            : i == 5 ? new com.vortexclient.gui.CosmeticsScreen(new com.vortexclient.gui.OrbitScreen()) : new com.vortexclient.gui.OrbitScreen());
                 }
                 if (worldFrames == at[i]) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "vortex-orbit-" + i + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
             }
-            if (worldFrames == 181) { mc.displayGuiScreen(null); com.vortexclient.gui.OrbitScreen.testOpen = -1; com.vortexclient.gui.OrbitScreen.testPick = -1; }
+            if (worldFrames == 211) { mc.displayGuiScreen(null); com.vortexclient.gui.OrbitScreen.testOpen = -1; com.vortexclient.gui.OrbitScreen.testPick = -1; }
         }
         if (Boolean.getBoolean("vortex.autoshot.emotes") && worldPhase == 0 && worldFrames >= 60 && !emoteTest()) return;
         if (Boolean.getBoolean("vortex.autoshot.menu") && worldFrames >= 120 && (menuAt > 0 || (menuAt = System.currentTimeMillis() + 6000) > 0)) { menuTest(); return; }
