@@ -1,5 +1,6 @@
 // Below the lobby: the valley's world as one solid block mass (shaft, caves, a lava lake, torches) down to
-// bedrock, a second world floating beside it with a cliff at its edge, and dust / void motes. Block faces
+// a flooded cave above bedrock whose tunnel leads under the sea to a second world: a spruce cliff with a
+// river falling off it into a plunge pool, and dust motes. Block faces
 // are textured in the shader from their world position (stone, ores, deepslate, bedrock by depth), so the
 // masses are just the exposed faces of block columns.
 import * as THREE from 'three';
@@ -17,7 +18,16 @@ const SLOPE_END = SHORE + Math.ceil((WL - 1 - SEABED) / 2);   // under water the
 export const CAVES = [
   { c: [SHAFT.x + 3, -30, SHAFT.y - 2], r: [8, 5, 7], floor: -33 },
   { c: [SHAFT.x - 6, -78, SHAFT.y + 3], r: [11, 6.5, 10], floor: -82, lava: [SHAFT.x - 8.5, SHAFT.y + 4.5, 4.6] },
+  // the shaft ends here: a flooded deepslate cave just above bedrock
+  { c: [SHAFT.x + 1, -91, SHAFT.y + 3], r: [12, 6, 11], floor: -97, water: true },
 ];
+export const WC = -93;                      // the cave's water level
+// a flooded tunnel leaving the cave towards the second world (world A, along -x)
+export const TUN_A = { x0: SHAFT.x + 2, x1: SHAFT.x - 36, y: -95.2, z: SHAFT.y + 3 };
+// the river on the second world: it runs south (+z) and falls off the cliff into a plunge pool
+export const FALLS = { x: -164, z0: EDGE_Z - 36, lip: EDGE_Z, top: B_TOP - 0.25, half: 2 };
+// a flooded tunnel under the cliff that comes up into the plunge pool (world B, along +z)
+export const TUN_B = { x: -164, z0: EDGE_Z - 30, z1: EDGE_Z + 2, y: -7 };
 
 // ---------------------------------------------------------------- block textures
 
@@ -274,7 +284,12 @@ export function buildDepths({ heightAt, mobile }) {
   const carved = (x, y, z, surf) => {
     const cx = x + 0.5, cy = y + 0.5, cz = z + 0.5;
     const dx = cx - SHAFT.x, dz = cz - SHAFT.y;
-    if (Math.hypot(dx, dz) < shaftRadius(Math.atan2(dz, dx), y)) return true;
+    if (y >= CAVES[2].c[1] && Math.hypot(dx, dz) < shaftRadius(Math.atan2(dz, dx), y)) return true;
+    if (cx < TUN_A.x0 && cx > TUN_A.x1) {
+      const ty = TUN_A.y + Math.sin(cx * 0.21) * 0.8, tz = TUN_A.z + Math.sin(cx * 0.13 + 1) * 2.2;
+      const rr = 2.1 + 0.9 * vnoise(cx * 0.3 + 4, cy * 0.3) - (cx < TUN_A.x1 + 6 ? (TUN_A.x1 + 6 - cx) * 0.3 : 0);
+      if (Math.hypot(cy - ty, cz - tz) < rr) return true;
+    }
     for (const C of CAVES) {
       const ex = (cx - C.c[0]) / C.r[0], ey = (cy - C.c[1]) / C.r[1], ez = (cz - C.c[2]) / C.r[2];
       const e = ex * ex + ey * ey + ez * ez + (vnoise(cx * 0.35 + cy * 0.2, cz * 0.35 - cy * 0.15) - 0.5) * 0.5;
@@ -285,6 +300,7 @@ export function buildDepths({ heightAt, mobile }) {
   };
   const near = (x, z) => {
     if (Math.hypot(x + 0.5 - SHAFT.x, z + 0.5 - SHAFT.y) < 4) return true;
+    if (x + 0.5 < TUN_A.x0 + 1 && x + 0.5 > TUN_A.x1 - 1 && Math.abs(z + 0.5 - TUN_A.z) < 7) return true;
     return CAVES.some(C => Math.abs(x + 0.5 - C.c[0]) < C.r[0] + 1.5 && Math.abs(z + 0.5 - C.c[2]) < C.r[2] + 1.5);
   };
   const colsA = [];
@@ -315,13 +331,34 @@ export function buildDepths({ heightAt, mobile }) {
       const k = z - EDGE_Z + Math.round((vnoise(x * 0.09 + 11, 5) - 0.5) * 2.4) * (z > EDGE_Z + 1 ? 1 : 0);
       h = B_TOP - 1 - Math.floor(Math.max(0, k) / STEP);
       if (h < WL) h = Math.max(SEABED, WL - 1 - 2 * Math.max(0, z - SHORE));
+      // the gorge the river has cut down to the sea, deepest in the plunge pool under the falls
+      if (Math.abs(x + 0.5 - FALLS.x) < FALLS.half + 2.5 - (z < EDGE_Z + 2 ? 1.5 : 0)) h = Math.min(h, z < EDGE_Z + 7 ? -6 : -3);
     } else {
       const seat = Math.max(0, 1 - Math.hypot((x + 172) / 9, (z - 24) / 7));
       h = B_TOP + Math.round((vnoise(x * 0.06 + 40, z * 0.06 + 3) - 0.45) * 6 * (1 - seat) + vnoise(x * 0.17, z * 0.17) * 1.2 * (1 - seat));
       if (z > EDGE_Z - 4) h = Math.min(h, B_TOP + 1);
       if (seat > 0) h = B_TOP;
+      // the river: a channel two blocks deep, banks held up to the water, a hill it springs from
+      const rd = Math.abs(x + 0.5 - FALLS.x);
+      if (z < FALLS.z0 && rd < FALLS.half + 3) h = Math.max(h, B_TOP + 4);
+      else if (rd < FALLS.half) h = B_TOP - 2;
+      else if (rd < FALLS.half + 2.5) h = Math.max(h, B_TOP);
     }
-    colsB.push({ x, z, surf: h, iv: [[SEABED, h]] });
+    let iv = [[SEABED, h]];
+    // the tunnel from the deep up into the plunge pool
+    if (Math.abs(x + 0.5 - TUN_B.x) < 4 && z + 0.5 > TUN_B.z0 - 1 && z + 0.5 < TUN_B.z1) {
+      iv = []; let st = null;
+      for (let y = SEABED; y < h; y++) {
+        const cx = x + 0.5, cy = y + 0.5, cz = z + 0.5;
+        const ty = TUN_B.y + Math.sin(cz * 0.25) * 0.6, tx = TUN_B.x + Math.sin(cz * 0.17 + 2) * 0.9;
+        const rr = 2.0 + 0.8 * vnoise(cz * 0.3 + 8, cy * 0.3) - (cz < TUN_B.z0 + 5 ? (TUN_B.z0 + 5 - cz) * 0.35 : 0);
+        const solid = Math.hypot(cx - tx, cy - ty) >= rr;
+        if (solid && st === null) st = y;
+        if (!solid && st !== null) { iv.push([st, y]); st = null; }
+      }
+      if (st !== null) iv.push([st, h]);
+    }
+    colsB.push({ x, z, surf: h, iv });
   }
   const massB = new THREE.Mesh(columnsGeometry(colsB), mat);
   massB.frustumCulled = false;
@@ -348,7 +385,7 @@ export function buildDepths({ heightAt, mobile }) {
     list.push({ x: X, y: top + 1, z: Z, t: TILE.spruce_leaves });
   };
   const SEAT_X = -171.7;
-  const clear = (x, z) => (x > SEAT_X - 5.5 && x < SEAT_X + 9 && z > EDGE_Z - 10) || (x > SEAT_X - 7 && x < SEAT_X + 1.5 && z > EDGE_Z - 17 && z < EDGE_Z - 6) || (Math.abs(x - SEAT_X) < 3 && z > EDGE_Z - 4);
+  const clear = (x, z) => Math.abs(x + 0.5 - FALLS.x) < FALLS.half + 3.5 || (x > SEAT_X - 5.5 && x < SEAT_X + 9 && z > EDGE_Z - 10) || (x > SEAT_X - 7 && x < SEAT_X + 1.5 && z > EDGE_Z - 17 && z < EDGE_Z - 6) || (Math.abs(x - SEAT_X) < 3 && z > EDGE_Z - 4);
   const fr = rng(4242);
   const GAP = mobile ? 5 : 4;
   for (let gz = BZ0 + 3; gz < EDGE_Z - 1; gz += GAP) for (let gx = BX0 + 3; gx < BX1 - 3; gx += GAP) {
@@ -411,11 +448,20 @@ export function buildDepths({ heightAt, mobile }) {
   lavaMesh.position.set(lava[0], CAVES[1].floor - 0.18, lava[1]);
 
   // torches down the shaft
-  const torchY = [-6, -15, -24, -42, -51, -60, -69, -88, -96];
+  const torchY = [-6, -15, -24, -42, -51, -60, -69, -82];
   const torches = torchY.map((y, i) => {
     const ang = i * 2.39 + 0.7, rad = shaftRadius(ang, y) - 0.12;
-    return { pos: new THREE.Vector3(SHAFT.x + Math.cos(ang) * rad, y + 0.5, SHAFT.y + Math.sin(ang) * rad), ang, ph: i * 1.7 };
+    return { pos: new THREE.Vector3(SHAFT.x + Math.cos(ang) * rad, y + 0.5, SHAFT.y + Math.sin(ang) * rad), ang, ph: i * 1.7, at: new THREE.Vector3(SHAFT.x, y + 0.5, SHAFT.y) };
   });
+  // two on the water cave's walls, just above the water: walk out from the middle until the rock
+  const WCV = CAVES[2];
+  for (const ang of [0.9, 3.6]) {
+    const y = WC + 2;
+    let r = 1;
+    while (r < 20 && carved(Math.floor(WCV.c[0] + Math.cos(ang) * (r + 0.4)), y, Math.floor(WCV.c[2] + Math.sin(ang) * (r + 0.4)))) r += 0.25;
+    const pos = new THREE.Vector3(WCV.c[0] + Math.cos(ang) * (r - 0.1), y + 0.5, WCV.c[2] + Math.sin(ang) * (r - 0.1));
+    torches.push({ pos, ang, ph: torches.length * 1.7, at: new THREE.Vector3(WCV.c[0], y + 0.5, WCV.c[2]) });
+  }
   const stickGeo = new THREE.BoxGeometry(0.125, 0.6, 0.125); stickGeo.translate(0, -0.3, 0);
   const headGeo = new THREE.BoxGeometry(0.15, 0.15, 0.15);
   const sticks = new THREE.InstancedMesh(stickGeo, new THREE.MeshBasicMaterial({ color: 0x2a1a0e }), torches.length);
@@ -424,7 +470,7 @@ export function buildDepths({ heightAt, mobile }) {
   torches.forEach((t, i) => {
     dmy.position.copy(t.pos); dmy.rotation.set(0, 0, 0);
     // lean away from the wall
-    dmy.lookAt(SHAFT.x, t.pos.y, SHAFT.y); dmy.rotateX(0.42); dmy.updateMatrix();
+    dmy.lookAt(t.at); dmy.rotateX(0.42); dmy.updateMatrix();
     sticks.setMatrixAt(i, dmy.matrix); heads.setMatrixAt(i, dmy.matrix);
   });
   sticks.frustumCulled = heads.frustumCulled = false;
@@ -450,7 +496,95 @@ export function buildDepths({ heightAt, mobile }) {
   }));
   motes.frustumCulled = false;
 
-  const groupA = new THREE.Group(); groupA.add(massA, lavaMesh, sticks, heads);
-  const groupB = new THREE.Group(); groupB.add(massB, tree, floor, farMass, farTree);
-  return { U, PU, groupA, groupB, motes, torches, lavaPos: new THREE.Vector3(lava[0], CAVES[1].floor + 0.5, lava[1]), surfB, tree: { x: TX, z: TZ, top: ty + 5 } };
+  // the water cave's surface: dark and still from above with the lantern and torches in it, silver from below
+  const caveWater = new THREE.Mesh(new THREE.CircleGeometry(15, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uTime; uniform vec3 uCam, uLanternCol, uWaterFog; uniform vec4 uTorch[${NT}]; varying vec3 vW;
+      void main(){
+        vec2 p = floor(vW.xz * 16.0) / 16.0;
+        float rip = sin(p.x * 9.1 + p.y * 3.0 + uTime * 1.3) * sin(p.y * 8.3 - p.x * 2.0 - uTime * 1.1) * 0.5 + 0.5;
+        vec3 V = normalize(uCam - vW);
+        vec3 lit = uLanternCol * 0.05 / (1.0 + dot(uCam - vW, uCam - vW) * 0.05);
+        for (int i = 0; i < ${NT}; i++) { vec3 d = uTorch[i].xyz - vW; lit += vec3(1.0, 0.58, 0.26) * uTorch[i].w * 0.12 / (1.0 + dot(d, d) * 0.25); }
+        if (!gl_FrontFacing) { gl_FragColor = vec4(uWaterFog * (2.0 + 1.5 * rip) + lit * 0.2, 0.92); return; }
+        float F = 0.1 + 0.9 * pow(1.0 - abs(V.y), 4.0);
+        vec3 col = vec3(0.004, 0.02, 0.028) + lit * pow(rip, 3.0) * (0.3 + F) + vec3(0.02, 0.06, 0.07) * rip * 0.3;
+        gl_FragColor = vec4(col, 0.9);
+      }`,
+  }));
+  caveWater.position.set(WCV.c[0], WC, WCV.c[2]);
+
+  // the river and the falls: blocky water with streaks flowing along it, lit by the low sun
+  const flowMat = (speed, alpha) => new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uSunCol: U.uSunCol, uAmb: U.uAmb, uCam: U.uCam, uSpeed: { value: speed }, uAlpha: { value: alpha } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uTime, uSpeed, uAlpha; uniform vec3 uSunCol, uAmb, uCam; varying vec2 vUv; varying vec3 vW;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){
+        // 16 pixels a block, streaks scrolling along v
+        vec2 px = floor(vec2(vUv.x * ${(FALLS.half * 2 * 16).toFixed(1)}, vUv.y * 160.0 + uTime * uSpeed));
+        float col = h(vec2(px.x, 0.0));
+        float streak = step(0.55, fract(px.y * (0.05 + col * 0.04) + col * 7.0));
+        float sparkle = step(0.93, h(px + floor(uTime * 8.0)));
+        vec3 base = mix(vec3(0.07, 0.2, 0.42), vec3(0.42, 0.62, 0.8), streak * 0.45 + sparkle * 0.35);
+        vec3 L = uAmb * 0.4 + uSunCol * 0.9 + 0.05;
+        float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+        // white water at the foot of the falls
+        float foot = smoothstep(0.18, 0.0, vUv.y) * step(0.5, uSpeed / 30.0);
+        vec3 c = mix(base * L, vec3(0.95, 0.93, 0.9) * L * 1.1, foot * 0.8);
+        gl_FragColor = vec4(c, uAlpha * mix(0.75, 1.0, edge));
+      }`,
+  });
+  const fallH = FALLS.top - WL, fallW = FALLS.half * 2;
+  const sheetGeo = new THREE.PlaneGeometry(fallW, fallH, 1, 24);
+  { const pa = sheetGeo.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const v = (pa.getY(i) + fallH / 2) / fallH; pa.setZ(i, 0.1 + 1.1 * Math.pow(1 - v, 0.6)); }
+    sheetGeo.computeVertexNormals(); }
+  const sheet = new THREE.Mesh(sheetGeo, flowMat(36, 0.86));
+  sheet.position.set(FALLS.x, WL + fallH / 2, FALLS.lip);
+  const riverLen = FALLS.lip - FALLS.z0 + 0.1;
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(fallW, riverLen).rotateX(-Math.PI / 2), flowMat(-14, 0.88));
+  river.position.set(FALLS.x, FALLS.top, FALLS.z0 + riverLen / 2);
+  // foam churning where the falls hit the pool
+  const foam = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uSunCol: U.uSunCol }, transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uTime; uniform vec3 uSunCol; varying vec2 vP;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){
+        vec2 p = floor(vP * 8.0);
+        float r = length(vP) / 3.2;
+        float f = step(0.35 + r * 0.55, h(p + floor(uTime * 7.0) * 0.37));
+        gl_FragColor = vec4(vec3(0.95, 0.94, 0.9) * (0.6 + 0.5 * uSunCol), f * (1.0 - r) * 0.85);
+      }`,
+  }));
+  foam.position.set(FALLS.x, WL + 0.04, FALLS.lip + 1.3);
+  // spray: a cloud of drifting points over the pool
+  const SN = mobile ? 160 : 320, sp = new Float32Array(SN * 3), srn = rng(77);
+  for (let i = 0; i < SN; i++) { sp[i * 3] = srn(); sp[i * 3 + 1] = srn(); sp[i * 3 + 2] = srn(); }
+  const sgeo = new THREE.BufferGeometry(); sgeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  const spray = new THREE.Points(sgeo, new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uSunCol: U.uSunCol, uPR: PU.uPR, uO: { value: new THREE.Vector3(FALLS.x, WL, FALLS.lip + 1.3) } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uTime, uPR; uniform vec3 uO; varying float vA;
+      void main(){
+        float k = fract(position.y + uTime * (0.25 + position.x * 0.2));
+        float a = position.z * 6.283;
+        vec3 p = uO + vec3(cos(a) * (0.6 + k * 3.2), k * 4.5 * (0.4 + position.x), sin(a) * (0.4 + k * 2.4));
+        vA = sin(k * 3.14159) * 0.5;
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        gl_PointSize = uPR * (3.0 + position.x * 6.0) * 10.0 / max(-mv.z, 0.4);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uSunCol; varying float vA;
+      void main(){ float l = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.8, 0.85, 0.9) * (0.3 + 0.4 * uSunCol) * smoothstep(0.5, 0.0, l) * vA, 1.0); }`,
+  }));
+  sheet.frustumCulled = river.frustumCulled = foam.frustumCulled = spray.frustumCulled = false;
+  sheet.renderOrder = river.renderOrder = 2; foam.renderOrder = 3;
+
+  const groupA = new THREE.Group(); groupA.add(massA, lavaMesh, sticks, heads, caveWater);
+  const groupB = new THREE.Group(); groupB.add(massB, tree, floor, farMass, farTree, sheet, river, foam, spray);
+  return { U, PU, groupA, groupB, motes, torches, spray, caveWater, lavaPos: new THREE.Vector3(lava[0], CAVES[1].floor + 0.5, lava[1]), surfB, tree: { x: TX, z: TZ, top: ty + 5 } };
 }
