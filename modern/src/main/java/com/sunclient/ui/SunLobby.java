@@ -66,9 +66,17 @@ public final class SunLobby extends VortexScreen {
         Theme.pollAuto();
         int realW = width, realH = height;
         Scenery.draw(0, 0, realW, realH, 0.42f);
-        stage(g, realW, realH, mouseX);
-        RenderUtil.gradient(0, 0, realW, realH * 0.14f, 0x66000000, 0x00000000);
-        RenderUtil.gradient(0, realH * 0.82f, realW, realH * 0.18f, 0x00000000, 0x60000000);
+        boolean day = tab != HOME;
+        if (day) {
+            // Daybreak paper over the photo on every tab but Horizon
+            Theme.daybreak();
+            RenderUtil.hGradient(0, 0, realW * 0.55f, realH, 0xF5FFF7EE, 0xE6FFF7EE);
+            RenderUtil.hGradient(realW * 0.55f, 0, realW * 0.45f + 1, realH, 0xE6FFF7EE, 0x59FFF7EE);
+        } else {
+            stage(g, realW, realH, mouseX);
+            RenderUtil.gradient(0, 0, realW, realH * 0.14f, 0x66000000, 0x00000000);
+            RenderUtil.gradient(0, realH * 0.82f, realW, realH * 0.18f, 0x00000000, 0x60000000);
+        }
 
         zoom = fitZoom(realW, realH);
         g.pose().pushMatrix();
@@ -79,9 +87,9 @@ public final class SunLobby extends VortexScreen {
         my = (int) (mouseY / zoom);
         clearHits();
         try {
-            petals.drawCanopy(width, height);
+            if (!day) petals.drawCanopy(width, height);
             if (tab == HOME) tags();
-            petals.drawFalling(width, height);
+            if (!day) petals.drawFalling(width, height);
             topBar();
             for (Field f : fields()) f.visible = false;
             switch (tab) {
@@ -101,6 +109,7 @@ public final class SunLobby extends VortexScreen {
                 Text.centered(toast, width / 2f, height - 46 + (18 - Text.height(8)) / 2f, 8, Text.SEMIBOLD, Theme.alpha(0xFFFFFF, (int) (0xFF * a)));
             }
         } finally {
+            Theme.endDaybreak();
             width = realW;
             height = realH;
             g.pose().popMatrix();
@@ -215,20 +224,31 @@ public final class SunLobby extends VortexScreen {
             if (total <= room) break;
             size -= 0.4f; pad -= 1.5f;
         }
-        for (int i = 0; i < TABS.length; i++) {
-            final int idx = i;
-            float tw = trackedWidth(TABS[i], size) + pad;
-            boolean over = hit(x, y, tw, h, () -> setTab(idx));
-            float f = fade("tab" + i, over);
-            boolean on = i == tab;
-            if (on) RenderUtil.roundedRect(x, y, tw, h, h / 2f, 0xF2FFFFFF);
-            else if (f > 0.01f) RenderUtil.roundedRect(x, y, tw, h, h / 2f, Theme.alpha(0xFFFFFF, (int) (0x38 * f)));
-            drawTracked(TABS[i], x + pad / 2f, y + (h - Text.height(size)) / 2f, size, on ? 0xFF1A140E : 0xF2FFFFFF);
-            x += tw + 4;
-        }
+        dayTabs(x + 6, y, h);
         float sw = 108, sx = width - m - sw;
         themeSwitch(sx, y, sw, h);
         sceneButton(sx - 6 - h, y, h);
+    }
+
+    private static final String[] DAY_TABS = {"Play", "Solarium", "Solstice Pass", "Sunmarket", "Friends", "Settings"};
+
+    /** Daybreak tabs: plain words, the current one with an underline; ink on paper, white over the scene. */
+    private void dayTabs(float x, float y, float h) {
+        float size = 7.5f, gap = 15;
+        boolean paper = Theme.isDaybreak();
+        int ink = paper ? 0xFF24170F : 0xFFFFFFFF;
+        for (int i = 0; i < DAY_TABS.length; i++) {
+            final int idx = i;
+            boolean on = i == tab;
+            String face = on ? Text.SEMIBOLD : Text.MEDIUM;
+            float tw = Text.width(DAY_TABS[i], size, face);
+            boolean over = hit(x - 3, y, tw + 6, h, () -> setTab(idx));
+            float f = fade("tab" + i, over || on);
+            float ty = y + (h - Text.height(size)) / 2f;
+            Text.draw(DAY_TABS[i], x, ty, size, face, RenderUtil.lerpColor(paper ? 0xFF8A7262 : 0xC0FFFFFF, ink, f));
+            if (on) RenderUtil.roundedRect(x, ty + Text.height(size) + 3, tw, 1.2f, 0.6f, ink);
+            x += tw + gap;
+        }
     }
 
     private void themeSwitch(float x, float y, float w, float h) {
@@ -236,16 +256,17 @@ public final class SunLobby extends VortexScreen {
         float target = Theme.LIGHT ? 0 : 1;
         if (knob < 0) knob = target;
         knob += (target - knob) * 0.25f;
-        RenderUtil.roundedRect(x, y, w, h, h / 2f, 0xB01E2230);
+        RenderUtil.roundedRect(x, y + 1.5f, w, h, h / 2f, 0x1E783C14);
+        RenderUtil.roundedRect(x, y, w, h, h / 2f, 0xFFFFFFFF);
         float pad = 2, kw = w / 2f - pad;
-        RenderUtil.roundedRect(x + pad + knob * (w / 2f - pad), y + pad, kw, h - pad * 2, (h - pad * 2) / 2f, RenderUtil.lerpColor(0xFFFFC85A, 0xFFFF8E6B, knob));
+        RenderUtil.roundedRect(x + pad + knob * (w / 2f - pad), y + pad, kw, h - pad * 2, (h - pad * 2) / 2f, 0xFF24170F);
         String[] names = {"Sunrise", "Sunset"};
         for (int i = 0; i < 2; i++) {
             final String n = names[i];
             float hx = x + i * w / 2f;
             boolean over = hit(hx, y, w / 2f, h, () -> { s.theme = n; s.persist(); Theme.apply(n); });
             boolean on = Math.round(knob) == i;
-            int ink = on ? 0xFF22150A : over ? 0xFFFFFFFF : 0xB8FFFFFF;
+            int ink = on ? 0xFFFFF7EE : over ? 0xFF24170F : 0xFF8A7262;
             Text.centered(n, hx + w / 4f, y + (h - Text.height(7)) / 2f, 7, Text.SEMIBOLD, ink);
         }
     }
@@ -253,8 +274,9 @@ public final class SunLobby extends VortexScreen {
     private void sceneButton(float x, float y, float s) {
         boolean over = hit(x, y, s, s, Scenery::next);
         float f = fade("scene", over);
-        RenderUtil.circle(x + s / 2f, y + s / 2f, s / 2f, RenderUtil.lerpColor(0xB01E2230, Theme.alpha(Theme.SUN_A, 0xFF), f));
-        int ic = RenderUtil.lerpColor(0xFFFFFFFF, 0xFF22150A, f);
+        RenderUtil.circle(x + s / 2f, y + s / 2f + 1.2f, s / 2f, 0x1E783C14);
+        RenderUtil.circle(x + s / 2f, y + s / 2f, s / 2f, RenderUtil.lerpColor(0xFFFFFFFF, 0xFF24170F, f));
+        int ic = RenderUtil.lerpColor(0xFF24170F, 0xFFFFF7EE, f);
         RenderUtil.arc(x + s / 2f, y + s / 2f, 4.2f, 1.2f, 40, 280, ic);
         Icons.chevronRight(x + s / 2f + 3.4f, y + s / 2f - 3.2f, ic);
         if (over) tooltip(Scenery.name(Scenery.index()) + "  ·  next: " + Scenery.name(Scenery.index() + 1), x + s, y + s + 5, true);
@@ -275,26 +297,21 @@ public final class SunLobby extends VortexScreen {
         String[] modes = {"LONER", "ARENA"};
         String[] hints = {"Singleplayer worlds", "Servers and multiplayer"};
         float sy = py - 24;
-        RenderUtil.roundedRect(px, sy, pw, 18, 9, 0xA0000000);
+        RenderUtil.roundedRect(px, sy + 1.5f, pw, 18, 9, 0x30000000);
+        RenderUtil.roundedRect(px, sy, pw, 18, 9, 0xF2FFF7EE);
         for (int i = 0; i < 2; i++) {
             final int idx = i;
             float hx = px + i * pw / 2f;
             boolean over = hit(hx, sy, pw / 2f, 18, () -> mode = idx);
             boolean on = mode == i;
-            if (on) RenderUtil.roundedRect(hx + 2, sy + 2, pw / 2f - 4, 14, 7, 0xF2FFFFFF);
-            drawTracked(modes[i], hx + pw / 4f - trackedWidth(modes[i], 7) / 2f, sy + (18 - Text.height(7)) / 2f, 7,
-                    on ? 0xFF1A140E : over ? 0xFFFFFFFF : 0xC0FFFFFF);
+            if (on) RenderUtil.roundedRect(hx + 2, sy + 2, pw / 2f - 4, 14, 7, 0xFF24170F);
+            Text.centered(i == 0 ? "Loner" : "Arena", hx + pw / 4f, sy + (18 - Text.height(7)) / 2f, 7, Text.SEMIBOLD,
+                    on ? 0xFFFFF7EE : over ? 0xFF24170F : 0xFF8A7262);
         }
         Text.right(hints[mode], px + pw, sy - 12, 6.5f, Text.MEDIUM, 0xD0FFFFFF);
         boolean over = hit(px, py, pw, ph, () -> mc.setScreen(mode == 0 ? new SelectWorldScreen(this) : new JoinMultiplayerScreen(this)));
         float f = fade("play", over);
-        RenderUtil.roundedRect(px, py + 2, pw, ph, ph / 2f, 0x50000000);
-        RenderUtil.roundedRect(px, py - f, pw, ph, ph / 2f, RenderUtil.lerpColor(0xFFFFC94D, 0xFFFFD873, f));
-        RenderUtil.beam(px + ph / 2f, py + ph - 2 - f, pw - ph, Theme.alpha(0xFFFFFF, 0xB0));
-        float tw = trackedWidth("PLAY", 12);
-        RenderUtil.triangle(px + pw / 2f - tw / 2f - 10, py + ph / 2f - 5 - f, px + pw / 2f - tw / 2f - 10, py + ph / 2f + 5 - f,
-                px + pw / 2f - tw / 2f - 2, py + ph / 2f - f, 0xFF22150A);
-        drawTracked("PLAY", px + pw / 2f - tw / 2f + 4, py + (ph - Text.height(12)) / 2f - f, 12, 0xFF22150A);
+        dayPlay(px, py, pw, ph, 10, f);
 
         float bx = m, by = height - m - 18;
         bx += chip("party", "PARTY  " + (Friends.party().size() + 1) + "/4", bx, by, () -> partyOpen = !partyOpen) + 6;
@@ -303,16 +320,27 @@ public final class SunLobby extends VortexScreen {
         bx += chip("quit", "QUIT", bx, by, mc::stop) + 10;
         Text.draw("Right Shift in game for Solar Mods", bx, by + (18 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, 0xC8FFFFFF);
         String head = Theme.LIGHT ? "First light." : "Golden hour.";
-        Text.draw(head, m, 44, 20, Text.DISPLAY_LIGHT, 0xFFFFFFFF);
-        Text.draw(greeting() + ", " + mc.getUser().getName() + ".", m + 1, 46 + Text.height(20), 7.5f, Text.MEDIUM, 0xE0FFFFFF);
+        Text.draw(greeting().toUpperCase() + ", " + mc.getUser().getName().toUpperCase(), m + 1, 46, 6.5f, Text.BOLD, 0xFFFFB27A);
+        Text.draw(head, m, 55, 30, Text.DISPLAY, 0xFFFFFFFF);
+    }
+
+    /** Daybreak's primary button: espresso, off-white words, soft drop. */
+    private void dayPlay(float x, float y, float w, float h, float size, float f) {
+        RenderUtil.roundedRect(x, y + 3, w, h, 8, 0x40241710);
+        RenderUtil.roundedRect(x, y - f, w, h, 8, RenderUtil.lerpColor(0xFF24170F, 0xFF3C281A, f));
+        float tw = Text.width("Play", size, Text.SEMIBOLD);
+        float cx = x + w / 2f + 4, cy = y + h / 2f - f;
+        RenderUtil.triangle(cx - tw / 2f - 9, cy - size * 0.38f, cx - tw / 2f - 9, cy + size * 0.38f, cx - tw / 2f - 2.5f, cy, 0xFFE8743B);
+        Text.draw("Play", cx - tw / 2f, cy - Text.height(size) / 2f, size, Text.SEMIBOLD, 0xFFFFF7EE);
     }
 
     private float chip(String key, String label, float x, float y, Runnable action) {
         float w = trackedWidth(label, 6.5f) + 18, h = 18;
         boolean over = hit(x, y, w, h, action);
         float f = fade(key, over);
-        RenderUtil.roundedRect(x, y, w, h, h / 2f, RenderUtil.lerpColor(0x8C000000, 0xF2FFFFFF, f));
-        drawTracked(label, x + 9, y + (h - Text.height(6.5f)) / 2f, 6.5f, RenderUtil.lerpColor(0xFFFFFFFF, 0xFF1A140E, f));
+        RenderUtil.roundedRect(x, y + 1.5f, w, h, 6, 0x30000000);
+        RenderUtil.roundedRect(x, y, w, h, 6, RenderUtil.lerpColor(0xF2FFF7EE, 0xFFFFFFFF, f));
+        drawTracked(label, x + 9, y + (h - Text.height(6.5f)) / 2f, 6.5f, 0xFF24170F);
         return w;
     }
 
@@ -325,6 +353,11 @@ public final class SunLobby extends VortexScreen {
 
     private float[] panel(float x, float y, float w, float h, String eyebrow, String title) {
         hit(x, y, w, h, () -> {});
+        if (Theme.isDaybreak()) {
+            Text.draw(eyebrow, x + 4, y + 8, 6.5f, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
+            Text.draw(title, x + 4, y + 17, 24, Text.DISPLAY, Theme.INK_STRONG);
+            return new float[]{x + 4, y + 26 + Text.height(24), w - 8};
+        }
         RenderUtil.roundedRect(x, y + 2, w, h, 10, 0x40000000);
         RenderUtil.roundedRect(x, y, w, h, 10, Theme.LIGHT ? 0xE6FBF7F2 : 0xE8141A33);
         Text.draw(eyebrow, x + 14, y + 12, 6.5f, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
@@ -335,11 +368,16 @@ public final class SunLobby extends VortexScreen {
     private boolean button(String key, String label, float x, float y, float w, float h, boolean primary, boolean enabled, Runnable action) {
         boolean over = enabled && hit(x, y, w, h, action);
         float f = fade(key, over);
-        int bg = !enabled ? Theme.alpha(Theme.INK_SOFT, 0x30) : primary ? RenderUtil.lerpColor(0xFFFFC94D, 0xFFFFD873, f)
+        boolean day = Theme.isDaybreak();
+        int bg = !enabled ? Theme.alpha(Theme.INK_SOFT, 0x30)
+                : primary ? (day ? RenderUtil.lerpColor(0xFF24170F, 0xFF3C281A, f) : RenderUtil.lerpColor(0xFFFFC94D, 0xFFFFD873, f))
+                : day ? RenderUtil.lerpColor(0xFFFFFFFF, 0xFFFBF2E8, f)
                 : RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x14), Theme.alpha(Theme.INK, 0x2C), f);
-        RenderUtil.roundedRect(x, y, w, h, h / 2f, bg);
+        float r = day ? Math.min(h / 2f, 6) : h / 2f;
+        if (day && enabled) RenderUtil.roundedRect(x, y + 1.5f, w, h, r, primary ? 0x30241710 : 0x14783C14);
+        RenderUtil.roundedRect(x, y, w, h, r, bg);
         Text.centered(label, x + w / 2f, y + (h - Text.height(7)) / 2f, 7, Text.SEMIBOLD,
-                !enabled ? Theme.INK_FAINT : primary ? 0xFF22150A : Theme.INK);
+                !enabled ? Theme.INK_FAINT : primary ? (day ? 0xFFFFF7EE : 0xFF22150A) : Theme.INK);
         return over;
     }
 
@@ -632,6 +670,11 @@ public final class SunLobby extends VortexScreen {
     }
 
     private void glass(float x, float y, float w, float h) {
+        if (Theme.isDaybreak()) {
+            for (int i = 3; i >= 1; i--) RenderUtil.roundedRect(x - i, y + i * 0.6f, w + i * 2, h + i * 2, 14 + i, 0x0C783C14);
+            RenderUtil.roundedRect(x, y, w, h, 14, 0xFFFFFFFF);
+            return;
+        }
         RenderUtil.roundedRect(x, y + 2, w, h, 10, 0x40000000);
         RenderUtil.roundedRect(x, y, w, h, 10, Theme.LIGHT ? 0xE6FBF7F2 : 0xE8141A33);
     }
@@ -866,9 +909,11 @@ public final class SunLobby extends VortexScreen {
     private void pill(String key, String label, float x, float y, float w, float h, boolean on, Runnable action) {
         boolean over = hit(x, y, w, h, action);
         float f = fade(key, over);
-        RenderUtil.roundedRect(x, y, w, h, h / 2f, on ? Theme.alpha(Theme.ACCENT, 0xFF)
+        boolean day = Theme.isDaybreak();
+        RenderUtil.roundedRect(x, y, w, h, h / 2f, on ? (day ? 0xFF24170F : Theme.alpha(Theme.ACCENT, 0xFF))
+                : day ? RenderUtil.lerpColor(0xFFFFFFFF, 0xFFF6EDE3, f)
                 : RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x10), Theme.alpha(Theme.INK, 0x26), f));
-        Text.centered(label, x + w / 2f, y + (h - Text.height(7)) / 2f, 7, Text.SEMIBOLD, on ? 0xFFFFFFFF : Theme.INK);
+        Text.centered(label, x + w / 2f, y + (h - Text.height(7)) / 2f, 7, Text.SEMIBOLD, on ? (day ? 0xFFFFF7EE : 0xFFFFFFFF) : Theme.INK);
     }
 
     private boolean clippedHit(float x, float y, float w, float h, float y0, float y1, Runnable action) {
@@ -881,8 +926,14 @@ public final class SunLobby extends VortexScreen {
         if (over) nextHoverId = e.id;
         float f = fade("card" + e.id, over || picked);
         y -= over ? 1.2f : 0;
-        RenderUtil.roundedRect(x, y + 1.5f, w, h, 8, 0x28000000);
-        RenderUtil.roundedRect(x, y, w, h, 8, RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x0E), Theme.alpha(Theme.ACCENT, 0x1E), f));
+        if (Theme.isDaybreak()) {
+            if (picked) RenderUtil.roundedRect(x - 1.2f, y - 1.2f, w + 2.4f, h + 2.4f, 10.2f, 0xFF24170F);
+            RenderUtil.roundedRect(x, y + 2 + f, w, h, 9, Theme.alpha(0x783C14, 0x16 + (int) (0x10 * f)));
+            RenderUtil.roundedRect(x, y, w, h, 9, 0xFFFFFFFF);
+        } else {
+            RenderUtil.roundedRect(x, y + 1.5f, w, h, 8, 0x28000000);
+            RenderUtil.roundedRect(x, y, w, h, 8, RenderUtil.lerpColor(Theme.alpha(Theme.INK, 0x0E), Theme.alpha(Theme.ACCENT, 0x1E), f));
+        }
         float artH = h - (market ? 52 : 44);
         // the art box: a piece of the scene (themes draw their own), tinted by rarity in the shop, clipped to the box
         float ax = x + 3, ay = y + 3, aw = w - 6;
@@ -998,12 +1049,7 @@ public final class SunLobby extends VortexScreen {
         float bx = sx, by = sy + 22, bw = sw, bhh = 24;
         boolean over = hit(bx, by, bw, bhh, () -> mc.setScreen(mode == 0 ? new SelectWorldScreen(this) : new JoinMultiplayerScreen(this)));
         float f = fade("wplay", over);
-        RenderUtil.roundedRect(bx, by - f, bw, bhh, bhh / 2f, RenderUtil.lerpColor(0xFFFFC94D, 0xFFFFD873, f));
-        RenderUtil.beam(bx + bhh / 2f, by + bhh - 2 - f, bw - bhh, Theme.alpha(0xFFFFFF, 0xB0));
-        float tw = trackedWidth("PLAY", 10);
-        RenderUtil.triangle(bx + bw / 2f - tw / 2f - 9, by + bhh / 2f - 4 - f, bx + bw / 2f - tw / 2f - 9, by + bhh / 2f + 4 - f,
-                bx + bw / 2f - tw / 2f - 2.5f, by + bhh / 2f - f, 0xFF22150A);
-        drawTracked("PLAY", bx + bw / 2f - tw / 2f + 3, by + (bhh - Text.height(10)) / 2f - f, 10, 0xFF22150A);
+        dayPlay(bx, by, bw, bhh, 8.5f, f);
     }
 
     private void wear(String name) {
@@ -1059,7 +1105,7 @@ public final class SunLobby extends VortexScreen {
             int light = RenderUtil.lerpColor(metal, 0xFFFFFFFF, 0.35f), dark = RenderUtil.lerpColor(metal, 0xFF000000, 0.35f);
             if (tier == 30) for (int i = 3; i >= 1; i--) RenderUtil.roundedRect(x - i * 1.5f, y - i * 1.5f, w + i * 3, h + i * 3, 7 + i, Theme.alpha(0xFFC83A, 0x22 / i));
             RenderUtil.gradient(x, y, w, h, light, dark);
-            RenderUtil.cornerMasks(x, y, w, h, 6, Theme.LIGHT ? 0xE6FBF7F2 : 0xE8141A33);
+            RenderUtil.cornerMasks(x, y, w, h, 6, Theme.isDaybreak() ? 0xFFFFF7EE : Theme.LIGHT ? 0xE6FBF7F2 : 0xE8141A33);
         } else {
             RenderUtil.roundedRect(x, y, w, h, 6, premium ? Theme.alpha(Theme.ACCENT, 0x2A) : Theme.alpha(Theme.INK, 0x16));
         }

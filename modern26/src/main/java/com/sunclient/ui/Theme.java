@@ -136,6 +136,29 @@ public final class Theme {
                 : new int[]{0xFFFF9E6B, 0xFFFFC58A, 0xFFFF7A5A, 0xFF0C1630, 0xFFE07558};
     }
 
+    private static int[] saved;
+    private static boolean savedLight;
+
+    /** Daybreak: warm off-white paper, espresso ink, orange kicker. Used by the lobby's non-play tabs; undo with endDaybreak. */
+    public static void daybreak() {
+        if (saved != null) return;
+        saved = new int[]{BG_TOP, BG_BOTTOM, SURFACE, SURFACE_HI, SURFACE_LO, LINE, INK, INK_STRONG, INK_SOFT, INK_FAINT, ACCENT, OK, DANGER};
+        savedLight = LIGHT;
+        set(0xFFFFF7EE, 0xFFFFF7EE, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFF6EDE3, 0xFFEADCCD,
+                0xFF24170F, 0xFF24170F, 0xFF8A7262, 0xFFB09C8C, 0xFFE8743B, 0xFF4E9A5A, true);
+        DANGER = 0xFFD9483B;
+    }
+
+    public static void endDaybreak() {
+        if (saved == null) return;
+        int[] v = saved;
+        set(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], savedLight);
+        DANGER = v[12];
+        saved = null;
+    }
+
+    public static boolean isDaybreak() { return saved != null; }
+
     public static void applySaved() { apply(ClientSettings.get().theme); }
 
     private static void set(int bgTop, int bgBottom, int surface, int hi, int lo, int line,
