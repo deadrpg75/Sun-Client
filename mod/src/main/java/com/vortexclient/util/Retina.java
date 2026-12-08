@@ -28,8 +28,14 @@ public final class Retina {
         if (!enabled) return false;
         if (!ClientSettings.get().lowResWorld) return true;
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
-        // 2x on the title screen and in its menus, 1x once a world is loaded
-        return mc.theWorld == null;
+        // 2x on the title screen and in Sun Client's own menus, 1x while you play
+        return mc.theWorld == null || sunMenu(mc.currentScreen);
+    }
+
+    /** A Sun Client menu (Right Shift orbit, Solar Mods, settings, HUD editor...), not a vanilla or inventory screen. */
+    public static boolean sunMenu(GuiScreen screen) {
+        return screen != null && screen.getClass().getName().startsWith("com.vortexclient.gui.")
+                && !(screen instanceof net.minecraft.client.gui.inventory.GuiContainer);
     }
 
     /** Drawable pixels per window point, measured from the real drawable (0 = not measured yet). */

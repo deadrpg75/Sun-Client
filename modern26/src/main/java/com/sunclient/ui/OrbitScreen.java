@@ -23,7 +23,7 @@ public class OrbitScreen extends VortexScreen {
             "Move, resize and restyle every HUD element on screen.",
             "Theme, Retina, sound, keybinds and SunNet."};
     private static final float[] ANGLE = new float[NAMES.length];
-    static { for (int i = 0; i < ANGLE.length; i++) ANGLE[i] = -90 + i * 360f / ANGLE.length; }
+    static { for (int i = 1; i < ANGLE.length; i++) ANGLE[i] = -90 + (i - 1) * 360f / (ANGLE.length - 1); }   // 0 = Mods, the sun in the middle
 
     /** Tests: force the pointed planet (-1 = follow the mouse) and the open animation (0..1, -1 = clock). */
     public static int testPick = -1;
@@ -54,12 +54,13 @@ public class OrbitScreen extends VortexScreen {
 
     private void layout() {
         // small enough that the lowest planet labels stay above the hint and the hotbar
-        S = Math.min(Math.min(height, width * 0.62f), (height / 2f - 26) / 0.45f);
+        S = Math.min(Math.min(height, width * 0.62f), (height / 2f - 30) / 0.52f);
         card = width >= height * 1.45f;
         R = S * 0.31f;
         br = Math.max(11, S * 0.055f);
         sunR = S * 0.1f;
-        cx = card ? width * 0.36f : width / 2f;
+        card = false;
+        cx = width / 2f;
         cy = height / 2f;
         cardW = Math.min(width * 0.31f, S * 0.62f);
         cardH = Math.min(height - 40, S * 0.78f);
@@ -95,27 +96,30 @@ public class OrbitScreen extends VortexScreen {
         Shape.outline(cx - r, cy - r, r * 2, r * 2, r, 0.6f, Theme.alpha(Look.hi(), Math.round(0x40 * e)));
         float r2 = r * 0.62f;
         Shape.outline(cx - r2, cy - r2, r2 * 2, r2 * 2, r2, 0.5f, Theme.alpha(Look.hi(), Math.round(0x22 * e)));
-        if (pick >= 0)
+        if (pick > 0)
             RenderUtil.ringSegment(cx, cy, r - 0.9f, r + 0.9f, ANGLE[pick] - 13, ANGLE[pick] + 13,
                     Theme.alpha(Look.lo(), Math.round(0xB0 * e)), Theme.alpha(Look.lo(), Math.round(0xB0 * e)));
 
         // the sun
-        float s = sunR * (0.5f + 0.5f * e);
+        float s = sunR * (0.5f + 0.5f * e) * (1 + 0.12f * hover[0]);
         Shape.glow(cx, cy, s * 1.1f, s * 1.3f, Theme.alpha(Look.lo(), Math.round(0x90 * e)));
         Shape.circle(cx, cy, s, Theme.alpha(RenderUtil.lerpColor(Look.hi(), 0xFFFFFFFF, 0.4f), Math.round(255 * e)), Theme.alpha(Look.lo(), Math.round(255 * e)), 0, 0);
-        boolean sunOver = hit(cx - sunR, cy - sunR, sunR * 2, sunR * 2, () -> { UiSound.click(); mc.gui.setScreen(SolarMenu.resume(this)); });
+        // a click anywhere inside the orbit opens what the mouse points at (the middle = Mods)
+        float out = R + br * 2.5f;
+        hit(cx - out, cy - out, out * 2, out * 2, () -> { int p = pointed(mx, my); if (p >= 0) go(p); });
         float ls = q(Math.max(6, S * 0.03f));
-        Text.centered("SUN", cx, cy - ls * 0.95f, ls, Text.DISPLAY, Theme.alpha(Look.ink(), Math.round(255 * e)));
+        float mi = s * 0.62f;
+        RenderUtil.icon(ICONS[0], cx - mi / 2f, cy - mi * 0.72f, mi, Theme.alpha(Look.ink(), Math.round(255 * e)));
+        Text.centered("Mods", cx, cy + mi * 0.36f, ls, Text.DISPLAY, Theme.alpha(Look.ink(), Math.round(255 * e)));
         float ss = q(Math.max(5, S * 0.019f));
-        Text.centered(held ? "release to open" : "last page", cx, cy + ls * 0.3f, ss, Text.SEMIBOLD, Theme.alpha(Look.ink(), Math.round((sunOver ? 0xFF : 0xB0) * e)));
+        Text.centered(subtitle(0), cx, cy + mi * 0.36f + ls * 1.25f, ss, Text.SEMIBOLD, Theme.alpha(Look.ink(), Math.round(0xB0 * e)));
 
         // planets
         float lbl = q(Math.max(6, S * 0.026f)), sub = q(Math.max(5, S * 0.02f));
-        for (int i = 0; i < NAMES.length; i++) {
+        for (int i = 1; i < NAMES.length; i++) {
             final int k = i;
             float h = hover[i], x = px(i, r), y = py(i, r), b = br * (1 + 0.18f * h);
             int a = Math.round(255 * e);
-            hit(px(i, R) - br * 1.3f, py(i, R) - br * 1.3f, br * 2.6f, br * 2.6f, () -> go(k));
             Shape.shadow(x - b, y - b + b * 0.25f, b * 2, b * 2, b, b * 0.6f, Theme.alpha(0x000000, Math.round(0x60 * e)));
             if (h > 0.02f) Shape.glow(x, y, b, b * 0.9f, Theme.alpha(Look.lo(), Math.round(0xA0 * h * e)));
             Shape.circle(x, y, b, Theme.alpha(0x221A30, Math.round(0xD8 * e)), Theme.alpha(0x140E1E, Math.round(0xD8 * e)), 0, 0);
@@ -127,9 +131,7 @@ public class OrbitScreen extends VortexScreen {
             Text.centered(subtitle(i), x, y + b + 4 + lbl * 1.3f, sub, Text.REGULAR, Theme.alpha(0xCBB9C6, a));
         }
 
-        if (card && cardFor >= 0) drawCard(cardFor, cardFade * e);
-
-        String tip = held ? "Move toward a planet and let go of Right Shift" : "Click a planet · the sun opens your last page · Esc closes";
+        String tip = held ? "Move toward a planet and let go of Right Shift · let go in the middle for Mods" : "Click a planet or Mods in the middle · Esc closes";
         float ts = q(Math.max(5.5f, S * 0.021f));
         Text.centered(tip, cx, Math.min(height - ts * 3.2f, height - 24 - ts * 1.6f), ts, Text.MEDIUM, Theme.alpha(0xE8D8E2, Math.round(0xC8 * e)));
     }
@@ -189,22 +191,18 @@ public class OrbitScreen extends VortexScreen {
         Text.right(subtitle(i), x + w - w * 0.08f, by + (bh - Text.height(body)) / 2f, body, Text.MEDIUM, Theme.alpha(0xBFB0BF, a));
     }
 
+    /** Aimed from the centre of the orbit, where the mouse starts: the middle is Mods, any direction a planet. */
     private int pointed(int mouseX, int mouseY) {
-        for (int i = 0; i < NAMES.length; i++) {
-            float dx = mouseX - px(i, R), dy = mouseY - py(i, R);
-            if (dx * dx + dy * dy <= br * br * 1.8f) return i;
-        }
-        float dx = mouseX - startX, dy = mouseY - startY;
-        if (dx * dx + dy * dy < (S * 0.05f) * (S * 0.05f))
-            return card && cardFor >= 0 && mouseX >= cardX && mouseX <= cardX + cardW && mouseY >= cardY && mouseY <= cardY + cardH ? cardFor : -1;
+        float dx = mouseX - cx, dy = mouseY - cy, dead = sunR * 1.25f;
+        if (dx * dx + dy * dy <= dead * dead) return 0;
         double ang = Math.toDegrees(Math.atan2(dy, dx));
         int best = -1;
         double bestD = 999;
-        for (int i = 0; i < ANGLE.length; i++) {
+        for (int i = 1; i < ANGLE.length; i++) {
             double d = Math.abs(((ang - ANGLE[i]) % 360 + 540) % 360 - 180);
             if (d < bestD) { bestD = d; best = i; }
         }
-        return bestD <= 180f / ANGLE.length ? best : -1;
+        return best;
     }
 
     private Screen target(int i) {
@@ -238,7 +236,8 @@ public class OrbitScreen extends VortexScreen {
     public boolean keyReleased(KeyEvent e) {
         if (SunClient.MENU.matches(e) && held) {
             held = false;
-            if (pick >= 0 && System.currentTimeMillis() - openedAt > 120) go(pick);
+            long ms = System.currentTimeMillis() - openedAt;
+            if (pick > 0 && ms > 120 || pick == 0 && ms > 350) go(pick);
             return true;
         }
         return super.keyReleased(e);

@@ -297,8 +297,11 @@ public final class AutoShot {
         if (Boolean.getBoolean("vortex.autoshot.orbit") && worldPhase == 0) {
             // the Right Shift orbit: opening, resting, pointing at Mods, pointing at Locker; then Mods from it
             int[] at = {60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360};
+            // .orbitSlow=N spaces the shots N times wider (Retina Menus only pauses ~250 ms after each 1x/2x switch)
+            int slow = Integer.getInteger("vortex.autoshot.orbitSlow", 1);
+            for (int i = 0; i < at.length; i++) at[i] *= slow;
             for (int i = 0; i < at.length; i++) {
-                if (worldFrames == at[i] - 18) {
+                if (worldFrames == at[i] - 18 * slow) {
                     com.vortexclient.gui.OrbitScreen.testOpen = i == 0 ? 0.45f : 1f;
                     com.vortexclient.gui.OrbitScreen.testPick = i == 2 ? 0 : i == 3 ? 2 : -1;
                     if (i == 4) com.vortexclient.config.ClientSettings.get().menuMod = "";

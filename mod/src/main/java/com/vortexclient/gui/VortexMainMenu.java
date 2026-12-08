@@ -473,10 +473,22 @@ public class VortexMainMenu extends GuiScreen {
             boolean paper = Theme.isDaybreak();
             int ink = 0xFF24170F;
             Text.draw(DAY_TABS[i], x, ty, size, face, RenderUtil.lerpColor(0xFF8A7262, ink, f));
-            if (on) RenderUtil.roundedRect(x, ty + Text.height(size) + 3, tw, 1.2f, 0.6f, ink);
+            if (on) { lineTo = x; lineW = tw; lineY = ty + Text.height(size) + 3; }
             x += tw + gap;
         }
+        // the underline slides to the tab you picked
+        long now = System.nanoTime();
+        float dt = lineAt == 0 ? 1 : Math.min(0.1f, (now - lineAt) / 1e9f);
+        lineAt = now;
+        if (lineX < 0) { lineX = lineTo; lineWNow = lineW; }
+        float k = Math.min(1, dt * 14);
+        lineX += (lineTo - lineX) * k;
+        lineWNow += (lineW - lineWNow) * k;
+        RenderUtil.roundedRect(lineX, lineY, lineWNow, 1.2f, 0.6f, 0xFF24170F);
     }
+
+    private float lineX = -1, lineTo, lineW, lineWNow, lineY;
+    private long lineAt;
 
     /** Over the scene: an off-white pill behind the tab words so they stay readable on any photo. */
     private void backdropTabs(float x, float y, float h, float size, float gap) {
@@ -629,13 +641,13 @@ public class VortexMainMenu extends GuiScreen {
         Text.draw(head, m, 55, 30, Text.DISPLAY, 0xFFFFFFFF);
     }
 
-    /** Daybreak's primary button: espresso, off-white words, soft drop. */
+    /** The Play button: Daybreak orange, off-white words, soft drop. */
     private void dayPlay(float x, float y, float w, float h, float size, float f) {
-        RenderUtil.roundedRect(x, y + 3, w, h, 8, 0x40241710);
-        RenderUtil.roundedRect(x, y - f, w, h, 8, RenderUtil.lerpColor(0xFF24170F, 0xFF3C281A, f));
+        RenderUtil.roundedRect(x, y + 3, w, h, 8, 0x40A0400F);
+        RenderUtil.roundedRect(x, y - f, w, h, 8, RenderUtil.lerpColor(0xFFE8743B, 0xFFF08A4E, f));
         float tw = Text.width("Play", size, Text.SEMIBOLD);
         float cx = x + w / 2f + 4, cy = y + h / 2f - f;
-        RenderUtil.triangle(cx - tw / 2f - 9, cy - size * 0.38f, cx - tw / 2f - 9, cy + size * 0.38f, cx - tw / 2f - 2.5f, cy, 0xFFE8743B);
+        RenderUtil.triangle(cx - tw / 2f - 9, cy - size * 0.38f, cx - tw / 2f - 9, cy + size * 0.38f, cx - tw / 2f - 2.5f, cy, 0xFFFFF7EE);
         Text.draw("Play", cx - tw / 2f, cy - Text.height(size) / 2f, size, Text.SEMIBOLD, 0xFFFFF7EE);
     }
 

@@ -154,7 +154,7 @@ public class HudEditorScreen extends VortexScreen {
         }
         // clouds
         float part = span(t, 0.5f, 2.1f), gone = 1 - span(t, 0.9f, 2.1f);
-        if (gone > 0.01f) {
+        if (false && gone > 0.01f) {   // clouds removed: the sun rises on its own
             float move = part * part * (3 - 2 * part) * 78 * k;
             cloud(cx - 13 * k - move, hy - 4 * k, 1.05f * k, gone, false);
             cloud(cx + 13 * k + move, hy + 1 * k, 0.95f * k, gone, true);

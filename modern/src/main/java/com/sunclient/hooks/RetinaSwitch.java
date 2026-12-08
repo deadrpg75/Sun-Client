@@ -31,7 +31,13 @@ public final class RetinaSwitch {
         ClientSettings s = ClientSettings.get();
         // Menus only: 2x on the title screen, 1x once a world is loaded, menus included (switching while a menu
         // opened resized the game and its GUI scale under the menu)
-        return !s.retina || (s.lowResWorld && inWorld());
+        return !s.retina || (s.lowResWorld && inWorld() && !sunMenu());
+    }
+
+    /** A Sun Client menu is open (Right Shift orbit, Solar Mods, settings, HUD editor...): those stay sharp in a world too. */
+    static boolean sunMenu() {
+        Object sc = Minecraft.getInstance().screen;
+        return sc != null && sc.getClass().getName().startsWith("com.sunclient.ui.");
     }
 
     public static void tick(Minecraft mc) {

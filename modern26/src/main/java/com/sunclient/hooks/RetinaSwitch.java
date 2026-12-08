@@ -34,8 +34,10 @@ public final class RetinaSwitch {
         ClientSettings s = ClientSettings.get();
         if (!s.retina) return true;
         Minecraft mc = Minecraft.getInstance();
-        // Menus only: 1x once a world is loaded, menus included (switching while a menu opened resized the game)
-        return s.lowResWorld && mc.level != null;
+        // Menus only: 1x while you play; Sun Client's own menus stay sharp in a world too
+        Object sc = mc.gui.screen();
+        boolean sun = sc != null && sc.getClass().getName().startsWith("com.sunclient.ui.");
+        return s.lowResWorld && mc.level != null && !sun;
     }
 
     public static void tick(Minecraft mc) {
