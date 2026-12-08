@@ -27,7 +27,7 @@ public final class Glass {
 
     private static final String VERT = "#version 120\nvoid main(){gl_Position=gl_ModelViewProjectionMatrix*gl_Vertex;}";
     private static final String FRAG = "#version 120\n"
-            + "uniform sampler2D tex; uniform vec2 screen, origin, size; uniform float radius, px; uniform vec4 tint;\n"
+            + "uniform sampler2D tex; uniform vec2 screen, origin, size; uniform float radius, px, blur; uniform vec4 tint;\n"
             + "void main(){\n"
             + " vec2 p=gl_FragCoord.xy-origin-size*0.5, q=abs(p)-size*0.5+radius;\n"
             + " float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;\n"
@@ -35,7 +35,7 @@ public final class Glass {
             + " float band=min(16.0*px,min(size.x,size.y)*0.3), t=clamp(1.0+d/band,0.0,1.0);\n"
             + " vec2 at=gl_FragCoord.xy-n*t*t*band*1.5;\n"
             + " vec3 c=vec3(0.0); float a=0.0;\n"
-            + " for(int i=0;i<20;i++){a+=2.39996; float r=sqrt((float(i)+0.5)/20.0)*7.0*px;\n"
+            + " for(int i=0;i<20;i++){a+=2.39996; float r=sqrt((float(i)+0.5)/20.0)*blur*px;\n"
             + "  c+=texture2D(tex,clamp((at+vec2(cos(a),sin(a))*r)/screen,0.001,0.999),1.6).rgb;}\n"
             + " c/=20.0; float l=dot(c,vec3(0.299,0.587,0.114)); c=mix(vec3(l),c,1.25);\n"
             + " c=mix(c,tint.rgb,tint.a);\n"
@@ -105,6 +105,7 @@ public final class Glass {
         GL20.glUniform2f(GL20.glGetUniformLocation(program, "screen"), w, h);
         GL20.glUniform2f(GL20.glGetUniformLocation(program, "origin"), ox, mc.displayHeight - oy - bh * sf);
         GL20.glUniform2f(GL20.glGetUniformLocation(program, "size"), bw * sf, bh * sf);
+        GL20.glUniform1f(GL20.glGetUniformLocation(program, "blur"), Look.blur());
         GL20.glUniform1f(GL20.glGetUniformLocation(program, "radius"), Math.min(r, Math.min(bw, bh) / 2f) * sf);
         GL20.glUniform1f(GL20.glGetUniformLocation(program, "px"), Math.max(1f, com.vortexclient.util.Retina.scale()));
         GL20.glUniform4f(GL20.glGetUniformLocation(program, "tint"), ((tint >> 16) & 0xFF) / 255f, ((tint >> 8) & 0xFF) / 255f,

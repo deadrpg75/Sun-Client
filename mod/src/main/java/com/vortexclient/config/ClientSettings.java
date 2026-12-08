@@ -75,6 +75,8 @@ public final class ClientSettings {
     public String menuBackground = "Translucent", menuTint = "Graphite";
     /** Liquid glass panels, the sunrise when the HUD editor opens, and what Solar Mods remembers. */
     public boolean liquidGlass = true, sunIntro = true, rememberSearch = true, reopenMenu = true;
+    /** Look options (gui/Look): accent scheme, corners, buttons, switches, cards, edges, glass blur. */
+    public String lookScheme = "Sunset", lookCorners = "Round", lookButtons = "Pill", lookToggles = "Switch", lookCards = "Raised", lookEdges = "Hairline", glassBlur = "Soft";
     public String lastMenu = "", menuQuery = "", menuMod = "";
     public int menuChip = 0;
     public int menuTranslucent = 62, menuSolid = 92;

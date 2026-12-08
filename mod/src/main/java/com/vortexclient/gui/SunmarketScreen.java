@@ -85,7 +85,7 @@ public class SunmarketScreen extends VortexScreen {
             boolean sel = cat == i;
             boolean over = hit(catX, cy, catW, 18, new Runnable() { public void run() { cat = k; picked = null; rowTarget = 0; } });
             float f = fade("cat" + i, over);
-            if (sel || f > 0.02f) Shape.box(catX, cy, catW, 18, 9, sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
+            if (sel || f > 0.02f) Shape.box(catX, cy, catW, 18, Look.r(9), sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
             Text.draw(CATS[i][1], catX + 10, cy + (18 - Text.height(7.5f)) / 2f, 7.5f, sel ? Text.SEMIBOLD : Text.MEDIUM, sel ? 0xFFFFF3EA : 0xFFD6C6D2);
             Text.right(String.valueOf(n), catX + catW - 10, cy + (18 - Text.height(7)) / 2f, 7, Text.MEDIUM, 0xFF9D8F9E);
             cy += 20;
@@ -93,8 +93,8 @@ public class SunmarketScreen extends VortexScreen {
         float dy = cy + 6;
         boolean door = hit(catX, dy, catW, 18, new Runnable() { public void run() { mc.displayGuiScreen(new CosmeticsScreen(parent)); } });
         float df = fade("door", door);
-        Shape.box(catX, dy, catW, 18, 9, Theme.alpha(0xFFFFFF, 0x0C + Math.round(0x14 * df)), Theme.alpha(0xFFFFFF, 0x06 + Math.round(0x10 * df)), 0.5f, 0x30FFFFFF);
-        Text.centered("Your locker  →", catX + catW / 2f, dy + (18 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, 0xFFFFD2A8);
+        Shape.box(catX, dy, catW, 18, Look.r(9), Theme.alpha(0xFFFFFF, 0x0C + Math.round(0x14 * df)), Theme.alpha(0xFFFFFF, 0x06 + Math.round(0x10 * df)), 0.5f, 0x30FFFFFF);
+        Text.centered("Your locker  →", catX + catW / 2f, dy + (18 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, Look.soft());
 
         // middle: you, wearing what you look at
         float pw = 140, ph = height - colY - bottomH - 10, px = catX - 14 - pw;
@@ -152,11 +152,10 @@ public class SunmarketScreen extends VortexScreen {
         boolean over = action != null && hit(x, y, w, h, action);
         float f = fade("pill" + label, over);
         if (primary && action != null) {
-            Shape.shadow(x, y + 2, w, h, h / 2f, 7, Theme.alpha(0xFF8A5C, 0x50 + Math.round(0x30 * f)));
-            Shape.box(x, y, w, h, h / 2f, RenderUtil.lerpColor(0xFFFFC48A, 0xFFFFD2A0, f), 0xFFFF8A5C, 0.5f, 0x80FFE6C8);
-            Text.centered(label, x + w / 2f, y + (h - Text.height(8)) / 2f, 8, Text.SEMIBOLD, 0xFF2A1206);
+            Look.primary(x, y, w, h, f);
+            Text.centered(label, x + w / 2f, y + (h - Text.height(8)) / 2f, 8, Text.SEMIBOLD, Look.ink());
         } else {
-            Shape.box(x, y, w, h, h / 2f, 0x1CFFFFFF, 0x10FFFFFF, 0.5f, 0x28FFFFFF);
+            Look.secondary(x, y, w, h, f);
             Text.centered(label, x + w / 2f, y + (h - Text.height(8)) / 2f, 8, Text.SEMIBOLD, 0xFFFFF3EA);
         }
     }
@@ -180,11 +179,9 @@ public class SunmarketScreen extends VortexScreen {
             if (over) hovered = it;
             float f = fade("item" + it.name, over), lift = f * 2;
             int rc = rarity(it.rarity);
-            Shape.shadow(cx, cy + 3 - lift, cw, ch, 10, 8, sel ? Theme.alpha(0xFF8A5C, 0x40) : Theme.alpha(0x000000, Math.round(0x30 + 0x30 * f)));
-            Shape.box(cx, cy - lift, cw, ch, 10, RenderUtil.lerpColor(0x12FFFFFF, 0x1EFFFFFF, f), 0x08FFFFFF, 0.6f,
-                    sel ? 0xB0FFAF78 : RenderUtil.lerpColor(0x1CFFFFFF, 0x48FFFFFF, f));
+            Look.card(cx, cy - lift, cw, ch, 10, sel ? 1 : 0, f);
             float ax = cx + 4, ay = cy - lift + 4, aw = cw - 8, ah = ch - 24;
-            Shape.box(ax, ay, aw, ah, 7, RenderUtil.lerpColor(rc, 0xFF1A1224, 0.55f), 0xFF0E0B14, 0, 0);
+            Shape.box(ax, ay, aw, ah, Look.r(7), RenderUtil.lerpColor(rc, 0xFF1A1224, 0.55f), 0xFF0E0B14, 0, 0);
             String cape = it.part("cape");
             ResourceLocation tex = cape.isEmpty() ? null : Capes.texture(cape);
             if (tex != null) { float sh = ah - 12 + f * 2; CosmeticsScreen.capeSwatch(tex, ax + aw / 2f - sh * 10 / 32f, ay + (ah - sh) / 2f, sh); }
@@ -204,16 +201,16 @@ public class SunmarketScreen extends VortexScreen {
             }
             String price = owned(it) ? "Owned" : String.valueOf(it.price);
             float pw = Text.width(price, 6.5f, Text.SEMIBOLD);
-            Text.draw(Text.trim(it.name, cw - 16 - pw, 7, Text.SEMIBOLD), cx + 6, cy - lift + ch - 16, 7, Text.SEMIBOLD, sel ? 0xFFFFD2A8 : 0xFFFFF3EA);
-            Text.right(price, cx + cw - 6, cy - lift + ch - 15.5f, 6.5f, Text.SEMIBOLD, owned(it) ? 0xFFA7F3D0 : 0xFFFFB36B);
+            Text.draw(Text.trim(it.name, cw - 16 - pw, 7, Text.SEMIBOLD), cx + 6, cy - lift + ch - 16, 7, Text.SEMIBOLD, sel ? Look.soft() : 0xFFFFF3EA);
+            Text.right(price, cx + cw - 6, cy - lift + ch - 15.5f, 6.5f, Text.SEMIBOLD, owned(it) ? 0xFFA7F3D0 : Look.kicker());
         }
         popClip();
     }
 
     private void preview(float x, float y, float w, float h, Store.Item it) {
-        Shape.shadow(x, y + 6, w, h, 16, 18, 0x60000000);
-        int rc = it == null ? 0xFFFF8A5C : rarity(it.rarity);
-        Shape.box(x, y, w, h, 16, RenderUtil.lerpColor(0xFF2B1A3D, rc, 0.12f), 0xFF0C0A14, 0.6f, 0x24FFFFFF);
+        Shape.shadow(x, y + 6, w, h, Look.r(16), 18, 0x60000000);
+        int rc = it == null ? Look.lo() : rarity(it.rarity);
+        Shape.box(x, y, w, h, Look.r(16), RenderUtil.lerpColor(0xFF2B1A3D, rc, 0.12f), 0xFF0C0A14, 0.6f, 0x24FFFFFF);
         Shape.glow(x + w / 2f, y + h * 0.42f, w * 0.22f, w * 0.35f, Theme.alpha(rc, 0x40));
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - last) / 1e9f);

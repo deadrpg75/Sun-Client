@@ -103,22 +103,22 @@ public class OrbitScreen extends GuiScreen {
 
         float r = R * (0.72f + 0.28f * e);
         // orbit rings and the highlighted arc toward the pointed planet
-        Shape.outline(cx - r, cy - r, r * 2, r * 2, r, 0.6f, Theme.alpha(0xFFC896, Math.round(0x40 * e)));
+        Shape.outline(cx - r, cy - r, r * 2, r * 2, r, 0.6f, Theme.alpha(Look.hi(), Math.round(0x40 * e)));
         float r2 = r * 0.62f;
-        Shape.outline(cx - r2, cy - r2, r2 * 2, r2 * 2, r2, 0.5f, Theme.alpha(0xFFC896, Math.round(0x22 * e)));
+        Shape.outline(cx - r2, cy - r2, r2 * 2, r2 * 2, r2, 0.5f, Theme.alpha(Look.hi(), Math.round(0x22 * e)));
         if (pick >= 0) {
             RenderUtil.ringSegment(cx, cy, r - 0.9f, r + 0.9f, ANGLE[pick] - 13, ANGLE[pick] + 13,
-                    Theme.alpha(0xFFB070, Math.round(0xB0 * e)), Theme.alpha(0xFFB070, Math.round(0xB0 * e)));
+                    Theme.alpha(Look.lo(), Math.round(0xB0 * e)), Theme.alpha(Look.lo(), Math.round(0xB0 * e)));
         }
 
         // the sun
         float s = sunR * (0.5f + 0.5f * e);
-        Shape.glow(cx, cy, s * 1.1f, s * 1.3f, Theme.alpha(0xFF8A5C, Math.round(0x90 * e)));
-        Shape.circle(cx, cy, s, Theme.alpha(0xFFE0AD, Math.round(255 * e)), Theme.alpha(0xFF8A5C, Math.round(255 * e)), 0, 0);
+        Shape.glow(cx, cy, s * 1.1f, s * 1.3f, Theme.alpha(Look.lo(), Math.round(0x90 * e)));
+        Shape.circle(cx, cy, s, Theme.alpha(RenderUtil.lerpColor(Look.hi(), 0xFFFFFFFF, 0.4f), Math.round(255 * e)), Theme.alpha(Look.lo(), Math.round(255 * e)), 0, 0);
         float ls = q(Math.max(6, S * 0.03f));
-        Text.centered("SUN", cx, cy - ls * 0.95f, ls, Text.DISPLAY, Theme.alpha(0x2A1206, Math.round(255 * e)));
+        Text.centered("SUN", cx, cy - ls * 0.95f, ls, Text.DISPLAY, Theme.alpha(Look.ink(), Math.round(255 * e)));
         float ss = q(Math.max(5, S * 0.019f));
-        Text.centered(held ? "release to open" : "last page", cx, cy + ls * 0.3f, ss, Text.SEMIBOLD, Theme.alpha(0x2A1206, Math.round(0xB0 * e)));
+        Text.centered(held ? "release to open" : "last page", cx, cy + ls * 0.3f, ss, Text.SEMIBOLD, Theme.alpha(Look.ink(), Math.round(0xB0 * e)));
 
         // planets
         float lbl = q(Math.max(6, S * 0.026f)), sub = q(Math.max(5, S * 0.02f));
@@ -126,16 +126,16 @@ public class OrbitScreen extends GuiScreen {
             float h = hover[i], x = px(i, r), y = py(i, r), b = br * (1 + 0.18f * h);
             int a = Math.round(255 * e);
             Shape.shadow(x - b, y - b + b * 0.25f, b * 2, b * 2, b, b * 0.6f, Theme.alpha(0x000000, Math.round(0x60 * e)));
-            if (h > 0.02f) Shape.glow(x, y, b, b * 0.9f, Theme.alpha(0xFF8A5C, Math.round(0xA0 * h * e)));
+            if (h > 0.02f) Shape.glow(x, y, b, b * 0.9f, Theme.alpha(Look.lo(), Math.round(0xA0 * h * e)));
             if (!Glass.draw(x - b, y - b, b * 2, b * 2, b, Theme.alpha(0x181222, 0x90)))
                 Shape.circle(x, y, b, Theme.alpha(0x221A30, Math.round(0xD8 * e)), Theme.alpha(0x140E1E, Math.round(0xD8 * e)), 0, 0);
             if (h > 0.02f)
-                Shape.circle(x, y, b, Theme.alpha(0xFFC48A, Math.round(255 * h * e)), Theme.alpha(0xFF8A5C, Math.round(255 * h * e)), 0, 0);
+                Shape.circle(x, y, b, Theme.alpha(Look.hi(), Math.round(255 * h * e)), Theme.alpha(Look.lo(), Math.round(255 * h * e)), 0, 0);
             Shape.outline(x - b, y - b, b * 2, b * 2, b, 0.6f,
-                    Theme.alpha(RenderUtil.lerpColor(0xFFFFFFFF, 0xFFFFE1BE, h), Math.round((0x30 + 0x90 * h) * e)));
+                    Theme.alpha(RenderUtil.lerpColor(0xFFFFFFFF, Look.soft(), h), Math.round((0x30 + 0x90 * h) * e)));
             float is = b * 0.9f;
-            RenderUtil.icon(ICONS[i], x - is / 2f, y - is / 2f, is, Theme.alpha(RenderUtil.lerpColor(0xFFF3E3EA, 0xFF2A1206, h), a));
-            Text.centered(NAMES[i], x, y + b + 4, lbl, Text.SEMIBOLD, Theme.alpha(RenderUtil.lerpColor(0xFFFFF3EA, 0xFFFFD2A8, h), a));
+            RenderUtil.icon(ICONS[i], x - is / 2f, y - is / 2f, is, Theme.alpha(RenderUtil.lerpColor(0xFFF3E3EA, Look.ink(), h), a));
+            Text.centered(NAMES[i], x, y + b + 4, lbl, Text.SEMIBOLD, Theme.alpha(RenderUtil.lerpColor(0xFFFFF3EA, Look.soft(), h), a));
             Text.centered(subtitle(i), x, y + b + 4 + lbl * 1.3f, sub, Text.REGULAR, Theme.alpha(0xCBB9C6, a));
         }
 
@@ -173,7 +173,7 @@ public class OrbitScreen extends GuiScreen {
     /** The preview card: what the pointed planet holds, set like a magazine page. */
     private void drawCard(int i, float f) {
         if (f < 0.02f) return;
-        float x = cardX + (1 - f) * 16, y = cardY, w = cardW, h = cardH, rad = Math.max(10, w * 0.06f);
+        float x = cardX + (1 - f) * 16, y = cardY, w = cardW, h = cardH, rad = Look.r(Math.max(10, w * 0.06f));
         int a = Math.round(255 * f);
         Shape.shadow(x, y + 10, w, h, rad, 30, Theme.alpha(0x000000, Math.round(0x70 * f)));
         if (!Glass.draw(x, y, w, h, rad, Theme.alpha(0x181222, 0x96)))
@@ -184,14 +184,14 @@ public class OrbitScreen extends GuiScreen {
         float m = w * 0.04f, artH = h * 0.42f, ar = rad * 0.7f;
         Shape.box(x + m, y + m, w - m * 2, artH, ar, Theme.alpha(0x2B1A3D, a), Theme.alpha(0x0C0A14, a), 0, 0);
         float acx = x + w / 2f, acy = y + m + artH / 2f, ir = artH * 0.26f;
-        Shape.glow(acx, acy, ir, ir * 1.2f, Theme.alpha(0xFF9A5C, Math.round(0x90 * f)));
-        Shape.circle(acx, acy, ir, Theme.alpha(0xFFC48A, a), Theme.alpha(0xFF8A5C, a), 0, 0);
+        Shape.glow(acx, acy, ir, ir * 1.2f, Theme.alpha(Look.lo(), Math.round(0x90 * f)));
+        Shape.circle(acx, acy, ir, Theme.alpha(Look.hi(), a), Theme.alpha(Look.lo(), a), 0, 0);
         float is = ir * 1.1f;
-        RenderUtil.icon(ICONS[i], acx - is / 2f, acy - is / 2f, is, Theme.alpha(0x2A1206, a));
+        RenderUtil.icon(ICONS[i], acx - is / 2f, acy - is / 2f, is, Theme.alpha(Look.ink(), a));
 
         float tx = x + w * 0.08f, tw = w * 0.84f, ty = y + m + artH + h * 0.06f;
         float k = q(Math.max(5, w * 0.032f));
-        Text.draw(NAMES[i].toUpperCase(java.util.Locale.ROOT), tx, ty, k, Text.BOLD, Theme.alpha(0xFFB36B, a));
+        Text.draw(NAMES[i].toUpperCase(java.util.Locale.ROOT), tx, ty, k, Text.BOLD, Theme.alpha(Look.kicker(), a));
         float big = q(Math.max(12, w * 0.13f));
         Text.draw(NAMES[i], tx, ty + k * 1.6f, big, Text.DISPLAY, Theme.alpha(0xFFF3EA, a));
         float body = q(Math.max(6, w * 0.042f));
@@ -202,9 +202,9 @@ public class OrbitScreen extends GuiScreen {
         }
         // the open pill
         float bh = body * 2.6f, bw = Text.width("Open", body, Text.SEMIBOLD) + bh * 1.4f, by = y + h - m - bh - h * 0.02f;
-        Shape.shadow(tx, by + 3, bw, bh, bh / 2f, 8, Theme.alpha(0xFF8A5C, Math.round(0x60 * f)));
-        Shape.box(tx, by, bw, bh, bh / 2f, Theme.alpha(0xFFC48A, a), Theme.alpha(0xFF8A5C, a), 0, 0);
-        Text.centered("Open", tx + bw / 2f, by + (bh - Text.height(body)) / 2f, body, Text.SEMIBOLD, Theme.alpha(0x2A1206, a));
+        Look.primary(tx, by, bw, bh, 0);
+        
+        Text.centered("Open", tx + bw / 2f, by + (bh - Text.height(body)) / 2f, body, Text.SEMIBOLD, Theme.alpha(Look.ink(), a));
         String sub = subtitle(i);
         Text.right(sub, x + w - w * 0.08f, by + (bh - Text.height(body)) / 2f, body, Text.MEDIUM, Theme.alpha(0xBFB0BF, a));
     }

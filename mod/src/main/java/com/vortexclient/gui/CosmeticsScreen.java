@@ -67,7 +67,7 @@ public class CosmeticsScreen extends VortexSettingsScreen {
             boolean sel = cat == i;
             boolean over = hit(catX, cy, catW, 20, new Runnable() { public void run() { cat = k; scrollTarget = 0; } });
             float f = fade("cat" + i, over);
-            if (sel || f > 0.02f) Shape.box(catX, cy, catW, 20, 10, sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
+            if (sel || f > 0.02f) Shape.box(catX, cy, catW, 20, Look.r(10), sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
             Text.draw(CATS[i], catX + 10, cy + (20 - Text.height(7.5f)) / 2f, 7.5f, sel ? Text.SEMIBOLD : Text.MEDIUM, sel ? 0xFFFFF3EA : 0xFFD6C6D2);
             String n = i == 0 ? String.valueOf(owned().size()) : i == 1 ? "2" : i == 2 ? "1" : "2";
             Text.right(n, catX + catW - 10, cy + (20 - Text.height(7)) / 2f, 7, Text.MEDIUM, 0xFF9D8F9E);
@@ -81,8 +81,8 @@ public class CosmeticsScreen extends VortexSettingsScreen {
         float dy = ly + 24;
         boolean door = hit(catX, dy, catW, 18, new Runnable() { public void run() { mc.displayGuiScreen(new SunmarketScreen(parent)); } });
         float df = fade("door", door);
-        Shape.box(catX, dy, catW, 18, 9, Theme.alpha(0xFFFFFF, 0x0C + Math.round(0x14 * df)), Theme.alpha(0xFFFFFF, 0x06 + Math.round(0x10 * df)), 0.5f, 0x30FFFFFF);
-        Text.centered("Sunmarket  →", catX + catW / 2f, dy + (18 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, 0xFFFFD2A8);
+        Shape.box(catX, dy, catW, 18, Look.r(9), Theme.alpha(0xFFFFFF, 0x0C + Math.round(0x14 * df)), Theme.alpha(0xFFFFFF, 0x06 + Math.round(0x10 * df)), 0.5f, 0x30FFFFFF);
+        Text.centered("Sunmarket  →", catX + catW / 2f, dy + (18 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, Look.soft());
 
         // middle: the preview card
         float pw = 140, ph = height - colY - bottomH - 10, px = catX - 14 - pw;
@@ -128,7 +128,7 @@ public class CosmeticsScreen extends VortexSettingsScreen {
         focus = null;
         String[] c = Looks.cape(id);
         boolean wearing = id.equals(s.cape);
-        Text.draw("none".equals(id) ? "LOCKER" : "LOCKER · CAPE", x, y, 6.5f, Text.BOLD, 0xFFFFB36B);
+        Text.draw("none".equals(id) ? "LOCKER" : "LOCKER · CAPE", x, y, 6.5f, Text.BOLD, Look.kicker());
         float ts = 30;
         String title = c == null ? "No cape" : c[1];
         while (ts > 16 && Text.width(title, ts, Text.DISPLAY) > w) ts -= 2;
@@ -147,7 +147,7 @@ public class CosmeticsScreen extends VortexSettingsScreen {
                 {"NAME TAG", "Your sun", "A small sun in front of your name, in the colour you pick. Sun Client players see it in game and in the tab list."},
                 {"INVENTORY", "The sun button", "Where the button that opens this menu sits when your inventory is open."},
                 {"OTHER PLAYERS", "What you see", "Show or hide other Sun Client players' icons and capes."}};
-        Text.draw(t[cat][0], x, y, 6.5f, Text.BOLD, 0xFFFFB36B);
+        Text.draw(t[cat][0], x, y, 6.5f, Text.BOLD, Look.kicker());
         Text.draw(t[cat][1], x, y + 11, 26, Text.DISPLAY, 0xFFFFF3EA);
         float ty = y + 13 + 26 * 1.1f;
         for (String line : Text.wrap(t[cat][2], Math.min(w, 200), 8, Text.REGULAR)) {
@@ -162,11 +162,10 @@ public class CosmeticsScreen extends VortexSettingsScreen {
         boolean over = action != null && hit(x, y, w, h, action);
         float f = fade("pill" + label, over);
         if (primary) {
-            Shape.shadow(x, y + 2, w, h, h / 2f, 7, Theme.alpha(0xFF8A5C, 0x50 + Math.round(0x30 * f)));
-            Shape.box(x, y, w, h, h / 2f, RenderUtil.lerpColor(0xFFFFC48A, 0xFFFFD2A0, f), 0xFFFF8A5C, 0.5f, 0x80FFE6C8);
-            Text.centered(label, x + w / 2f, y + (h - Text.height(8)) / 2f, 8, Text.SEMIBOLD, 0xFF2A1206);
+            Look.primary(x, y, w, h, f);
+            Text.centered(label, x + w / 2f, y + (h - Text.height(8)) / 2f, 8, Text.SEMIBOLD, Look.ink());
         } else {
-            Shape.box(x, y, w, h, h / 2f, Theme.alpha(0xFFFFFF, 0x14 + Math.round(0x14 * f)), Theme.alpha(0xFFFFFF, 0x0C + Math.round(0x10 * f)), 0.5f, 0x28FFFFFF);
+            Look.secondary(x, y, w, h, f);
             Text.centered(label, x + w / 2f, y + (h - Text.height(8)) / 2f, 8, Text.SEMIBOLD, 0xFFFFF3EA);
         }
     }
@@ -186,15 +185,12 @@ public class CosmeticsScreen extends VortexSettingsScreen {
             boolean over = hit(cx, cy, cw, ch, new Runnable() { public void run() { s.cape = c[0]; s.save(); } });
             if (over) focus = c[0];
             float f = fade("cape" + c[0], over), lift = f * 2;
-            if (sel) Shape.shadow(cx, cy + 3 - lift, cw, ch, 10, 10, Theme.alpha(0xFF8A5C, 0x40));
-            else Shape.shadow(cx, cy + 3 - lift, cw, ch, 10, 8, Theme.alpha(0x000000, Math.round(0x30 + 0x30 * f)));
-            Shape.box(cx, cy - lift, cw, ch, 10, RenderUtil.lerpColor(0x12FFFFFF, 0x1EFFFFFF, f), 0x08FFFFFF, 0.6f,
-                    sel ? 0xB0FFAF78 : RenderUtil.lerpColor(0x1CFFFFFF, 0x48FFFFFF, f));
+            Look.card(cx, cy - lift, cw, ch, 10, sel ? 1 : 0, f);
             // art: the cape's two colours as a dusk tile with the cape on it
             float ax = cx + 4, ay = cy - lift + 4, aw = cw - 8, ah = ch - 24;
             int c1 = c[2].isEmpty() ? 0xFF2B2433 : 0xFF000000 | Integer.parseInt(c[2], 16);
             int c2 = c[3].isEmpty() ? 0xFF15111B : 0xFF000000 | Integer.parseInt(c[3], 16);
-            Shape.box(ax, ay, aw, ah, 7, RenderUtil.lerpColor(c1, 0xFF000000, 0.25f), RenderUtil.lerpColor(c2, 0xFF000000, 0.45f), 0, 0);
+            Shape.box(ax, ay, aw, ah, Look.r(7), RenderUtil.lerpColor(c1, 0xFF000000, 0.25f), RenderUtil.lerpColor(c2, 0xFF000000, 0.45f), 0, 0);
             ResourceLocation tex = Capes.texture(c[0]);
             if (tex != null) { float sh = ah - 12 + f * 2; capeSwatch(tex, ax + aw / 2f - sh * 10 / 32f, ay + (ah - sh) / 2f, sh); }
             else Icons.close(ax + aw / 2f, ay + ah / 2f, 0xFF9D8F9E);
@@ -203,14 +199,14 @@ public class CosmeticsScreen extends VortexSettingsScreen {
                 Shape.box(ax + 4, ay + 4, bw, 10, 5, 0xD0000000);
                 Text.centered("ON", ax + 4 + bw / 2f, ay + 4 + (10 - Text.height(5.5f)) / 2f, 5.5f, Text.BOLD, 0xFFA7F3D0);
             }
-            Text.draw(Text.trim(c[1], cw - 10, 7.5f, Text.SEMIBOLD), cx + 6, cy - lift + ch - 15, 7.5f, Text.SEMIBOLD, sel ? 0xFFFFD2A8 : 0xFFFFF3EA);
+            Text.draw(Text.trim(c[1], cw - 10, 7.5f, Text.SEMIBOLD), cx + 6, cy - lift + ch - 15, 7.5f, Text.SEMIBOLD, sel ? Look.soft() : 0xFFFFF3EA);
         }
     }
 
     private void preview(float x, float y, float w, float h) {
-        Shape.shadow(x, y + 6, w, h, 16, 18, 0x60000000);
-        Shape.box(x, y, w, h, 16, 0xFF2B1A3D, 0xFF0C0A14, 0.6f, 0x24FFFFFF);
-        Shape.glow(x + w / 2f, y + h * 0.42f, w * 0.22f, w * 0.35f, Theme.alpha(0xFF8A5C, 0x48));
+        Shape.shadow(x, y + 6, w, h, Look.r(16), 18, 0x60000000);
+        Shape.box(x, y, w, h, Look.r(16), 0xFF2B1A3D, 0xFF0C0A14, 0.6f, 0x24FFFFFF);
+        Shape.glow(x + w / 2f, y + h * 0.42f, w * 0.22f, w * 0.35f, Theme.alpha(Look.lo(), 0x48));
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;

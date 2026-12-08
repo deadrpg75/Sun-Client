@@ -284,18 +284,12 @@ public class ModMenuScreen extends VortexScreen {
         float f = fade("card" + m.getId(), over);
         boolean on = m.isEnabled();
         float a = fade("on" + m.getId(), on);
-        // glass card: warm tint, border and glow while the mod is on, brighter on hover
-        if (a > 0.02f) Shape.shadow(x, y + 3, w, h, 9, 9, Theme.alpha(0xFF8A5C, Math.round(0x30 * a)));
-        int top = RenderUtil.lerpColor(RenderUtil.lerpColor(0x0FFFFFFF, 0x1AFFFFFF, f), RenderUtil.lerpColor(0x2EFFAA6E, 0x3CFFAA6E, f), a);
-        int bottom = RenderUtil.lerpColor(0x06FFFFFF, 0x0CFFFFFF, f);
-        int edge = RenderUtil.lerpColor(RenderUtil.lerpColor(0x1CFFFFFF, 0x40FFFFFF, f), RenderUtil.lerpColor(0x70FFAF78, 0xA0FFBF8C, f), a);
-        Shape.box(x, y, w, h, 9, top, bottom, 0.6f, edge);
-        Shape.box(x + 6, y + 0.6f, w - 12, 0.5f, 0.25f, Theme.alpha(0xFFFFFF, Math.round(0x22 + 0x20 * f)));   // top highlight
+        Look.card(x, y, w, h, 9, a, f);
         com.vortexclient.module.Impact.Level lvl = com.vortexclient.module.Impact.module(m, quality());
         Shape.circle(x + 9, y + 9, 2, com.vortexclient.module.Impact.color(lvl));
         int ink = RenderUtil.lerpColor(RenderUtil.lerpColor(0xFFA9AEB6, 0xFFFFFFFF, f), 0xFFFFF3EA, a);
-        if (a > 0.02f) Shape.glow(x + w / 2f, y + 20, 7, 9, Theme.alpha(0xFF9A5C, Math.round(0x50 * a)));
-        ModIcons.draw(m, x + w / 2f, y + 20, 9.5f, RenderUtil.lerpColor(ink, 0xFFFFD2A8, a * 0.6f));
+        if (a > 0.02f) Shape.glow(x + w / 2f, y + 20, 7, 9, Theme.alpha(Look.lo(), Math.round(0x50 * a)));
+        ModIcons.draw(m, x + w / 2f, y + 20, 9.5f, RenderUtil.lerpColor(ink, Look.soft(), a * 0.6f));
         Text.centered(Text.trim(m.getName(), w - 12, 8.5f, Text.SEMIBOLD), x + w / 2f, y + 35.5f, 8.5f, Text.SEMIBOLD, ink);
         if (over) hint = m.getDescription() + "  ·  " + com.vortexclient.module.Impact.label(lvl, quality());
 
@@ -305,18 +299,13 @@ public class ModMenuScreen extends VortexScreen {
         float ow = w - 12 - 28;
         boolean oo = has && hit(bx, rowY, ow, 15, opts, opts);
         float of = fade("opt" + m.getId(), oo);
-        Shape.box(bx, rowY, ow, 15, 7.5f, RenderUtil.lerpColor(0x12FFFFFF, 0x2CFFFFFF, of), RenderUtil.lerpColor(0x0AFFFFFF, 0x22FFFFFF, of), 0.5f, 0x1CFFFFFF);
+        Look.secondary(bx, rowY, ow, 15, of);
         Text.centered(has ? "Options" : "No options", bx + ow / 2f, rowY + (15 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, has ? Theme.INK : Theme.INK_FAINT);
 
         float tw = 22, th = 12, tx = x + w - 6 - tw, ty = rowY + 1.5f;
         boolean so = hit(tx - 2, rowY, tw + 4, 15, toggle, opts);
         float sf = fade("sw" + m.getId(), so);
-        int track = RenderUtil.lerpColor(RenderUtil.lerpColor(0x26FFFFFF, 0x38FFFFFF, sf), RenderUtil.lerpColor(0xFFFF9A66, 0xFFFFAD80, sf), a);
-        if (a > 0.02f) Shape.shadow(tx, ty + 1, tw, th, th / 2f, 4, Theme.alpha(0xFF8A5C, Math.round(0x70 * a)));
-        Shape.box(tx, ty, tw, th, th / 2f, track);
-        float kr = th / 2f - 1.6f, kx = tx + th / 2f + (tw - th) * a;
-        Shape.shadow(kx - kr, ty + th / 2f - kr + 0.6f, kr * 2, kr * 2, kr, 1.5f, 0x50000000);
-        Shape.circle(kx, ty + th / 2f, kr, 0xFFFFFFFF);
+        Look.toggle(tx, ty, tw, th, a, sf);
     }
 
     /** The crosshair at its real in-game size over a sky/grass backdrop and a dark one. */
@@ -373,6 +362,7 @@ public class ModMenuScreen extends VortexScreen {
         float viewTop = y - 2, viewH = height - PAD - viewTop;
         clip(x - 2, viewTop, w + 4, viewH);
         y -= scroll;
+        y = lookOptions(x, y, w) + 16;
         Text.draw("Menu background", x, y, 11, Text.SEMIBOLD, Theme.INK_STRONG);
         Text.draw("How Solar Mods and the HUD editor look. Changes show right away.", x, y + 16, 7, Text.REGULAR, Theme.INK_SOFT);
         y += 34;
@@ -449,10 +439,84 @@ public class ModMenuScreen extends VortexScreen {
         {
             float bw = 110;
             chip("resetlook", "RESET TO DEFAULT", x, y, bw, 18, false, Theme.ACCENT, new Runnable() { public void run() {
-                s.menuBackground = "Translucent"; s.menuTint = "Graphite"; s.liquidGlass = s.sunIntro = s.rememberSearch = s.reopenMenu = true; s.menuTranslucent = 62; s.menuSolid = 92; s.save(); } });
+                s.menuBackground = "Translucent"; s.menuTint = "Graphite"; s.liquidGlass = s.sunIntro = s.rememberSearch = s.reopenMenu = true; s.menuTranslucent = 62; s.menuSolid = 92;
+                s.lookScheme = "Sunset"; s.lookCorners = "Round"; s.lookButtons = "Pill"; s.lookToggles = "Switch"; s.lookCards = "Raised"; s.lookEdges = "Hairline"; s.glassBlur = "Soft"; s.save(); } });
         }
         unclip();
         scrollMax = Math.max(0, y + 24 + scroll - (viewTop + viewH));
+    }
+
+    private interface LookPick { void pick(String v); }
+
+    /** Appearance → Look: a live sample, the colour scheme and the shape options. Returns the y below it. */
+    private float lookOptions(float x, float y, float w) {
+        final com.vortexclient.config.ClientSettings s = com.vortexclient.config.ClientSettings.get();
+        Text.draw("Look", x, y, 11, Text.SEMIBOLD, Theme.INK_STRONG);
+        Text.draw("Colours and shapes of the Right Shift menu, Locker and Sunmarket.", x, y + 16, 7, Text.REGULAR, Theme.INK_SOFT);
+        y += 32;
+
+        // live sample: a mod card, its switch, and both buttons
+        float sh = 70;
+        Shape.box(x, y, w, sh, Look.r(10), 0x30000000, 0x18000000, 0.5f, 0x18FFFFFF);
+        float cw = 92, cx = x + 10, cy = y + 8, ch = sh - 16;
+        Look.card(cx, cy, cw, ch, 9, 1, 0);
+        Shape.glow(cx + cw / 2f, cy + 16, 6, 8, Theme.alpha(Look.lo(), 0x50));
+        RenderUtil.icon("telescope", cx + cw / 2f - 7, cy + 9, 14, Look.soft());
+        Text.centered("Telescope", cx + cw / 2f, cy + 27, 7.5f, Text.SEMIBOLD, 0xFFFFF3EA);
+        Look.toggle(cx + cw / 2f - 11, cy + ch - 15, 22, 12, 1, 0);
+        Look.card(cx + cw + 8, cy, cw, ch, 9, 0, 0);
+        RenderUtil.icon("fps", cx + cw + 8 + cw / 2f - 7, cy + 9, 14, 0xFFA9AEB6);
+        Text.centered("FPS", cx + cw + 8 + cw / 2f, cy + 27, 7.5f, Text.SEMIBOLD, 0xFFA9AEB6);
+        Look.toggle(cx + cw + 8 + cw / 2f - 11, cy + ch - 15, 22, 12, 0, 0);
+        float bx = cx + cw * 2 + 24, by = y + sh / 2f - 22, pw = Math.min(90, x + w - 12 - bx);
+        Look.primary(bx, by, pw, 20, 0);
+        Text.centered("Equip", bx + pw / 2f, by + (20 - Text.height(8)) / 2f, 8, Text.SEMIBOLD, Look.ink());
+        Look.secondary(bx, by + 25, pw, 20, 0);
+        Text.centered("Preview", bx + pw / 2f, by + 25 + (20 - Text.height(8)) / 2f, 8, Text.SEMIBOLD, 0xFFFFF3EA);
+        
+        y += sh + 12;
+
+        // colour scheme
+        Text.draw("Colours", x, y + 5, 8, Text.SEMIBOLD, Theme.INK);
+        float tx = x + 80, gap = 5, tw = (w - 80 - gap * 2) / 3f;
+        for (int i = 0; i < Look.SCHEMES.length; i++) {
+            final String name = Look.SCHEMES[i];
+            int[] c = Look.scheme(name);
+            float sx = tx + (i % 3) * (tw + gap);
+            if (i == 3) y += 25;
+            boolean sel = name.equals(s.lookScheme);
+            boolean over = hit(sx, y, tw, 20, new Runnable() { public void run() { s.lookScheme = name; s.save(); } });
+            float f = fade("scheme" + i, over);
+            Shape.box(sx, y, tw, 20, Look.r(6), RenderUtil.lerpColor(0x10FFFFFF, 0x1EFFFFFF, f), 0x08FFFFFF, sel ? 1f : 0.5f, sel ? c[0] : 0x24FFFFFF);
+            Shape.circle(sx + 10, y + 10, 4.5f, c[0], c[1], 0, 0);
+            Text.draw(Text.trim(name, tw - 22, 7, Text.SEMIBOLD), sx + 18, y + (20 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK_SOFT);
+        }
+        y += 28;
+
+        y = lookRow("Corners", Look.CORNERS, s.lookCorners, x, y, w, new LookPick() { public void pick(String v) { s.lookCorners = v; } });
+        y = lookRow("Buttons", Look.BUTTONS, s.lookButtons, x, y, w, new LookPick() { public void pick(String v) { s.lookButtons = v; } });
+        y = lookRow("Switches", Look.TOGGLES, s.lookToggles, x, y, w, new LookPick() { public void pick(String v) { s.lookToggles = v; } });
+        y = lookRow("Cards", Look.CARDS, s.lookCards, x, y, w, new LookPick() { public void pick(String v) { s.lookCards = v; } });
+        y = lookRow("Edges", Look.EDGES, s.lookEdges, x, y, w, new LookPick() { public void pick(String v) { s.lookEdges = v; } });
+        y = lookRow("Blur", Look.BLURS, s.liquidGlass ? s.glassBlur : "Off", x, y, w, new LookPick() { public void pick(String v) {
+            s.liquidGlass = !v.equals("Off");
+            if (s.liquidGlass) s.glassBlur = v; } });
+        return y;
+    }
+
+    private float lookRow(String label, String[] options, String current, float x, float y, float w, final LookPick pick) {
+        Text.draw(label, x, y + 4, 8, Text.SEMIBOLD, Theme.INK);
+        float cx = x + 80;
+        for (final String o : options) {
+            float bw = Text.width(o, 7, Text.SEMIBOLD) + 20;
+            boolean sel = o.equals(current);
+            boolean over = hit(cx, y, bw, 17, new Runnable() { public void run() { pick.pick(o); com.vortexclient.config.ClientSettings.get().save(); } });
+            float f = fade("lr" + label + o, over);
+            if (sel) Look.primary(cx, y, bw, 17, f); else Look.secondary(cx, y, bw, 17, f);
+            Text.centered(o, cx + bw / 2f, y + (17 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? Look.ink() : 0xFFE4E7EB);
+            cx += bw + 5;
+        }
+        return y + 24;
     }
 
     private void save() { VortexClient.config.save(VortexClient.modules); }

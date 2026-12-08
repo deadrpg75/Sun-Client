@@ -48,7 +48,7 @@ public final class MenuStyle {
     public static void push() {
         if (saved != null) return;
         saved = new int[]{Theme.BG_TOP, Theme.SURFACE, Theme.SURFACE_HI, Theme.SURFACE_LO, Theme.LINE,
-                Theme.INK, Theme.INK_STRONG, Theme.INK_SOFT, Theme.INK_FAINT};
+                Theme.INK, Theme.INK_STRONG, Theme.INK_SOFT, Theme.INK_FAINT, Theme.ACCENT};
         savedLight = Theme.LIGHT;
         Theme.BG_TOP = 0xFF000000 | rgb();
         int base = 0xFF000000 | rgb();       // tinted, so pages that set their own opacity stay dark
@@ -56,6 +56,7 @@ public final class MenuStyle {
         Theme.SURFACE_HI = Theme.alpha(RenderUtil.lerpColor(base, 0xFFFFFFFF, 0.30f), 0xA0);
         Theme.SURFACE_LO = Theme.alpha(RenderUtil.lerpColor(base, 0xFFFFFFFF, 0.18f), 0x90); Theme.LINE = 0xFF50555E;
         Theme.INK = 0xFFE4E7EB; Theme.INK_STRONG = 0xFFFFFFFF; Theme.INK_SOFT = 0xFFB4B9C1; Theme.INK_FAINT = 0xFF868C96;
+        Theme.ACCENT = Look.lo();
         Theme.LIGHT = false;
     }
 
@@ -73,7 +74,7 @@ public final class MenuStyle {
     public static void pop() {
         if (saved == null) return;
         Theme.BG_TOP = saved[0]; Theme.SURFACE = saved[1]; Theme.SURFACE_HI = saved[2]; Theme.SURFACE_LO = saved[3];
-        Theme.LINE = saved[4]; Theme.INK = saved[5]; Theme.INK_STRONG = saved[6]; Theme.INK_SOFT = saved[7]; Theme.INK_FAINT = saved[8];
+        Theme.LINE = saved[4]; Theme.INK = saved[5]; Theme.INK_STRONG = saved[6]; Theme.INK_SOFT = saved[7]; Theme.INK_FAINT = saved[8]; Theme.ACCENT = saved[9];
         Theme.LIGHT = savedLight;
         saved = null;
     }
