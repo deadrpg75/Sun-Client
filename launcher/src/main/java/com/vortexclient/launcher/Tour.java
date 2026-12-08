@@ -12,7 +12,6 @@ import java.util.List;
  * The guided tour, given by two guides who can't agree: Sol (Team Sunrise) and Dusk (Team Sunset). The one speaking
  * walks to each feature, points at it and talks in a speech bubble; the other tags along. A soft spotlight frames the
  * feature and clicks inside it go through, so most steps are done by trying the thing rather than reading about it.
- * Halfway through they fight over the Sunrise | Sunset switch, it snaps, and you fix it in Settings.
  * Runs on first start; Settings → Take the tour runs it again.
  */
 final class Tour extends JComponent {
@@ -93,80 +92,29 @@ final class Tour extends JComponent {
 
     private void build() {
         String user = app.settings.username == null || app.settings.username.isEmpty() ? "there" : app.settings.username;
-        steps.add(new Step(null, "Hey " + user + ", I'm Sol.",
-                "Welcome to Sun Client! I'll show you around, and you'll try everything yourself as we go.",
+        steps.add(new Step(null, "Hey " + user + ", welcome to Sun Client!",
+                "This is Sol, who likes Sunrise, and this is Dusk, who likes Sunset. We'll show you around quickly.",
                 null, null).primary("Show me around").noDim());
-        steps.add(new Step(null, "And I'm Dusk.",
-                "I'm here to make sure Sol doesn't tell you Sunrise is the better theme. It isn't.",
-                null, null).primary("Hi, both").noDim().dusk());
         steps.add(new Step("play", "The only button you need",
-                "PLAY starts your selected instance. Yours is Max FPS: OptiFine, Entity Culling and Phosphor, tuned for 1500+ FPS.",
+                "PLAY starts your selected instance, already tuned for high FPS.",
                 null, null).page("home"));
-        steps.add(new Step("chip", "This is your instance",
-                "Click it to switch instances or make a new one. Each instance has its own mods, packs, shaders and worlds.",
+        steps.add(new Step("chip", "Your instance",
+                "Click it to switch instances. Each one has its own mods, packs and worlds.",
                 "picker,picked", "Click the instance name").page("home").dusk());
         steps.add(new Step("pill", "Sunrise or Sunset?",
-                "This switch picks the look. Sunrise: bright, warm, full of energy. Easy choice, really.",
-                null, null).page("home"));
-        steps.add(new Step("pill", "Easy choice: Sunset.",
-                "Calm, dark and easy on the eyes. Hand it over, Sol.",
-                null, null).page("home").dusk().primary("Uh oh"));
-        steps.add(new Step(null, "Tug of war!",
-                "Let go! · You let go! · It's MY switch! · It's EVERYONE'S switch!",
-                null, null).page("home").tug());
-        steps.add(new Step(null, "...Oops.",
-                "We broke the switch. For the record, it was like that when we got here.",
-                null, null));
-        steps.add(new Step("nav:settings", "Quick, fix it",
-                "Open Settings before anyone notices. Sol will pretend this never happened.",
-                "page:settings", "Click Settings").dusk());
-        steps.add(new Step("settings:switch", "Turn it back on",
-                "Flip the Sunrise / Sunset switch on and it's as good as new.",
-                "switch:on", "Turn the switch on").page("settings").celebrate());
-        steps.add(new Step("pill", "Good as new",
-                "Fine, you settle it. Tap the side you like.",
-                "theme", "Pick Sunrise or Sunset").dusk().celebrate());
-        steps.add(new Step(null, "", "", null, null).verdict());
+                "Sol likes Sunrise, Dusk likes Sunset. Tap the one you like.",
+                "theme", "Pick Sunrise or Sunset").page("home").celebrate());
         steps.add(new Step("focus", "Just the Play button",
-                "Want a clean screen? Press F, or tap the eye. Everything else slides out of the way.",
-                "focus:on", "Press F").page("home"));
-        steps.add(new Step("play", "Nice and quiet",
-                "Only PLAY is left. Peaceful, like a sunset. Press F again (or Esc) to bring everything back.",
-                "focus:off", "Press F again").dusk().celebrate());
-        steps.add(new Step("nav:instances", "Your instances",
-                "All of them live here. Let's open it.",
-                "page:instances", "Click Instances"));
-        steps.add(new Step("newInstance", "Make your own",
-                "Click New instance. You can start from a Solar preset, a modpack, or nothing at all.",
-                "dialog:open", "Click New instance").page("instances").dusk());
-        steps.add(new Step("dialog:preset", "Solar presets",
-                "The quickest start: Solar mods already set up for a style of play. Click it.",
-                "dialog:step1", "Click Solar preset"));
-        steps.add(new Step("dialog:card1", "Pick a vibe",
-                "Bedwars sorts your hotbar, Duels colours your hits, Cinematic paints the sky. Click any card to see what it sets up.",
-                "dialog:pick", "Click a preset").dusk());
-        steps.add(new Step("dialog:memory", "Memory",
-                "The launcher default is plenty for PvP. Only big modpacks want more than 4 GB.",
+                "Press F or tap the eye for a clean screen. Press F again to bring everything back.",
+                null, null).page("home").dusk());
+        steps.add(new Step("nav:instances", "Make your own",
+                "Instances lives here: start from a Solar preset, a modpack or nothing at all.",
                 null, null));
-        steps.add(new Step("dialog:name", "Name it",
-                "Type a name and press Create instance, or carry on and make one later.",
-                "created", null).primary("Later").dusk());
         steps.add(new Step("settings:username", "Your account",
-                Microsoft.configured() && !Microsoft.APPROVED ? "Your name in game. Microsoft sign-in opens soon; until then, pick an offline name here."
-                        : Microsoft.configured() ? "Sign in with the Microsoft account you play Minecraft with. You need it to play."
-                        : "Your name in game. Change it any time.",
-                null, null).page("settings").closeDialog());
-        steps.add(new Step("settings:memory", "Default memory",
-                "Used by every instance unless it sets its own. 3 to 4 GB is the sweet spot.",
+                Microsoft.configured() ? "Sign in with the Microsoft account you play Minecraft with." : "Your name in game. Change it any time.",
                 null, null).page("settings").dusk());
-        steps.add(new Step("settings:theme", "Theme, your way",
-                "Auto follows " + (Platform.isMac() ? "your Mac's" : "your system's") + " light or dark mode: Sunrise by day, Sunset by night. Dusk and I finally agree on something.",
-                null, null).page("settings"));
-        steps.add(new Step("browseTabs", "Find more",
-                "Mods, modpacks, resource packs, shaders and maps from Modrinth or CurseForge, already filtered to your version.",
-                null, null).page("browse").dusk());
-        steps.add(new Step("play", "That's the tour!",
-                "Ready when you are. Take it again from Settings any time, and we'll argue some more.",
+        steps.add(new Step("play", "That's it!",
+                "Take the tour again from Settings any time.",
                 null, null).page("home").primary("Play now").celebrate());
     }
 
