@@ -13,17 +13,19 @@ import org.lwjgl.input.Keyboard;
  * to open it; a quick tap leaves the orbit open to click. The planet you point at is previewed in a card on the right.
  */
 public class OrbitScreen extends GuiScreen {
-    private static final String[] NAMES = {"Mods", "Sol AI", "Locker", "Waypoints", "HUD", "Settings"};
-    private static final String[] ICONS = {"mods", "solar", "cosmetics", "waypoints", "edit_hud", "settings"};
+    private static final String[] NAMES = {"Mods", "Sol AI", "Sunmarket", "Locker", "Waypoints", "HUD", "Settings"};
+    private static final String[] ICONS = {"mods", "solar", "solar_flare", "cosmetics", "waypoints", "edit_hud", "settings"};
     private static final String[] TEXT = {
             "Turn mods on and off, pick a setup and tune every option.",
             "Your coach watches your fights and turns mistakes into drills.",
+            "Capes, emotes, poses and bundles. Try anything on before you buy.",
             "Capes, your name tag sun and what others see on you.",
             "Your saved spots in this world, with beams you can see from afar.",
             "Move, resize and restyle every HUD element on screen.",
             "Theme, Retina, sound, keybinds and SunNet."};
     /** Degrees around the sun, 0 = right, clockwise (screen y points down). */
-    private static final float[] ANGLE = {-90, -30, 30, 90, 150, 210};
+    private static final float[] ANGLE = new float[7];
+    static { for (int i = 0; i < ANGLE.length; i++) ANGLE[i] = -90 + i * 360f / ANGLE.length; }
 
     /** Screenshot tests: force the pointed planet (-1 = follow the mouse) and the open animation (0..1, -1 = clock). */
     public static int testPick = -1;
@@ -154,9 +156,14 @@ public class OrbitScreen extends GuiScreen {
                 return on + " on";
             }
             case 1: return com.vortexclient.module.mods.SunCoach.INSTANCE != null && com.vortexclient.module.mods.SunCoach.INSTANCE.isEnabled() ? "Coach" : "Off";
-            case 2: return "none".equals(s.cape) ? "No cape" : cap(s.cape) + " cape";
-            case 3: return "This world";
-            case 4: return "Edit layout";
+            case 2: {
+                int sale = 0;
+                for (com.vortexclient.gui.lobby.Store.Item it : com.vortexclient.gui.lobby.Store.items()) if (it.was > it.price) sale++;
+                return sale > 0 ? sale + " on sale" : "Shop";
+            }
+            case 3: return "none".equals(s.cape) ? "No cape" : cap(s.cape) + " cape";
+            case 4: return "This world";
+            case 5: return "Edit layout";
             default: return s.theme == null ? "Theme" : s.theme;
         }
     }
@@ -220,7 +227,7 @@ public class OrbitScreen extends GuiScreen {
             double d = Math.abs(((ang - ANGLE[i]) % 360 + 540) % 360 - 180);
             if (d < bestD) { bestD = d; best = i; }
         }
-        return bestD <= 30 ? best : -1;
+        return bestD <= 180f / ANGLE.length ? best : -1;
     }
 
     private boolean mouseOverCard(int mx, int my) {
@@ -231,16 +238,17 @@ public class OrbitScreen extends GuiScreen {
         switch (i) {
             case 0: return new ModMenuScreen(this);
             case 1: return new SolAIScreen(this);
-            case 2: return new CosmeticsScreen(this);
-            case 3: return new WaypointsScreen(this);
-            case 4: return new HudEditorScreen(this);
+            case 2: return new SunmarketScreen(this);
+            case 3: return new CosmeticsScreen(this);
+            case 4: return new WaypointsScreen(this);
+            case 5: return new HudEditorScreen(this);
             default: return new VortexSettingsScreen(this, true);
         }
     }
 
     private void go(int i) {
         UiSound.click();
-        ClientSettings.get().lastMenu = i == 2 ? "Cosmetics" : i == 3 ? "Waypoints" : i == 5 ? "Settings" : "Mods";
+        ClientSettings.get().lastMenu = i == 2 || i == 3 ? "Cosmetics" : i == 4 ? "Waypoints" : i == 6 ? "Settings" : "Mods";
         mc.displayGuiScreen(target(i));
     }
 

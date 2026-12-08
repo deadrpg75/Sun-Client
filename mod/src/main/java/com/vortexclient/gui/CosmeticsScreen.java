@@ -78,6 +78,11 @@ public class CosmeticsScreen extends VortexSettingsScreen {
         Shape.circle(catX + 13, ly + 5, 2.4f, live ? Theme.OK : Theme.INK_FAINT);
         Text.draw(live ? "Others see these" : "Only you see these", catX + 20, ly + 1, 6.5f, Text.SEMIBOLD, 0xFFE9DCE4);
         Text.draw(live ? "Synced through SunNet" : "Sign in to SunNet", catX + 20, ly + 10, 6, Text.REGULAR, 0xFFB4A6B4);
+        float dy = ly + 24;
+        boolean door = hit(catX, dy, catW, 18, new Runnable() { public void run() { mc.displayGuiScreen(new SunmarketScreen(parent)); } });
+        float df = fade("door", door);
+        Shape.box(catX, dy, catW, 18, 9, Theme.alpha(0xFFFFFF, 0x0C + Math.round(0x14 * df)), Theme.alpha(0xFFFFFF, 0x06 + Math.round(0x10 * df)), 0.5f, 0x30FFFFFF);
+        Text.centered("Sunmarket  →", catX + catW / 2f, dy + (18 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, 0xFFFFD2A8);
 
         // middle: the preview card
         float pw = 140, ph = height - colY - bottomH - 10, px = catX - 14 - pw;
