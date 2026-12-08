@@ -204,7 +204,7 @@ export class Player {
   leave(t) { this.leaveAt = t; }
 
   update(t, dt) {
-    const j = this.j; if (!j) return;
+    const j = this.j; if (!j || this.manual) return;   // manual: something else (the rocket) poses this player
     const r = this.root;
     const k = 1 - Math.exp(-dt * 6);
     r.position.x += (this.target.x - r.position.x) * k;
