@@ -20,7 +20,7 @@ import java.util.List;
  * The Sun Client lobby, as on 1.8.9: the Cherry Grove under the tabs (HORIZON, SOLARIUM, SOLSTICE PASS,
  * SUNMARKET, FRIENDS, SOLAR SETTINGS), petals, your character and party on the grass, LONER / ARENA and PLAY.
  */
-public final class SunLobby extends VortexScreen {
+public final class SunLobby extends SunScreen {
     private static final String[] TABS = {"HORIZON", "SOLARIUM", "SOLSTICE PASS", "SUNMARKET", "FRIENDS", "SOLAR SETTINGS"};
     private static final int HOME = 0, LOCKER = 1, PASS = 2, MARKET = 3, FRIENDS = 4;
     /** Party slots beside you: x offset (fraction of width), scale. */
@@ -1163,7 +1163,7 @@ public final class SunLobby extends VortexScreen {
         float[] c = panel(x, y, w, h, "FRIENDS", "Friends");
         float cx = c[0], cy = c[1], cw = c[2];
         if (!Friends.online()) { signInCard(cx, cy, Math.min(320, cw)); return; }
-        com.vortexclient.net.SunNet n = Friends.net();
+        com.sunclient.net.SunNet n = Friends.net();
         float left = Math.min(220, cw * 0.42f);
         // you: name, permanent ID (click to copy), status
         Text.draw("You: " + n.sunName(), cx, cy, 8, Text.SEMIBOLD, Theme.INK_STRONG);
@@ -1200,14 +1200,14 @@ public final class SunLobby extends VortexScreen {
         }
         // right: requests, invites, friends
         float lx = cx + left + 16, lw = cw - left - 16, ly = cy;
-        for (final com.vortexclient.net.SunNet.Request q : n.requests()) {
+        for (final com.sunclient.net.SunNet.Request q : n.requests()) {
             RenderUtil.roundedRect(lx, ly, lw, 22, 6, Theme.alpha(Theme.ACCENT, 0x18));
             Text.draw(q.name + " wants to be friends", lx + 8, ly + (22 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
             button("acc" + q.uid, "Accept", lx + lw - 104, ly + 3, 52, 16, true, true, () -> Friends.act("…", this::say, () -> { n.acceptRequest(q.uid); return "You're friends with " + q.name; }));
             button("dec" + q.uid, "Decline", lx + lw - 48, ly + 3, 46, 16, false, true, () -> Friends.act("…", this::say, () -> { n.declineRequest(q.uid); return null; }));
             ly += 26;
         }
-        for (final com.vortexclient.net.SunNet.Invite iv : n.invites()) {
+        for (final com.sunclient.net.SunNet.Invite iv : n.invites()) {
             RenderUtil.roundedRect(lx, ly, lw, 22, 6, Theme.alpha(Theme.SUN_A, 0x26));
             Text.draw(iv.fromName + " invited you to their party", lx + 8, ly + (22 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.INK_STRONG);
             button("join" + iv.party, "Join", lx + lw - 104, ly + 3, 52, 16, true, true, () -> Friends.act("Joining…", this::say, () -> { n.acceptInvite(iv.party); return "You joined " + iv.fromName + "'s party"; }));
@@ -1288,13 +1288,13 @@ public final class SunLobby extends VortexScreen {
             signInCard(c[0], c[1], c[2]);
             return;
         }
-        final com.vortexclient.net.SunNet n = Friends.net();
-        final com.vortexclient.net.SunNet.Party p = n.party();
-        float[] c = panel(x, y, w, h, "PARTY UP", "Your party  " + p.members.size() + "/" + com.vortexclient.net.SunNet.PARTY_MAX);
+        final com.sunclient.net.SunNet n = Friends.net();
+        final com.sunclient.net.SunNet.Party p = n.party();
+        float[] c = panel(x, y, w, h, "PARTY UP", "Your party  " + p.members.size() + "/" + com.sunclient.net.SunNet.PARTY_MAX);
         float cx = c[0], cy = c[1], cw = c[2];
         button("pclose", "Done", x + w - 54, y + 12, 42, 16, false, true, () -> { partyOpen = false; memberMenu = -1; });
         for (int i = 0; i < p.members.size(); i++) {
-            final com.vortexclient.net.SunNet.Person m = p.members.get(i);
+            final com.sunclient.net.SunNet.Person m = p.members.get(i);
             final int idx = i;
             float ry = cy + i * 24;
             boolean mine = m.uid.equals(n.uid());
@@ -1307,7 +1307,7 @@ public final class SunLobby extends VortexScreen {
             RenderUtil.circle(cx + cw - 10, ry + 10, 2.6f, stateColor(m.state));
         }
         float ay = cy + 24 * 4 + 4;
-        if (p.members.size() < com.vortexclient.net.SunNet.PARTY_MAX) {
+        if (p.members.size() < com.sunclient.net.SunNet.PARTY_MAX) {
             partyField.place(cx, ay, cw - 56, 18);
             partyField.draw();
             button("padd", "Invite", cx + cw - 50, ay, 50, 18, true, true, () -> addToParty(partyField.text));
@@ -1316,7 +1316,7 @@ public final class SunLobby extends VortexScreen {
         if (!p.id.isEmpty()) button("pleave", "Leave", x + 14, y + h - 22, 44, 14, false, true,
                 () -> Friends.act("Leaving…", this::say, () -> { n.leaveParty(); return "You left the party"; }));
         if (memberMenu >= 0 && memberMenu < p.members.size()) {
-            final com.vortexclient.net.SunNet.Person m = p.members.get(memberMenu);
+            final com.sunclient.net.SunNet.Person m = p.members.get(memberMenu);
             boolean iLead = n.uid().equals(p.leader), mine = m.uid.equals(n.uid());
             float mx0 = x + w + 6, my0 = cy + memberMenu * 24, mw = 150;
             float mh = 64 + (iLead && !mine ? 36 : 0);

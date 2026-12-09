@@ -32,7 +32,7 @@ static void frameSize(IMFMediaType *t, int *w, int *h) {
     if (SUCCEEDED(IMFMediaType_GetUINT64(t, &MF_MT_FRAME_SIZE, &v))) { *w = (int) (v >> 32); *h = (int) (v & 0xFFFFFFFF); }
 }
 
-JNIEXPORT jlong JNICALL Java_com_vortexclient_launcher_HomeVideo_open(JNIEnv *env, jclass c, jstring path) {
+JNIEXPORT jlong JNICALL Java_com_sunclient_launcher_HomeVideo_open(JNIEnv *env, jclass c, jstring path) {
     com();
     const jchar *p = (*env)->GetStringChars(env, path, NULL);
     jsize n = (*env)->GetStringLength(env, path);
@@ -84,7 +84,7 @@ JNIEXPORT jlong JNICALL Java_com_vortexclient_launcher_HomeVideo_open(JNIEnv *en
 }
 
 /** Width << 16 | height. */
-JNIEXPORT jint JNICALL Java_com_vortexclient_launcher_HomeVideo_size(JNIEnv *env, jclass c, jlong h) {
+JNIEXPORT jint JNICALL Java_com_sunclient_launcher_HomeVideo_size(JNIEnv *env, jclass c, jlong h) {
     Video *v = (Video *) (intptr_t) h;
     return v ? (v->w << 16) | v->h : 0;
 }
@@ -115,7 +115,7 @@ static IMFSample *read(Video *v, LONGLONG *ts, int *ended) {
  * Copies the next frame into dst (w * h ints) and returns its time in ms. At the end it seeks back to the start, so
  * the frame after the last one is the first again (its time goes back to 0). -1 on failure.
  */
-JNIEXPORT jlong JNICALL Java_com_vortexclient_launcher_HomeVideo_next(JNIEnv *env, jclass c, jlong h, jintArray dst) {
+JNIEXPORT jlong JNICALL Java_com_sunclient_launcher_HomeVideo_next(JNIEnv *env, jclass c, jlong h, jintArray dst) {
     Video *v = (Video *) (intptr_t) h;
     if (!v) return -1;
     com();
@@ -169,7 +169,7 @@ JNIEXPORT jlong JNICALL Java_com_vortexclient_launcher_HomeVideo_next(JNIEnv *en
     return ms;
 }
 
-JNIEXPORT void JNICALL Java_com_vortexclient_launcher_HomeVideo_close(JNIEnv *env, jclass c, jlong h) {
+JNIEXPORT void JNICALL Java_com_sunclient_launcher_HomeVideo_close(JNIEnv *env, jclass c, jlong h) {
     Video *v = (Video *) (intptr_t) h;
     if (!v) return;
     if (v->reader) IMFSourceReader_Release(v->reader);

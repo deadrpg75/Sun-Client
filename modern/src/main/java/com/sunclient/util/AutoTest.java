@@ -53,7 +53,7 @@ public final class AutoTest {
             case 2: return lobby.show(3);
             case 3: return lobby.show(4);
             case 4: return HubScreen.settings(lobby);
-            case 5: return new VortexSettingsScreen(lobby).scrollTo(9999);   // the Keybinds section at the end
+            case 5: return new SunSettingsScreen(lobby).scrollTo(9999);   // the Keybinds section at the end
             case 6: return HubScreen.mods(lobby);
             case 7: return new ModMenuScreen(lobby);
             case 8: com.sunclient.ui.KeyCapture.listen(com.sunclient.module.Modules.ZOOM.key);   // a key pill listening

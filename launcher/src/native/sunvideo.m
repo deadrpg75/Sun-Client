@@ -32,7 +32,7 @@ static BOOL startReader(Video *v) {
     }
 }
 
-JNIEXPORT jlong JNICALL Java_com_vortexclient_launcher_HomeVideo_open(JNIEnv *env, jclass c, jstring path) {
+JNIEXPORT jlong JNICALL Java_com_sunclient_launcher_HomeVideo_open(JNIEnv *env, jclass c, jstring path) {
     @autoreleasepool {
         const char *p = (*env)->GetStringUTFChars(env, path, NULL);
         NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:p]];
@@ -52,7 +52,7 @@ JNIEXPORT jlong JNICALL Java_com_vortexclient_launcher_HomeVideo_open(JNIEnv *en
 }
 
 /** Width << 16 | height. */
-JNIEXPORT jint JNICALL Java_com_vortexclient_launcher_HomeVideo_size(JNIEnv *env, jclass c, jlong h) {
+JNIEXPORT jint JNICALL Java_com_sunclient_launcher_HomeVideo_size(JNIEnv *env, jclass c, jlong h) {
     Video *v = (Video *) (intptr_t) h;
     return v ? (v->w << 16) | v->h : 0;
 }
@@ -61,7 +61,7 @@ JNIEXPORT jint JNICALL Java_com_vortexclient_launcher_HomeVideo_size(JNIEnv *env
  * Copies the next frame into dst (w * h ints) and returns its time in ms. At the end it starts over, so the frame
  * after the last one is the first again (its time goes back to 0). -1 on failure.
  */
-JNIEXPORT jlong JNICALL Java_com_vortexclient_launcher_HomeVideo_next(JNIEnv *env, jclass c, jlong h, jintArray dst) {
+JNIEXPORT jlong JNICALL Java_com_sunclient_launcher_HomeVideo_next(JNIEnv *env, jclass c, jlong h, jintArray dst) {
     Video *v = (Video *) (intptr_t) h;
     if (!v) return -1;
     @autoreleasepool {
@@ -96,7 +96,7 @@ JNIEXPORT jlong JNICALL Java_com_vortexclient_launcher_HomeVideo_next(JNIEnv *en
     }
 }
 
-JNIEXPORT void JNICALL Java_com_vortexclient_launcher_HomeVideo_close(JNIEnv *env, jclass c, jlong h) {
+JNIEXPORT void JNICALL Java_com_sunclient_launcher_HomeVideo_close(JNIEnv *env, jclass c, jlong h) {
     Video *v = (Video *) (intptr_t) h;
     if (!v) return;
     @autoreleasepool {

@@ -1,7 +1,7 @@
 package com.sunclient.hooks;
 
 import com.sunclient.ui.InvitePopup;
-import com.vortexclient.net.SunNet;
+import com.sunclient.net.SunNet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 

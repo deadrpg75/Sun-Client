@@ -22,7 +22,7 @@ public final class SolarMenu {
     public static Screen screen(String tab, Screen root) {
         switch (tab) {
             case "Appearance": return new ModMenuScreen(root).show(1);
-            case "Settings": return new VortexSettingsScreen(root, true);
+            case "Settings": return new SunSettingsScreen(root, true);
             case "Cosmetics": return new CosmeticsScreen(root);
             case "Waypoints": return new WaypointsScreen(root);
             case "Minigames": return new MinigamesScreen(root);

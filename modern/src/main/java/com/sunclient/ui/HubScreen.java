@@ -8,8 +8,8 @@ import com.sunclient.module.Setting;
 import com.sunclient.config.ClientSettings;
 
 
-/** Two big cards to pick from, used for SETTINGS (Minecraft / Vortex) and MODS (Forge / Vortex). */
-public class HubScreen extends VortexScreen {
+/** Two big cards to pick from, used for SETTINGS (Minecraft / Sun) and MODS (Forge / Sun). */
+public class HubScreen extends SunScreen {
     public interface Icon { void draw(float cx, float cy, int color); }
 
     public static final class Option {
@@ -34,7 +34,7 @@ public class HubScreen extends VortexScreen {
         this.options = options;
     }
 
-    /** SETTINGS: Minecraft's own options (themed) or Vortex Settings. */
+    /** SETTINGS: Minecraft's own options (themed) or Sun Settings. */
     public static HubScreen settings(final Screen parent) {
         final HubScreen[] self = new HubScreen[1];
         self[0] = new HubScreen(parent, "Settings", "What would you like to change?",
@@ -42,12 +42,12 @@ public class HubScreen extends VortexScreen {
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.sliders(cx, cy, c); } },
                         new Runnable() { public void run() { self[0].mc.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(self[0], self[0].mc.options)); } }),
                 new Option("Solar Settings", "Sunrise or Sunset, click sounds, your skin, the title photo and Retina.",
-                        new Icon() { public void draw(float cx, float cy, int c) { Icons.vortex(cx, cy, 4, c); } },
-                        new Runnable() { public void run() { self[0].mc.setScreen(new VortexSettingsScreen(self[0])); } }));
+                        new Icon() { public void draw(float cx, float cy, int c) { Icons.sun(cx, cy, 4, c); } },
+                        new Runnable() { public void run() { self[0].mc.setScreen(new SunSettingsScreen(self[0])); } }));
         return self[0];
     }
 
-    /** MODS: every installed Forge mod, or the built-in Vortex mods and HUD editor. */
+    /** MODS: every installed Forge mod, or the built-in Sun mods and HUD editor. */
     public static HubScreen mods(final Screen parent) {
         final HubScreen[] self = new HubScreen[1];
         self[0] = new HubScreen(parent, "Mods", "Which mods do you want to configure?",
@@ -55,7 +55,7 @@ public class HubScreen extends VortexScreen {
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.blocks(cx, cy, c); } },
                         new Runnable() { public void run() { self[0].mc.setScreen(new FabricModsScreen(self[0])); } }),
                 new Option("Solar Mods", "HUD, presets, kits, Low Shield, Small Totem, Solar Flare and Solar HUD.",
-                        new Icon() { public void draw(float cx, float cy, int c) { Icons.vortex(cx, cy, 4, c); } },
+                        new Icon() { public void draw(float cx, float cy, int c) { Icons.sun(cx, cy, 4, c); } },
                         new Runnable() { public void run() { self[0].mc.setScreen(new ModMenuScreen(self[0])); } }));
         return self[0];
     }

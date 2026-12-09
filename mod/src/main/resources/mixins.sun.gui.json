@@ -1,0 +1,18 @@
+{
+  "required": false,
+  "minVersion": "0.7",
+  "package": "com.sunclient.mixin",
+  "refmap": "mixins.sun.refmap.json",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "MixinGuiButton",
+    "MixinGuiSlot",
+    "MixinGuiTextField",
+    "MixinFontRenderer",
+    "MixinGui",
+    "MixinMusicTicker",
+    "MixinGuiScreenBackground",
+    "MixinGuiScreenResourcePacks",
+    "AccessorResourcePacks"
+  ]
+}

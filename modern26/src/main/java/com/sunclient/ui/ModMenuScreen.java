@@ -13,7 +13,7 @@ import java.util.List;
  * Solar Mods (Right Shift, then MODS): a dark glass panel with presets on the left and a card per mod (icon, options,
  * on / off). The Appearance page sets the panel's background: translucent or semi-solid, opacity and tint.
  */
-public class ModMenuScreen extends VortexScreen {
+public class ModMenuScreen extends SunScreen {
     private static final String[] TABS = {"ALL", "ON", "HUD", "MODS", "PERFORMANCE"};
     private static final float HEAD = 38, SIDE = 136, PAD = 12;
     private int page, tab;

@@ -1,7 +1,7 @@
 /* Compatibility for building LWJGL 2 against a modern JDK: Apple's JavaVM.framework (removed from the
    macOS SDK) defined JAWT_MacOSXDrawingSurfaceInfo. Only used for Display.setParent (AWT embedding). */
-#ifndef VORTEX_JAWT_MD_COMPAT
-#define VORTEX_JAWT_MD_COMPAT
+#ifndef SUN_JAWT_MD_COMPAT
+#define SUN_JAWT_MD_COMPAT
 #include_next <jawt_md.h>
 #ifdef __OBJC__
 #import <Cocoa/Cocoa.h>

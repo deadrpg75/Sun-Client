@@ -74,7 +74,7 @@ public final class NowPlaying {
                     try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
                 }
             }
-        }, "Vortex now playing");
+        }, "Sun now playing");
         poller.setDaemon(true);
         poller.start();
     }
@@ -182,7 +182,7 @@ public final class NowPlaying {
                 osascript("tell application \"" + app + "\" to " + command);
                 poll();
             }
-        }, "Vortex music control");
+        }, "Sun music control");
         th.setDaemon(true);
         th.start();
     }

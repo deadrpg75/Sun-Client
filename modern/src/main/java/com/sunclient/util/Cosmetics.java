@@ -2,7 +2,7 @@ package com.sunclient.util;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.sunclient.config.ClientSettings;
-import com.vortexclient.net.SunNet;
+import com.sunclient.net.SunNet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.ClientAsset;

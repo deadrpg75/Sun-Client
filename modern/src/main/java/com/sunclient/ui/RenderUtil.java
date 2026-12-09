@@ -20,7 +20,7 @@ import org.joml.Matrix3x2fc;
 public final class RenderUtil {
     private RenderUtil() {}
 
-    /** The GuiGraphics of the frame being drawn (set by VortexScreen / the HUD before drawing). */
+    /** The GuiGraphics of the frame being drawn (set by SunScreen / the HUD before drawing). */
     public static GuiGraphics G;
 
     public static final int ACCENT = 0xFFC8714B, TEXT = 0xFFF2EFE8, MUTED = 0xFF93A1AD, GREEN = 0xFF7FB069, RED = 0xFFFF453A;

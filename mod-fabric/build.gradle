@@ -6,7 +6,7 @@ plugins {
 }
 
 version = "0.5.7"
-group = "com.vortexclient"
+group = "com.sunclient"
 base { archivesName = "sun-client-legacyfabric" }
 
 repositories {
@@ -37,7 +37,7 @@ sourceSets.main {
 loom {
 	clientOnlyMinecraftJar()
 	accessWidenerPath = file("src/main/resources/sunclient.accesswidener")
-	mixin { defaultRefmapName = "mixins.vortex.refmap.json"; useLegacyMixinAp = true }
+	mixin { defaultRefmapName = "mixins.sun.refmap.json"; useLegacyMixinAp = true }
 }
 
 java { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }

@@ -18,7 +18,7 @@ import java.util.List;
  * price, a preview of you wearing it, categories on the right and the category's items as cards along the bottom.
  * Items come from assets/sunclient/store/shop.json, like the lobby's Sunmarket.
  */
-public class SunmarketScreen extends VortexScreen {
+public class SunmarketScreen extends SunScreen {
     private static final String[][] CATS = {{"featured", "Featured"}, {"bundle", "Bundles"}, {"cape", "Capes"}, {"emote", "Emotes"},
             {"pose", "Poses"}, {"spawn", "Spawn-ins"}, {"crosshair", "Crosshairs"}, {"sky", "Skies"}};
 

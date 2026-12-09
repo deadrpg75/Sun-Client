@@ -90,8 +90,8 @@ public final class Icons {
         RenderUtil.roundedRect(cx + 0.4f, cy + 0.4f, 3.2f, 3.2f, 0.8f, c);
     }
 
-    /** The Vortex mark: two offset arcs and a dot. */
-    public static void vortex(float cx, float cy, float r, int c) {
+    /** The Sun mark: two offset arcs and a dot. */
+    public static void sun(float cx, float cy, float r, int c) {
         RenderUtil.arc(cx, cy, r, Math.max(1f, r * 0.2f), 30, 270, c);
         RenderUtil.arc(cx, cy, r * 0.58f, Math.max(1f, r * 0.2f), 150, 270, c);
         RenderUtil.circle(cx, cy, r * 0.2f, c);

@@ -3,7 +3,7 @@ package com.sunclient.ui;
 import com.sunclient.config.ClientSettings;
 import com.sunclient.util.Cosmetics;
 import com.sunclient.util.Skins;
-import com.vortexclient.net.SunNet;
+import com.sunclient.net.SunNet;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -17,7 +17,7 @@ import net.minecraft.world.entity.player.PlayerSkin;
  * button sits in your inventory, and whether you see other players' Sun Client icons and capes. Your look is published
  * through SunNet, so other signed-in Sun Client players see it.
  */
-public class CosmeticsScreen extends VortexSettingsScreen {
+public class CosmeticsScreen extends SunSettingsScreen {
     private final ClientSettings s = ClientSettings.get();
     private static Model.Simple wide, slim;
     private float spin;

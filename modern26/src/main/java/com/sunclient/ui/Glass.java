@@ -21,7 +21,7 @@ public final class Glass {
     /** The post effect to run after the world this frame, or null. */
     public static Identifier effect() {
         Minecraft mc = Minecraft.getInstance();
-        if (!on() || mc.level == null || !(mc.gui.screen() instanceof VortexScreen) || !((VortexScreen) mc.gui.screen()).inMenu()) return null;
+        if (!on() || mc.level == null || !(mc.gui.screen() instanceof SunScreen) || !((SunScreen) mc.gui.screen()).inMenu()) return null;
         int d = mc.getWindow().getWidth() > mc.getWindow().getScreenWidth() * 1.4f ? 2 : 1, sz = Look.sizeIndex(), bl = Look.blur() > 10 ? 1 : 0;
         int i = (d - 1) * 6 + sz * 2 + bl;
         if (IDS[i] == null) IDS[i] = Identifier.fromNamespaceAndPath("sunclient", "liquid_glass_" + d + "_" + sz + "_" + bl);

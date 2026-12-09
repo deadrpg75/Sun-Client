@@ -14,7 +14,7 @@ import java.util.Random;
  * coins) add to the score. It gets faster the longer you last. The same rules as the 1.8.9 minigame; the scene is
  * projected into the screen with plain quads, so it works on the 1.21.11 render pipeline.
  */
-public class SolarSprint extends VortexScreen {
+public class SolarSprint extends SunScreen {
     private static final float LANE = 1.6f, START_SPEED = 9f, MAX_SPEED = 23f, JUMP = 8.5f, GRAVITY = 26f;
     private static final float CAM_Z = 5.6f, CAM_H = 3.1f, BOOM_TIME = 1.1f;
     private static final int FENCE = 0, BEAM = 1, TNT = 2, COIN = 3;

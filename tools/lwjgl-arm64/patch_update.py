@@ -12,18 +12,18 @@ s = open(p).read()
 old = """	public void update() {
 		boolean should_update = true;
 """
-new = """	private int vortex_w = -1, vortex_h = -1;
-	private float vortex_s = -1;
-	private long vortex_t;
+new = """	private int sun_w = -1, sun_h = -1;
+	private float sun_s = -1;
+	private long sun_t;
 
 	public void update() {
 		int vw = getWidth(), vh = getHeight();
 		float vs = getPixelScaleFactor();
 		long vt = System.nanoTime();
-		boolean should_update = vw != vortex_w || vh != vortex_h || vs != vortex_s || vt - vortex_t > 1000000000L;
-		if (should_update) { vortex_w = vw; vortex_h = vh; vortex_s = vs; vortex_t = vt; }
+		boolean should_update = vw != sun_w || vh != sun_h || vs != sun_s || vt - sun_t > 1000000000L;
+		if (should_update) { sun_w = vw; sun_h = vh; sun_s = vs; sun_t = vt; }
 """
-if "vortex_w" in s:
+if "sun_w" in s:
     print("already patched")
 else:
     assert old in s, "MacOSXDisplay.update() not found"

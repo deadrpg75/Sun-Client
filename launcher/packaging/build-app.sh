@@ -26,7 +26,7 @@ iconutil -c icns "$WORK/Sun.iconset" -o "$WORK/Sun.icns"
   --vendor "Sun Client" \
   --input "$WORK/input" \
   --main-jar sun-client-launcher.jar \
-  --main-class com.vortexclient.launcher.Main \
+  --main-class com.sunclient.launcher.Main \
   --icon "$WORK/Sun.icns" \
   --add-modules java.base,java.desktop,jdk.crypto.ec,jdk.localedata,jdk.zipfs \
   --jlink-options "--strip-debug --no-man-pages --no-header-files" \

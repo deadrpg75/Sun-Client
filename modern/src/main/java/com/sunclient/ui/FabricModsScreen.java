@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Every loaded Fabric mod: a searchable list on the left, details and its config screen on the right. */
-public class FabricModsScreen extends VortexScreen {
+public class FabricModsScreen extends SunScreen {
     private final List<ModContainer> all = new ArrayList<>();
     private ModContainer selected;
     private String query = "";

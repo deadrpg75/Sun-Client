@@ -14,7 +14,7 @@ import com.sunclient.config.ClientSettings;
  * hold Ctrl or turn Snapping off for free placement), drag any corner handle to resize, and click its
  * ≡ button for its settings. The toolbar turns elements on and off.
  */
-public class HudEditorScreen extends VortexScreen {
+public class HudEditorScreen extends SunScreen {
     private static final int SNAP = 5;
     private static boolean snapping = true;
 
@@ -138,7 +138,7 @@ public class HudEditorScreen extends VortexScreen {
         float t = testIntro >= 0 ? testIntro : playIntro && com.sunclient.config.ClientSettings.get().sunIntro ? (now - introStart) / 1e9f : 99;
         float dt = rollLast == 0 ? 0 : Math.min(0.1f, (now - rollLast) / 1e9f);
         rollLast = now;
-        float k = 1.5f * VortexScreen.PANEL_POINTS / RenderUtil.pointsPerUnit();
+        float k = 1.5f * SunScreen.PANEL_POINTS / RenderUtil.pointsPerUnit();
         k = Math.min(k, Math.min(width / 320f, height / 200f));
         float cx = width / 2f, cy = height / 2f, hy = cy - 30 * k, r = 19 * k;
 

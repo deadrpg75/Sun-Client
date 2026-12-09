@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Sunmarket (shop) and Solstice Pass contents, read from assets/vortex/store/shop.json and pass.json, so
+ * The Sunmarket (shop) and Solstice Pass contents, read from assets/sun/store/shop.json and pass.json, so
  * adding an item or changing a price is one line in a JSON file. A resource pack can override them too.
  */
 public final class Store {

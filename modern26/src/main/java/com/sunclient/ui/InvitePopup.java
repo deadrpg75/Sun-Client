@@ -2,7 +2,7 @@ package com.sunclient.ui;
 
 import com.sunclient.SunClient;
 import com.sunclient.config.ClientSettings;
-import com.vortexclient.net.SunNet;
+import com.sunclient.net.SunNet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 

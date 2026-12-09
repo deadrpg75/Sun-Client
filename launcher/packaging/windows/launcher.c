@@ -100,7 +100,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
         {ansi(cp), NULL},
         {ansi(exeProp), NULL},
         {"-Dsun.java.launcher=SUN_STANDARD", NULL},
-        {"-Dsun.java.command=com.vortexclient.launcher.Main", NULL},
+        {"-Dsun.java.command=com.sunclient.launcher.Main", NULL},
         {"-Xss2m", NULL},
         {"-XX:+UseSerialGC", NULL},          /* a small, quick-starting heap for a UI */
         {"-Xmx768m", NULL},
@@ -117,7 +117,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     JNIEnv *env;
     if (create(&vm, (void **) &env, &args) != JNI_OK) fail(L"Couldn't start Sun Client's Java runtime.");
 
-    jclass mainClass = (*env)->FindClass(env, "com/vortexclient/launcher/Main");
+    jclass mainClass = (*env)->FindClass(env, "com/sunclient/launcher/Main");
     if (!mainClass) showException(env, L"Sun Client's launcher is missing from app\\sun-client-launcher.jar.");
     jmethodID mainMethod = (*env)->GetStaticMethodID(env, mainClass, "main", "([Ljava/lang/String;)V");
     if (!mainMethod) showException(env, L"Sun Client's launcher has no main method.");

@@ -8,7 +8,7 @@ import com.sunclient.module.Setting;
 import com.sunclient.config.ClientSettings;
 
 
-/** Draws a module's settings as rows inside a {@link VortexScreen}: switches, sliders, chips, swatches, buttons. */
+/** Draws a module's settings as rows inside a {@link SunScreen}: switches, sliders, chips, swatches, buttons. */
 final class ModuleSettings {
     private Setting.Num dragging;
     private static final int[] PALETTE = {0xFFFFFFFF, 0xFF8A7CFF, 0xFF5AC8FA, 0xFF34C759, 0xFFFFD60A,
@@ -31,7 +31,7 @@ final class ModuleSettings {
     }
 
     /** Draws the rows from y; returns the y after the last row. */
-    float draw(final VortexScreen sc, Module m, float x, float y, float w) {
+    float draw(final SunScreen sc, Module m, float x, float y, float w) {
         if (dragging != null) {
             if (!sc.mouseDown) dragging = null;
             else dragging.setFraction(Math.max(0, Math.min(1, (sc.mx - dragX) / dragW)));

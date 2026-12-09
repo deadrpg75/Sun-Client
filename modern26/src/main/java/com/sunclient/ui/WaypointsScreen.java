@@ -13,7 +13,7 @@ import java.util.Locale;
  * Waypoints, a tab of the Right Shift menu: this world's waypoints (this dimension first) with colour, name, coordinates
  * and distance; click a name to rename it, the dot to change its colour, the eye to hide it, ✕ to delete it.
  */
-public class WaypointsScreen extends VortexScreen {
+public class WaypointsScreen extends SunScreen {
     private Waypoint editing;
     private String draft = "";
 

@@ -12,7 +12,7 @@ public final class KeyCapture {
 
     /** True while a pill waits for a key (and its screen is still open). */
     public static boolean active() {
-        if (target != null && !(Minecraft.getInstance().gui.screen() instanceof VortexScreen)) target = null;
+        if (target != null && !(Minecraft.getInstance().gui.screen() instanceof SunScreen)) target = null;
         return target != null;
     }
 
@@ -46,7 +46,7 @@ public final class KeyCapture {
     }
 
     /** Draws the pill with its right edge at {@code right}; left click listens, right click resets. Returns its width. */
-    public static float draw(VortexScreen sc, final Setting.Key k, float right, float y) {
+    public static float draw(SunScreen sc, final Setting.Key k, float right, float y) {
         boolean on = listening(k);
         float w = width(k), x = right - w;
         boolean over = sc.hit(x, y, w, 15, new Runnable() { public void run() { target = listening(k) ? null : k; } },

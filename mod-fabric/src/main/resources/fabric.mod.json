@@ -7,6 +7,6 @@
   "environment": "client",
   "accessWidener": "sunclient.accesswidener",
   "license": "GPL-3.0-only",
-  "mixins": ["mixins.sunclient.fabric.json", "mixins.vortex.json", "mixins.vortex.gui.json", "mixins.vortex.optifine.json", "mixins.vortex.retina.json", "mixins.vortex.mods.json"],
+  "mixins": ["mixins.sunclient.fabric.json", "mixins.sun.json", "mixins.sun.gui.json", "mixins.sun.optifine.json", "mixins.sun.retina.json", "mixins.sun.mods.json"],
   "depends": { "fabricloader": ">=0.20.0", "minecraft": "1.8.9" }
 }

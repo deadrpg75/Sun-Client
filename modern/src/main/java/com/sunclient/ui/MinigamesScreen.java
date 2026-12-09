@@ -4,7 +4,7 @@ import com.sunclient.config.ClientSettings;
 import net.minecraft.client.gui.screens.Screen;
 
 /** Minigames, a tab of the Right Shift menu: the games with their best scores. Solar Sprint is the first. */
-public class MinigamesScreen extends VortexScreen {
+public class MinigamesScreen extends SunScreen {
     public MinigamesScreen(Screen parent) { super(parent); }
 
     @Override protected String menuTab() { return "Minigames"; }

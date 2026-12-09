@@ -4,7 +4,7 @@
 The launcher creates this instance on first start (see launcher Instances.createDefault). Run after changing
 Final, or let the launcher build do it (it runs this script when the Final folder exists on this Mac):
     python3 tools/default-instance/sync.py [path to the Final instance]
-Copied: options.txt (minus last server / language), optionsof.txt, config/vortex.json, vortex-client.json (minus personal data),
+Copied: options.txt (minus last server / language), optionsof.txt, config/sun.json, sun-client.json (minus personal data),
 entityculling.json, phosphor.json, and mods.json = the Modrinth projects whose jars are enabled in Final.
 OptiFine can't be redistributed, so it is listed as "optifine" and the launcher offers its one-click install.
 """
@@ -42,9 +42,9 @@ def client_settings(text):
     d.update(PERSONAL)
     return json.dumps(d, indent=2) + "\n"
 
-for c in ("vortex.json", "entityculling.json", "phosphor.json"):
+for c in ("sun.json", "entityculling.json", "phosphor.json"):
     copy(os.path.join("config", c))
-copy(os.path.join("config", "vortex-client.json"), client_settings)
+copy(os.path.join("config", "sun-client.json"), client_settings)
 
 mods = []
 meta = json.load(open(os.path.join(src, "instance.json")))

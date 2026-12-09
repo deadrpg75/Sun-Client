@@ -1,6 +1,6 @@
 package com.sunclient.ui;
 
-import com.vortexclient.net.SunNet;
+import com.sunclient.net.SunNet;
 
 import java.util.ArrayList;
 import java.util.List;

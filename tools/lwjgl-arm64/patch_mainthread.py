@@ -10,12 +10,12 @@ import sys
 
 path = sys.argv[1] + "/src/native/macosx/org_lwjgl_opengl_MacOSXContextImplementation.m"
 s = open(path).read()
-if "vortex_on_main" in s:
+if "sun_on_main" in s:
     sys.exit(0)
 
 helper = '''
-/* Vortex: AppKit only allows these NSOpenGLContext calls on the main thread. */
-static void vortex_on_main(void (^block)(void)) {
+/* Sun: AppKit only allows these NSOpenGLContext calls on the main thread. */
+static void sun_on_main(void (^block)(void)) {
 	if ([NSThread isMainThread]) block();
 	else dispatch_sync(dispatch_get_main_queue(), block);
 }
@@ -29,10 +29,10 @@ def rep(a, b):
     s = s.replace(a, b)
 
 rep("	[context_info->context update];\n	[pool release];",
-    "	NSOpenGLContext *ctx = context_info->context;\n	vortex_on_main(^{ [ctx update]; });\n	[pool release];")
+    "	NSOpenGLContext *ctx = context_info->context;\n	sun_on_main(^{ [ctx update]; });\n	[pool release];")
 rep("	MacOSXContext *context_info = (MacOSXContext *)(*env)->GetDirectBufferAddress(env, context_handle);\n	[context_info->context clearDrawable];\n	[pool release];",
-    "	MacOSXContext *context_info = (MacOSXContext *)(*env)->GetDirectBufferAddress(env, context_handle);\n	NSOpenGLContext *ctx = context_info->context;\n	vortex_on_main(^{ [ctx clearDrawable]; });\n	[pool release];")
+    "	MacOSXContext *context_info = (MacOSXContext *)(*env)->GetDirectBufferAddress(env, context_handle);\n	NSOpenGLContext *ctx = context_info->context;\n	sun_on_main(^{ [ctx clearDrawable]; });\n	[pool release];")
 rep("		[context_info->context setView: peer_info->window_info->view];",
-    "		NSOpenGLContext *ctx = context_info->context;\n		NSView *view = peer_info->window_info->view;\n		vortex_on_main(^{ [ctx setView: view]; });")
+    "		NSOpenGLContext *ctx = context_info->context;\n		NSView *view = peer_info->window_info->view;\n		sun_on_main(^{ [ctx setView: view]; });")
 open(path, "w").write(s)
 print("patched", path)

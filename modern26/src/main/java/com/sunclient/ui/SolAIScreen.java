@@ -11,7 +11,7 @@ import java.util.List;
  * Sol AI: a chat window with your PvP coach. Ask how to do a technique, pick from its suggestions, or read your
  * last match report. Drawn in the current theme and sub-theme (Sunrise / Sunset and their styles).
  */
-public class SolAIScreen extends VortexScreen {
+public class SolAIScreen extends SunScreen {
     /** One message in the conversation. Sol's are coach lines (title, text, steps, links…), yours plain text. */
     public static final class Msg {
         final boolean you;

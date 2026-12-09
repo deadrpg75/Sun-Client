@@ -1,7 +1,7 @@
 // macOS notifications for the Sun Client launcher, with actions (Accept / Reject / Snooze 5 min on party invites).
 // Uses UserNotifications, which only works inside the app bundle (/Applications/Sun Client.app); a plain `java -jar`
 // run has no bundle id, so init() returns false there and the launcher falls back to osascript notifications.
-// Build: build.sh. Loaded by com.vortexclient.launcher.MacNotify.
+// Build: build.sh. Loaded by com.sunclient.launcher.MacNotify.
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
 #include <jni.h>
@@ -51,7 +51,7 @@ static BOOL ready;
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) { jvm = vm; return JNI_VERSION_1_6; }
 
-JNIEXPORT jboolean JNICALL Java_com_vortexclient_launcher_MacNotify_init(JNIEnv *env, jclass cls) {
+JNIEXPORT jboolean JNICALL Java_com_sunclient_launcher_MacNotify_init(JNIEnv *env, jclass cls) {
     if (ready) return JNI_TRUE;
     if (![[NSBundle mainBundle] bundleIdentifier]) return JNI_FALSE;     // not running as the .app
     cb = (*env)->NewGlobalRef(env, cls);
@@ -76,7 +76,7 @@ JNIEXPORT jboolean JNICALL Java_com_vortexclient_launcher_MacNotify_init(JNIEnv 
     return JNI_TRUE;
 }
 
-JNIEXPORT void JNICALL Java_com_vortexclient_launcher_MacNotify_post(JNIEnv *env, jclass cls, jstring jid, jstring jtitle, jstring jbody, jboolean invite) {
+JNIEXPORT void JNICALL Java_com_sunclient_launcher_MacNotify_post(JNIEnv *env, jclass cls, jstring jid, jstring jtitle, jstring jbody, jboolean invite) {
     if (!ready) return;
     const char *i = (*env)->GetStringUTFChars(env, jid, NULL), *t = (*env)->GetStringUTFChars(env, jtitle, NULL), *b = (*env)->GetStringUTFChars(env, jbody, NULL);
     @autoreleasepool {
@@ -95,7 +95,7 @@ JNIEXPORT void JNICALL Java_com_vortexclient_launcher_MacNotify_post(JNIEnv *env
     (*env)->ReleaseStringUTFChars(env, jbody, b);
 }
 
-JNIEXPORT void JNICALL Java_com_vortexclient_launcher_MacNotify_remove(JNIEnv *env, jclass cls, jstring jid) {
+JNIEXPORT void JNICALL Java_com_sunclient_launcher_MacNotify_remove(JNIEnv *env, jclass cls, jstring jid) {
     if (!ready) return;
     const char *i = (*env)->GetStringUTFChars(env, jid, NULL);
     @autoreleasepool {

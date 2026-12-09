@@ -1,7 +1,7 @@
 package com.sunclient.hooks;
 
 import com.sunclient.ui.Theme;
-import com.sunclient.ui.VortexScreen;
+import com.sunclient.ui.SunScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,7 +21,7 @@ public final class MenuTheme {
     public static int keep;
 
     public static boolean themed(Screen s) {
-        if (s == null || s instanceof VortexScreen || s instanceof AbstractContainerScreen || s instanceof ChatScreen) return false;
+        if (s == null || s instanceof SunScreen || s instanceof AbstractContainerScreen || s instanceof ChatScreen) return false;
         // only Minecraft's own menus: mod screens (Sodium's video settings, Mod Menu, config screens) draw their
         // own panels and keep their own look
         if (!s.getClass().getName().startsWith("net.minecraft.")) return false;

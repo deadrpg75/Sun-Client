@@ -7,8 +7,8 @@ plugins {
     id("com.github.johnrengelman.shadow") version "8.1.1"
 }
 
-val modid = "vortex"
-group = "com.vortexclient"
+val modid = "sun"
+group = "com.sunclient"
 version = "0.4.0"
 
 java {
@@ -103,7 +103,7 @@ tasks.assemble.get().dependsOn(remapJar)
 tasks.register<Copy>("installMod") {
     dependsOn(remapJar)
     val home = System.getProperty("user.home")
-    val base = if (SystemUtils.IS_OS_MAC_OSX) "$home/Library/Application Support/VortexClient" else "$home/.vortexclient"
+    val base = if (SystemUtils.IS_OS_MAC_OSX) "$home/Library/Application Support/SunClient" else "$home/.sunclient"
     val modsDir = file("$base/game/mods")
     doFirst {
         modsDir.mkdirs()
@@ -111,5 +111,5 @@ tasks.register<Copy>("installMod") {
     }
     from(remapJar.archiveFile)
     into(modsDir)
-    rename { "vortex-mod.jar" }
+    rename { "sun-mod.jar" }
 }

@@ -1,0 +1,28 @@
+{
+  "required": false,
+  "minVersion": "0.7",
+  "package": "com.sunclient.mixin.mods",
+  "refmap": "mixins.sun.refmap.json",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "MixinCoachChat",
+    "MixinCoachPackets",
+    "AccessorEntityPlayerSP",
+    "MixinEntityRendererMods",
+    "MixinItemRendererMods",
+    "MixinGuiIngameScoreboard",
+    "MixinRenderGlobalSky",
+    "MixinWorldSky",
+    "MixinHitColor",
+    "MixinArmorHitColor",
+    "MixinItemPhysics",
+    "MixinModelBipedEmote",
+    "MixinPlayerSkin",
+    "MixinEmoteCamera",
+    "MixinEntityAngles",
+    "MixinPlayerLayers",
+    "MixinSkinLayers3D",
+    "MixinGuiNewChat",
+    "AccessorGuiNewChat"
+  ]
+}

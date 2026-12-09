@@ -1,6 +1,6 @@
 # Sun Client — Minecraft 1.8.9 for macOS on Apple Silicon
 
-*The Sun always comes before the moon.* (Formerly Vortex Client; renamed in 0.4.)
+*The Sun always comes before the moon.* (Formerly Sun Client; renamed in 0.4.)
 
 > **Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.**
 
@@ -44,7 +44,7 @@ You can build them from the LWJGL 2 source (github.com/LWJGL/lwjgl) or copy them
 ## 2. Build
 
 ```bash
-cd vortex-client
+cd sun-client
 export JAVA_HOME=$(/usr/libexec/java_home -v 17)
 ./gradlew :launcher:jar
 ```
@@ -56,7 +56,7 @@ This builds the mod **and packs it inside the launcher**, so `:mod:installMod` i
 ```bash
 ./gradlew :launcher:app
 ```
-This builds `Sun Client.app` (with its own Java 17 runtime) and installs it straight into Applications, replacing the old one (an old `Vortex Client.app` goes to the Trash). No second copy is left in the project, so you only ever see one Sun Client. The game itself still runs on the Java 8 chosen in the launcher's Settings.
+This builds `Sun Client.app` (with its own Java 17 runtime) and installs it straight into Applications, replacing the old one (an old `Sun Client.app` goes to the Trash). No second copy is left in the project, so you only ever see one Sun Client. The game itself still runs on the Java 8 chosen in the launcher's Settings.
 
 **From the jar:**
 ```bash
@@ -84,12 +84,12 @@ Add `--nogui` to skip the window.
 - **Party up (prototype):** the + next to you adds a friend by Sun code or Minecraft name (up to 4 players); promote others to leader. Sun codes also let friends see each other's Sun Client skin and cape in game.
 - **Emote wheel:** hold **B**, point at Wave, Clap, Bow, Cheer or Groove and let go (or press 1-5). From first person the camera glides out and round to your front (third-person views stay as they are); move the mouse to watch from any side. Moving stops it. Only you see it.
 - **Your skin in game:** offline accounts normally show as Steve; Sun Client shows your skin on your own player. Launcher Settings → Skin from picks whose skin to wear.
-- **Title screen** (from the reference design): the VORTEX wordmark, a cherry-grove photo (four views; the ↻ button on the photo switches between them; or the lakeside photo, your own `config/vortex/title.png`, or the game panorama) with your skin as a 3D model beside it, and four tabs:
+- **Title screen** (from the reference design): the SUN wordmark, a cherry-grove photo (four views; the ↻ button on the photo switches between them; or the lakeside photo, your own `config/sun/title.png`, or the game panorama) with your skin as a 3D model beside it, and four tabs:
   - **LONER**: singleplayer worlds
   - **ARENA**: servers and multiplayer
   - **SETTINGS**: pick **Minecraft Settings** (the normal options, themed) or **Solar Settings**
   - **MODS**: pick **Forge Mods** (every installed mod with details and its config screen) or **Solar Mods**
-- **Solar Settings:** theme (Auto, Sunrise, Sunset; Auto follows macOS light / dark), title photo, show/turn your skin, skin source (Online lookup of your name, a custom `config/vortex/skin.png`, or the default), click sound (Classic, Soft, Pop, Chime, Off) and volume, title music, sharp text.
+- **Solar Settings:** theme (Auto, Sunrise, Sunset; Auto follows macOS light / dark), title photo, show/turn your skin, skin source (Online lookup of your name, a custom `config/sun/skin.png`, or the default), click sound (Classic, Soft, Pop, Chime, Off) and volume, title music, sharp text.
 - **Solar Mods** (also **Right Shift**): the Max FPS / Balanced / Max quality presets at the top, category tabs and search; click a card to switch a mod on or off, click **≡** (or right-click) for its settings. **Solar HUD** opens the editor. Every mod and setting shows its FPS or quality impact in green / yellow / red.
 - **Solar HUD (HUD editor):** drag elements to move them (they snap to edges, the centre and each other; hold Ctrl or turn Snapping off for free placement), drag the corner handle to resize, click **≡** for that element's settings. The toolbar has Elements (turn HUD items on/off), Snapping, Reset all, Solar Mods and Done. Delete hides the selected element, R resets it.
 - **HUD editor:** every corner of a selected element has a resize handle, so elements at screen edges can be resized too.
@@ -121,17 +121,17 @@ Add `--nogui` to skip the window.
 
 ## Project layout
 ```
-mod/src/main/java/com/vortexclient/
-  VortexClient.java          @Mod entry, keybinds
+mod/src/main/java/com/sunclient/
+  SunClient.java          @Mod entry, keybinds
   ClientEvents.java          HUD render, CPS, Right Shift, title-screen swap, zoom
   module/                    Module, HudModule, TextHud, Category, ModuleManager
   module/setting/            Bool / Number / Color / Mode / Action settings (auto-saved)
   module/hud/                FPS, CPS, Keystrokes, Armor, Potions, Ping, Coords, Clock
   module/mods/               ToggleSprint, Zoom, Fullbright, Performance (FPS Boost)
   mixin/                     Minecraft (FPS cap, glGetError), RenderManager + TileEntity culling
-  gui/                       ModMenuScreen, HudEditorScreen, VortexMainMenu, FlatButton, RenderUtil
-  config/Config              config/vortex.json
-launcher/src/main/java/com/vortexclient/launcher/
+  gui/                       ModMenuScreen, HudEditorScreen, SunMainMenu, FlatButton, RenderUtil
+  config/Config              config/sun.json
+launcher/src/main/java/com/sunclient/launcher/
   LauncherWindow, Ui         custom-painted launcher UI (Anim: 60 fps animation clock)
   HomePage, SidebarPanel     minimal home with focus mode, gradient sidebar
   ThemePill, Segmented       Sunrise | Sunset switch, sliding segmented switch

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds LWJGL 2 for Apple Silicon (arm64) from LWJGL's own source, for Vortex's native mode.
+# Builds LWJGL 2 for Apple Silicon (arm64) from LWJGL's own source, for Sun's native mode.
 # Output goes to launcher/src/main/resources/arm64/ (liblwjgl.dylib, openal.dylib, lwjgl.jar, lwjgl_util.jar).
 #
 # Needs: Xcode command line tools (clang), an arm64 Java 8 JDK (e.g. Azul Zulu 8), git, curl.
@@ -54,7 +54,7 @@ clang -arch arm64 -mmacosx-version-min=11.0 -dynamiclib -o "$OUT/liblwjgl.dylib"
 strip -S -x "$OUT/liblwjgl.dylib"
 
 # 4. openal.dylib: forwards to macOS's built-in OpenAL
-echo 'void vortex_openal_shim(void) {}' > "$WORK/openal_shim.c"
+echo 'void sun_openal_shim(void) {}' > "$WORK/openal_shim.c"
 clang -arch arm64 -mmacosx-version-min=11.0 -dynamiclib -o "$OUT/openal.dylib" "$WORK/openal_shim.c" -framework OpenAL -Wl,-reexport_framework,OpenAL
 
 # 5. Java jars matching the natives (same class set as Mojang's 2.9.x jars)

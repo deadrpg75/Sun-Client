@@ -11,7 +11,7 @@ import net.minecraft.client.gui.screens.Screen;
  * The Right Shift menu: a sun with planets around it. Hold Right Shift, move the mouse toward a planet and let go to
  * open it; a quick tap leaves the orbit open to click. The planet you point at is previewed in a card on the right.
  */
-public class OrbitScreen extends VortexScreen {
+public class OrbitScreen extends SunScreen {
     private static final String[] NAMES = {"Mods", "Sol AI", "Sunmarket", "Locker", "Waypoints", "HUD", "Settings"};
     private static final String[] ICONS = {"mods", "solar", "solar_flare", "cosmetics", "waypoints", "edit_hud", "settings"};
     private static final String[] TEXT = {
@@ -213,7 +213,7 @@ public class OrbitScreen extends VortexScreen {
             case 3: return new CosmeticsScreen(this);
             case 4: return new WaypointsScreen(this);
             case 5: return new HudEditorScreen(this);
-            default: return new VortexSettingsScreen(this, true);
+            default: return new SunSettingsScreen(this, true);
         }
     }
 

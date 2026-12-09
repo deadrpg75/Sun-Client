@@ -26,7 +26,7 @@ tasks.withType(JavaCompile::class) {
     options.release.set(8) // the launcher runs on the same Java 8 as the game
 }
 
-// Pack the built Vortex mod inside the launcher jar; the launcher copies it into mods/ on every Play.
+// Pack the built Sun mod inside the launcher jar; the launcher copies it into mods/ on every Play.
 val modJar = project(":mod").tasks.named("remapJar")
 
 // The default "Max FPS" instance new users get mirrors the owner's "Final" instance: copy its settings in on
@@ -100,10 +100,10 @@ tasks.processResources {
 
 tasks.jar {
     archiveBaseName.set("sun-client-launcher")
-    manifest.attributes["Main-Class"] = "com.vortexclient.launcher.Main"
+    manifest.attributes["Main-Class"] = "com.sunclient.launcher.Main"
 }
 
-// ./gradlew :launcher:app  ->  builds "Vortex Client.app" and installs it into /Applications (no copy is left in build/) (macOS, bundles its own Java 17 runtime)
+// ./gradlew :launcher:app  ->  builds "Sun Client.app" and installs it into /Applications (no copy is left in build/) (macOS, bundles its own Java 17 runtime)
 tasks.register<Exec>("app") {
     group = "distribution"
     description = "Packages the launcher as a macOS .app"
