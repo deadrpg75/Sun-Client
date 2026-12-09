@@ -17,6 +17,9 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemPotion;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.Packet;
+import net.minecraft.network.play.client.C07PacketPlayerDigging;
+import net.minecraft.network.play.client.C08PacketPlayerBlockPlacement;
+import net.minecraft.network.play.client.C09PacketHeldItemChange;
 import net.minecraft.network.play.client.C0BPacketEntityAction;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
@@ -55,6 +58,9 @@ public final class Recorder {
     private float yawAtTick, prevHealth = -1;
     private int prevHurt, prevGap = -1, prevPot = -1, prevSoup = -1;
     private boolean prevGround = true, prevBlocking, deadShown;
+    private boolean prevInv, prevDead, prevWater;
+    private float prevFall;
+    private java.util.Set<Integer> prevEffects = new java.util.HashSet<Integer>();
     private double lastGroundY, prevX, prevY, prevZ;
     private final Map<Integer, Integer> hurt = new HashMap<Integer, Integer>(), swingAt = new HashMap<Integer, Integer>();
     private final Map<Integer, Boolean> swinging = new HashMap<Integer, Boolean>();
@@ -73,10 +79,80 @@ public final class Recorder {
 
     /** Every sprint packet you send (see MixinCoachPackets). */
     public void onPacket(Packet<?> p) {
-        if (!(p instanceof C0BPacketEntityAction)) return;
-        C0BPacketEntityAction.Action a = ((C0BPacketEntityAction) p).getAction();
-        if (a == C0BPacketEntityAction.Action.START_SPRINTING) serverSprint = true;
-        else if (a == C0BPacketEntityAction.Action.STOP_SPRINTING) serverSprint = false;
+        EntityPlayerSP me = mc.thePlayer;
+        if (p instanceof C0BPacketEntityAction) {
+            C0BPacketEntityAction.Action a = ((C0BPacketEntityAction) p).getAction();
+            if (a == C0BPacketEntityAction.Action.START_SPRINTING) serverSprint = true;
+            else if (a == C0BPacketEntityAction.Action.STOP_SPRINTING) serverSprint = false;
+            if (match == null || me == null) return;
+            if (a == C0BPacketEntityAction.Action.START_SPRINTING) add("sprint_start", nearOpponent());
+            else if (a == C0BPacketEntityAction.Action.STOP_SPRINTING) add("sprint_stop", nearOpponent());
+            else if (a == C0BPacketEntityAction.Action.START_SNEAKING) add("sneak_start", nearOpponent());
+            else if (a == C0BPacketEntityAction.Action.STOP_SNEAKING) add("sneak_stop", nearOpponent());
+            return;
+        }
+        if (match == null || me == null) return;
+        if (p instanceof C08PacketPlayerBlockPlacement) {
+            C08PacketPlayerBlockPlacement c = (C08PacketPlayerBlockPlacement) p;
+            BlockPos pos = c.getPosition();
+            ItemStack held = c.getStack();
+            if (pos != null && pos.getY() >= 0) {
+                Match.Event e = add("place", nearOpponent());
+                e.x = pos.getX(); e.y = pos.getY(); e.z = pos.getZ();
+                e.block = stackName(held);
+                e.item = stackName(held);
+                e.dist = dist(pos);
+            } else {
+                add("use", nearOpponent()).item = stackName(held);
+            }
+        } else if (p instanceof C07PacketPlayerDigging) {
+            C07PacketPlayerDigging c = (C07PacketPlayerDigging) p;
+            C07PacketPlayerDigging.Action a = c.getStatus();
+            if (a == C07PacketPlayerDigging.Action.START_DESTROY_BLOCK) addBlock("break_start", c.getPosition());
+            else if (a == C07PacketPlayerDigging.Action.STOP_DESTROY_BLOCK) addBlock("break", c.getPosition());
+            else if (a == C07PacketPlayerDigging.Action.DROP_ITEM || a == C07PacketPlayerDigging.Action.DROP_ALL_ITEMS) add("drop", nearOpponent()).item = stackName(me.getHeldItem());
+            else if (a == C07PacketPlayerDigging.Action.RELEASE_USE_ITEM) add("release", nearOpponent()).item = stackName(me.getHeldItem());
+        } else if (p instanceof C09PacketHeldItemChange) {
+            int slot = ((C09PacketHeldItemChange) p).getSlotId();
+            Match.Event e = add("slot", nearOpponent());
+            e.cause = Integer.toString(slot + 1);
+            ItemStack s = me.inventory.getStackInSlot(slot);
+            e.item = stackName(s);
+        }
+    }
+
+    /** Adds an event now, with the nearest opponent's name and distance when there is one. */
+    private Match.Event add(String type, EntityLivingBase near) {
+        Match.Event e = new Match.Event(type, t);
+        if (near != null) { e.who = name(near); e.dist = mc.thePlayer.getDistanceToEntity(near); }
+        match.add(e);
+        return e;
+    }
+
+    private void addBlock(String type, BlockPos pos) {
+        Match.Event e = add(type, nearOpponent());
+        if (pos != null) {
+            e.x = pos.getX(); e.y = pos.getY(); e.z = pos.getZ();
+            e.dist = dist(pos);
+            e.block = blockName(pos);
+        }
+    }
+
+    private EntityLivingBase nearOpponent() { return nearest(6); }
+
+    private double dist(BlockPos pos) {
+        return mc.thePlayer.getDistance(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+    }
+
+    private String blockName(BlockPos pos) {
+        Object id = net.minecraft.block.Block.blockRegistry.getNameForObject(mc.theWorld.getBlockState(pos).getBlock());
+        return id == null ? "" : id.toString().replace("minecraft:", "");
+    }
+
+    private static String stackName(ItemStack s) {
+        if (s == null) return "";
+        Object id = net.minecraft.item.Item.itemRegistry.getNameForObject(s.getItem());
+        return id == null ? s.getDisplayName() : id.toString().replace("minecraft:", "");
     }
 
     /** You attacked something (before the hit happens). */
@@ -165,7 +241,34 @@ public final class Recorder {
         }
         boolean blocking = me.isBlocking();
         if (blocking && !prevBlocking && near != null && me.getDistanceToEntity(near) <= 4) match.add(new Match.Event("block", t)).who = name(near);
+        if (!blocking && prevBlocking) match.add(new Match.Event("block_end", t));
         prevBlocking = blocking;
+
+        // more of what you did: inventory, potions, landings, water, respawns
+        boolean inv = mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory;
+        if (inv != prevInv) add(inv ? "inventory_open" : "inventory_close", near);
+        prevInv = inv;
+        boolean dead = me.getHealth() <= 0;
+        if (prevDead && !dead) add("respawn", null);
+        prevDead = dead;
+        if (me.onGround && !prevGround && prevFall > 3) {
+            Match.Event l = add("land", near);
+            l.dist = prevFall;
+        }
+        if (me.isInWater() != prevWater) add(me.isInWater() ? "water_in" : "water_out", near);
+        prevWater = me.isInWater();
+        java.util.Set<Integer> effects = new java.util.HashSet<Integer>();
+        for (Object o : me.getActivePotionEffects()) {
+            net.minecraft.potion.PotionEffect pe = (net.minecraft.potion.PotionEffect) o;
+            effects.add(pe.getPotionID());
+            if (!prevEffects.contains(pe.getPotionID())) {
+                Match.Event f = add("effect", near);
+                f.cause = potionName(pe.getPotionID());
+                f.level = pe.getAmplifier() + 1;     // shown as "Speed II"
+            }
+        }
+        for (Integer id : prevEffects) if (!effects.contains(id)) add("effect_end", near).cause = potionName(id);
+        prevEffects = effects;
 
         // healing used
         int gap = count(me, "gapple"), pot = count(me, "pot"), soup = count(me, "soup");
@@ -209,7 +312,13 @@ public final class Recorder {
         remember(me);
     }
 
+    private static String potionName(int id) {
+        Potion p = id >= 0 && id < Potion.potionTypes.length ? Potion.potionTypes[id] : null;
+        return p == null ? "effect " + id : p.getName().replace("potion.", "");
+    }
+
     private void remember(EntityPlayerSP me) {
+        prevFall = me.fallDistance;
         yawAtTick = me.rotationYaw;
         prevX = me.posX;
         prevY = me.posY;
@@ -262,6 +371,11 @@ public final class Recorder {
         pendingId.clear();
         hurt.clear();
         prevGap = prevPot = prevSoup = -1;
+        prevInv = mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory;
+        prevDead = mc.thePlayer.getHealth() <= 0;
+        prevWater = mc.thePlayer.isInWater();
+        prevEffects = new java.util.HashSet<Integer>();
+        for (Object o : mc.thePlayer.getActivePotionEffects()) prevEffects.add(((net.minecraft.potion.PotionEffect) o).getPotionID());
         lastGroundY = mc.thePlayer.posY;
         SunClient.LOG.info("Sun Coach: match started");
     }
@@ -305,6 +419,7 @@ public final class Recorder {
     private void hitTaken(EntityPlayerSP me, List<EntityLivingBase> around, int ping) {
         Match.Event h = new Match.Event("hit_taken", t);
         h.health = me.getHealth();
+        h.kb = (float) Math.sqrt(sq(me.motionX) + sq(me.motionZ));
         h.edge = nearEdge(me);
         EntityLivingBase by = null;
         double bestDist = 99;

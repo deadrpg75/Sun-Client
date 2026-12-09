@@ -17,12 +17,16 @@ public final class Match {
 
     /** Something that happened. */
     public static final class Event {
-        /** swing, attack, hit_dealt, hit_taken, jump, block, heal, death */
+        /**
+         * Every event kind (see Recorder): swing, attack, hit_dealt, hit_taken, jump, block, block_end, heal, death,
+         * respawn, place, break_start, break, drop, use, release, slot, sprint_start, sprint_stop, sneak_start,
+         * sneak_stop, inventory_open, inventory_close, effect, effect_end, land, water_in, water_out.
+         */
         public String type;
         public int t;
         /** The other player. */
         public String who = "";
-        /** hit_taken: melee, rod, bow or other. heal: gapple, pot or soup. death: killed or void. */
+        /** hit_taken: melee, rod, bow or other. heal: gapple, pot or soup. death: killed or void. effect: the potion. */
         public String cause = "";
         /** attack / hit_dealt: the hit had sprint knockback. */
         public boolean sprint;
@@ -34,8 +38,16 @@ public final class Match {
         public float health;
         /** You were near a drop (an edge or the void). */
         public boolean edge;
-        /** What the other player was holding. */
+        /** What the other player was holding (or, for place / break / use / slot, the item involved). */
         public String item = "";
+        /** place / break: the block's position. */
+        public int x, y, z;
+        /** place / break: the block's name. */
+        public String block = "";
+        /** effect: the potion's level (1 = I). */
+        public int level;
+        /** hit_taken: how fast the hit pushed you (blocks per tick, horizontal). */
+        public float kb;
 
         public Event() {}
 
