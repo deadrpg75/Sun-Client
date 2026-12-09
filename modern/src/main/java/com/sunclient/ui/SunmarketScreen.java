@@ -30,6 +30,35 @@ public class SunmarketScreen extends SunScreen {
         return c.toArray(new String[0][]);
     }
 
+    /** The side list's sections: indices into CATS (same order in every version). */
+    private static final String[] GROUP_NAMES = {"Shop", "Look", "Pets", "Moves", "Extras"};
+    private static final int[][] GROUPS = {{0, 1}, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {12, 13}, {14, 15, 16}, {17, 18}};
+
+    private static int groupOf(int c) {
+        for (int g = 0; g < GROUPS.length; g++) for (int i : GROUPS[g]) if (i == c) return g;
+        return 0;
+    }
+
+    private int groupCount(int g) {
+        int n = 0;
+        for (int i : GROUPS[g]) n += items(i).size();
+        return n;
+    }
+
+    /** The first category in a section that has items (or the section's first one when all are empty). */
+    private int firstIn(int g) {
+        for (int i : GROUPS[g]) if (!items(i).isEmpty()) return i;
+        return GROUPS[g][0];
+    }
+
+    private void navRow(String key, String label, int count, float x, float y, float w, float h, boolean sel, float ts, Runnable click) {
+        boolean over = hit(x, y, w, h, click);
+        float f = fade(key, over);
+        if (sel || f > 0.02f) Shape.box(x, y, w, h, Look.r(h / 2f), sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
+        Text.draw(label, x + 10, y + (h - Text.height(ts)) / 2f, ts, sel ? Text.SEMIBOLD : Text.MEDIUM, sel ? 0xFFFFF3EA : 0xFFD6C6D2);
+        Text.right(String.valueOf(count), x + w - 10, y + (h - Text.height(ts - 0.5f)) / 2f, ts - 0.5f, Text.MEDIUM, 0xFF9D8F9E);
+    }
+
     private final ClientSettings s = ClientSettings.get();
     private int cat;
     private Store.Item picked, hovered;
@@ -102,19 +131,23 @@ public class SunmarketScreen extends SunScreen {
         Store.Item show = hovered != null ? hovered : picked;
         hovered = null;
 
-        // right: categories (only those with items) and the door back to the Locker
+        // right: five sections (Shop, Look, Pets, Moves, Extras); the open section lists its categories under it
         float catW = 104, catX = width - pad - catW, cy = colY;
-        for (int i = 0; i < CATS.length; i++) {
-            final int k = i;
-            int n = items(i).size();
-            if (n == 0) continue;
-            boolean sel = cat == i;
-            boolean over = hit(catX, cy, catW, 18, new Runnable() { public void run() { cat = k; picked = null; rowTarget = 0; } });
-            float f = fade("cat" + i, over);
-            if (sel || f > 0.02f) Shape.box(catX, cy, catW, 18, Look.r(9), sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
-            Text.draw(CATS[i][1], catX + 10, cy + (18 - Text.height(7.5f)) / 2f, 7.5f, sel ? Text.SEMIBOLD : Text.MEDIUM, sel ? 0xFFFFF3EA : 0xFFD6C6D2);
-            Text.right(String.valueOf(n), catX + catW - 10, cy + (18 - Text.height(7)) / 2f, 7, Text.MEDIUM, 0xFF9D8F9E);
+        int open = groupOf(cat);
+        for (int g = 0; g < GROUPS.length; g++) {
+            if (groupCount(g) == 0) continue;
+            final int first = firstIn(g);
+            navRow("grp" + g, GROUP_NAMES[g].toUpperCase(java.util.Locale.ROOT), groupCount(g), catX, cy, catW, 18,
+                    g == open, 7.5f, new Runnable() { public void run() { cat = first; picked = null; rowTarget = 0; } });
             cy += 20;
+            if (g != open) continue;
+            for (int i : GROUPS[g]) {
+                final int k = i;
+                int n = items(i).size();
+                if (n == 0) continue;
+                navRow("cat" + i, CATS[i][1], n, catX + 8, cy, catW - 8, 18, cat == i, 7.5f, new Runnable() { public void run() { cat = k; picked = null; rowTarget = 0; } });
+                cy += 20;
+            }
         }
         float dy = cy + 6;
         boolean door = hit(catX, dy, catW, 18, new Runnable() { public void run() { mc.setScreen(new CosmeticsScreen(parent)); } });

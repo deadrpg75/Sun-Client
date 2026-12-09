@@ -47,7 +47,6 @@ public final class Catalog {
         cape("thunder", "Thunderhead", E, false, 15, "Storm clouds split by a bolt.", 0x2A3040, 0x10141E, 0xFFF06A, 0xBFD8FF);
         cape("royal", "Royal Crest", L, false, 16, "Purple velvet with a gold sun crest.", 0x4A1A6A, 0x24082E, 0xFFD27A, 0xFFF4C0);
         cape("prism", "Prism", S, false, 17, "White light split into every colour.", 0x101018, 0x1A1A26, 0xFFFFFF, 0xFF6AB0);
-        cape("moonrise", "Moonrise", E, false, 18, "A full moon climbing over pines.", 0x0A1430, 0x1E2E5A, 0xFFF6DA, 0x0A0E1A);
         cape("constellation", "Constellation", L, false, 19, "The summer sky, joined dot to dot.", 0x0A0E26, 0x141A3E, 0xFFFFFF, 0xFFD27A);
         cape("mirage", "Mirage", R, false, 20, "Dunes and a shimmering desert sun.", 0xFFD9A0, 0xD98A4A, 0xFFF6D8, 0x8A4A2A);
         cape("coral", "Coral Reef", R, false, 21, "Branching coral in a warm shallow sea.", 0x1EA0B8, 0x0A4A6A, 0xFF7A8A, 0xFFE0A0);
@@ -59,7 +58,6 @@ public final class Catalog {
         add(Slot.WINGS, "phoenix", "Phoenix", S, true, W_FEATHER, "Burning feathers that glow as they beat.", 0xFFE08A, 0xFF7A1E, 0xC8200A, 0xFFF4C0);
         add(Slot.WINGS, "wyvern", "Wyvern", L, true, W_MEMBRANE, "Crimson membrane stretched over dark bone.", 0x8A1414, 0x3A0A0A, 0x1A0E0E, 0xFF6A3D);
         add(Slot.WINGS, "monarch", "Monarch", E, true, W_BUTTERFLY, "Orange and black, dotted with white.", 0xFF9A1E, 0xE8641E, 0x140E0A, 0xFFFFFF);
-        add(Slot.WINGS, "pixie", "Pixie", E, true, W_BUTTERFLY, "See-through wings with a rainbow sheen.", 0xBFF0FF, 0xFFB0F0, 0xFFFFFF, 0xB0FFD8);
         add(Slot.WINGS, "raven", "Raven", E, true, W_FEATHER, "Glossy black feathers with a blue sheen.", 0x1A1C26, 0x0A0A10, 0x3A4A7A, 0x5A6AA0);
         add(Slot.WINGS, "frostbite", "Frostbite", L, true, W_CRYSTAL, "Shards of blue ice that catch the light.", 0xDFF8FF, 0x6FC8FF, 0xFFFFFF, 0x2A7AD0);
         add(Slot.WINGS, "solar", "Solar Sails", S, true, W_BLADES, "Blades of sunlight fanning out from your back.", 0xFFE08A, 0xFF9A3D, 0xFFFFFF, 0xFFC94D);
@@ -72,7 +70,6 @@ public final class Catalog {
         add(Slot.HALO, "laurel", "Laurel", R, false, H_LAUREL, "A ring of laurel leaves, for winners.", 0x5AA04A, 0x8AD06A);
         add(Slot.HALO, "shattered", "Shattered", E, false, H_SHATTERED, "A broken halo, pieces frozen in the air.", 0xFFE0A0, 0xFFFFFF);
         add(Slot.HALO, "seraphic", "Seraphic", L, true, H_SERAPHIC, "Gold studded with light, breathing slowly.", 0xFFD27A, 0xFFFFFF);
-        add(Slot.HALO, "orbit", "Orbit", E, true, H_ORBIT, "Three little moons circle a silver ring.", 0xC8D0E8, 0xFFF6DA);
         add(Slot.HALO, "corona", "Corona", S, true, H_CORONA, "A sun's corona turning over your head.", 0xFFB43D, 0xFFF0A0);
         add(Slot.HALO, "neon", "Neon", E, true, H_NEON, "A tube of light cycling through every colour.", 0xFF3DB0, 0x3DF0FF);
         add(Slot.HALO, "starlit", "Starlit", L, true, H_STARLIT, "A ring of stars chasing each other.", 0xFFFFFF, 0xBFD8FF);
@@ -126,7 +123,6 @@ public final class Catalog {
         add(Slot.SCARF, "snowflake", "Snowflake", R, false, 0, "Navy knit with white snowflakes.", 0x1E2A5A, 0xFFFFFF, 0x3A4A8A);
         add(Slot.SCARF, "mint", "Mint Chip", C, false, 0, "Mint green with dark flecks.", 0x8AE8C0, 0x2A3A30, 0xFFFFFF);
         add(Slot.SCARF, "navy", "Sailor", C, false, 0, "Navy and white stripes.", 0x1A2450, 0xF4F4F4, 0xC81E1E);
-        add(Slot.SCARF, "rainbow", "Rainbow", E, false, 0, "Every colour, one stripe each.", 0xFF3D3D, 0x3D8AFF, 0xFFFFFF);
         add(Slot.SCARF, "charcoal", "Charcoal", C, false, 0, "Soft grey wool. Goes with anything.", 0x3A3C42, 0x2A2C30, 0x5A5C62);
         add(Slot.SCARF, "berry", "Berry", R, false, 0, "Deep berry with pink stitching.", 0x8A1E4A, 0xFF7AB0, 0x5A0E2E);
         add(Slot.SCARF, "cream", "Cable Knit", E, false, 0, "Cream wool with twisted cables.", 0xF4E8D0, 0xD8C8A8, 0xFFFFFF);
@@ -149,14 +145,12 @@ public final class Catalog {
         add(Slot.SHOES, "neon", "Neon Kicks", E, false, S_SNEAKER, "Black with electric green.", 0x14141A, 0x5AFF3D, 0x2A2A30);
         add(Slot.SHOES, "gold", "Gold Trainers", L, false, S_SNEAKER, "Gold all over. Obviously.", 0xFFD27A, 0x2A2016, 0xFFF0B0);
         add(Slot.SHOES, "cowboy", "Ranch Boots", E, false, S_COWBOY, "Tan boots with stitched patterns.", 0xC8905A, 0x5A3A22, 0xFFE0B0);
-        add(Slot.SHOES, "moon", "Moon Boots", E, false, S_MOON, "Puffy silver, for low gravity.", 0xDCE0E8, 0x8A90A0, 0xFFFFFF);
         add(Slot.SHOES, "checker", "Skate Slip-ons", R, false, S_SLIPON, "Black and white checks.", 0x101012, 0xF4F4F4, 0xFFFFFF);
         add(Slot.SHOES, "lava", "Lava Steps", L, false, S_BOOT, "Black stone boots with molten cracks.", 0x1A1414, 0xFF5A1E, 0xFFD23D);
         add(Slot.SHOES, "cloud", "Cloud Walkers", E, false, S_SNEAKER, "Soft pastel, like walking on air.", 0xE8F0FF, 0xFFC0E0, 0xFFFFFF);
 
         // ---- auras: things circling you and a coloured cloud (sprite, object colour, cloud colour, accent)
         add(Slot.AURA, "sunlit", "Sunlit", R, true, SP_SUN, "Little suns circling in a golden haze.", 0xFFD27A, 0xFFB43D, 0xFFF0B0).free = true;
-        add(Slot.AURA, "moonlit", "Moonlit", E, true, SP_MOON, "Crescent moons in an indigo mist.", 0xFFF6DA, 0x5A4AC8, 0x2A2A6A);
         add(Slot.AURA, "starfall", "Starfall", L, true, SP_STAR, "Stars spiralling through deep blue.", 0xFFFFFF, 0x2A4AC8, 0xFFD27A);
         add(Slot.AURA, "sakura", "Sakura Drift", E, true, SP_PETAL, "Cherry petals in a pink breeze.", 0xFFC0D8, 0xFF8AB0, 0xFFFFFF);
         add(Slot.AURA, "frost", "Frost", E, true, SP_SNOW, "Snowflakes in a cold blue fog.", 0xFFFFFF, 0x8AD0FF, 0xDFF8FF);

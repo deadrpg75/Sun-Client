@@ -39,8 +39,8 @@
       "was": 4700,
       "rarity": "Legendary",
       "featured": true,
-      "about": "Constellation cape, Raven wings, the Starlit halo, a Moonlit aura and a monocle.",
-      "look": "cape:constellation,wings:raven,halo:starlit,aura:moonlit,eyewear:monocle"
+      "about": "Constellation cape, Raven wings, the Starlit halo and a monocle.",
+      "look": "cape:constellation,wings:raven,halo:starlit,eyewear:monocle"
     },
     {
       "name": "Neon Nights",
@@ -58,8 +58,8 @@
       "was": 4100,
       "rarity": "Epic",
       "featured": true,
-      "about": "Koi cape, Pixie wings, Sakura bandana, Sakura Drift aura and Kitty headphones.",
-      "look": "cape:koi,wings:pixie,bandana:sakura,aura:sakura,headphones:kitty"
+      "about": "Koi cape, Sakura bandana, Sakura Drift aura and Kitty headphones.",
+      "look": "cape:koi,bandana:sakura,aura:sakura,headphones:kitty"
     },
     {
       "name": "Royal Court",
@@ -94,8 +94,8 @@
       "price": 2600,
       "was": 3300,
       "rarity": "Epic",
-      "about": "Nebula cape, the Orbit halo, an Arcane aura and Scholar glasses.",
-      "look": "cape:nebula,halo:orbit,aura:arcane,eyewear:scholar"
+      "about": "Nebula cape, an Arcane aura and Scholar glasses.",
+      "look": "cape:nebula,aura:arcane,eyewear:scholar"
     },
     {
       "name": "Street Style",
