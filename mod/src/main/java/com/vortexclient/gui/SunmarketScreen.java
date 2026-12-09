@@ -16,7 +16,9 @@ import java.util.List;
  * Items come from assets/vortex/store/shop.json, like the lobby's Sunmarket.
  */
 public class SunmarketScreen extends VortexScreen {
-    private static final String[][] CATS = {{"featured", "Featured"}, {"bundle", "Bundles"}, {"cape", "Capes"}, {"emote", "Emotes"},
+    private static final String[][] CATS = {{"featured", "Featured"}, {"bundle", "Bundles"}, {"cape", "Capes"}, {"wings", "Wings"},
+            {"halo", "Halos"}, {"headphones", "Headphones"}, {"eyewear", "Eyewear"}, {"bandana", "Bandanas"}, {"scarf", "Scarves"},
+            {"gloves", "Gloves"}, {"shoes", "Shoes"}, {"aura", "Auras"}, {"pet", "Pets"}, {"petemote", "Pet emotes"}, {"emote", "Emotes"},
             {"pose", "Poses"}, {"spawn", "Spawn-ins"}, {"crosshair", "Crosshairs"}, {"sky", "Skies"}};
 
     private final ClientSettings s = ClientSettings.get();
@@ -40,9 +42,24 @@ public class SunmarketScreen extends VortexScreen {
     }
 
     private boolean owned(Store.Item i) {
+        if (s.unlocked.contains("shop:" + i.name)) return true;
+        com.vortexclient.cosmetic.Cosmetic c = com.vortexclient.cosmetic.Catalog.get(i.look.trim());
+        if (c != null) return com.vortexclient.cosmetic.Catalog.owned(c);
         String cape = i.part("cape");
         if (!"cape".equals(i.kind) || cape.isEmpty()) return s.unlocked.contains(i.kind + ":" + i.name);
         return s.unlocked.contains("cape:" + cape);
+    }
+
+    /** Unlocks an item and everything in it (free while the Sunmarket has no payments). */
+    private void unlock(Store.Item it) {
+        java.util.List<String> keys = new java.util.ArrayList<String>();
+        keys.add("shop:" + it.name);
+        for (String part : it.look.split(",")) {
+            String k = part.trim();
+            if (com.vortexclient.cosmetic.Catalog.get(k) != null) keys.add(k);
+        }
+        for (String k : keys) if (!s.unlocked.contains(k)) s.unlocked.add(k);
+        s.save();
     }
 
     static int rarity(String r) {
@@ -78,17 +95,21 @@ public class SunmarketScreen extends VortexScreen {
 
         // right: categories (only those with items) and the door back to the Locker
         float catW = 104, catX = width - pad - catW, cy = colY;
+        int visible = 0;
+        for (int i = 0; i < CATS.length; i++) if (!items(i).isEmpty()) visible++;
+        // many categories: shorter rows so they all fit above the door
+        float step = Math.max(12, Math.min(20, (height - bottomH - colY - 40) / Math.max(1, visible))), rowH = step - 2;
         for (int i = 0; i < CATS.length; i++) {
             final int k = i;
             int n = items(i).size();
             if (n == 0) continue;
             boolean sel = cat == i;
-            boolean over = hit(catX, cy, catW, 18, new Runnable() { public void run() { cat = k; picked = null; rowTarget = 0; } });
-            float f = fade("cat" + i, over);
-            if (sel || f > 0.02f) Shape.box(catX, cy, catW, 18, Look.r(9), sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
-            Text.draw(CATS[i][1], catX + 10, cy + (18 - Text.height(7.5f)) / 2f, 7.5f, sel ? Text.SEMIBOLD : Text.MEDIUM, sel ? 0xFFFFF3EA : 0xFFD6C6D2);
-            Text.right(String.valueOf(n), catX + catW - 10, cy + (18 - Text.height(7)) / 2f, 7, Text.MEDIUM, 0xFF9D8F9E);
-            cy += 20;
+            boolean over = hit(catX, cy, catW, rowH, new Runnable() { public void run() { cat = k; picked = null; rowTarget = 0; } });
+            float f = fade("cat" + i, over), ts = rowH < 14 ? 6.5f : 7.5f;
+            if (sel || f > 0.02f) Shape.box(catX, cy, catW, rowH, Look.r(rowH / 2f), sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
+            Text.draw(CATS[i][1], catX + 10, cy + (rowH - Text.height(ts)) / 2f, ts, sel ? Text.SEMIBOLD : Text.MEDIUM, sel ? 0xFFFFF3EA : 0xFFD6C6D2);
+            Text.right(String.valueOf(n), catX + catW - 10, cy + (rowH - Text.height(ts - 0.5f)) / 2f, ts - 0.5f, Text.MEDIUM, 0xFF9D8F9E);
+            cy += step;
         }
         float dy = cy + 6;
         boolean door = hit(catX, dy, catW, 18, new Runnable() { public void run() { mc.displayGuiScreen(new CosmeticsScreen(parent)); } });
@@ -141,7 +162,7 @@ public class SunmarketScreen extends VortexScreen {
         }
         ty += 20;
         boolean have = owned(it);
-        pill(x, ty, have ? "Owned" : "Buy now", true, have ? null : new Runnable() { public void run() { say(it.name + " arrives when checkout opens"); } });
+        pill(x, ty, have ? "Owned" : "Buy now", true, have ? null : new Runnable() { public void run() { unlock(it); say(it.name + " is yours. Wear it from the Outfit tab"); } });
         if (it.parts() > 1) Text.draw(it.parts() + " items inside", x + Text.width(have ? "Owned" : "Buy now", 8, Text.SEMIBOLD) + 40, ty + 6, 7, Text.MEDIUM, 0xFFBFB0BF);
     }
 
@@ -225,7 +246,24 @@ public class SunmarketScreen extends VortexScreen {
         Looks.Pose pose = it != null && !it.part("pose").isEmpty() ? Looks.Pose.of(it.part("pose")) : Looks.Pose.STAND;
         float fh = h - 30, fy = y + 10;
         Shape.box(x + w / 2f - fh * 0.22f, fy + fh - 2, fh * 0.44f, 4, 2, 0x40000000);
-        PlayerPreview.drawLook(x + w / 2f, fy + fh, fh, emote != null ? 0 : yaw, pose, cape, emote, (System.currentTimeMillis() % 4000) / 1000f, null);
+        com.vortexclient.cosmetic.Fit fit = com.vortexclient.cosmetic.Catalog.mine();
+        com.vortexclient.cosmetic.Cosmetic pet = null;
+        int petEmote = -1;
+        if (it != null) for (String part : it.look.split(",")) {
+            com.vortexclient.cosmetic.Cosmetic c = com.vortexclient.cosmetic.Catalog.get(part.trim());
+            if (c == null || c.slot == com.vortexclient.cosmetic.Slot.CAPE) continue;
+            if (c.slot == com.vortexclient.cosmetic.Slot.PET) { if (pet == null) pet = c; }
+            else if (c.slot == com.vortexclient.cosmetic.Slot.PET_EMOTE) { if (petEmote < 0) petEmote = c.style; }
+            else fit.set(c.slot, c.id);
+        }
+        if (petEmote >= 0 && pet == null) pet = fit.get(com.vortexclient.cosmetic.Slot.PET) != null ? fit.get(com.vortexclient.cosmetic.Slot.PET) : com.vortexclient.cosmetic.Catalog.of(com.vortexclient.cosmetic.Slot.PET).get(0);
+        if (pet != null && it != null && ("pet".equals(it.kind) || "petemote".equals(it.kind))) {
+            float len = petEmote >= 0 ? com.vortexclient.cosmetic.PetModel.emoteLength(petEmote) : 1;
+            float pt = petEmote >= 0 ? ((System.currentTimeMillis() % (long) ((len + 0.7f) * 1000)) / 1000f) : 0;
+            PlayerPreview.drawPet(x + w / 2f, fy + fh * 0.8f, fh * 0.75f, yaw, pet, petEmote, Math.min(len, pt));
+        } else {
+            PlayerPreview.drawLook(x + w / 2f, fy + fh, fh, emote != null ? 0 : yaw, pose, cape, emote, (System.currentTimeMillis() % 4000) / 1000f, null, fit);
+        }
         net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
         net.minecraft.client.renderer.GlStateManager.disableDepth();
         net.minecraft.client.renderer.GlStateManager.disableLighting();

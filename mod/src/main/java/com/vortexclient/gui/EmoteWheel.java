@@ -12,6 +12,7 @@ import org.lwjgl.input.Mouse;
 /**
  * Hold B: a radial menu of emotes over the Cherry Grove scene of your theme, with your skin in the middle
  * previewing the one you point at. Let go of B (or click) to play it; 1-5 pick directly; the centre cancels.
+ * The bar on top switches to pet emotes (click it, Q / E, Tab or the scroll wheel): the same wheel for your pet.
  */
 public class EmoteWheel extends GuiScreen {
     private static final Emote[] EMOTES = Emote.values();
@@ -26,6 +27,34 @@ public class EmoteWheel extends GuiScreen {
 
     public EmoteWheel(VortexMainMenu lobby, boolean held) { this.lobby = lobby; this.held = held; }
     private final float[] pop = new float[EMOTES.length];
+    /** Showing pet emotes; remembered for the next time the wheel opens. */
+    private static boolean petMode;
+    private final float[] tabFade = new float[2];
+    private long modeSince = System.currentTimeMillis();
+    private final java.util.List<com.vortexclient.cosmetic.Cosmetic> petEmotes = com.vortexclient.cosmetic.Catalog.petEmotes();
+
+    /** Design checks: open on the pet emote bar. */
+    public EmoteWheel pets(boolean on) { petMode = on; return this; }
+
+    private int count() { return petMode ? petEmotes.size() : EMOTES.length; }
+
+    private com.vortexclient.cosmetic.Cosmetic pet() {
+        return com.vortexclient.cosmetic.Catalog.worn(com.vortexclient.cosmetic.Slot.PET);
+    }
+
+    private boolean usable(int i) {
+        if (!petMode) return true;
+        return pet() != null && i >= 0 && i < petEmotes.size() && com.vortexclient.cosmetic.Catalog.owned(petEmotes.get(i));
+    }
+
+    private void switchMode(boolean pets) {
+        if (pets == petMode) return;
+        petMode = pets;
+        modeSince = System.currentTimeMillis();
+        hovered = -1;
+        java.util.Arrays.fill(pop, 0);
+        UiSound.click();
+    }
     private int hovered = -1;
     private long hoverSince = System.currentTimeMillis();
     private boolean done;
@@ -44,7 +73,19 @@ public class EmoteWheel extends GuiScreen {
 
     private void choose(int i) {
         if (done) return;
+        if (i >= 0 && !usable(i)) return;          // locked pet emote, or no pet: keep the wheel open
         done = true;
+        if (petMode) {
+            int style = i >= 0 ? petEmotes.get(i).style : -1;
+            if (lobby != null) {
+                mc.displayGuiScreen(lobby);
+                if (style >= 0) { UiSound.click(); lobby.playPetEmote(style); }
+                return;
+            }
+            mc.displayGuiScreen(null);
+            if (style >= 0) { UiSound.click(); com.vortexclient.cosmetic.Pets.emote(style); }
+            return;
+        }
         if (lobby != null) {
             mc.displayGuiScreen(lobby);
             if (i >= 0) { UiSound.click(); lobby.playEmote(EMOTES[i]); }
@@ -54,8 +95,29 @@ public class EmoteWheel extends GuiScreen {
         if (i >= 0) { UiSound.click(); Emotes.play(EMOTES[i]); }
     }
 
+    /** The bar on top: EMOTES | PET EMOTES. Returns the tab under the mouse, or -1. */
+    private int tabAt(int mx, int my, float cx, float y) {
+        float w = 74, h = 15;
+        for (int i = 0; i < 2; i++) {
+            float x = cx - w + i * w;
+            if (mx >= x && mx < x + w && my >= y && my < y + h) return i;
+        }
+        return -1;
+    }
+
+    private float barY;
+
+    @Override
+    public void handleMouseInput() {
+        try { super.handleMouseInput(); } catch (Exception e) { throw com.vortexclient.util.Sneaky.rethrow(e); }
+        int d = Mouse.getEventDWheel();
+        if (d != 0) switchMode(!petMode);
+    }
+
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        int tab = tabAt(mouseX, mouseY, width / 2f, barY);
+        if (button == 0 && tab >= 0) { switchMode(tab == 1); return; }
         if (button == 0) choose(hovered);
         else if (button == 1) choose(-1);
     }
@@ -63,7 +125,10 @@ public class EmoteWheel extends GuiScreen {
     @Override
     protected void keyTyped(char c, int key) {
         if (key == Keyboard.KEY_ESCAPE) { choose(-1); return; }
-        if (key >= Keyboard.KEY_1 && key < Keyboard.KEY_1 + EMOTES.length) choose(key - Keyboard.KEY_1);
+        if (key == Keyboard.KEY_Q) { switchMode(false); return; }
+        if (key == Keyboard.KEY_E) { switchMode(true); return; }
+        if (key == Keyboard.KEY_TAB) { switchMode(!petMode); return; }
+        if (key >= Keyboard.KEY_1 && key < Keyboard.KEY_1 + count()) choose(key - Keyboard.KEY_1);
     }
 
     @Override
@@ -84,16 +149,19 @@ public class EmoteWheel extends GuiScreen {
         // which slice the mouse points at (none near the centre)
         float dx = mouseX - cx, dy = mouseY - cy;
         int h = -1;
-        if (dx * dx + dy * dy > (r * 0.45f) * (r * 0.45f)) {
-            double a = Math.toDegrees(Math.atan2(dy, dx)) + 90 + 360.0 / EMOTES.length / 2;
-            h = (int) (((a % 360) + 360) % 360 / (360.0 / EMOTES.length));
+        int n = count();
+        if (dx * dx + dy * dy > (r * 0.45f) * (r * 0.45f) && dx * dx + dy * dy < (R + 20) * (R + 20)) {
+            double a = Math.toDegrees(Math.atan2(dy, dx)) + 90 + 360.0 / n / 2;
+            h = (int) (((a % 360) + 360) % 360 / (360.0 / n));
         }
         if (testHover >= 0) h = testHover;
         if (h != hovered) { hovered = h; hoverSince = now; }
 
-        float slice = 360f / EMOTES.length, gap = 2.2f;
-        for (int i = 0; i < EMOTES.length; i++) {
-            pop[i] += ((i == hovered ? 1f : 0f) - pop[i]) * 0.35f;
+        float slice = 360f / n, gap = 2.2f;
+        float swap = Math.min(1f, (now - modeSince) / 180f);
+        for (int i = 0; i < n; i++) {
+            boolean ok = usable(i);
+            pop[i] += ((i == hovered && ok ? 1f : 0f) - pop[i]) * 0.35f;
             float p = pop[i];
             float a0 = -90 - slice / 2 + i * slice + gap / 2, a1 = a0 + slice - gap;
             float rr = R + p * 6;
@@ -106,36 +174,81 @@ public class EmoteWheel extends GuiScreen {
             float lr = (r + rr) / 2f;
             float lx = cx + (float) Math.cos(mid) * lr, ly = cy + (float) Math.sin(mid) * lr;
             int ink = p > 0.5f ? 0xFF1A1208 : 0xFFFFFFFF;
-            float ts = 9.5f + p * 0.8f;
-            Text.centered(EMOTES[i].title, lx, ly - Text.height(ts) / 2f - 3, ts, Text.DISPLAY, Theme.alpha(ink, (int) (0xFF * ease)));
-            Text.centered(EMOTES[i].line, lx, ly + 5, 6.5f, Text.MEDIUM, Theme.alpha(p > 0.5f ? 0x3A2410 : 0xD8D8E0, (int) (0xFF * ease)));
-            Text.centered(String.valueOf(i + 1), lx, ly - Text.height(ts) / 2f - 13, 6f, Text.SEMIBOLD, Theme.alpha(p > 0.5f ? 0x3A2410 : 0x9A9AB0, (int) (0xFF * ease)));
+            float ts = 9.5f + p * 0.8f, fa = ease * swap * (ok ? 1 : 0.45f);
+            String title = petMode ? petEmotes.get(i).name : EMOTES[i].title;
+            String line = petMode ? (pet() == null ? "Equip a pet" : !ok ? "In the Sunmarket" : petLine(petEmotes.get(i).style)) : EMOTES[i].line;
+            Text.centered(title, lx, ly - Text.height(ts) / 2f - 3, ts, Text.DISPLAY, Theme.alpha(ink, (int) (0xFF * fa)));
+            Text.centered(line, lx, ly + 5, 6.5f, Text.MEDIUM, Theme.alpha(p > 0.5f ? 0x3A2410 : 0xD8D8E0, (int) (0xFF * fa)));
+            Text.centered(ok ? String.valueOf(i + 1) : "LOCKED", lx, ly - Text.height(ts) / 2f - 13, 6f, Text.SEMIBOLD, Theme.alpha(p > 0.5f ? 0x3A2410 : 0x9A9AB0, (int) (0xFF * fa)));
         }
 
         // the middle: your skin, previewing the emote you point at
         RenderUtil.circle(cx, cy, r - 3, Theme.alpha(0x000000, (int) (0x55 * ease)));
         RenderUtil.ringSegment(cx, cy, r - 4, r - 3, 0, 360, Theme.alpha(0xFFFFFF, (int) (0x40 * ease)), Theme.alpha(0xFFFFFF, (int) (0x40 * ease)));
-        Emote preview = hovered >= 0 ? EMOTES[hovered] : null;
+        Emote preview = !petMode && hovered >= 0 ? EMOTES[hovered] : null;
         float t = (now - hoverSince) / 1000f;
         float modelH = r * 1.25f;
         float lookYaw = Math.max(-35, Math.min(35, (mouseX - cx) / 4f)), lookPitch = Math.max(-20, Math.min(20, (mouseY - cy) / 6f));
         // a soft shadow on the "ground" inside the circle
         for (int i = 0; i < 4; i++) RenderUtil.roundedRect(cx - modelH * 0.22f + i * 2, cy + modelH * 0.5f - 1 + i * 0.4f, modelH * 0.44f - i * 4, 3.5f - i * 0.6f, 2, 0x22000000);
-        PlayerPreview.draw(cx, cy + modelH * 0.5f, modelH * ease, -12 + (preview == null ? lookYaw * 0.4f : 0),
-                preview == null ? lookYaw * 0.6f : 0, preview == null ? lookPitch : 0, preview, t);
         String name = mc.getSession().getUsername();
+        com.vortexclient.cosmetic.Cosmetic pet = pet();
+        if (petMode && pet != null) {
+            int style = hovered >= 0 && usable(hovered) ? petEmotes.get(hovered).style : -1;
+            float len = style >= 0 ? com.vortexclient.cosmetic.PetModel.emoteLength(style) : 1;
+            float pt = style >= 0 ? Math.min(len, t % (len + 0.7f)) : 0;
+            PlayerPreview.drawPet(cx, cy + modelH * 0.36f, modelH * 0.95f * ease, -25 + lookYaw * 0.5f, pet, style, pt);
+            name = pet.name;
+        } else if (petMode) {
+            Text.centered("No pet yet", cx, cy - 10, 11, Text.DISPLAY, Theme.alpha(0xFFFFFF, (int) (0xFF * ease)));
+            for (String l : Text.wrap("Pick one in the Solarium under Pets", r * 1.5f, 6.5f, Text.MEDIUM)) {
+                Text.centered(l, cx, cy + 6, 6.5f, Text.MEDIUM, Theme.alpha(0xD8D8E0, (int) (0xFF * ease)));
+                cy += 8.5f;
+            }
+            cy = height / 2f + 6;
+        } else {
+            PlayerPreview.draw(cx, cy + modelH * 0.5f, modelH * ease, -12 + (preview == null ? lookYaw * 0.4f : 0),
+                    preview == null ? lookYaw * 0.6f : 0, preview == null ? lookPitch : 0, preview, t);
+        }
         float nw = Text.width(name, 6.5f, Text.SEMIBOLD) + 12;
         RenderUtil.roundedRect(cx - nw / 2f, cy + modelH * 0.5f + 5, nw, 11, 5.5f, Theme.alpha(0x000000, 0x88));
         Text.centered(name, cx, cy + modelH * 0.5f + 5 + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, 0xFFFFFFFF);
 
         // header + hint
-        String eb = "EMOTES";
-        Text.centered(eb, cx, cy - R - 30, 7, Text.BOLD, Theme.alpha(Theme.SUN_A, (int) (0xFF * ease)));
-        String title = preview != null ? preview.title : "Pick an emote";
+        // the bar: EMOTES | PET EMOTES
+        barY = cy - R - 42;
+        float bw = 74, bh = 15;
+        RenderUtil.roundedRect(cx - bw - 3, barY - 3, bw * 2 + 6, bh + 6, (bh + 6) / 2f, Theme.alpha(0x000000, (int) (0x70 * ease)));
+        int overTab = tabAt(mouseX, mouseY, cx, barY);
+        String[] tabs = {"EMOTES", "PET EMOTES"};
+        for (int i = 0; i < 2; i++) {
+            boolean on = (i == 1) == petMode;
+            tabFade[i] += ((on ? 1f : 0f) - tabFade[i]) * 0.3f;
+            float x = cx - bw + i * bw, f = tabFade[i];
+            if (f > 0.01f) RenderUtil.roundedRect(x + (1 - f) * bw * 0.2f, barY, bw - (1 - f) * bw * 0.4f, bh, bh / 2f,
+                    RenderUtil.lerpColor(Theme.alpha(Theme.SUN_A, 0), Theme.alpha(Theme.SUN_A, (int) (0xF0 * ease)), f));
+            int ink = on ? 0xFF1A1208 : overTab == i ? 0xFFFFFFFF : 0xFFC8C8D4;
+            Text.centered(tabs[i], x + bw / 2f, barY + (bh - Text.height(6.8f)) / 2f, 6.8f, Text.BOLD, Theme.alpha(ink, (int) (0xFF * ease)));
+        }
+        Text.centered("Q", cx - bw - 12, barY + (bh - Text.height(6)) / 2f, 6, Text.BOLD, Theme.alpha(0xFFFFFF, (int) (0x90 * ease)));
+        Text.centered("E", cx + bw + 12, barY + (bh - Text.height(6)) / 2f, 6, Text.BOLD, Theme.alpha(0xFFFFFF, (int) (0x90 * ease)));
+        String title = petMode ? (hovered >= 0 && hovered < petEmotes.size() ? petEmotes.get(hovered).name : "Pick a pet emote")
+                : preview != null ? preview.title : "Pick an emote";
         Text.centered(title, cx, cy - R - 21, 13, Text.DISPLAY, Theme.alpha(0xFFFFFF, (int) (0xFF * ease)));
-        String hint = !held ? "Click an emote or press 1-5  ·  Esc closes" : "Let go of B to play  ·  1-5 or click  ·  middle cancels  ·  moving stops it";
+        String hint = !held ? "Click an emote or press 1-5  ·  Q / E switch  ·  Esc closes" : "Let go of B to play  ·  1-5 or click  ·  Q / E switch  ·  middle cancels";
         Text.centered(hint, cx, cy + R + 14, 6.5f, Text.MEDIUM, Theme.alpha(0xE0E0EA, (int) (0xCC * ease)));
         if (Mouse.isGrabbed()) Mouse.setGrabbed(false);
+    }
+
+    private static String petLine(int style) {
+        switch (style) {
+            case 0: return "Sits for you";
+            case 1: return "Round and round";
+            case 2: return "Big jump";
+            case 3: return "Quick snooze";
+            case 4: return "Hearts!";
+            default: return "";
+        }
     }
 
     @Override

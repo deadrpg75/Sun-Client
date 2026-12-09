@@ -404,6 +404,7 @@ public class ClientEvents {
         com.vortexclient.gui.Theme.pollAuto();
         com.vortexclient.emote.Emotes.tick();
         com.vortexclient.emote.EmoteSync.tick();
+        com.vortexclient.cosmetic.Pets.tick();
         // a resource pack brought its own crosshair: offer it on a calm screen (never during play)
         java.util.List<com.vortexclient.util.PackCrosshair.Found> pack = com.vortexclient.util.PackCrosshair.pending();
         if (pack != null && !com.vortexclient.util.AutoShot.enabled() && !com.vortexclient.util.Bench.enabled()
@@ -421,9 +422,15 @@ public class ClientEvents {
     }
 
     @SubscribeEvent
+    public void onRenderWorldPets(com.vortexclient.event.RenderWorldLastEvent event) {
+        com.vortexclient.cosmetic.Pets.render(event.partialTicks);
+    }
+
+    @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event) {
         com.vortexclient.module.mods.TimeChanger time = com.vortexclient.module.mods.TimeChanger.INSTANCE;
         if (event.phase == TickEvent.Phase.START) {
+            com.vortexclient.cosmetic.HiTex.frame();
             VortexClient.modules.zoom.update();
             if (time != null) time.beforeFrame();
             if (com.vortexclient.module.mods.Skybeat.INSTANCE != null) com.vortexclient.module.mods.Skybeat.INSTANCE.frame();

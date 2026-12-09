@@ -390,6 +390,8 @@ public final class SunNet {
     /** What a Sun Client player shows in game: the cape, the ☀ next to their name tag and its colour. */
     public static final class Look {
         public String uid = "", cape = "none";
+        /** Worn cosmetics besides the cape, "slot:id,slot:id" (wings, halo, pet...). */
+        public String fit = "";
         public boolean icon = true;
         public int color = 0xFFFFC44D;
         public long fetched;
@@ -404,10 +406,14 @@ public final class SunNet {
      * in game). The first Sun Client account to use a Minecraft name keeps it.
      */
     public void publishLook(String mcName, String skin, String cape, String pose, boolean icon, int color) throws Exception {
+        publishLook(mcName, skin, cape, pose, icon, color, "");
+    }
+
+    public void publishLook(String mcName, String skin, String cape, String pose, boolean icon, int color, String fit) throws Exception {
         publish(mcName, skin, cape, pose);
         if (mcName == null || !mcName.matches("[A-Za-z0-9_]{1,16}")) return;
         db.put("mc/" + mcName.toLowerCase(Locale.ROOT), NetJson.map("uid", session.uid, "cape", cape, "icon", icon,
-                "color", String.format("%08X", color), "t", NetJson.map(".sv", "timestamp")));
+                "color", String.format("%08X", color), "fit", fit == null ? "" : fit, "t", NetJson.map(".sv", "timestamp")));
         synchronized (looks) { looks.remove(mcName.toLowerCase(Locale.ROOT)); }
     }
 
@@ -439,6 +445,7 @@ public final class SunNet {
             if (m != null) {
                 l.uid = s(m.get("uid"));
                 l.cape = s(m.get("cape"), "none");
+                l.fit = s(m.get("fit"), "");
                 l.icon = m.get("icon") == null || NetJson.bool(m.get("icon"));
                 try { l.color = (int) Long.parseLong(s(m.get("color"), "FFFFC44D"), 16); } catch (NumberFormatException ignored) {}
             }

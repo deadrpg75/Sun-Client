@@ -55,6 +55,8 @@ public final class PlayerPreview {
                 m.bipedLeftArmwear, m.bipedRightLegwear, m.bipedLeftLegwear}) {
             part.render(s);
         }
+        com.vortexclient.cosmetic.Wardrobe.Motion mo = new com.vortexclient.cosmetic.Wardrobe.Motion();
+        com.vortexclient.cosmetic.Wardrobe.render(m, com.vortexclient.cosmetic.Catalog.mine(), mo, m == slim);
         GlStateManager.enableCull();
         GlStateManager.popMatrix();
         RenderHelper.disableStandardItemLighting();
@@ -102,6 +104,12 @@ public final class PlayerPreview {
      */
     public static void drawLook(float cx, float feetY, float height, float yaw, com.vortexclient.gui.lobby.Looks.Pose pose,
                                 String cape, Emote emote, float t, String skin) {
+        drawLook(cx, feetY, height, yaw, pose, cape, emote, t, skin, null);
+    }
+
+    /** The same, also wearing {@code fit} (wings, halo, headphones... null = nothing besides the cape). */
+    public static void drawLook(float cx, float feetY, float height, float yaw, com.vortexclient.gui.lobby.Looks.Pose pose,
+                                String cape, Emote emote, float t, String skin, com.vortexclient.cosmetic.Fit fit) {
         Minecraft mc = Minecraft.getMinecraft();
         if (wide == null) { wide = new ModelPlayer(0f, false); slim = new ModelPlayer(0f, true); }
         com.vortexclient.util.Skins.Entry other = skin == null ? null : com.vortexclient.util.Skins.get(skin);
@@ -156,7 +164,51 @@ public final class PlayerPreview {
                 GlStateManager.popMatrix();
             }
         }
+        if (fit != null && !fit.isEmpty()) {
+            com.vortexclient.cosmetic.Wardrobe.Motion mo = new com.vortexclient.cosmetic.Wardrobe.Motion();
+            com.vortexclient.cosmetic.Wardrobe.render(m, fit, mo, thin);
+        }
         GlStateManager.enableCull();
+        GlStateManager.popMatrix();
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.disableRescaleNormal();
+        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GlStateManager.disableTexture2D();
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlStateManager.disableDepth();
+        GlStateManager.enableTexture2D();
+    }
+
+    /**
+     * A pet on its own for cards and the pet emote bar: feet at (cx, feetY), {@code height} GUI units per block, turned
+     * by {@code yaw}, doing pet emote {@code emote} (style 0..4, -1 = idle) at {@code emoteT} seconds.
+     */
+    public static void drawPet(float cx, float feetY, float height, float yaw, com.vortexclient.cosmetic.Cosmetic pet, int emote, float emoteT) {
+        if (pet == null) return;
+        float scale = height;
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
+        GlStateManager.depthFunc(515);
+        GlStateManager.clear(256);
+        GlStateManager.enableColorMaterial();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(cx, feetY, 150);
+        GlStateManager.scale(-scale, scale, scale);
+        GlStateManager.rotate(180, 0, 0, 1);
+        GlStateManager.rotate(135, 0, 1, 0);
+        RenderHelper.enableStandardItemLighting();
+        GlStateManager.rotate(-135, 0, 1, 0);
+        GlStateManager.rotate(-10, 1, 0, 0);
+        GlStateManager.enableRescaleNormal();
+        GlStateManager.enableAlpha();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        com.vortexclient.cosmetic.PetModel.Anim a = new com.vortexclient.cosmetic.PetModel.Anim();
+        a.time = (System.currentTimeMillis() % 3600000L) / 1000f;
+        a.emote = emote;
+        a.emoteT = emoteT;
+        a.headPitch = -8;
+        a.fly = pet.style == com.vortexclient.cosmetic.Catalog.PET_DRAGON ? 0.4f : 0;
+        com.vortexclient.cosmetic.Pets.draw(pet, a, 0, 0, 0, -yaw);
         GlStateManager.popMatrix();
         RenderHelper.disableStandardItemLighting();
         GlStateManager.disableRescaleNormal();

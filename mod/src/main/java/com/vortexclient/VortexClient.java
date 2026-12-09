@@ -68,8 +68,10 @@ public class VortexClient {
         config = new Config(new File(Minecraft.getMinecraft().mcDataDir, "config/vortex.json"));
         config.load(modules);
 
-        for (net.minecraft.client.renderer.entity.RenderPlayer rp : ((com.vortexclient.mixin.access.AccessorRenderManager) Minecraft.getMinecraft().getRenderManager()).sun$skinMap().values())
-            rp.addLayer(new com.vortexclient.gui.lobby.LayerWings(rp));
+        for (java.util.Map.Entry<String, net.minecraft.client.renderer.entity.RenderPlayer> e : ((com.vortexclient.mixin.access.AccessorRenderManager) Minecraft.getMinecraft().getRenderManager()).sun$skinMap().entrySet()) {
+            e.getValue().addLayer(new com.vortexclient.gui.lobby.LayerWings(e.getValue()));
+            e.getValue().addLayer(new com.vortexclient.cosmetic.LayerCosmetics(e.getValue(), "slim".equals(e.getKey())));
+        }
         startSunNet();
         ClientEvents events = new ClientEvents();
         EventBus.register(events);
@@ -132,7 +134,7 @@ public class VortexClient {
                             String look = mc.getSession().getUsername() + "|" + skin + "|" + s.pose + "|" + com.vortexclient.util.Cosmetics.lookKey();
                             if (!look.equals(lastLook) && net.live()) {
                                 lastLook = look;
-                                net.publishLook(mc.getSession().getUsername(), skin, s.cape, s.pose, s.nametagIcon, com.vortexclient.util.Cosmetics.iconColor(s.iconColor));
+                                net.publishLook(mc.getSession().getUsername(), skin, s.cape, s.pose, s.nametagIcon, com.vortexclient.util.Cosmetics.iconColor(s.iconColor), s.outfit);
                             }
                         } catch (Exception ignored) {}
                         try { Thread.sleep(5000); } catch (InterruptedException e) { return; }

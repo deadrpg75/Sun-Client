@@ -92,7 +92,7 @@ public final class AutoShot {
             // Sunmarket and Solarium (one layout): both themes, a picked item, a category, search
             case 59: cs().theme = "Sunset"; com.vortexclient.gui.Theme.apply("Sunset"); cs().cherryView = 0;
                      return new VortexMainMenu().show(3, 0, false).select("shop:Eclipse Cape");
-            case 60: return new VortexMainMenu().show(3, 5, false).select("shop:Groove");
+            case 60: return new VortexMainMenu().show(3, 16, false).select("shop:Groove");
             case 61: return new VortexMainMenu().show(3, 0, false).search("cape").select("shop:Solstice Bundle");
             case 62: return new VortexMainMenu().show(1, 3, false).select("cape:dusk");
             case 63: cs().theme = "Sunrise"; com.vortexclient.gui.Theme.apply("Sunrise");

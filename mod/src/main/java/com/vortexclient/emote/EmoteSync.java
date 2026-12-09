@@ -54,6 +54,17 @@ public final class EmoteSync {
         holdTicks = 0;
     }
 
+    /** Pet emotes use codes 17..21 (style 0..4). */
+    private static final int PET_CODE = 17;
+
+    public static void sendPet(int style) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null || mc.getNetHandler() == null) return;
+        queue = new int[]{MARK_A, MARK_B, CODE | (PET_CODE + style), realMask()};
+        queuePos = 0;
+        holdTicks = 0;
+    }
+
     private static void settings(int mask) {
         Minecraft mc = Minecraft.getMinecraft();
         mc.thePlayer.sendQueue.addToSendQueue(new C15PacketClientSettings(mc.gameSettings.language, mc.gameSettings.renderDistanceChunks,
@@ -85,6 +96,12 @@ public final class EmoteSync {
                 else if (v == MARK_B && t.stage == 1 && now - t.stageAt < 900) { t.stage = 2; t.stageAt = now; }
                 else if ((v & 0x60) == 0x60 && t.stage == 2 && now - t.stageAt < 900) {
                     int id = v & 0x1F;
+                    if (id >= PET_CODE && id < PET_CODE + 5) {
+                        com.vortexclient.cosmetic.Pets.remoteEmote(p.getEntityId(), id - PET_CODE);
+                        t.stage = 3;
+                        t.last = v;
+                        continue;
+                    }
                     t.emote = id >= 1 && id <= ALL.length ? ALL[id - 1] : null;
                     t.startedAt = now;
                     t.x = p.posX; t.z = p.posZ;

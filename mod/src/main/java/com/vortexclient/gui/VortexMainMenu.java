@@ -81,6 +81,12 @@ public class VortexMainMenu extends GuiScreen {
     /** Your lobby character plays an emote once (from the wheel or the Emote button). */
     public void playEmote(Emote e) { preview = e; emoteAt = System.currentTimeMillis(); previewOnce = true; }
 
+    private int petEmote = -1;
+    private long petEmoteAt;
+
+    /** The pet emote bar (B) in the lobby: your pet plays it next to you. */
+    public void playPetEmote(int style) { petEmote = style; petEmoteAt = System.currentTimeMillis(); }
+
     private boolean previewOnce;
 
     /** Called when the photo setting changes. */
@@ -360,6 +366,12 @@ public class VortexMainMenu extends GuiScreen {
         me.pose = spawn != Looks.Spawn.NONE && spawnT < spawn.length ? Looks.Pose.STAND : pose;
         if (spawn.block && me.pose.block) me.pose = Looks.Pose.STAND;
         me.cape = s.cape;
+        me.fit = com.vortexclient.cosmetic.Catalog.mine();
+        me.pet = me.pose == Looks.Pose.BED ? null : me.fit.get(com.vortexclient.cosmetic.Slot.PET);
+        if (petEmote >= 0) {
+            float pt = (System.currentTimeMillis() - petEmoteAt) / 1000f;
+            if (pt < com.vortexclient.cosmetic.PetModel.emoteLength(petEmote)) { me.petEmote = petEmote; me.petEmoteT = pt; } else petEmote = -1;
+        }
         float[] head = stage.project(0, 1.6f, 0, width, height);
         if (head != null && me.pose != Looks.Pose.BED) {
             me.headYaw = Math.max(-28, Math.min(28, (mouseX - head[0]) / (width * 0.02f)));
@@ -721,13 +733,19 @@ public class VortexMainMenu extends GuiScreen {
     // picked item's card. Middle: search, filter, and the items in sections. Right: Browse with counts and Play.
     // Each one has a door to the other (the gold / dusk pill top right of the middle panel).
 
-    private static final String[] LOCKER_CATS = {"Skin", "Poses", "Spawn-ins", "Capes", "Emotes", "Themes"};
-    private static final String[] LOCKER_KIND = {"skin", "pose", "spawn", "cape", "emote", "theme"};
-    private static final String[] MARKET_CATS = {"All", "Featured", "On sale", "Bundles", "Capes", "Emotes", "Poses", "Spawn-ins", "Crosshairs", "Skies"};
-    private static final String[] MARKET_KIND = {null, null, null, "bundle", "cape", "emote", "pose", "spawn", "crosshair", "sky"};
+    private static final String[] LOCKER_CATS = {"Skin", "Poses", "Spawn-ins", "Capes", "Wings", "Halos", "Headphones", "Eyewear",
+            "Bandanas", "Scarves", "Gloves", "Shoes", "Auras", "Pets", "Pet emotes", "Emotes", "Themes"};
+    private static final String[] LOCKER_KIND = {"skin", "pose", "spawn", "cape", "wings", "halo", "headphones", "eyewear",
+            "bandana", "scarf", "gloves", "shoes", "aura", "pet", "petemote", "emote", "theme"};
+    private static final String[] MARKET_CATS = {"All", "Featured", "On sale", "Bundles", "Capes", "Wings", "Halos", "Headphones", "Eyewear",
+            "Bandanas", "Scarves", "Gloves", "Shoes", "Auras", "Pets", "Pet emotes", "Emotes", "Poses", "Spawn-ins", "Crosshairs", "Skies"};
+    private static final String[] MARKET_KIND = {null, null, null, "bundle", "cape", "wings", "halo", "headphones", "eyewear",
+            "bandana", "scarf", "gloves", "shoes", "aura", "pet", "petemote", "emote", "pose", "spawn", "crosshair", "sky"};
     private static final String[] RARITIES = {"All", "Common", "Rare", "Epic", "Legendary", "Solar"};
 
     private static String kindTitle(String k) {
+        com.vortexclient.cosmetic.Slot sl = com.vortexclient.cosmetic.Slot.of(k);
+        if (sl != null) return sl.plural;
         if ("bundle".equals(k)) return "Bundles";
         if ("cape".equals(k)) return "Capes";
         if ("emote".equals(k)) return "Emotes";
@@ -741,6 +759,8 @@ public class VortexMainMenu extends GuiScreen {
     }
 
     private static String kindName(String k) {
+        com.vortexclient.cosmetic.Slot sl = com.vortexclient.cosmetic.Slot.of(k);
+        if (sl != null) return sl.single;
         String t = kindTitle(k);
         if (t.equals("Skies")) return "Sky";
         if (t.equals("Spawn-ins")) return "Spawn-in";
@@ -766,6 +786,16 @@ public class VortexMainMenu extends GuiScreen {
         Looks.Spawn spawn;
         Art art;
         Runnable equip;
+        /** Cosmetics: what the card shows (just the item), the slot it changes and to what (null = take it off). */
+        com.vortexclient.cosmetic.Fit fit;
+        com.vortexclient.cosmetic.Slot slot;
+        String slotId;
+        com.vortexclient.cosmetic.Cosmetic pet;
+        int petEmote = -1;
+        /** In the catalog but not yours yet: the Sunmarket sells it. */
+        boolean locked;
+        /** What "Get it" unlocks: "shop:<name>" and every part ("wings:seraph", "cape:koi"...). */
+        List<String> unlocks = new ArrayList<String>();
     }
 
     private int marketCat, rarityFilter;
@@ -827,7 +857,25 @@ public class VortexMainMenu extends GuiScreen {
             if (!it.part("emote").isEmpty()) {
                 try { e.emote = Emote.valueOf(it.part("emote").toUpperCase()); } catch (Exception ignored) {}
             }
-            e.noPreview = e.cape == null && e.pose == null && e.spawn == null && e.emote == null;
+            e.unlocks.add(e.id);
+            boolean allOwned = !it.look.trim().isEmpty();
+            for (String part : it.look.split(",")) {
+                int c = part.indexOf(':');
+                if (c <= 0) continue;
+                String k = part.substring(0, c).trim(), v = part.substring(c + 1).trim();
+                com.vortexclient.cosmetic.Slot sl = com.vortexclient.cosmetic.Slot.of(k);
+                if (sl == null) { if (!"emote".equals(k) && !"pose".equals(k) && !"spawn".equals(k)) allOwned = false; continue; }
+                com.vortexclient.cosmetic.Cosmetic cos = com.vortexclient.cosmetic.Catalog.get(sl, v);
+                if (cos == null) continue;
+                e.unlocks.add(cos.key());
+                if (!com.vortexclient.cosmetic.Catalog.owned(cos)) allOwned = false;
+                if (sl == com.vortexclient.cosmetic.Slot.PET) { if (e.pet == null) e.pet = cos; }
+                else if (sl == com.vortexclient.cosmetic.Slot.PET_EMOTE) { if (e.petEmote < 0) e.petEmote = cos.style; }
+                else if (sl != com.vortexclient.cosmetic.Slot.CAPE) { if (e.fit == null) e.fit = new com.vortexclient.cosmetic.Fit(); if (e.fit.id(sl) == null) e.fit.set(sl, v); }
+            }
+            if (allOwned) e.owned = true;
+            if (e.petEmote >= 0 && e.pet == null) e.pet = petForPreview();
+            e.noPreview = e.cape == null && e.pose == null && e.spawn == null && e.emote == null && e.fit == null && e.pet == null;
             e.sub = kindName(it.kind) + (e.parts > 1 ? "  ·  " + e.parts + " items" : "");
             e.art = lookArt(e, true);
             out.add(e);
@@ -847,8 +895,8 @@ public class VortexMainMenu extends GuiScreen {
     private List<Entry> lockerEntries(int cat) {
         final ClientSettings s = ClientSettings.get();
         List<Entry> out = new ArrayList<Entry>();
-        switch (cat) {
-            case 0: {
+        switch (LOCKER_KIND[cat]) {
+            case "skin": {
                 final String me = mc.getSession().getUsername();
                 String[][] opts = {{"own", "Your account", me}, {"classic", "Classic", "Steve or Alex"},
                         {"file", "Custom file", com.vortexclient.util.OS.isMac() ? "A PNG from your Mac" : "A PNG from your PC"}};
@@ -872,7 +920,7 @@ public class VortexMainMenu extends GuiScreen {
                 }
                 break;
             }
-            case 1: {
+            case "pose": {
                 Looks.Spawn sp = Looks.spawn();
                 for (final Looks.Pose p : Looks.Pose.values()) {
                     Entry e = new Entry();
@@ -887,7 +935,7 @@ public class VortexMainMenu extends GuiScreen {
                 }
                 break;
             }
-            case 2: {
+            case "spawn": {
                 Looks.Pose po = Looks.pose();
                 for (final Looks.Spawn p : Looks.Spawn.values()) {
                     Entry e = new Entry();
@@ -902,10 +950,11 @@ public class VortexMainMenu extends GuiScreen {
                 }
                 break;
             }
-            case 3: {
+            case "cape": {
                 List<String[]> capes = new ArrayList<String[]>();
                 for (String[] c : Looks.CAPES) if (!c[0].equals("wings") || s.unlocked.contains("wings")) capes.add(c);
                 for (String[] c : Looks.SHOP_CAPES) if (s.unlocked.contains("cape:" + c[0])) capes.add(c);
+                for (String[] c : Looks.SHOP_CAPES) if (!s.unlocked.contains("cape:" + c[0])) capes.add(c);
                 for (final String[] cp : capes) {
                     Entry e = new Entry();
                     e.id = "cape:" + cp[0]; e.kind = "cape"; e.name = cp[1];
@@ -915,12 +964,18 @@ public class VortexMainMenu extends GuiScreen {
                     e.cape = cp[0];
                     e.equipped = cp[0].equals(s.cape);
                     e.equip = new Runnable() { public void run() { s.cape = cp[0]; s.save(); } };
+                    com.vortexclient.cosmetic.Cosmetic cos = com.vortexclient.cosmetic.Catalog.get(com.vortexclient.cosmetic.Slot.CAPE, cp[0]);
+                    if (cos != null) {
+                        e.rarity = cos.rarity;
+                        e.about = cos.about + " Others see it on your back in the lobby and in game.";
+                        if (!com.vortexclient.cosmetic.Catalog.owned(cos)) lock(e);
+                    }
                     e.art = lookArt(e, false);
                     out.add(e);
                 }
                 break;
             }
-            case 4: {
+            case "emote": {
                 for (final Emote em : Emote.values()) {
                     Entry e = new Entry();
                     e.id = "emote:" + em.name(); e.kind = "emote"; e.name = em.title; e.sub = em.line;
@@ -933,7 +988,7 @@ public class VortexMainMenu extends GuiScreen {
                 }
                 break;
             }
-            default: {
+            case "theme": {
                 String[][] sets = {Theme.SUNRISE_STYLES, Theme.SUNSET_STYLES};
                 for (int k = 0; k < 2; k++) {
                     final String theme = k == 0 ? "Sunrise" : "Sunset";
@@ -955,8 +1010,81 @@ public class VortexMainMenu extends GuiScreen {
                 }
                 break;
             }
+            default: slotEntries(com.vortexclient.cosmetic.Slot.of(LOCKER_KIND[cat]), out); break;
         }
         return out;
+    }
+
+    /** The pet the previews use: the one you wear, else the first one. */
+    private static com.vortexclient.cosmetic.Cosmetic petForPreview() {
+        com.vortexclient.cosmetic.Cosmetic p = com.vortexclient.cosmetic.Catalog.worn(com.vortexclient.cosmetic.Slot.PET);
+        return p != null ? p : com.vortexclient.cosmetic.Catalog.of(com.vortexclient.cosmetic.Slot.PET).get(0);
+    }
+
+    private void lock(Entry e) {
+        e.locked = true;
+        e.disabled = "In the Sunmarket";
+    }
+
+    /** Locker entries for a cosmetic slot: "None", what you own, then the rest (locked, sold in the Sunmarket). */
+    private void slotEntries(final com.vortexclient.cosmetic.Slot slot, List<Entry> out) {
+        if (slot == null) return;
+        final boolean petEmotes = slot == com.vortexclient.cosmetic.Slot.PET_EMOTE;
+        com.vortexclient.cosmetic.Cosmetic worn = com.vortexclient.cosmetic.Catalog.worn(slot);
+        if (!petEmotes) {
+            Entry e = new Entry();
+            e.id = slot.id + ":none"; e.kind = slot.id; e.name = "No " + slot.single.toLowerCase(); e.sub = "Nothing";
+            e.about = "Take your " + slot.single.toLowerCase() + " off.";
+            e.slot = slot; e.slotId = null;
+            e.equipped = worn == null;
+            e.done = "Wearing";
+            e.equip = new Runnable() { public void run() { com.vortexclient.cosmetic.Catalog.wear(slot, null); } };
+            e.noPreview = slot == com.vortexclient.cosmetic.Slot.PET;
+            e.art = lookArt(e, false);
+            out.add(e);
+        }
+        List<Entry> locked = new ArrayList<Entry>();
+        for (final com.vortexclient.cosmetic.Cosmetic c : com.vortexclient.cosmetic.Catalog.of(slot)) {
+            Entry e = new Entry();
+            e.id = c.key(); e.kind = slot.id; e.name = c.name; e.rarity = c.rarity;
+            e.sub = c.rarity + (c.animated ? "  ·  Animated" : "");
+            e.about = c.about;
+            e.slot = slot; e.slotId = c.id;
+            if (slot == com.vortexclient.cosmetic.Slot.PET) e.pet = c;
+            else if (petEmotes) { e.pet = petForPreview(); e.petEmote = c.style; }
+            else e.fit = new com.vortexclient.cosmetic.Fit().set(slot, c.id);
+            if (petEmotes) {
+                e.equipped = true;
+                e.done = "On your pet bar";
+                e.about = c.about + " Hold B and pick Pet emotes.";
+            } else {
+                e.equipped = c == worn;
+                e.done = "Wearing";
+                e.equip = new Runnable() { public void run() { com.vortexclient.cosmetic.Catalog.wear(slot, c.id); } };
+            }
+            e.art = lookArt(e, false);
+            if (!com.vortexclient.cosmetic.Catalog.owned(c)) { lock(e); e.equipped = false; locked.add(e); }
+            else out.add(e);
+        }
+        out.addAll(locked);
+    }
+
+    /** Unlocks a Sunmarket item and everything in it (free while the Sunmarket has no payments). */
+    private void unlock(Entry e) {
+        ClientSettings s = ClientSettings.get();
+        for (String k : e.unlocks) if (!s.unlocked.contains(k)) s.unlocked.add(k);
+        if (e.cape != null && !s.unlocked.contains("cape:" + e.cape)) s.unlocked.add("cape:" + e.cape);
+        s.save();
+    }
+
+    /** From the Sunmarket to the Solarium, on the item's category (a bundle: its first cosmetic). */
+    private void wearIt(Entry p) {
+        if (p.cape != null && ("cape".equals(p.kind) || "bundle".equals(p.kind))) { goLocker("cape", "cape:" + p.cape); return; }
+        for (String k : p.unlocks) {
+            com.vortexclient.cosmetic.Cosmetic c = com.vortexclient.cosmetic.Catalog.get(k);
+            if (c != null) { goLocker(c.slot.id, c.key()); return; }
+        }
+        goLocker(p.kind, null);
     }
 
     // ---- card art
@@ -966,6 +1094,36 @@ public class VortexMainMenu extends GuiScreen {
             long now = System.currentTimeMillis();
             float t = (now % 3600000L) / 1000f;
             if (e.noPreview) { glyph(e, x + w / 2f, y + h / 2f, Math.min(w, h) * 0.32f); return; }
+            if (e.pet != null && (e.fit == null || "pet".equals(e.kind) || "petemote".equals(e.kind))) {
+                float pt = 0;
+                if (e.petEmote >= 0) {
+                    float len = com.vortexclient.cosmetic.PetModel.emoteLength(e.petEmote);
+                    pt = ((now + Math.abs(e.id.hashCode() % 1000)) % (long) (len * 1000 + 700)) / 1000f;
+                    pt = Math.min(len, pt);
+                }
+                com.vortexclient.cosmetic.HiTex.thumbs = true;
+                PlayerPreview.drawPet(x + w / 2f, y + h * 0.86f, Math.min(w, h) * 1.05f, -30 + (over ? (float) Math.sin(now / 500.0) * 25 : 0), e.pet, e.petEmote, pt);
+                com.vortexclient.cosmetic.HiTex.thumbs = false;
+                return;
+            }
+            if (e.fit != null && e.cape == null && e.emote == null && e.pose == null && !"bundle".equals(e.kind)) {
+                // one cosmetic: frame the part of you it goes on
+                com.vortexclient.cosmetic.Slot sl = e.slot != null ? e.slot : null;
+                for (com.vortexclient.cosmetic.Slot k : com.vortexclient.cosmetic.Slot.values()) if (sl == null && e.fit.id(k) != null) sl = k;
+                float ph = h * 1.12f, feet = y + h + h * 0.22f, yaw = -24 + (over ? (float) Math.sin(now / 500.0) * 20 : 0);
+                if (sl == com.vortexclient.cosmetic.Slot.HALO || sl == com.vortexclient.cosmetic.Slot.HEADPHONES || sl == com.vortexclient.cosmetic.Slot.EYEWEAR
+                        || sl == com.vortexclient.cosmetic.Slot.BANDANA) { ph = h * 2.3f; feet = y + h * 2.25f; }
+                else if (sl == com.vortexclient.cosmetic.Slot.SCARF) { ph = h * 2.0f; feet = y + h * 1.75f; }
+                else if (sl == com.vortexclient.cosmetic.Slot.GLOVES) { ph = h * 2.0f; feet = y + h * 1.4f; yaw = -50; }
+                else if (sl == com.vortexclient.cosmetic.Slot.SHOES) { ph = h * 2.4f; feet = y + h * 0.82f; yaw = -35; }
+                else if (sl == com.vortexclient.cosmetic.Slot.WINGS) { ph = h * 0.95f; feet = y + h * 0.97f; yaw = 160 + (float) Math.sin(t * 0.8f) * 18; }
+                else if (sl == com.vortexclient.cosmetic.Slot.AURA) { ph = h * 0.82f; feet = y + h * 0.9f; }
+                ph = Math.min(ph, w * (sl == com.vortexclient.cosmetic.Slot.WINGS ? 1.5f : 3.2f));
+                com.vortexclient.cosmetic.HiTex.thumbs = true;
+                PlayerPreview.drawLook(x + w / 2f, feet, ph, yaw, Looks.Pose.STAND, null, null, 0, e.skin, e.fit);
+                com.vortexclient.cosmetic.HiTex.thumbs = false;
+                return;
+            }
             if (e.pose == Looks.Pose.BED) { float k = Math.min(w, h) * 0.6f / 16f; itemIcon(net.minecraft.init.Items.bed, x + w / 2f - 8 * k, y + h / 2f - 8 * k, k); return; }
             boolean back = e.cape != null && e.emote == null && !"none".equals(e.cape);
             float yaw = back ? 160 + (float) Math.sin(t * 0.8f) * 18 : -18 + (over ? (float) Math.sin(now / 500.0) * 20 : 0);
@@ -976,7 +1134,9 @@ public class VortexMainMenu extends GuiScreen {
             float ph = seated ? h * 1.0f : e.emote != null ? h * 1.0f : h * 1.12f;
             float feet = seated ? y + h - 3 : e.emote != null ? y + h + h * 0.04f : y + h + h * 0.22f;
             ph = Math.min(ph, w * 1.9f);
-            PlayerPreview.drawLook(x + w / 2f, feet, ph, yaw, pose, e.cape, e.emote, et, e.skin);
+            com.vortexclient.cosmetic.HiTex.thumbs = true;
+            PlayerPreview.drawLook(x + w / 2f, feet, ph, yaw, pose, e.cape, e.emote, et, e.skin, e.fit);
+            com.vortexclient.cosmetic.HiTex.thumbs = false;
             if (pose == Looks.Pose.LOG) itemIcon(net.minecraft.item.Item.getItemFromBlock(net.minecraft.init.Blocks.log), x + w / 2f - 8, y + h - 18, 1f);
         } };
     }
@@ -1156,24 +1316,29 @@ public class VortexMainMenu extends GuiScreen {
         if (market) {
             final Entry p = picked;
             if (p.owned) {
-                button("wearit", "Wear it in Solarium", tx, btnY, tw, 18, true, true, new Runnable() { public void run() { goLocker(p.kind, p.cape != null ? "cape:" + p.cape : null); } });
+                button("wearit", "Wear it in Solarium", tx, btnY, tw, 18, true, true, new Runnable() { public void run() { wearIt(p); } });
             } else {
                 final boolean inCart = cart.contains(p.id);
                 button("addcart", inCart ? "In cart  ✓" : "Add to cart", tx, btnY, bw, 18, false, true, new Runnable() { public void run() {
                     if (inCart) cart.remove(p.id); else cart.add(p.id);
                 } });
                 button("buynow", "Buy now", tx + bw + 6, btnY, bw, 18, true, true, new Runnable() { public void run() {
-                    say(p.name + " arrives when the Sunmarket opens");
+                    unlock(p);
+                    cart.remove(p.id);
+                    say(p.name + " is yours. Wear it in the Solarium");
                 } });
             }
         } else {
             final Entry p = picked;
             boolean ok = p.disabled == null && !p.equipped && p.equip != null;
-            String main = p.disabled != null ? "Not with this look" : p.equipped ? p.done + "  ✓" : "Equip";
+            String main = p.locked ? "Locked" : p.disabled != null ? "Not with this look" : p.equipped ? p.done + "  ✓" : "Equip";
             button("equip", main, tx, btnY, bw, 18, true, ok, new Runnable() { public void run() { p.equip.run(); } });
             if (p.disabled != null) Text.draw(Text.trim(p.disabled, tw, 6, Text.MEDIUM), tx, btnY - 9, 6, Text.MEDIUM, Theme.DANGER);
-            button("more", "More in Sunmarket", tx + bw + 6, btnY, bw, 18, false, !"skin".equals(p.kind) && !"theme".equals(p.kind),
-                    new Runnable() { public void run() { goMarket(p.kind); } });
+            button("more", p.locked ? "Get it in Sunmarket" : "More in Sunmarket", tx + bw + 6, btnY, bw, 18, p.locked, !"skin".equals(p.kind) && !"theme".equals(p.kind),
+                    new Runnable() { public void run() {
+                        goMarket(p.kind);
+                        if (p.locked) for (Store.Item it : Store.items()) if (!"bundle".equals(it.kind) && it.look.trim().equals(p.id)) selMarket = "shop:" + it.name;
+                    } });
         }
     }
 
@@ -1203,6 +1368,17 @@ public class VortexMainMenu extends GuiScreen {
         Stage.Actor a = new Stage.Actor();
         a.pose = e != null && e.pose != null ? e.pose : Looks.pose();
         a.cape = e != null && e.cape != null ? e.cape : s.cape;
+        // your outfit, with what you're looking at put on (or taken off)
+        a.fit = com.vortexclient.cosmetic.Catalog.mine();
+        if (e != null && e.fit != null) a.fit = a.fit.with(e.fit);
+        if (e != null && e.slot != null && e.slot != com.vortexclient.cosmetic.Slot.PET_EMOTE) a.fit.set(e.slot, e.slotId);
+        a.pet = a.fit.get(com.vortexclient.cosmetic.Slot.PET);
+        if (e != null && e.pet != null) a.pet = e.pet;
+        if (e != null && e.petEmote >= 0) {
+            float len = com.vortexclient.cosmetic.PetModel.emoteLength(e.petEmote);
+            a.petEmote = e.petEmote;
+            a.petEmoteT = Math.min(len, t % (len + 0.8f));
+        }
         if (e != null && e.skin != null) a.skin = e.skin;
         Looks.Spawn spawn = e != null && e.spawn != null ? e.spawn : Looks.Spawn.NONE;
         Emote emote = e != null ? e.emote : null;
@@ -1212,7 +1388,8 @@ public class VortexMainMenu extends GuiScreen {
         float lt = t % loop, spawnT = Math.min(lt, spawnLen + 9);
         if (spawn != Looks.Spawn.NONE && (lt < spawnLen || spawn.block)) a.pose = Looks.Pose.STAND;
         if (emote != null && lt >= spawnLen) { a.emote = emote; a.emoteT = Math.min(emote.length, lt - spawnLen); }
-        boolean back = e != null && e.cape != null && !"none".equals(e.cape) && e.emote == null;
+        boolean back = e != null && (e.cape != null && !"none".equals(e.cape) || e.slot == com.vortexclient.cosmetic.Slot.WINGS) && e.emote == null;
+        if (e != null && (e.slot == com.vortexclient.cosmetic.Slot.PET || e.slot == com.vortexclient.cosmetic.Slot.PET_EMOTE)) back = false;
         float target = viewYaw + (back ? 180 : 0);
         shownYaw += (target - shownYaw) * Math.min(1, frameDt * 8);
         a.yaw = shownYaw;
@@ -1305,7 +1482,14 @@ public class VortexMainMenu extends GuiScreen {
             sunCoin(gx + 30, cy + 4 + Text.height(7.5f) / 2f);
             Text.draw(String.valueOf(total), gx + 37, cy + 4, 7.5f, Text.BOLD, Theme.INK_STRONG);
             if (cy + 18 > gy0) button("checkout", "Check out", gx + gw - 70, cy, 70, 16, true, true,
-                    new Runnable() { public void run() { say("Checkout opens with the Sunmarket (" + sum + " " + Store.currency + ")"); } });
+                    new Runnable() { public void run() {
+                        List<Entry> all = marketEntries();
+                        int n = 0;
+                        for (String id : new ArrayList<String>(cart)) { Entry it = find(all, id); if (it != null) { unlock(it); n++; } }
+                        cart.clear();
+                        cartOnly = false;
+                        say(n == 1 ? "1 item is yours. Wear it in the Solarium" : n + " items are yours. Wear them in the Solarium");
+                    } });
             cy += 24;
         }
         for (String kind : kinds) {
@@ -1494,7 +1678,12 @@ public class VortexMainMenu extends GuiScreen {
         float rowH = 15, playH = 74;
         float bh = 30 + cats.length * (rowH + 1) + 6;
         boolean play = bh + 8 + playH <= h;
-        if (!play) bh = h;
+        if (!play) {
+            bh = h;
+            // many categories: shrink the rows until they all fit
+            rowH = Math.max(9.5f, Math.min(15, (h - 36) / cats.length - 1));
+        }
+        float ts = rowH < 12.5f ? 6.2f : 7;
         glass(x, y, w, bh);
         Text.draw("BROWSE", x + 12, y + 12, 6.5f, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
         float ry = y + 26;
@@ -1511,9 +1700,9 @@ public class VortexMainMenu extends GuiScreen {
                 RenderUtil.roundedRect(x + 6, ry, w - 12, rowH, 5, Theme.alpha(Theme.ACCENT, 0x2C));
                 RenderUtil.roundedRect(x + 6, ry + 3, 2, rowH - 6, 1, Theme.alpha(Theme.ACCENT, 0xFF));
             } else if (f > 0.01f) RenderUtil.roundedRect(x + 6, ry, w - 12, rowH, 5, Theme.alpha(Theme.INK, (int) (0x12 * f)));
-            float ty = ry + (rowH - Text.height(7)) / 2f;
-            Text.draw(cats[i], x + 14, ty, 7, on ? Text.SEMIBOLD : Text.MEDIUM, on ? Theme.INK_STRONG : Theme.INK);
-            Text.right(String.valueOf(counts[i]), x + w - 13, ty, 6.5f, Text.SEMIBOLD, on ? Theme.alpha(Theme.ACCENT, 0xFF) : Theme.INK_FAINT);
+            float ty = ry + (rowH - Text.height(ts)) / 2f;
+            Text.draw(cats[i], x + 14, ty, ts, on ? Text.SEMIBOLD : Text.MEDIUM, on ? Theme.INK_STRONG : Theme.INK);
+            Text.right(String.valueOf(counts[i]), x + w - 13, ty, ts - 0.5f, Text.SEMIBOLD, on ? Theme.alpha(Theme.ACCENT, 0xFF) : Theme.INK_FAINT);
             ry += rowH + 1;
         }
         if (!play) return;

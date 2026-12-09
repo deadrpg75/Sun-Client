@@ -38,6 +38,7 @@ public final class Cosmetics {
         SunNet.Look l = new SunNet.Look();
         l.uid = "me";
         l.cape = s.cape;
+        l.fit = s.outfit;
         l.icon = s.nametagIcon;
         l.color = iconColor(s.iconColor);
         return l;
@@ -59,6 +60,17 @@ public final class Cosmetics {
 
     public static String lookKey() {
         ClientSettings s = ClientSettings.get();
-        return s.cape + "|" + s.nametagIcon + "|" + s.iconColor;
+        return s.cape + "|" + s.nametagIcon + "|" + s.iconColor + "|" + s.outfit;
+    }
+
+    /** Everything a player wears (cape included): yours from your settings, others' from SunNet; null if unknown. */
+    public static com.vortexclient.cosmetic.Fit fitOf(String mcName) {
+        if (isMe(mcName)) return com.vortexclient.cosmetic.Catalog.mine();
+        if (!ClientSettings.get().othersCapes) return null;
+        SunNet.Look l = look(mcName);
+        if (l == null) return null;
+        com.vortexclient.cosmetic.Fit f = com.vortexclient.cosmetic.Fit.parse(l.fit);
+        if (l.cape != null && !"none".equals(l.cape)) f.set(com.vortexclient.cosmetic.Slot.CAPE, l.cape);
+        return f;
     }
 }

@@ -26,7 +26,7 @@ public class CosmeticsScreen extends VortexSettingsScreen {
 
     @Override protected String menuTab() { return "Cosmetics"; }
 
-    private static final String[] CATS = {"Capes", "Name tag", "Inventory", "Other players"};
+    private static final String[] CATS = {"Capes", "Outfit", "Name tag", "Inventory", "Other players"};
     private int cat;
     private String focus;           // the cape the headline shows (hovered, else the one you wear)
 
@@ -69,7 +69,7 @@ public class CosmeticsScreen extends VortexSettingsScreen {
             float f = fade("cat" + i, over);
             if (sel || f > 0.02f) Shape.box(catX, cy, catW, 20, Look.r(10), sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
             Text.draw(CATS[i], catX + 10, cy + (20 - Text.height(7.5f)) / 2f, 7.5f, sel ? Text.SEMIBOLD : Text.MEDIUM, sel ? 0xFFFFF3EA : 0xFFD6C6D2);
-            String n = i == 0 ? String.valueOf(owned().size()) : i == 1 ? "2" : i == 2 ? "1" : "2";
+            String n = i == 0 ? String.valueOf(owned().size()) : i == 1 ? String.valueOf(com.vortexclient.cosmetic.Slot.WORN.length) : i == 2 ? "2" : i == 3 ? "1" : "2";
             Text.right(n, catX + catW - 10, cy + (20 - Text.height(7)) / 2f, 7, Text.MEDIUM, 0xFF9D8F9E);
         }
         SunNet n = SunNet.current();
@@ -100,13 +100,18 @@ public class CosmeticsScreen extends VortexSettingsScreen {
             clip(x - 2, by, w + 4, bottomH);
             float y = by - scroll + 4;
             if (cat == 1) {
+                for (final com.vortexclient.cosmetic.Slot sl : com.vortexclient.cosmetic.Slot.WORN) {
+                    com.vortexclient.cosmetic.Cosmetic on = com.vortexclient.cosmetic.Catalog.worn(sl);
+                    y = row(x, y, w, sl.single, on == null ? "Nothing on" : on.about, cycler(sl));
+                }
+            } else if (cat == 2) {
                 y = row(x, y, w, "Sun Client icon", "A sun icon in front of your name, seen by Sun Client players.", toggleControl("icon", s.nametagIcon, new Runnable() {
                     public void run() { s.nametagIcon = !s.nametagIcon; s.save(); } }));
                 y = row(x, y, w, "Icon colour", "The colour of your sun icon.", new Control() {
                     public void draw(float rx, float ry, float rw) { colours(rx, ry); }
                     public float width() { return Cosmetics.ICON_COLORS.length * 19 - 3; }
                 });
-            } else if (cat == 2) {
+            } else if (cat == 3) {
                 y = row(x, y, w, "Sun Client button", "The sun by your inventory opens this menu.", new Control() {
                     public void draw(float rx, float ry, float rw) { chips("inv", Cosmetics.INV_SPOTS, s.invIcon, rx, ry, new Pick() {
                         public void pick(String v) { s.invIcon = v; s.save(); } }); }
@@ -115,7 +120,7 @@ public class CosmeticsScreen extends VortexSettingsScreen {
             } else {
                 y = row(x, y, w, "Their icons", "The sun icon by other Sun Client players' names.", toggleControl("others", s.othersIcons, new Runnable() {
                     public void run() { s.othersIcons = !s.othersIcons; s.save(); } }));
-                y = row(x, y, w, "Their capes", "Sun Client capes on other players.", toggleControl("ocapes", s.othersCapes, new Runnable() {
+                y = row(x, y, w, "Their capes", "Sun Client capes, outfits and pets on other players.", toggleControl("ocapes", s.othersCapes, new Runnable() {
                     public void run() { s.othersCapes = !s.othersCapes; s.save(); } }));
             }
             unclip();
@@ -144,6 +149,7 @@ public class CosmeticsScreen extends VortexSettingsScreen {
 
     private void settingsHeadline(float x, float y, float w) {
         String[][] t = {null,
+                {"OUTFIT", "Your outfit", "Wings, halos, headphones, glasses and more, plus your pet. You see it on yourself in third person, and Sun Client players see it on you."},
                 {"NAME TAG", "Your sun", "A small sun in front of your name, in the colour you pick. Sun Client players see it in game and in the tab list."},
                 {"INVENTORY", "The sun button", "Where the button that opens this menu sits when your inventory is open."},
                 {"OTHER PLAYERS", "What you see", "Show or hide other Sun Client players' icons and capes."}};
@@ -223,19 +229,19 @@ public class CosmeticsScreen extends VortexSettingsScreen {
 
         float fh = h - 38, fy = tagY + 15;
         Shape.box(x + w / 2f - fh * 0.22f, fy + fh - 2, fh * 0.44f, 4, 2, 0x40000000);
-        PlayerPreview.drawLook(x + w / 2f, fy + fh, fh, yaw, Looks.Pose.STAND, focus != null ? focus : s.cape, null, 0, null);
+        PlayerPreview.drawLook(x + w / 2f, fy + fh, fh, yaw, Looks.Pose.STAND, focus != null ? focus : s.cape, null, 0, null, com.vortexclient.cosmetic.Catalog.mine());
         ClientEventsReset.gui();
         Text.centered(over ? "Move to turn" : "Hover to turn", x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
     }
 
-    /** The back of a cape texture (10 x 16 at 12, 1 in the 64 x 32 layout), drawn h tall. */
+    /** The outside of a cape texture (10 x 16 at 1, 1 in the 64 x 32 layout: what others see), drawn h tall. */
     static void capeSwatch(ResourceLocation tex, float x, float y, float h) {
         float w = h * 10 / 16f;
         mc().getTextureManager().bindTexture(tex);
         GlStateManager.enableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);
-        float u0 = 12 / 64f, u1 = 22 / 64f, v0 = 1 / 32f, v1 = 17 / 32f;
+        float u0 = 1 / 64f, u1 = 11 / 64f, v0 = 1 / 32f, v1 = 17 / 32f;
         Tessellator t = Tessellator.getInstance();
         WorldRenderer wr = t.getWorldRenderer();
         wr.begin(7, DefaultVertexFormats.POSITION_TEX);
@@ -244,6 +250,35 @@ public class CosmeticsScreen extends VortexSettingsScreen {
         wr.pos(x + w, y, 0).tex(u1, v0).endVertex();
         wr.pos(x, y, 0).tex(u0, v0).endVertex();
         t.draw();
+    }
+
+    /** ‹ Name › : steps through what you own in a slot (and nothing). */
+    private Control cycler(final com.vortexclient.cosmetic.Slot sl) {
+        final java.util.List<com.vortexclient.cosmetic.Cosmetic> opts = new java.util.ArrayList<com.vortexclient.cosmetic.Cosmetic>();
+        opts.add(null);
+        for (com.vortexclient.cosmetic.Cosmetic c : com.vortexclient.cosmetic.Catalog.of(sl)) if (com.vortexclient.cosmetic.Catalog.owned(c)) opts.add(c);
+        return new Control() {
+            public void draw(float rx, float ry, float rw) {
+                com.vortexclient.cosmetic.Cosmetic on = com.vortexclient.cosmetic.Catalog.worn(sl);
+                final int i = Math.max(0, opts.indexOf(on));
+                float cw = width();
+                for (int d = -1; d <= 1; d += 2) {
+                    final int dir = d;
+                    float bx = d < 0 ? rx : rx + cw - 16;
+                    boolean over = hit(bx, ry, 16, 16, new Runnable() { public void run() {
+                        com.vortexclient.cosmetic.Cosmetic c = opts.get(((i + dir) % opts.size() + opts.size()) % opts.size());
+                        com.vortexclient.cosmetic.Catalog.wear(sl, c == null ? null : c.id);
+                    } });
+                    float f = fade("cyc" + sl.id + d, over);
+                    RenderUtil.roundedRect(bx, ry, 16, 16, 8, RenderUtil.lerpColor(Theme.SURFACE_LO, Theme.SURFACE_HI, f));
+                    Text.centered(d < 0 ? "‹" : "›", bx + 8, ry + (16 - Text.height(9)) / 2f - 0.5f, 9, Text.SEMIBOLD, Theme.INK);
+                }
+                String name = on == null ? "None" : on.name;
+                Text.centered(Text.trim(name, cw - 40, 7, Text.SEMIBOLD), rx + cw / 2f, ry + (16 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, on == null ? Theme.INK_SOFT : Theme.INK);
+                if (opts.size() > 1) Text.right((i + 1) + "/" + opts.size(), rx - 6, ry + (16 - Text.height(6)) / 2f, 6, Text.MEDIUM, Theme.INK_FAINT);
+            }
+            public float width() { return 132; }
+        };
     }
 
     private static net.minecraft.client.Minecraft mc() { return net.minecraft.client.Minecraft.getMinecraft(); }

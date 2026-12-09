@@ -49,6 +49,8 @@ public final class ClientSettings {
     public java.util.List<Member> friends = new java.util.ArrayList<Member>();
     /** Cosmetics won in minigames (e.g. "wings"), and best minigame scores. */
     public java.util.List<String> unlocked = new java.util.ArrayList<String>();
+    /** Worn cosmetics besides the cape: "wings:luna,halo:gilded,pet:fox" (cosmetic/Fit). */
+    public String outfit = "";
     public java.util.Map<String, Integer> best = new java.util.HashMap<String, Integer>();
     /** You lead the party (others can be promoted too). */
     public boolean youLead = true;
@@ -134,6 +136,7 @@ public final class ClientSettings {
         uiVolume = Math.max(0, Math.min(100, uiVolume));
         if (party == null) party = new java.util.ArrayList<Member>();
         if (unlocked == null) unlocked = new java.util.ArrayList<String>();
+        if (outfit == null) outfit = "";
         if (best == null) best = new java.util.HashMap<String, Integer>();
         if (friends == null) friends = new java.util.ArrayList<Member>();
         if (skinName == null) skinName = "";

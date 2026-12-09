@@ -34,13 +34,19 @@ public abstract class MixinSkinLayers3D {
     private void vortex$hideRight(CallbackInfo ci) { vortex$mask = arm(1 << SkinLayers3D.RIGHT_SLEEVE); }
 
     @Inject(method = "renderRightArm", at = @At("TAIL"), require = 0)
-    private void vortex$drawRight(CallbackInfo ci) { int m = vortex$mask; vortex$mask = 0; SkinLayers3D.after((ModelPlayer) (Object) this, null, m, 0.0625f); }
+    private void vortex$drawRight(CallbackInfo ci) {
+        int m = vortex$mask; vortex$mask = 0; SkinLayers3D.after((ModelPlayer) (Object) this, null, m, 0.0625f);
+        com.vortexclient.cosmetic.Wardrobe.firstPersonGlove(((ModelPlayer) (Object) this).bipedRightArm, com.vortexclient.cosmetic.Catalog.worn(com.vortexclient.cosmetic.Slot.GLOVES), true, smallArms);
+    }
 
     @Inject(method = "renderLeftArm", at = @At("HEAD"), require = 0)
     private void vortex$hideLeft(CallbackInfo ci) { vortex$mask = arm(1 << SkinLayers3D.LEFT_SLEEVE); }
 
     @Inject(method = "renderLeftArm", at = @At("TAIL"), require = 0)
-    private void vortex$drawLeft(CallbackInfo ci) { int m = vortex$mask; vortex$mask = 0; SkinLayers3D.after((ModelPlayer) (Object) this, null, m, 0.0625f); }
+    private void vortex$drawLeft(CallbackInfo ci) {
+        int m = vortex$mask; vortex$mask = 0; SkinLayers3D.after((ModelPlayer) (Object) this, null, m, 0.0625f);
+        com.vortexclient.cosmetic.Wardrobe.firstPersonGlove(((ModelPlayer) (Object) this).bipedLeftArm, com.vortexclient.cosmetic.Catalog.worn(com.vortexclient.cosmetic.Slot.GLOVES), false, smallArms);
+    }
 
     @Unique
     private int arm(int part) {

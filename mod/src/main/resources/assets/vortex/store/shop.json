@@ -1,7 +1,158 @@
 {
-  "_help": "Sunmarket items, one per entry. name; kind (bundle, cape, emote, pose, spawn, crosshair, sky); price in Sunstones; was = the old price when it's on sale (shows the discount); rarity (Common, Rare, Epic, Legendary, Solar); featured = shown under Featured; about = one short line; look = what the preview puts on you, e.g. \"cape:eclipse,emote:groove,spawn:ufo\" (capes: Looks.CAPES / SHOP_CAPES ids, emotes: WAVE CLAP BOW CHEER GROOVE, poses: stand think hello sit log bed, spawns: water respawn ufo).",
+  "_help": "Sunmarket items, one per entry. name; kind (bundle, cape, wings, halo, headphones, eyewear, bandana, scarf, gloves, shoes, aura, pet, petemote, emote, pose, spawn, crosshair, sky); price in Sunstones; was = the old price when it's on sale (shows the discount); rarity (Common, Rare, Epic, Legendary, Solar); featured = shown under Featured; about = one short line; look = what it holds and what the preview puts on you, e.g. \"cape:eclipse,wings:seraph,pet:fox,emote:groove,spawn:ufo\" (ids: cosmetic/Catalog; emotes: WAVE CLAP BOW CHEER GROOVE; poses: stand think hello sit log bed; spawns: water respawn ufo). Every Catalog cosmetic that isn't free is added to the Sunmarket by itself (Store.load) unless an item here already sells it on its own.",
   "currency": "Sunstones",
   "items": [
+    {
+      "name": "Phoenix Rising",
+      "kind": "bundle",
+      "price": 5200,
+      "was": 6800,
+      "rarity": "Solar",
+      "featured": true,
+      "about": "Rise from the ashes: Phoenix cape and wings, Inferno aura, Blaze bandana and Lava Steps.",
+      "look": "cape:phoenix,wings:phoenix,aura:inferno,bandana:blaze,shoes:lava"
+    },
+    {
+      "name": "Solar Ascension",
+      "kind": "bundle",
+      "price": 4400,
+      "was": 5600,
+      "rarity": "Solar",
+      "featured": true,
+      "about": "Golden Solar Sails, the Corona halo, Solar Gauntlets and Gold Trainers.",
+      "look": "wings:solar,halo:corona,gloves:gauntlet,shoes:gold"
+    },
+    {
+      "name": "Frostbound",
+      "kind": "bundle",
+      "price": 3900,
+      "was": 5200,
+      "rarity": "Legendary",
+      "featured": true,
+      "about": "Glacier cape, Frostbite wings, snow goggles, a snowflake scarf, Arctic headphones and a Frost aura.",
+      "look": "cape:glacier,wings:frostbite,eyewear:goggles,scarf:snowflake,headphones:arctic,aura:frost"
+    },
+    {
+      "name": "Night Owl",
+      "kind": "bundle",
+      "price": 3600,
+      "was": 4700,
+      "rarity": "Legendary",
+      "featured": true,
+      "about": "Constellation cape, Raven wings, the Starlit halo, a Moonlit aura and a monocle.",
+      "look": "cape:constellation,wings:raven,halo:starlit,aura:moonlit,eyewear:monocle"
+    },
+    {
+      "name": "Neon Nights",
+      "kind": "bundle",
+      "price": 4100,
+      "was": 5400,
+      "rarity": "Legendary",
+      "about": "Prism cape, Circuit wings, Neon halo, Neon Pulse headphones, Neon Kicks and Cyber gloves.",
+      "look": "cape:prism,wings:circuit,halo:neon,headphones:neon,shoes:neon,gloves:cyber"
+    },
+    {
+      "name": "Sakura Dreams",
+      "kind": "bundle",
+      "price": 3100,
+      "was": 4100,
+      "rarity": "Epic",
+      "featured": true,
+      "about": "Koi cape, Pixie wings, Sakura bandana, Sakura Drift aura and Kitty headphones.",
+      "look": "cape:koi,wings:pixie,bandana:sakura,aura:sakura,headphones:kitty"
+    },
+    {
+      "name": "Royal Court",
+      "kind": "bundle",
+      "price": 3500,
+      "was": 4300,
+      "rarity": "Legendary",
+      "about": "Royal cape and scarf, the Seraphic halo and Gilded headphones.",
+      "look": "cape:royal,scarf:royal,halo:seraphic,headphones:gilded"
+    },
+    {
+      "name": "Storm Chaser",
+      "kind": "bundle",
+      "price": 3300,
+      "was": 4200,
+      "rarity": "Legendary",
+      "about": "Thunder cape, Wyvern wings, the Storm mask and a Stormcaller aura.",
+      "look": "cape:thunder,wings:wyvern,bandana:storm,aura:storm"
+    },
+    {
+      "name": "Deep Sea",
+      "kind": "bundle",
+      "price": 2200,
+      "was": 2900,
+      "rarity": "Epic",
+      "about": "Coral cape, a Tidal aura, an Ocean scarf and Cloud Walkers.",
+      "look": "cape:coral,aura:tidal,scarf:ocean,shoes:cloud"
+    },
+    {
+      "name": "Arcane Scholar",
+      "kind": "bundle",
+      "price": 2600,
+      "was": 3300,
+      "rarity": "Epic",
+      "about": "Nebula cape, the Orbit halo, an Arcane aura and Scholar glasses.",
+      "look": "cape:nebula,halo:orbit,aura:arcane,eyewear:scholar"
+    },
+    {
+      "name": "Street Style",
+      "kind": "bundle",
+      "price": 1500,
+      "was": 2000,
+      "rarity": "Rare",
+      "about": "Checker bandana and slip-ons, Retro headphones and 3D specs.",
+      "look": "bandana:checker,shoes:checker,headphones:retro,eyewear:anaglyph"
+    },
+    {
+      "name": "Beat Drop",
+      "kind": "bundle",
+      "price": 2300,
+      "was": 2900,
+      "rarity": "Epic",
+      "about": "Bass Drop headphones, a Melody aura, Star Power glasses and the Groove emote.",
+      "look": "headphones:bass,aura:melody,eyewear:stars,emote:groove"
+    },
+    {
+      "name": "Sweetheart",
+      "kind": "bundle",
+      "price": 2000,
+      "was": 2600,
+      "rarity": "Epic",
+      "about": "Heart Eyes, a Lovestruck aura, Bunny headphones and the Love pet emote.",
+      "look": "eyewear:hearts,aura:lovestruck,headphones:bunny,petemote:love"
+    },
+    {
+      "name": "Pet Pals",
+      "kind": "bundle",
+      "price": 2600,
+      "was": 3400,
+      "rarity": "Epic",
+      "featured": true,
+      "about": "Mochi the Cat and Clover the Bunny, with the Nap and Tail Chase pet emotes.",
+      "look": "pet:cat,pet:bunny,petemote:nap,petemote:spin"
+    },
+    {
+      "name": "Dragon Keeper",
+      "kind": "bundle",
+      "price": 3200,
+      "was": 4000,
+      "rarity": "Legendary",
+      "featured": true,
+      "about": "Ember the Dragonling, the Magma cape, Aviators and the Backflip pet emote.",
+      "look": "pet:dragon,cape:magma,eyewear:aviators,petemote:flip"
+    },
+    {
+      "name": "Wild Trail",
+      "kind": "bundle",
+      "price": 2100,
+      "was": 2700,
+      "rarity": "Rare",
+      "about": "Verdant cape, Trail Boots, a Desert mask, a Pine Forest scarf and a Verdant aura.",
+      "look": "cape:verdant,shoes:hikers,bandana:desert,scarf:forest,aura:verdant"
+    },
     {
       "name": "Solstice Bundle",
       "kind": "bundle",

@@ -49,6 +49,13 @@ public final class Stage {
         public float x, z, yaw;
         public Looks.Pose pose = Looks.Pose.STAND;
         public String cape = "none";
+        /** Everything else worn (wings, halo, headphones...), null = nothing; and the pet at their side. */
+        public com.vortexclient.cosmetic.Fit fit;
+        public com.vortexclient.cosmetic.Cosmetic pet;
+        /** The pet's emote (style 0..4, -1 none), its time, and whether it repeats (previews). */
+        public int petEmote = -1;
+        public float petEmoteT;
+        public boolean petEmoteLoop;
         public Emote emote;
         public float emoteT;
         public float headYaw, headPitch;
@@ -143,6 +150,12 @@ public final class Stage {
         Actor main = actors.isEmpty() ? null : actors.get(0);
         if (main != null) applySpawn(main, spawn, spawnT);
         for (Actor a : actors) props(a, a == main ? spawn : Looks.Spawn.NONE, spawnT, a == main);
+        for (Actor a : actors) {
+            if (a.petEmote < 0) continue;
+            a.petEmoteT += dt;
+            float len = com.vortexclient.cosmetic.PetModel.emoteLength(a.petEmote);
+            if (a.petEmoteT > len + (a.petEmoteLoop ? 0.8f : 0)) { if (a.petEmoteLoop) a.petEmoteT = 0; else a.petEmote = -1; }
+        }
         for (Actor a : actors) player(a);
         if (main != null) spawnEffects(main, spawn, spawnT);
         tickParticles(dt);
@@ -725,8 +738,34 @@ public final class Stage {
             m.renderCape(s);
             GlStateManager.popMatrix();
         }
+        if (a.fit != null && !a.fit.isEmpty() && a.alpha > 0.5f) {
+            com.vortexclient.cosmetic.Wardrobe.Motion mo = new com.vortexclient.cosmetic.Wardrobe.Motion();
+            mo.onGround = a.dy < 0.2f;
+            mo.vy = a.dy > 0.2f ? -0.3f : 0;
+            mo.time = t;
+            mo.seed = a.skin == null ? 0 : a.skin.hashCode();
+            com.vortexclient.cosmetic.Wardrobe.render(m, a.fit, mo, thin);
+            GlStateManager.color(l[0], l[1], l[2], a.alpha);
+        }
         GlStateManager.enableCull();
         GlStateManager.popMatrix();
+        if (a.pet != null && a.pose != Looks.Pose.BED && a.alpha > 0.5f) {
+            // the pet sits at the front right of its owner, turned a little toward them
+            double yr = Math.toRadians(-a.yaw);
+            float ox = 0.62f, oz = 0.42f;
+            float px = a.x + (float) (ox * Math.cos(yr) - oz * Math.sin(yr)), pz = a.z + (float) (ox * Math.sin(yr) + oz * Math.cos(yr));
+            com.vortexclient.cosmetic.PetModel.Anim pa = new com.vortexclient.cosmetic.PetModel.Anim();
+            pa.time = t + 0.7f;
+            pa.emote = a.petEmote;
+            pa.emoteT = a.petEmoteT;
+            pa.fly = a.pet.style == com.vortexclient.cosmetic.Catalog.PET_DRAGON ? 0.6f : 0;
+            pa.headPitch = -10;
+            GlStateManager.color(l[0], l[1], l[2], 1);
+            com.vortexclient.cosmetic.Pets.draw(a.pet, pa, px, 0, pz, a.yaw + 25);
+            GlStateManager.color(1, 1, 1, 1);
+            if (pa.fly == 0) shadowAt(px, pz, 0.28f, 0.6f);
+            RenderHelper.enableStandardItemLighting();
+        }
         RenderHelper.disableStandardItemLighting();
         GlStateManager.disableRescaleNormal();
         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
@@ -735,6 +774,14 @@ public final class Stage {
         GlStateManager.color(1, 1, 1, 1);
         // a soft contact shadow under standing characters
         if (a.pose != Looks.Pose.BED && a.pose != Looks.Pose.LOG && a.roll == 0) shadow(a.x, a.z, Math.max(0, 1 - a.dy / 4f) * a.alpha);
+    }
+
+    private void shadowAt(float x, float z, float r, float k) {
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, 0, z);
+        GlStateManager.scale(r / 0.45f, 1, r / 0.45f);
+        shadow(0, 0, k);
+        GlStateManager.popMatrix();
     }
 
     private void shadow(float x, float z, float k) {

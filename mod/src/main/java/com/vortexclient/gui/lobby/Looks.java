@@ -47,23 +47,25 @@ public final class Looks {
         }
     }
 
-    /** Capes: id, name, two colours (top, bottom) and an emblem (0 none, 1 sun, 2 moon, 3 horizon, 4 petals, 5 star). */
-    public static final String[][] CAPES = {
-            {"none", "No cape", "", "", "0"},
-            {"dawn", "Dawn", "FFD27A", "FF7A5A", "1"},
-            {"dusk", "Dusk", "2A2F6E", "8A3FA6", "2"},
-            {"horizon", "Horizon", "6FA8E8", "FFB48A", "3"},
-            {"blossom", "Blossom", "FFC0D8", "E86A9A", "4"},
-            {"solstice", "Solstice", "1A1410", "C8963E", "5"},
-            {"wings", "Elytra Wings", "", "", "0"},        // won in Flappy Blocks (Insane); worn instead of a cape
-    };
+    /**
+     * Capes: id, name, two colours (top, bottom) and the design number. Built from the cosmetic catalog: the free ones
+     * plus the Elytra Wings (won in Flappy Blocks, worn instead of a cape) are in everyone's locker.
+     */
+    public static final String[][] CAPES = capes(true);
 
     /** Sunmarket capes: not in your locker until unlocked (ClientSettings.unlocked holds "cape:<id>"). */
-    public static final String[][] SHOP_CAPES = {
-            {"eclipse", "Eclipse", "141220", "2A1E10", "6"},
-            {"ember", "Ember", "FF9A3D", "7A1E10", "1"},
-            {"tide", "Tide", "5FD0E8", "1E3A7A", "3"},
-    };
+    public static final String[][] SHOP_CAPES = capes(false);
+
+    private static String[][] capes(boolean free) {
+        java.util.List<String[]> l = new java.util.ArrayList<String[]>();
+        if (free) l.add(new String[]{"none", "No cape", "", "", "0"});
+        for (com.vortexclient.cosmetic.Cosmetic c : com.vortexclient.cosmetic.Catalog.of(com.vortexclient.cosmetic.Slot.CAPE)) {
+            if (c.free != free) continue;
+            l.add(new String[]{c.id, c.name, String.format("%06X", c.c(0) & 0xFFFFFF), String.format("%06X", c.c(1) & 0xFFFFFF), String.valueOf(c.style)});
+        }
+        if (free) l.add(new String[]{"wings", "Elytra Wings", "", "", "0"});
+        return l.toArray(new String[0][]);
+    }
 
     public static String[] cape(String id) {
         for (String[] c : CAPES) if (c[0].equals(id)) return c;

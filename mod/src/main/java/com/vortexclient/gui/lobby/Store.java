@@ -81,12 +81,49 @@ public final class Store {
                 items.addAll(sec.items);
             }
         }
+        addCatalog();
         JsonObject p = read("pass.json");
         if (p != null) {
             season = str(p, "season");
             if (p.has("price")) passPrice = p.get("price").getAsString();
             for (JsonElement e : arr(p, "free")) free.add(item(e.getAsJsonObject()));
             for (JsonElement e : arr(p, "premium")) premium.add(item(e.getAsJsonObject()));
+        }
+    }
+
+    /** Every cosmetic that isn't free goes on sale by itself, unless shop.json already sells it alone. */
+    private static void addCatalog() {
+        java.util.Set<String> sold = new java.util.HashSet<String>();
+        for (Item it : items) if (!"bundle".equals(it.kind)) sold.add(it.look.trim());
+        for (com.vortexclient.cosmetic.Cosmetic c : com.vortexclient.cosmetic.Catalog.all()) {
+            if (c.free || sold.contains(c.key())) continue;
+            Item it = new Item();
+            it.name = title(c);
+            it.kind = c.slot.id;
+            it.rarity = c.rarity;
+            it.about = c.about;
+            it.look = c.key();
+            it.price = c.price();
+            // a few on sale at a time, picked by name so it doesn't change between visits
+            if ((c.key().hashCode() & 0x7FFFFFFF) % 7 == 3) { it.was = it.price; it.price = Math.round(it.price * 0.8f / 10f) * 10; }
+            it.featured = "Solar".equals(c.rarity);
+            items.add(it);
+        }
+    }
+
+    /** A cosmetic's Sunmarket name: "Seraph Wings", "Gilded Halo", "Tartan Scarf"... */
+    public static String title(com.vortexclient.cosmetic.Cosmetic c) {
+        String n = c.name, low = n.toLowerCase();
+        switch (c.slot) {
+            case CAPE: return n + " Cape";
+            case WINGS: return low.endsWith("wings") || low.endsWith("sails") ? n : n + " Wings";
+            case HALO: return low.contains("crown") || low.contains("halo") ? n : n + " Halo";
+            case HEADPHONES: return n + " Headphones";
+            case BANDANA: return low.endsWith("mask") ? n : n + " Bandana";
+            case SCARF: return n + " Scarf";
+            case GLOVES: return low.endsWith("gloves") || low.endsWith("gauntlets") || low.endsWith("mittens") ? n : n + " Gloves";
+            case AURA: return n + " Aura";
+            default: return n;
         }
     }
 
