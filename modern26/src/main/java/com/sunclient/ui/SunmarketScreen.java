@@ -19,8 +19,16 @@ import java.util.List;
  * Items come from assets/sunclient/store/shop.json, like the lobby's Sunmarket.
  */
 public class SunmarketScreen extends SunScreen {
-    private static final String[][] CATS = {{"featured", "Featured"}, {"bundle", "Bundles"}, {"cape", "Capes"}, {"emote", "Emotes"},
-            {"pose", "Poses"}, {"spawn", "Spawn-ins"}, {"crosshair", "Crosshairs"}, {"sky", "Skies"}};
+    private static final String[][] CATS = cats();
+
+    private static String[][] cats() {
+        List<String[]> c = new ArrayList<String[]>();
+        c.add(new String[]{"featured", "Featured"});
+        c.add(new String[]{"bundle", "Bundles"});
+        for (com.sunclient.cosmetic.Slot sl : com.sunclient.cosmetic.Slot.values()) c.add(new String[]{sl.id, sl.plural});
+        for (String[] k : new String[][]{{"emote", "Emotes"}, {"pose", "Poses"}, {"spawn", "Spawn-ins"}, {"crosshair", "Crosshairs"}, {"sky", "Skies"}}) c.add(k);
+        return c.toArray(new String[0][]);
+    }
 
     private final ClientSettings s = ClientSettings.get();
     private int cat;
@@ -42,8 +50,25 @@ public class SunmarketScreen extends SunScreen {
         return out;
     }
 
+    /** Owned when every cosmetic inside is yours (items without catalog cosmetics aren't sold yet). */
     private boolean owned(Store.Item i) {
-        return false;      // checkout isn't open yet
+        List<com.sunclient.cosmetic.Cosmetic> cs = Store.cosmetics(i);
+        if (cs.isEmpty()) return false;
+        for (com.sunclient.cosmetic.Cosmetic c : cs) if (!com.sunclient.cosmetic.Catalog.owned(c)) return false;
+        return true;
+    }
+
+    /** Checkout isn't open yet: Buy now unlocks the cosmetics for free and puts them on. */
+    private void buy(Store.Item it) {
+        List<com.sunclient.cosmetic.Cosmetic> cs = Store.cosmetics(it);
+        if (cs.isEmpty()) { say(it.name + " arrives when checkout opens"); return; }
+        for (com.sunclient.cosmetic.Cosmetic c : cs) { s.unlock(c.key()); com.sunclient.cosmetic.Catalog.wear(c.slot, c.id); }
+        say(it.name + " is yours");
+    }
+
+    private void wear(Store.Item it) {
+        for (com.sunclient.cosmetic.Cosmetic c : Store.cosmetics(it)) com.sunclient.cosmetic.Catalog.wear(c.slot, c.id);
+        say("Wearing " + it.name);
     }
 
     static int rarity(String r) {
@@ -142,7 +167,7 @@ public class SunmarketScreen extends SunScreen {
         }
         ty += 20;
         boolean have = owned(it);
-        pill(x, ty, have ? "Owned" : "Buy now", true, have ? null : new Runnable() { public void run() { say(it.name + " arrives when checkout opens"); } });
+        pill(x, ty, have ? "Wear" : "Buy now", true, new Runnable() { public void run() { if (owned(it)) wear(it); else buy(it); } });
         if (it.parts() > 1) Text.draw(it.parts() + " items inside", x + Text.width(have ? "Owned" : "Buy now", 8, Text.SEMIBOLD) + 40, ty + 6, 7, Text.MEDIUM, 0xFFBFB0BF);
     }
 
@@ -234,7 +259,10 @@ public class SunmarketScreen extends SunScreen {
         Shape.box(x + w / 2f - pw * 0.45f, py + ph - 2, pw * 0.9f, 4, 2, 0x40000000);
         if (skin != null) {
             Model.Simple model = skin.model() == PlayerModelType.SLIM ? slim : wide;
+            com.sunclient.cosmetic.Fit fit = com.sunclient.cosmetic.Catalog.mine();
+            if (it != null) for (com.sunclient.cosmetic.Cosmetic c : Store.cosmetics(it)) fit.set(c.slot, c.id);
             Preview.pose(model, move, (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f, tex);
+            Preview.outfit(fit, skin.model() == PlayerModelType.SLIM);
             RenderUtil.G.pose().pushMatrix();
             RenderUtil.G.pose().identity();
             int x0 = (int) realX(px), y0 = (int) realY(py), x1 = (int) realX(px + pw), y1 = (int) realY(py + ph);

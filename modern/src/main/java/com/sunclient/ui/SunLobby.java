@@ -33,6 +33,7 @@ public final class SunLobby extends SunScreen {
     private long toastAt;
     private final Petals petals = new Petals();
     private PlayerModel wide, slim;
+    private PlayerModel meWide, meSlim;
     private final Field partyField = new Field("Minecraft name, username or Sun ID"), friendField = new Field("Minecraft name, username or Sun ID"), skinField = new Field("Account name");
 
     public SunLobby() { super(null); }
@@ -141,11 +142,26 @@ public final class SunLobby extends SunScreen {
         }
         float[] me = playerRect(realW, realH, 0, 1);
         float look = Float.isNaN(dragFrom) ? Math.max(-28, Math.min(28, (mouseX - (me[0] + me[2] / 2)) / (realW * 0.02f))) : 0;
-        drawPlayer(g, Skins.mine(), me, look + spinY);
+        PlayerSkin mine = Skins.mine();
+        if (mine != null) {
+            // you wear your outfit and cape (your own model objects, so party members don't get them)
+            if (meWide == null) {
+                meWide = new PlayerModel(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
+                meSlim = new PlayerModel(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM), true);
+            }
+            boolean thin = mine.model() == PlayerModelType.SLIM;
+            Preview.pose(thin ? meSlim : meWide, null, (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f,
+                    com.sunclient.util.Cosmetics.capeTexture(com.sunclient.config.ClientSettings.get().cape));
+            Preview.outfit(com.sunclient.cosmetic.Catalog.mine(), thin);
+        }
+        drawPlayer(g, mine, me, look + spinY, true);
     }
 
-    private void drawPlayer(GuiGraphics g, PlayerSkin skin, float[] r, float yaw) {
-        PlayerModel model = skin.model() == PlayerModelType.SLIM ? slim : wide;
+    private void drawPlayer(GuiGraphics g, PlayerSkin skin, float[] r, float yaw) { drawPlayer(g, skin, r, yaw, false); }
+
+    private void drawPlayer(GuiGraphics g, PlayerSkin skin, float[] r, float yaw, boolean you) {
+        if (skin == null) return;
+        PlayerModel model = you && meWide != null ? (skin.model() == PlayerModelType.SLIM ? meSlim : meWide) : skin.model() == PlayerModelType.SLIM ? slim : wide;
         // standing on the meadow: a soft contact shadow, wider and fainter outside
         float feet = r[1] + r[3] * 0.955f, cx = r[0] + r[2] / 2f;
         for (int i = 3; i >= 1; i--) {

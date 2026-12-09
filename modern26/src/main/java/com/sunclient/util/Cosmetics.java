@@ -26,15 +26,14 @@ import java.util.Map;
 public final class Cosmetics {
     private Cosmetics() {}
 
-    /** id, name, top colour, bottom colour, emblem (same as 1.8.9's Looks.CAPES, without the minigame wings). */
-    public static final String[][] CAPES = {
-            {"none", "No cape", "", "", "0"},
-            {"dawn", "Dawn", "FFD27A", "FF7A5A", "1"},
-            {"dusk", "Dusk", "2A2F6E", "8A3FA6", "2"},
-            {"horizon", "Horizon", "6FA8E8", "FFB48A", "3"},
-            {"blossom", "Blossom", "FFC0D8", "E86A9A", "4"},
-            {"solstice", "Solstice", "1A1410", "C8963E", "5"},
-    };
+    /** Capes you can wear: "none" plus every owned cape of the catalog, as {id, name, top colour, bottom colour}. */
+    public static java.util.List<String[]> capes() {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        out.add(new String[]{"none", "No cape", "", ""});
+        for (com.sunclient.cosmetic.Cosmetic c : com.sunclient.cosmetic.Catalog.of(com.sunclient.cosmetic.Slot.CAPE))
+            if (com.sunclient.cosmetic.Catalog.owned(c)) out.add(new String[]{c.id, c.name, String.format("%06X", c.c(0) & 0xFFFFFF), String.format("%06X", c.c(1) & 0xFFFFFF)});
+        return out;
+    }
 
     public static final String[] ICON_COLORS = {"Gold", "Coral", "White", "Sky", "Blossom", "Mint"};
     private static final int[] ICON_RGB = {0xFFFFC44D, 0xFFFF7A5A, 0xFFFFFFFF, 0xFF7FB8FF, 0xFFFF9EC8, 0xFF6FE3A8};
@@ -46,8 +45,8 @@ public final class Cosmetics {
     }
 
     public static String capeName(String id) {
-        for (String[] c : CAPES) if (c[0].equals(id)) return c[1];
-        return "No cape";
+        com.sunclient.cosmetic.Cosmetic c = com.sunclient.cosmetic.Catalog.get(com.sunclient.cosmetic.Slot.CAPE, id);
+        return c == null ? "No cape" : c.name;
     }
 
     // ------------------------------------------------------------------ name tag icon
@@ -71,6 +70,7 @@ public final class Cosmetics {
         l.cape = s.cape;
         l.icon = s.nametagIcon;
         l.color = iconColor(s.iconColor);
+        l.fit = s.outfit;
         return l;
     }
 
@@ -88,7 +88,6 @@ public final class Cosmetics {
 
     // ------------------------------------------------------------------ capes
 
-    private static final Map<String, Identifier> TEX = new HashMap<>();
 
     /** The skin with the player's Sun Client cape added, or the skin itself. */
     public static PlayerSkin withCape(String mcName, PlayerSkin skin) {
@@ -108,76 +107,26 @@ public final class Cosmetics {
         return new PlayerSkin(skin.body(), tex, tex, skin.model(), skin.secure());
     }
 
+    /** The cape's 4K texture (design on the outside of the cape), or null for no cape. */
     public static Identifier capeTexture(String cape) {
         if (cape == null || cape.equals("none")) return null;
-        Identifier r = TEX.get(cape);
-        if (r != null) return r;
-        for (String[] c : CAPES) {
-            if (!c[0].equals(cape) || c[2].isEmpty()) continue;
-            BufferedImage img = paint(c);
-            NativeImage ni = new NativeImage(img.getWidth(), img.getHeight(), true);
-            for (int y = 0; y < img.getHeight(); y++)
-                for (int x = 0; x < img.getWidth(); x++) ni.setPixel(x, y, img.getRGB(x, y));
-            r = Identifier.fromNamespaceAndPath("sunclient", "cape/" + cape);
-            Minecraft.getInstance().getTextureManager().register(r, new DynamicTexture(() -> "Sun Client cape " + cape, ni));
-            TEX.put(cape, r);
-            return r;
-        }
-        return null;
+        com.sunclient.cosmetic.Cosmetic c = com.sunclient.cosmetic.Catalog.get(com.sunclient.cosmetic.Slot.CAPE, cape);
+        if (c == null) return null;
+        return com.sunclient.cosmetic.HiTex.location("cape_" + c.id, com.sunclient.cosmetic.CapeArt.W, com.sunclient.cosmetic.CapeArt.H,
+                com.sunclient.cosmetic.CapeArt.painter(c));
     }
 
-    /** Cape UV: front 10 x 16 at (1, 1), back at (12, 1), sides at (0, 1) and (11, 1), top / bottom at (1, 0) / (11, 0). */
-    static BufferedImage paint(String[] c) {
-        BufferedImage img = new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        Color top = new Color(Integer.parseInt(c[2], 16)), bottom = new Color(Integer.parseInt(c[3], 16));
-        g.setPaint(new GradientPaint(0, 1, top, 0, 17, bottom));
-        g.fillRect(0, 0, 22, 17);
-        g.setColor(darker(bottom));
-        g.fillRect(0, 1, 1, 16);
-        g.fillRect(11, 1, 1, 16);
-        int emblem = Integer.parseInt(c[4]);
-        Color ink = emblem == 2 || emblem == 5 ? new Color(0xFFD27A) : new Color(255, 255, 255, 230);
-        g.setColor(ink);
-        switch (emblem) {
-            case 1 -> {
-                g.fillArc(14, 6, 6, 6, 0, 180);
-                g.fillRect(13, 9, 8, 1);
-                g.fillRect(16, 4, 1, 1); g.fillRect(13, 6, 1, 1); g.fillRect(20, 6, 1, 1);
-            }
-            case 2 -> {
-                g.fill(new Ellipse2D.Float(14, 5, 6, 6));
-                g.setColor(top);
-                g.fill(new Ellipse2D.Float(15.5f, 4.5f, 6, 6));
-                g.setColor(ink);
-                g.fillRect(19, 12, 1, 1);
-            }
-            case 3 -> {
-                g.setColor(new Color(255, 230, 190));
-                g.fillArc(14, 8, 6, 6, 0, 180);
-                g.setColor(Color.WHITE);
-                g.fillRect(12, 11, 10, 1);
-            }
-            case 4 -> {
-                int[][] pts = {{13, 3}, {18, 5}, {15, 8}, {20, 10}, {13, 12}, {17, 14}};
-                for (int[] p : pts) { g.fillRect(p[0], p[1], 2, 1); g.fillRect(p[0], p[1] + 1, 1, 1); }
-            }
-            case 5 -> {
-                g.drawOval(13, 4, 7, 7);
-                g.fillRect(16, 7, 2, 2);
-                g.fillRect(12, 14, 10, 1);
-            }
-            default -> {}
-        }
-        g.dispose();
-        return img;
-    }
 
-    private static Color darker(Color c) { return new Color(c.getRed() * 3 / 4, c.getGreen() * 3 / 4, c.getBlue() * 3 / 4); }
+    /** The outfit another player shows (their SunNet look; respects "Their capes"), or null. */
+    public static com.sunclient.cosmetic.Fit fitOf(String mcName) {
+        if (!ClientSettings.get().othersCapes) return null;
+        SunNet.Look l = look(mcName);
+        return l == null || l.fit == null || l.fit.isEmpty() ? null : com.sunclient.cosmetic.Fit.parse(l.fit);
+    }
 
     /** What SunNetGame publishes; a change re-publishes. */
     public static String lookKey() {
         ClientSettings s = ClientSettings.get();
-        return s.cape + "|" + s.nametagIcon + "|" + s.iconColor;
+        return s.cape + "|" + s.nametagIcon + "|" + s.iconColor + "|" + s.outfit;
     }
 }

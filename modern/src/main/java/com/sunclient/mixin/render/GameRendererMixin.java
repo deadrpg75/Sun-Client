@@ -14,6 +14,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class GameRendererMixin {
     @org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private com.mojang.blaze3d.resource.CrossFrameResourcePool resourcePool;
 
+    /** Cosmetic textures: uploads a slice of the 4K art each frame. */
+    @Inject(method = "render", at = @At("HEAD"))
+    private void sunclient$cosmeticTextures(net.minecraft.client.DeltaTracker delta, boolean render, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        com.sunclient.cosmetic.HiTex.frame();
+    }
+
     /** Motion Blur, after the world and hand are drawn and before the HUD. */
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V", shift = At.Shift.AFTER))
     private void sun$motionBlur(net.minecraft.client.DeltaTracker delta, boolean render, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {

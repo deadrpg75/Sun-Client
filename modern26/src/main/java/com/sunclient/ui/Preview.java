@@ -82,7 +82,41 @@ public final class Preview {
         }
         else { m.rightArm.zRot = 0.04f + 0.03f * (float) Math.sin(t * 1.8f); m.leftArm.zRot = -m.rightArm.zRot; }
         wearer = model;
+        fit = com.sunclient.cosmetic.Catalog.mine();
+        slim = false;
         cape = capeTex;
+    }
+
+    private static com.sunclient.cosmetic.Fit fit;
+    private static boolean slim;
+    private static com.sunclient.cosmetic.ModelPlayer parts;
+    private static Object partsOf;
+
+    /** The outfit (and pet) to put on the previewed player this frame; call after {@link #pose}. */
+    public static void outfit(com.sunclient.cosmetic.Fit f, boolean slimArms) { fit = f; slim = slimArms; }
+
+    /** Outfit pieces on the posed model, and the pet in front of it, in the preview's own light (full bright). */
+    private static void drawOutfit(PoseStack pose, SubmitNodeCollector out) {
+        if (fit == null || fit.isEmpty()) return;
+        if (partsOf != wearer) { parts = new com.sunclient.cosmetic.ModelPlayer(wearer.root()); partsOf = wearer; }
+        com.sunclient.cosmetic.GL.begin(pose, com.sunclient.cosmetic.GL.sinkOf(out), 0xF000F0, null);
+        try {
+            com.sunclient.cosmetic.Wardrobe.render(parts, fit, new com.sunclient.cosmetic.Wardrobe.Motion(), slim);
+            com.sunclient.cosmetic.Cosmetic pet = fit.get(com.sunclient.cosmetic.Slot.PET);
+            if (pet != null) {
+                com.sunclient.cosmetic.GL.pushMatrix();
+                com.sunclient.cosmetic.GL.translate(-0.3f, 1.5f, -0.6f);
+                com.sunclient.cosmetic.GL.scale(-1, -1, 1);
+                com.sunclient.cosmetic.PetModel.Anim a = new com.sunclient.cosmetic.PetModel.Anim();
+                a.time = (System.currentTimeMillis() % 3600000L) / 1000f;
+                a.headPitch = -8;
+                a.fly = pet.style == com.sunclient.cosmetic.Catalog.PET_DRAGON ? 0.4f : 0;
+                com.sunclient.cosmetic.Pets.draw(pet, a, 0, a.fly > 0 ? 0.5 : 0, 0, 160);
+                com.sunclient.cosmetic.GL.popMatrix();
+            }
+        } finally {
+            com.sunclient.cosmetic.GL.end();
+        }
     }
 
     /** The model's parts by their names (26.3 GUI skins are plain Model.Simple). */
@@ -97,7 +131,9 @@ public final class Preview {
 
     /** Called by the skin renderer while its pose is set up: queues the cape if {@code model} is the one being previewed. */
     public static void drawCape(Object model, PoseStack pose, SubmitNodeCollector out) {
-        if (model != wearer || cape == null) return;
+        if (model != wearer) return;
+        drawOutfit(pose, out);
+        if (cape == null) return;
         Parts m = new Parts(wearer.root());
         if (capeModel == null) capeModel = new Model.Simple(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER_CAPE), RenderTypes::entitySolid);
         for (ModelPart p : capeModel.root().getAllParts()) p.resetPose();

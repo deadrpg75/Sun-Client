@@ -9,6 +9,7 @@ import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
+import org.lwjgl.opengl.GL11;
 
 /** Your skin as a lit 3D model in a menu: relaxed idle pose, head following a point, or playing an emote. */
 public final class PlayerPreview {
@@ -20,6 +21,25 @@ public final class PlayerPreview {
      * Feet at (cx, feetY), {@code height} GUI units tall, turned by {@code yaw} degrees. The head turns a further
      * headYaw / headPitch (degrees). {@code emote} (or null) plays at {@code t} seconds, looping.
      */
+    /**
+     * Lighting for models drawn in menus: vanilla's two item lights, but with normals renormalised (the GUI scales
+     * models by their pixel height, which shrank normals and left everything near black), a brighter ambient term
+     * and the lightmap at full brightness (with no world loaded it holds whatever was last uploaded).
+     */
+    public static void lightsOn() {
+        RenderHelper.enableStandardItemLighting();
+        GL11.glEnable(GL11.GL_NORMALIZE);
+        java.nio.FloatBuffer amb = org.lwjgl.BufferUtils.createFloatBuffer(4);
+        amb.put(new float[]{0.58f, 0.58f, 0.58f, 1f}).flip();
+        GL11.glLightModel(GL11.GL_LIGHT_MODEL_AMBIENT, amb);
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240f, 240f);
+    }
+
+    public static void lightsOff() {
+        GL11.glDisable(GL11.GL_NORMALIZE);
+        RenderHelper.disableStandardItemLighting();
+    }
+
     public static void draw(float cx, float feetY, float height, float yaw, float headYaw, float headPitch, Emote emote, float t) {
         Minecraft mc = Minecraft.getMinecraft();
         if (wide == null) { wide = new ModelPlayer(0f, false); slim = new ModelPlayer(0f, true); }
@@ -38,7 +58,7 @@ public final class PlayerPreview {
         GlStateManager.scale(-scale, scale, scale);
         GlStateManager.rotate(180, 0, 0, 1);
         GlStateManager.rotate(135, 0, 1, 0);
-        RenderHelper.enableStandardItemLighting();
+        lightsOn();
         GlStateManager.rotate(-135, 0, 1, 0);
         GlStateManager.rotate(-6, 1, 0, 0);
         GlStateManager.rotate(180 + yaw, 0, 1, 0);
@@ -59,7 +79,7 @@ public final class PlayerPreview {
         com.sunclient.cosmetic.Wardrobe.render(m, com.sunclient.cosmetic.Catalog.mine(), mo, m == slim);
         GlStateManager.enableCull();
         GlStateManager.popMatrix();
-        RenderHelper.disableStandardItemLighting();
+        lightsOff();
         GlStateManager.disableRescaleNormal();
         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
         GlStateManager.disableTexture2D();
@@ -133,7 +153,7 @@ public final class PlayerPreview {
         GlStateManager.scale(-scale, scale, scale);
         GlStateManager.rotate(180, 0, 0, 1);
         GlStateManager.rotate(135, 0, 1, 0);
-        RenderHelper.enableStandardItemLighting();
+        lightsOn();
         GlStateManager.rotate(-135, 0, 1, 0);
         GlStateManager.rotate(-8, 1, 0, 0);
         GlStateManager.rotate(180 + yaw, 0, 1, 0);
@@ -170,7 +190,7 @@ public final class PlayerPreview {
         }
         GlStateManager.enableCull();
         GlStateManager.popMatrix();
-        RenderHelper.disableStandardItemLighting();
+        lightsOff();
         GlStateManager.disableRescaleNormal();
         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
         GlStateManager.disableTexture2D();
@@ -196,7 +216,7 @@ public final class PlayerPreview {
         GlStateManager.scale(-scale, scale, scale);
         GlStateManager.rotate(180, 0, 0, 1);
         GlStateManager.rotate(135, 0, 1, 0);
-        RenderHelper.enableStandardItemLighting();
+        lightsOn();
         GlStateManager.rotate(-135, 0, 1, 0);
         GlStateManager.rotate(-10, 1, 0, 0);
         GlStateManager.enableRescaleNormal();
@@ -210,7 +230,7 @@ public final class PlayerPreview {
         a.fly = pet.style == com.sunclient.cosmetic.Catalog.PET_DRAGON ? 0.4f : 0;
         com.sunclient.cosmetic.Pets.draw(pet, a, 0, 0, 0, -yaw);
         GlStateManager.popMatrix();
-        RenderHelper.disableStandardItemLighting();
+        lightsOff();
         GlStateManager.disableRescaleNormal();
         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
         GlStateManager.disableTexture2D();

@@ -22,7 +22,7 @@ KEEP = {
     'hooks/HudAlpha.java', 'module/hud/ScoreboardHud.java', 'mixin/gui/GuiRenderStateMixin.java', 'mixin/gui/GuiRendererMixin.java',
     'module/mods/SkinLayers3D.java', 'mixin/render/PlayerModelMixin.java', 'mixin/render/PlayerModelAccess.java',
     'mixin/render/AvatarRendererMixin.java', 'mixin/render/ModelPartMixin.java',
-    'ui/Preview.java', 'mixin/render/GuiSkinRendererMixin.java', 'hooks/PartyCommand.java', 'ui/PauseRadial.java',
+    'ui/Preview.java', 'mixin/render/GuiSkinRendererMixin.java', 'cosmetic/HiGpu.java', 'mixin/render/GameRendererFrameMixin.java', 'hooks/PartyCommand.java', 'ui/PauseRadial.java',
 }
 
 SUBS = [
@@ -51,6 +51,7 @@ SUBS = [
     (r'import net\.minecraft\.client\.model\.player\.PlayerModel;', 'import net.minecraft.client.model.Model;'),
     (r'\bPlayerModel (wide|slim|model)\b', r'Model.Simple \1'),
     (r'private PlayerModel wide, slim;', 'private Model.Simple wide, slim;'),
+    (r'private PlayerModel meWide, meSlim;', 'private Model.Simple meWide, meSlim;'),
     (r'new PlayerModel\((mc\.getEntityModels\(\)\.bakeLayer\(ModelLayers\.\w+\)), (true|false)\)',
      r'new Model.Simple(\1, net.minecraft.client.renderer.rendertype.RenderTypes::entityTranslucent)'),
     (r'\.displayClientMessage\(([^;]*?), false\);', r'.sendSystemMessage(\1);'),
@@ -64,8 +65,10 @@ SUBS = [
     (r'\(int\) e\.y\(\), e\.button\(\)\)', '(int) e.y(), Mouse.button(e.button()))'),
 ]
 
-def port(text):
+def port(text, awt=False):
     for a, b in SUBS:
+        if awt and ('drawString' in a or 'PlayerModel' in a or 'MultiBufferSource' in a):
+            continue          # AWT painting keeps drawString; cosmetics use PlayerModel / collectors directly
         text = re.sub(a, b, text)
     return text
 
@@ -86,7 +89,9 @@ def main():
     args = [a for a in sys.argv[1:] if a != '--check']
     changed = []
     for rel in files(args):
-        new = port(open(os.path.join(SRC, rel)).read())
+        text = open(os.path.join(SRC, rel)).read()
+        # cosmetics paint with AWT, whose drawString must stay
+        new = port(text, rel.startswith('cosmetic/'))
         dst = os.path.join(DST, rel)
         old = open(dst).read() if os.path.exists(dst) else None
         if old == new:

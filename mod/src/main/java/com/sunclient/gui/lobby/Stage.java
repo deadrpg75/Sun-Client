@@ -98,9 +98,9 @@ public final class Stage {
         int v = com.sunclient.gui.Scenery.index();
         if (Theme.LIGHT) return v == 2 ? new float[]{0.97f, 0.95f, 0.98f} : new float[]{1f, 0.97f, 0.92f};
         switch (v) {
-            case 0: return new float[]{1f, 0.78f, 0.62f};      // golden hour
-            case 1: return new float[]{0.86f, 0.66f, 0.66f};   // dusk
-            default: return new float[]{0.58f, 0.6f, 0.82f};   // blue hour
+            case 0: return new float[]{1f, 0.86f, 0.74f};      // golden hour
+            case 1: return new float[]{0.95f, 0.82f, 0.82f};   // dusk
+            default: return new float[]{0.84f, 0.86f, 0.98f};  // blue hour: tinted, but you can still see the character
         }
     }
 
@@ -674,7 +674,7 @@ public final class Stage {
 
         float[] l = light();
         float lift = 0;
-        RenderHelper.enableStandardItemLighting();          // lights fixed in the world, not turning with the actor
+        com.sunclient.gui.PlayerPreview.lightsOn();          // lights fixed in the world, not turning with the actor
         GlStateManager.pushMatrix();
         if (a.pose == Looks.Pose.BED) {
             // lying on the bed: head toward +x on the pillow, face up
@@ -764,9 +764,9 @@ public final class Stage {
             com.sunclient.cosmetic.Pets.draw(a.pet, pa, px, 0, pz, a.yaw + 25);
             GlStateManager.color(1, 1, 1, 1);
             if (pa.fly == 0) shadowAt(px, pz, 0.28f, 0.6f);
-            RenderHelper.enableStandardItemLighting();
+            com.sunclient.gui.PlayerPreview.lightsOn();
         }
-        RenderHelper.disableStandardItemLighting();
+        com.sunclient.gui.PlayerPreview.lightsOff();
         GlStateManager.disableRescaleNormal();
         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
         GlStateManager.disableTexture2D();

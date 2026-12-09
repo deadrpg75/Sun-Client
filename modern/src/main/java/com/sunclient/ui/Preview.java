@@ -23,6 +23,8 @@ public final class Preview {
     /** The model being previewed this frame and the cape to put on it (null = none). */
     private static PlayerModel wearer;
     private static Identifier cape;
+    private static com.sunclient.cosmetic.Fit fit;
+    private static boolean slim;
 
     /** Poses {@code m} for an emote or pose id ("wave", "clap", "bow", "cheer", "groove", "stargazer"; null = idle) at t seconds. */
     public static void pose(PlayerModel m, String id, float t, Identifier capeTex) {
@@ -82,11 +84,18 @@ public final class Preview {
         else { m.rightArm.zRot = 0.04f + 0.03f * (float) Math.sin(t * 1.8f); m.leftArm.zRot = -m.rightArm.zRot; }
         wearer = m;
         cape = capeTex;
+        fit = com.sunclient.cosmetic.Catalog.mine();
+        slim = false;
     }
+
+    /** The outfit (and pet) to put on the previewed player this frame; call after {@link #pose}. */
+    public static void outfit(com.sunclient.cosmetic.Fit f, boolean slimArms) { fit = f; slim = slimArms; }
 
     /** Called by the skin renderer while its pose is set up: draws the cape if {@code model} is the one being previewed. */
     public static void drawCape(Object model, PoseStack pose, MultiBufferSource buffers) {
-        if (model != wearer || cape == null) return;
+        if (model != wearer) return;
+        drawOutfit(pose, (ps, type, r) -> r.render(ps.last(), buffers.getBuffer(type)));
+        if (cape == null) return;
         PlayerModel m = wearer;
         if (capeModel == null) capeModel = new PlayerCapeModel(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER_CAPE));
         for (ModelPart p : capeModel.root().getAllParts()) p.resetPose();
@@ -98,6 +107,34 @@ public final class Preview {
         capeModel.renderToBuffer(pose, buffers.getBuffer(RenderTypes.entitySolid(cape)), 15728880, OverlayTexture.NO_OVERLAY);
     }
 
+    private static com.sunclient.cosmetic.ModelPlayer parts;
+    private static Object partsOf;
+
+    /** Outfit pieces on the posed model, and the pet beside it, in the preview's own light (full bright). */
+    private static void drawOutfit(PoseStack pose, com.sunclient.cosmetic.GL.Sink sink) {
+        if (fit == null || fit.isEmpty()) return;
+        if (partsOf != wearer) { parts = new com.sunclient.cosmetic.ModelPlayer(wearer.root()); partsOf = wearer; }
+        com.sunclient.cosmetic.GL.begin(pose, sink, 0xF000F0, null);
+        try {
+            com.sunclient.cosmetic.Wardrobe.render(parts, fit, new com.sunclient.cosmetic.Wardrobe.Motion(), slim);
+            com.sunclient.cosmetic.Cosmetic pet = fit.get(com.sunclient.cosmetic.Slot.PET);
+            if (pet != null) {
+                // in front of the player's feet (the preview is only as wide as the player), back in up-is-up space, turned a little toward the viewer
+                com.sunclient.cosmetic.GL.pushMatrix();
+                com.sunclient.cosmetic.GL.translate(-0.3f, 1.5f, -0.6f);
+                com.sunclient.cosmetic.GL.scale(-1, -1, 1);
+                com.sunclient.cosmetic.PetModel.Anim a = new com.sunclient.cosmetic.PetModel.Anim();
+                a.time = (System.currentTimeMillis() % 3600000L) / 1000f;
+                a.headPitch = -8;
+                a.fly = pet.style == com.sunclient.cosmetic.Catalog.PET_DRAGON ? 0.4f : 0;
+                com.sunclient.cosmetic.Pets.draw(pet, a, 0, a.fly > 0 ? 0.5 : 0, 0, 160);
+                com.sunclient.cosmetic.GL.popMatrix();
+            }
+        } finally {
+            com.sunclient.cosmetic.GL.end();
+        }
+    }
+
     /** Clear after drawing so other GUI skins (the lobby) don't get a cape. */
-    public static void done() { wearer = null; cape = null; }
+    public static void done() { wearer = null; cape = null; fit = null; }
 }

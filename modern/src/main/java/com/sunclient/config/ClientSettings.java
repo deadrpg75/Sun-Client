@@ -64,6 +64,19 @@ public final class ClientSettings {
     /** Cosmetics (Right Shift → Cosmetics): the ☀ by your name tag, its colour, the inventory button, others' icons. */
     public boolean nametagIcon = true, othersIcons = true, othersCapes = true;
     public String iconColor = "Gold", invIcon = "Above";
+    /** Worn cosmetics besides the cape ("wings:luna,halo:gilded,pet:fox") and what you own from the Sunmarket ("wings:seraph,..."). */
+    public String outfit = "", unlocked = "";
+
+    public boolean isUnlocked(String key) {
+        for (String k : unlocked.split(",")) if (k.equals(key)) return true;
+        return false;
+    }
+
+    public void unlock(String key) {
+        if (isUnlocked(key)) return;
+        unlocked = unlocked.isEmpty() ? key : unlocked + "," + key;
+        persist();
+    }
 
     public boolean hudInter() { return "Inter".equals(hudFont); }
     public int hudRound() { return Math.max(0, Math.min(8, hudRadius)); }

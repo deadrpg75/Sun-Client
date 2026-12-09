@@ -58,7 +58,8 @@ public final class SunNetGame {
             final String cape = cs.cape;
             final boolean icon = cs.nametagIcon;
             final int color = com.sunclient.util.Cosmetics.iconColor(cs.iconColor);
-            new Thread(() -> { try { net.publishLook(n, sk, cape, "stand", icon, color); } catch (Exception ignored) {} }, "sunnet-publish").start();
+            final String fit = cs.outfit;
+            new Thread(() -> { try { net.publishLook(n, sk, cape, "stand", icon, color, fit); } catch (Exception ignored) {} }, "sunnet-publish").start();
         }
     }
 }

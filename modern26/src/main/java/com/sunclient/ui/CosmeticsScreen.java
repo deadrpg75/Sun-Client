@@ -27,13 +27,13 @@ public class CosmeticsScreen extends SunSettingsScreen {
 
     @Override protected String menuTab() { return "Cosmetics"; }
 
-    private static final String[] CATS = {"Capes", "Name tag", "Inventory", "Other players"};
+    private static final String[] CATS = {"Capes", "Name tag", "Inventory", "Other players", "Outfit"};
     private int cat;
     private String focus;           // the cape the headline shows (hovered, else the one you wear)
 
     private java.util.List<String[]> owned() {
         java.util.List<String[]> list = new java.util.ArrayList<String[]>();
-        for (String[] c : Cosmetics.CAPES) list.add(c);
+        list.addAll(Cosmetics.capes());
         return list;
     }
 
@@ -69,7 +69,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
             float f = fade("cat" + i, over);
             if (sel || f > 0.02f) Shape.box(catX, cy, catW, 20, Look.r(10), sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
             Text.draw(CATS[i], catX + 10, cy + (20 - Text.height(7.5f)) / 2f, 7.5f, sel ? Text.SEMIBOLD : Text.MEDIUM, sel ? 0xFFFFF3EA : 0xFFD6C6D2);
-            String n = i == 0 ? String.valueOf(owned().size()) : i == 1 ? "2" : i == 2 ? "1" : "2";
+            String n = i == 0 ? String.valueOf(owned().size()) : i == 1 ? "2" : i == 2 ? "1" : i == 3 ? "2" : String.valueOf(worn());
             Text.right(n, catX + catW - 10, cy + (20 - Text.height(7)) / 2f, 7, Text.MEDIUM, 0xFF9D8F9E);
         }
         SunNet n = SunNet.current();
@@ -112,6 +112,15 @@ public class CosmeticsScreen extends SunSettingsScreen {
                         public void pick(String v) { s.invIcon = v; s.persist(); } }); }
                     public float width() { return chipsWidth(Cosmetics.INV_SPOTS); }
                 });
+            } else if (cat == 4) {
+                for (final com.sunclient.cosmetic.Slot sl : com.sunclient.cosmetic.Slot.values()) {
+                    if (sl == com.sunclient.cosmetic.Slot.CAPE) continue;
+                    com.sunclient.cosmetic.Cosmetic on = com.sunclient.cosmetic.Catalog.worn(sl);
+                    y = row(x, y, w, sl.plural, on == null ? "Nothing" : on.name, new Control() {
+                        public void draw(float rx, float ry, float rw) { cycler(sl, rx, ry); }
+                        public float width() { return 120; }
+                    });
+                }
             } else {
                 y = row(x, y, w, "Their icons", "The sun icon by other Sun Client players' names.", toggleControl("others", s.othersIcons, new Runnable() {
                     public void run() { s.othersIcons = !s.othersIcons; s.persist(); } }));
@@ -127,7 +136,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
         String id = focus != null ? focus : s.cape;
         focus = null;
         String[] c = null;
-        for (String[] k : Cosmetics.CAPES) if (k[0].equals(id)) c = k;
+        for (String[] k : Cosmetics.capes()) if (k[0].equals(id)) c = k;
         boolean wearing = id.equals(s.cape);
         Text.draw("none".equals(id) ? "LOCKER" : "LOCKER · CAPE", x, y, 6.5f, Text.BOLD, Look.kicker());
         float ts = 30;
@@ -147,7 +156,8 @@ public class CosmeticsScreen extends SunSettingsScreen {
         String[][] t = {null,
                 {"NAME TAG", "Your sun", "A small sun in front of your name, in the colour you pick. Sun Client players see it in game and in the tab list."},
                 {"INVENTORY", "The sun button", "Where the button that opens this menu sits when your inventory is open."},
-                {"OTHER PLAYERS", "What you see", "Show or hide other Sun Client players' icons and capes."}};
+                {"OTHER PLAYERS", "What you see", "Show or hide other Sun Client players' icons, capes and outfits."},
+                {"OUTFIT", "Your look", "Wings, halos, headphones, eyewear, bandanas, scarves, gloves, shoes, auras and your pet. Get more in the Sunmarket."}};
         Text.draw(t[cat][0], x, y, 6.5f, Text.BOLD, Look.kicker());
         Text.draw(t[cat][1], x, y + 11, 26, Text.DISPLAY, 0xFFFFF3EA);
         float ty = y + 13 + 26 * 1.1f;
@@ -155,6 +165,35 @@ public class CosmeticsScreen extends SunSettingsScreen {
             Text.draw(line, x, ty, 8, Text.REGULAR, 0xFFD6C6D2);
             ty += 11.5f;
         }
+    }
+
+    private static int worn() {
+        int n = 0;
+        for (com.sunclient.cosmetic.Slot sl : com.sunclient.cosmetic.Slot.values())
+            if (sl != com.sunclient.cosmetic.Slot.CAPE && com.sunclient.cosmetic.Catalog.worn(sl) != null) n++;
+        return n;
+    }
+
+    /** ‹ name › : steps through what you own in a slot (and nothing). */
+    private void cycler(final com.sunclient.cosmetic.Slot sl, float x, float y) {
+        final java.util.List<com.sunclient.cosmetic.Cosmetic> own = new java.util.ArrayList<>();
+        own.add(null);
+        for (com.sunclient.cosmetic.Cosmetic c : com.sunclient.cosmetic.Catalog.of(sl)) if (com.sunclient.cosmetic.Catalog.owned(c)) own.add(c);
+        com.sunclient.cosmetic.Cosmetic on = com.sunclient.cosmetic.Catalog.worn(sl);
+        final int at = Math.max(0, own.indexOf(on));
+        for (int d = -1; d <= 1; d += 2) {
+            final int dir = d;
+            float bx = d < 0 ? x : x + 104;
+            boolean over = hit(bx, y, 16, 16, new Runnable() { public void run() {
+                com.sunclient.cosmetic.Cosmetic c = own.get((at + dir + own.size()) % own.size());
+                com.sunclient.cosmetic.Catalog.wear(sl, c == null ? null : c.id);
+            } });
+            float f = fade("cyc" + sl.id + d, over);
+            Shape.box(bx, y, 16, 16, 8, Theme.alpha(0xFFFFFF, 0x14 + Math.round(0x20 * f)));
+            Text.centered(d < 0 ? "‹" : "›", bx + 8, y + (16 - Text.height(9)) / 2f, 9, Text.SEMIBOLD, 0xFFFFF3EA);
+        }
+        String name = on == null ? "None" : on.name;
+        Text.centered(Text.trim(name, 82, 7.5f, Text.MEDIUM), x + 60, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.MEDIUM, 0xFFFFF3EA);
     }
 
     /** A pill button: primary = warm gradient with a glow, else glass. */

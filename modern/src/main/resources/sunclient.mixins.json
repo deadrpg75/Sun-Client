@@ -39,6 +39,8 @@
     "render.PlayerModelAccess",
     "render.ModelPartMixin",
     "render.AvatarRendererMixin",
+    "render.AvatarCosmeticsMixin",
+    "render.LivingEntityRendererAccess",
     "render.ScreenEffectRendererMixin",
     "render.TntRendererMixin"
   ],
