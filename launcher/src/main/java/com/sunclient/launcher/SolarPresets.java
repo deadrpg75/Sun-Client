@@ -233,7 +233,7 @@ final class SolarPresets {
     }
 
     /** Sets key:value lines in options.txt-style files (adds missing keys). */
-    private static void patchOptions(File f, Map<String, String> changes) {
+    static void patchOptions(File f, Map<String, String> changes) {
         if (changes.isEmpty()) return;
         try {
             List<String> lines = new ArrayList<String>();

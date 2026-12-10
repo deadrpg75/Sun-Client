@@ -27,6 +27,11 @@ public final class Bench {
     private static final boolean SCENE = Boolean.getBoolean("sun.bench.scene");
 
     private void buildScene() {
+        for (String cmd : sceneCommands()) mc.thePlayer.sendChatMessage(cmd);
+    }
+
+    /** The bench scene as commands, relative to the player (also used by FpsFinder). */
+    static java.util.List<String> sceneCommands() {
         java.util.List<String> c = new java.util.ArrayList<String>();
         for (int i = 0; i < 6; i++) {                                // houses: planks shell, glass windows, roof
             int x = -30 + i * 11, z = 14 + (i % 2) * 8;
@@ -46,7 +51,7 @@ public final class Bench {
             c.add(String.format(java.util.Locale.ROOT, "/summon Zombie ~%d ~ ~%d {NoAI:1,PersistenceRequired:1,CustomName:\"Player%d\",CustomNameVisible:1,%s}",
                     -14 + i * 4, 4 + (i % 2) * 3, i, armor));
         }
-        for (String cmd : c) mc.thePlayer.sendChatMessage(cmd);
+        return c;
     }
 
     private void spawnCrowd() {

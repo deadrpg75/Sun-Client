@@ -36,6 +36,9 @@ public final class EventBus {
         }
     }
 
+    /** Test only (ModSweep): when set, a listener's exception goes here instead of crashing the game. */
+    public static volatile java.util.function.Consumer<Throwable> testErrors;
+
     /** Calls every listener of this event's class. Returns true if a listener cancelled it. */
     public static boolean post(Event e) {
         Listener[] ls;
@@ -45,6 +48,7 @@ public final class EventBus {
                 l.method.invoke(l.owner, e);
             } catch (java.lang.reflect.InvocationTargetException x) {
                 Throwable t = x.getCause();
+                if (testErrors != null) { testErrors.accept(t); continue; }   // ModSweep: record and go on
                 if (t instanceof RuntimeException) throw (RuntimeException) t;
                 if (t instanceof Error) throw (Error) t;
                 throw new RuntimeException(t);

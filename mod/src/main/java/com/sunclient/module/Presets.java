@@ -67,7 +67,7 @@ public final class Presets {
         of(gs, "ofAoLevel", fps ? 0f : quality ? 1f : 0.5f);      // OptiFine's smooth lighting level
         of(gs, "ofFastRender", true);              // no visual change, big FPS win
         of(gs, "ofFastMath", !quality);
-        of(gs, "ofRenderRegions", false);          // ~70% slower on Apple's OpenGL
+        of(gs, "ofRenderRegions", !com.sunclient.util.OS.isMac());   // ~70% slower on Apple's OpenGL, faster on NVIDIA / AMD / Intel
         of(gs, "ofSmoothFps", false);
         of(gs, "ofSmartAnimations", true);
         of(gs, "ofLazyChunkLoading", fps);

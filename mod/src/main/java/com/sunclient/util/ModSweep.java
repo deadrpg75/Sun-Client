@@ -1,0 +1,214 @@
+package com.sunclient.util;
+
+import com.sunclient.SunClient;
+import com.sunclient.event.EventBus;
+import com.sunclient.event.SubscribeEvent;
+import com.sunclient.event.TickEvent;
+import com.sunclient.gui.ModMenuScreen;
+import com.sunclient.gui.SunMainMenu;
+import com.sunclient.module.Module;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.ScreenShotHelper;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Test only, active with -Dsun.modsweep=true (run on a copy of an instance): every Solar mod on its own in a
+ * flat test world with mobs, armour, items and effects. For each mod: FPS with it on (vs. all mods off),
+ * listener errors, a screenshot of the world and of its options page. Then all mods together. Writes
+ * modsweep.txt and screenshots/sweep-*.png into the instance, then quits.
+ * -Dsun.modsweep.only=id,id limits it to those mods; -Dsun.modsweep.ms=N sets the FPS window (default 2500).
+ */
+public final class ModSweep {
+    public static boolean enabled() { return Boolean.getBoolean("sun.modsweep"); }
+
+    private final Minecraft mc = Minecraft.getMinecraft();
+    private final long window = Long.getLong("sun.modsweep.ms", 2500L);
+    private final List<Module> mods = new ArrayList<Module>();
+    private final Map<String, List<String>> errors = new LinkedHashMap<String, List<String>>();
+    private final StringBuilder report = new StringBuilder();
+    private volatile String current = "(none)";
+    private int phase, index, frames, counted;
+    private long t0, since;
+
+    /** Milliseconds since the current step started (waits are by time: the frame rate is in the thousands). */
+    private long ms() { return (System.nanoTime() - since) / 1000000L; }
+    private void restart() { since = System.nanoTime(); frames = 0; }
+    private double baseline;
+
+    public ModSweep() {
+        EventBus.testErrors = t -> {
+            List<String> l = errors.get(current);
+            if (l == null) errors.put(current, l = new ArrayList<String>());
+            String s = t.toString();
+            if (!l.contains(s)) {
+                l.add(s);
+                SunClient.LOG.error("ModSweep: error with " + current, t);
+            }
+        };
+    }
+
+    private void shot(String name) {
+        ScreenShotHelper.saveScreenshot(mc.mcDataDir, "sweep-" + name + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+    }
+
+    /** Counts frames for the FPS window; true once it is over (fps in {@link #lastFps}). */
+    private double lastFps;
+    private boolean measure() {
+        if (counted == 0) t0 = System.nanoTime();
+        counted++;
+        long dt = System.nanoTime() - t0;
+        if (dt < window * 1000000L) return false;
+        lastFps = (counted - 1) * 1e9 / dt;
+        counted = 0;
+        return true;
+    }
+
+    private void look() {
+        if (mc.thePlayer == null) return;
+        boolean sky = current.equals("skybeat") || current.equals("time_changer") || current.equals("clear_weather");
+        float pitch = sky ? -25 : 8;
+        mc.thePlayer.rotationYaw = 0;
+        mc.thePlayer.rotationPitch = pitch;
+        mc.thePlayer.prevRotationYaw = 0;
+        mc.thePlayer.prevRotationPitch = pitch;
+    }
+
+    private void addError(String e) {
+        List<String> l = errors.get(current);
+        if (l == null) errors.put(current, l = new ArrayList<String>());
+        l.add(e);
+    }
+
+    private void line(String s) {
+        report.append(s).append('\n');
+        SunClient.LOG.info("ModSweep: {}", s);
+    }
+
+    @SubscribeEvent
+    public void onRender(TickEvent.RenderTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        switch (phase) {
+            case 0: {                                   // title screen → all mods off → flat creative world
+                if (!(mc.currentScreen instanceof SunMainMenu)) { since = System.nanoTime(); return; }
+                if (ms() < 3000) return;
+                String only = System.getProperty("sun.modsweep.only", "");
+                for (Module m : SunClient.modules.all()) {
+                    m.setEnabled(false);
+                    if (only.isEmpty() || ("," + only + ",").contains("," + m.getId() + ",")) mods.add(m);
+                }
+                mc.gameSettings.pauseOnLostFocus = false;   // the test window is never focused
+                mc.displayGuiScreen(null);
+                net.minecraft.world.WorldSettings ws = new net.minecraft.world.WorldSettings(1201L,
+                        net.minecraft.world.WorldSettings.GameType.CREATIVE, false, false, net.minecraft.world.WorldType.FLAT);
+                ws.enableCommands();
+                mc.launchIntegratedServer("sun-modsweep", "Sun Mod Sweep", ws);
+                phase = 1; restart();
+                return;
+            }
+            case 1: {                                   // world loaded: build the scene
+                if (mc.theWorld == null || mc.thePlayer == null) { since = System.nanoTime(); return; }
+                if (ms() < 2000) return;
+                String[] cmds = {
+                        "/time set 6000", "/weather clear", "/gamerule doDaylightCycle false", "/gamerule doMobSpawning false",
+                        "/replaceitem entity @p slot.armor.head diamond_helmet", "/replaceitem entity @p slot.armor.chest iron_chestplate",
+                        "/replaceitem entity @p slot.armor.legs chainmail_leggings", "/replaceitem entity @p slot.armor.feet golden_boots",
+                        "/replaceitem entity @p slot.hotbar.0 diamond_sword", "/replaceitem entity @p slot.hotbar.1 golden_apple 12",
+                        "/replaceitem entity @p slot.hotbar.2 bow", "/replaceitem entity @p slot.hotbar.3 arrow 64",
+                        "/replaceitem entity @p slot.hotbar.4 potion 3 16421", "/replaceitem entity @p slot.hotbar.5 ender_pearl 16",
+                        "/replaceitem entity @p slot.hotbar.6 cobblestone 64", "/replaceitem entity @p slot.hotbar.7 water_bucket",
+                        "/effect @p 1 99999 1 true", "/effect @p 5 99999 0 true", "/effect @p 12 99999 0 true",
+                        "/summon Zombie ~1 ~ ~5 {NoAI:1,CustomName:\"Target\",CustomNameVisible:1,Equipment:[{id:iron_sword},{},{},{id:iron_chestplate},{id:iron_helmet}]}",
+                        "/summon Skeleton ~-2 ~ ~6 {NoAI:1}", "/summon ArmorStand ~3 ~ ~4", "/summon Pig ~-3 ~ ~3 {NoAI:1}",
+                        "/summon Item ~0 ~1 ~3 {Item:{id:diamond,Count:5}}", "/summon Item ~1 ~1 ~3 {Item:{id:golden_apple,Count:1}}",
+                        "/setblock ~2 ~ ~2 chest", "/setblock ~-1 ~ ~2 enchanting_table", "/setblock ~0 ~ ~8 glass",
+                };
+                for (String c : cmds) mc.thePlayer.sendChatMessage(c);
+                phase = 2; restart();
+                return;
+            }
+            case 2: {                                   // settle (chunks, mobs), then the baseline (all mods off)
+                look();
+                if (ms() < 8000) return;
+                if (frames++ == 0) { mc.ingameGUI.getChatGUI().clearChatMessages(); counted = 0; }
+                if (!measure()) return;
+                baseline = lastFps;
+                shot("baseline");
+                line(String.format("baseline (all Solar mods off): %.0f FPS", baseline));
+                line("mod\tname\tFPS\tvs baseline\terrors");
+                phase = 3; index = 0; restart();
+                return;
+            }
+            case 3: {                                   // one mod at a time: on → warm up → FPS → screenshot → options page
+                if (index >= mods.size()) { phase = 4; restart(); return; }
+                Module m = mods.get(index);
+                look();
+                if (frames == 0) {
+                    current = m.getId();
+                    counted = 0;
+                    if (m instanceof com.sunclient.module.mods.Performance)    // the test window is never focused
+                        ((com.sunclient.module.mods.Performance) m).unfocusedFps.set(0.0);
+                    if (m instanceof com.sunclient.module.mods.Skybeat) {      // no music in a test run: a fixed palette
+                        ((com.sunclient.module.mods.Skybeat) m).theme.set("Sunset");
+                        ((com.sunclient.module.mods.Skybeat) m).style.set("Aurora");
+                    }
+                    try { m.setEnabled(true); }
+                    catch (RuntimeException x) { addError("enable: " + x); SunClient.LOG.error("ModSweep: enabling " + current, x); }
+                }
+                frames++;
+                if (frames < 100000) {
+                    if (ms() < 1500) return;              // warm up (textures, caches)
+                    if (!measure()) return;
+                    shot("mod-" + m.getId());
+                    double fps = lastFps;
+                    List<String> errs = errors.get(m.getId());
+                    line(String.format("%s\t%s\t%.0f\t%+.1f%%\t%s", m.getId(), m.getName(), fps, (fps / baseline - 1) * 100,
+                            errs == null ? "" : String.join(" | ", errs)));
+                    try { mc.displayGuiScreen(new ModMenuScreen(null, m)); }
+                    catch (RuntimeException x) { addError("options: " + x); SunClient.LOG.error("ModSweep: options of " + current, x); }
+                    frames = 100000; since = System.nanoTime();
+                    return;
+                }
+                if (ms() < 1500) return;                 // options page fades in
+                shot("opt-" + m.getId());
+                mc.displayGuiScreen(null);
+                try { m.setEnabled(false); } catch (RuntimeException x) { SunClient.LOG.error("ModSweep: disabling " + current, x); }
+                index++; restart();
+                return;
+            }
+            case 4: {                                   // everything together
+                look();
+                if (frames == 0) {
+                    current = "(all mods)";
+                    for (Module m : mods) try { m.setEnabled(true); } catch (RuntimeException ignored) {}
+                    if (com.sunclient.module.mods.Performance.INSTANCE != null) com.sunclient.module.mods.Performance.INSTANCE.unfocusedFps.set(0.0);
+                }
+                frames++;
+                if (ms() < 3000) return;
+                if (!measure()) return;
+                shot("all");
+                List<String> errs = errors.get("(all mods)");
+                line(String.format("all mods on: %.0f FPS (%+.1f%%)%s", lastFps, (lastFps / baseline - 1) * 100,
+                        errs == null ? "" : "  errors: " + String.join(" | ", errs)));
+                for (Module m : mods) try { m.setEnabled(false); } catch (RuntimeException ignored) {}
+                try {
+                    Writer w = new OutputStreamWriter(new FileOutputStream(new File(mc.mcDataDir, "modsweep.txt")), "UTF-8");
+                    w.write(report.toString());
+                    w.close();
+                } catch (Exception x) { SunClient.LOG.error("ModSweep: report", x); }
+                EventBus.testErrors = null;
+                phase = 5;
+                mc.shutdown();
+                return;
+            }
+            default:
+        }
+    }
+}

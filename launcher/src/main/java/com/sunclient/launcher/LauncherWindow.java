@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.6.0";
+    static final String VERSION = "0.6.1";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -745,6 +745,8 @@ final class LauncherWindow {
         final Instance instance = selected();
         final String join = pendingJoin;
         pendingJoin = null;
+        final boolean find = pendingFindFps;
+        pendingFindFps = false;
         if (instance == null) return;
         String problem = Main.validate(settings, instance);
         if (problem != null) {
@@ -766,6 +768,7 @@ final class LauncherWindow {
             public void run() {
                 int code = -1;
                 settings.joinServer = join;
+                settings.findFps = find;
                 try {
                     code = GameLauncher.launch(paths, settings, instance, log, new Runnable() {
                         public void run() {
@@ -785,8 +788,10 @@ final class LauncherWindow {
                     log.line("ERROR: " + ex.getMessage());
                 } finally {
                     settings.joinServer = null;
+                    settings.findFps = false;
                 }
                 final int exit = code;
+                final String findReport = find ? readFindReport(instance) : null;
                 SwingUtilities.invokeLater(new Runnable() {
                     public void run() {
                         launching = false;
@@ -794,7 +799,15 @@ final class LauncherWindow {
                         if (net != null) { net.quietHeartbeat(false); net.setInGame(false, ""); net.beatNow(); }
                         refreshPlayButtons();
                         if (frame != null) { frame.setVisible(true); frame.toFront(); }
-                        if (exit == 0) setStatus("Thanks for playing.", Ui.MUTED);
+                        if (find) {
+                            if (findReport != null) {
+                                log.line("FPS finder results for " + instance.name + ":");
+                                for (String l : findReport.split("\n")) log.line(l);
+                                setStatus("Best settings found and saved for " + instance.name + ".", Ui.ACCENT);
+                                Dialogs.choose(frame, "Your best settings are saved", findSummary(findReport)
+                                        + "\n\nThe full report is in Console and in fpsfind.txt in the instance folder.", "Done", null);
+                            } else setStatus("The FPS finder didn't finish. See Console.", Ui.RED);
+                        } else if (exit == 0) setStatus("Thanks for playing.", Ui.MUTED);
                         else {
                             setStatus(exit == -1 ? "Couldn't start the game. See Console." : "Game crashed (exit " + exit + "). See Console.", Ui.RED);
                             show("console");
@@ -805,6 +818,46 @@ final class LauncherWindow {
             }
         }, "sun-launch");
         t.start();
+    }
+
+    /** "Find my best settings": the next Play runs the in-game FPS finder (1.8.9 instances). */
+    private boolean pendingFindFps;
+
+    void findBestSettings(Instance in) {
+        if (launching || running || in == null || in.modern()) return;
+        if (!Dialogs.confirm(frame, "Find my best settings?",
+                "Sun Client opens " + in.name + " in a test world and tries your settings one change at a time for about four minutes, "
+                + "keeping only what makes it faster. Leave the game window in front and don't touch it; it closes by itself and "
+                + "shows you the FPS of every stage. Plug in your laptop first.", "Start")) return;
+        select(in);
+        File old = new File(in.dir, "fpsfind.txt");
+        if (old.exists()) old.delete();
+        pendingFindFps = true;
+        play();
+    }
+
+    private static String readFindReport(Instance in) {
+        File f = new File(in.dir, "fpsfind.txt");
+        if (!f.isFile()) return null;
+        try { return new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8"); }
+        catch (Exception e) { return null; }
+    }
+
+    /** "Your settings 412 → best 655 FPS (+59%)" plus the kept changes. */
+    private static String findSummary(String report) {
+        double first = -1, last = -1;
+        StringBuilder kept = new StringBuilder();
+        for (String l : report.split("\n")) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("score\\s+(\\d+)").matcher(l);
+            if (!m.find()) continue;
+            double v = Double.parseDouble(m.group(1));
+            if (l.contains("Your settings")) first = v;
+            if (l.contains("Best settings")) last = v;
+            if (l.contains("KEPT")) kept.append(kept.length() == 0 ? "" : ", ").append(l.replaceAll("^\\s*\\d+\\.\\s*", "").replaceAll("\\s+forward.*", ""));
+        }
+        String head = first > 0 && last > 0 ? String.format("Your settings: %.0f FPS. Best: %.0f FPS (%+.0f%%).", first, last, (last / first - 1) * 100)
+                : "The finder saved the fastest settings it found.";
+        return head + (kept.length() > 0 ? " On top of the Max FPS preset it kept: " + kept + "." : " The Max FPS preset was already the fastest.");
     }
 
     /** Quick Play: a server to join on the next Play (kept while Play waits for the update check). */

@@ -300,6 +300,10 @@ final class InstancePage extends JPanel {
                     + "Sun Client's own mod isn't on it yet.", loader));
         }
 
+        if (!in.modern()) content.add(SettingsPage.row("Find my best settings", "Tries video, OptiFine and Solar settings one at a time on this computer "
+                + "and keeps the fastest. Takes about four minutes; the game opens and closes by itself.",
+                new Ui.Button("Find", null, Ui.Button.SECONDARY, 34, new Runnable() { public void run() { app.findBestSettings(in); } })));
+
         copyRows(in);
 
         content.add(SettingsPage.row("Folder", in.dir.getAbsolutePath(), new Ui.Button("Open", Icons.FOLDER.size(15), Ui.Button.SECONDARY, 34,

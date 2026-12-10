@@ -408,7 +408,7 @@ public class ClientEvents {
         com.sunclient.cosmetic.Pets.tick();
         // a resource pack brought its own crosshair: offer it on a calm screen (never during play)
         java.util.List<com.sunclient.util.PackCrosshair.Found> pack = com.sunclient.util.PackCrosshair.pending();
-        if (pack != null && !com.sunclient.util.AutoShot.enabled() && !com.sunclient.util.Bench.enabled()
+        if (pack != null && !com.sunclient.util.AutoShot.enabled() && !com.sunclient.util.Bench.enabled() && !com.sunclient.util.ModSweep.enabled() && !com.sunclient.util.FpsFinder.enabled()
                 && (mc.currentScreen instanceof com.sunclient.gui.SunMainMenu
                 || mc.currentScreen instanceof net.minecraft.client.gui.GuiOptions
                 || mc.currentScreen instanceof GuiIngameMenu)) {

@@ -42,6 +42,8 @@ final class Settings {
     String gameVersion = "";
     /** For the next launch only (Quick Play): a server to join straight away, "host" or "host:port". Not saved. */
     transient volatile String joinServer;
+    /** Set only for one launch: the game runs the FPS finder (1.8.9) and quits. */
+    transient volatile boolean findFps;
     /**
      * Quick Play tiles on Home, in order, separated by ";": "v:<version>" (that version's current instance),
      * "i:<instance id>", "s:<address>|<version>|<name>". Empty = the defaults (QuickPlay.DEFAULTS).

@@ -88,6 +88,8 @@ public class SunClient {
             pc.onResourceManagerReload(rm);           // the packs that are already loaded
         }
         if (com.sunclient.util.Bench.enabled()) EventBus.register(new com.sunclient.util.Bench());
+        if (com.sunclient.util.FpsFinder.enabled()) EventBus.register(new com.sunclient.util.FpsFinder());
+        if (com.sunclient.util.ModSweep.enabled()) EventBus.register(new com.sunclient.util.ModSweep());
         if (com.sunclient.util.AutoShot.enabled()) {
             com.sunclient.util.AutoShot shot = new com.sunclient.util.AutoShot();
             EventBus.register(shot);

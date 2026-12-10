@@ -189,6 +189,7 @@ public final class NowPlaying {
     }
 
     private static String osascript(String script) {
+        if (Boolean.getBoolean("sun.noAutomation")) return "";   // test runs: never ask macOS to control other apps
         try {
             Process p = new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start();
             BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
