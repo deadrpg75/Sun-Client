@@ -10,12 +10,13 @@ import java.util.List;
 
 public class ClockHud extends TextHud {
     private final BoolSetting twentyFour = add(new BoolSetting("24-hour", false));
+    private final BoolSetting seconds = add(new BoolSetting("Show seconds", false));
 
     public ClockHud() { super("Clock", "Real-world time", false, 0.005f, 0.175f); }
 
     @Override
     protected List<String> lines(boolean editing) {
-        String pattern = twentyFour.on() ? "HH:mm" : "h:mm a";
+        String pattern = (twentyFour.on() ? "HH:mm" : "h:mm") + (seconds.on() ? ":ss" : "") + (twentyFour.on() ? "" : " a");
         return Collections.singletonList(new SimpleDateFormat(pattern).format(new Date()));
     }
 }

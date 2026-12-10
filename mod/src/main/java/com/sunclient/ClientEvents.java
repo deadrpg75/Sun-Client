@@ -478,6 +478,6 @@ public class ClientEvents {
 
     @SubscribeEvent
     public void onFov(EntityViewRenderEvent.FOVModifier event) {
-        event.setFOV(SunClient.modules.zoom.apply(event.getFOV()));
+        event.setFOV(SunClient.modules.zoom.apply(SunClient.modules.fovChanger.apply(event.getFOV())));
     }
 }

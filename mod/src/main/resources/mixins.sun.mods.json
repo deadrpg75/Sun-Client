@@ -23,6 +23,20 @@
     "MixinPlayerLayers",
     "MixinSkinLayers3D",
     "MixinGuiNewChat",
-    "AccessorGuiNewChat"
+    "MixinBossBar",
+    "MixinFogCustomizer",
+    "AccessorGuiNewChat",
+    "MixinTabEditor",
+    "MixinGlint",
+    "MixinArmorGlint",
+    "MixinShinyPots",
+    "MixinItemCustomizer",
+    "MixinSwingSpeed",
+    "MixinItems2D",
+    "MixinTooltips",
+    "MixinBetterSounds",
+    "AccessorGuiChat",
+    "AccessorPackEntry",
+    "MixinMomentum"
   ]
 }

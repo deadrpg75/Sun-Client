@@ -1,6 +1,8 @@
 package com.sunclient.module.hud;
 
 import com.sunclient.module.TextHud;
+import com.sunclient.module.setting.BoolSetting;
+import com.sunclient.module.setting.ModeSetting;
 import com.sunclient.module.setting.NumberSetting;
 
 import java.util.Collections;
@@ -10,6 +12,8 @@ import java.util.List;
 public class ComboHud extends TextHud {
     public static ComboHud INSTANCE;
     private final NumberSetting timeout = add(new NumberSetting("Reset after", 2.5, 1, 6, 0.5, "s"));
+    private final ModeSetting label = add(new ModeSetting("Label", "Combo", "Streak", "Hits"));
+    private final BoolSetting hideAtZero = add(new BoolSetting("Hide at zero", false));
     private int combo;
     private long lastHit;
     private int lastHurt;
@@ -36,7 +40,10 @@ public class ComboHud extends TextHud {
 
     @Override
     protected List<String> lines(boolean editing) {
-        if (!editing && combo == 0) return Collections.singletonList("0 Combo");
-        return Collections.singletonList((editing ? 3 : combo) + " Combo");
+        String word = label.is("Streak") ? "Streak" : label.is("Hits") ? "Hits" : "Combo";
+        if (!editing && combo == 0) {
+            return hideAtZero.on() ? Collections.<String>emptyList() : Collections.singletonList("0 " + word);
+        }
+        return Collections.singletonList((editing ? 3 : combo) + " " + word);
     }
 }

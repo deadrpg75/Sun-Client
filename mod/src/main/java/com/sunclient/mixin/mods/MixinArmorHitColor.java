@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinArmorHitColor {
     @Inject(method = "shouldCombineTextures", at = @At("HEAD"), cancellable = true, require = 0)
     private void sun$tintArmor(CallbackInfoReturnable<Boolean> cir) {
-        if (HitColor.on() && HitColor.INSTANCE.armor.on()) cir.setReturnValue(true);
+        if (HitColor.on() && HitColor.INSTANCE.armor.on()
+                || com.sunclient.module.mods.OldVisuals.on() && com.sunclient.module.mods.OldVisuals.INSTANCE.armourRed.get()) cir.setReturnValue(true);
     }
 }

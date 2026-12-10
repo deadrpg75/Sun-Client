@@ -11,6 +11,7 @@
     "access.AccessorEntityRenderer",
     "access.AccessorGuiContainer",
     "access.AccessorGuiScreen",
-    "access.AccessorRenderManager"
+    "access.AccessorRenderManager",
+    "access.AccessorShaderGroup"
   ]
 }
