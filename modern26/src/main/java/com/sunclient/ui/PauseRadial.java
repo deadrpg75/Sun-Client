@@ -73,12 +73,11 @@ public class PauseRadial extends PauseScreen {
         }
         Collections.sort(top, new Comparator<Node>() { public int compare(Node a, Node b) { return a.label.toLowerCase().contains("solar") ? -1 : b.label.toLowerCase().contains("solar") ? 1 : 0; } });
         Collections.sort(rest, new Comparator<Node>() { public int compare(Node a, Node b) { return a.vy != b.vy ? Float.compare(a.vy, b.vy) : Float.compare(a.vx, b.vx); } });
+        // each button stays on the side it has in vanilla; full-width ones go to the shorter column
         for (Node n : rest) {
-            boolean l = n.vx < mid - 1 || (Math.abs(n.vx - mid) <= 1 && left.size() <= right.size());
+            boolean l = n.vx < mid - 4 || (Math.abs(n.vx - mid) <= 4 && left.size() <= right.size());
             (l ? left : right).add(n);
         }
-        while (left.size() > right.size() + 1) right.add(0, left.remove(left.size() - 1));
-        while (right.size() > left.size() + 1) left.add(right.remove(right.size() - 1));
     }
 
     private float open() {
@@ -98,11 +97,11 @@ public class PauseRadial extends PauseScreen {
         hubW = ls * 8.4f; hubH = ls * 6.4f;                   // a soft rounded square, not a circle
         int rows = Math.max(Math.max(left.size(), right.size()), 1);
         float colH = rows * bh + (rows - 1) * gap;
-        float colX = hubW / 2f + gap * 2.2f + bw / 2f;
+        float colX = Math.max(hubW / 2f + gap * 2.2f + bw / 2f, bw * 1.5f + gap * 3f)  /* clear of the top row */;
         float slide = (1 - e) * ls * 2;
         for (int i = 0; i < left.size(); i++) set(left.get(i), cx - colX - slide, cy - colH / 2f + i * (bh + gap) + bh / 2f, bw);
         for (int i = 0; i < right.size(); i++) set(right.get(i), cx + colX + slide, cy - colH / 2f + i * (bh + gap) + bh / 2f, bw);
-        float topY = cy - Math.max(colH, hubH) / 2f - ls * 4.2f - bh / 2f - slide;
+        float topY = cy - hubH / 2f - gap * 2.2f - bh / 2f - slide;
         for (int i = 0; i < top.size(); i++)
             set(top.get(i), top.size() == 1 ? cx : cx + (i == 0 ? -1 : 1) * (bw / 2f + gap * 1.5f), topY, bw);
         if (quit != null) set(quit, cx, cy + Math.max(colH, hubH) / 2f + gap * 2.4f + bh / 2f + slide, colX * 2 + bw);

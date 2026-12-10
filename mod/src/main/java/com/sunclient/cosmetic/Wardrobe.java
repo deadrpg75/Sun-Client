@@ -732,7 +732,7 @@ public final class Wardrobe {
 
     private static void wings(final Cosmetic c, Motion mo, float t) {
         Art.bindWing(c);
-        boolean air = !mo.onGround;
+        boolean air = true;                // always the steady flying beat, whatever the wearer does
         float speed, amp, base;
         switch (c.style) {
             case Catalog.W_BUTTERFLY: speed = air ? 11 : 3.2f; amp = air ? 34 : 16; base = 28; break;
@@ -741,7 +741,6 @@ public final class Wardrobe {
             case Catalog.W_MEMBRANE: speed = air ? 7.5f : 2.0f; amp = air ? 32 : 9; base = 34; break;
             default: speed = air ? 8 : 2.2f; amp = air ? 30 : 10; base = 32; break;
         }
-        if (mo.speed > 0.6f && !air) { amp *= 0.6f; base += 14; }          // swept back while sprinting
         float beat = (float) Math.sin(t * speed);
         float sweep = base - amp * beat;
         float fold = c.style == Catalog.W_BUTTERFLY ? 4 : 14 + 10 * (float) Math.sin(t * speed - 0.8f);
