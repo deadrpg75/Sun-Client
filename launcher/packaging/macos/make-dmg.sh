@@ -15,11 +15,15 @@ mkdir -p "$WORK/stage/.background" "$WORK/art"
 tiffutil -cathidpicheck "$WORK/art/background.png" "$WORK/art/background@2x.png" -out "$WORK/stage/.background/background.tiff" >/dev/null
 ditto "$APP" "$WORK/stage/Sun Client.app"
 ln -s /Applications "$WORK/stage/Applications"
+# SUN_DMG_LAYOUT=<.DS_Store of an earlier Sun Client image>: reuse its Finder layout (same volume name and
+# background path), so no Finder window opens on the screen while building.
+if [ -n "$SUN_DMG_LAYOUT" ] && [ -f "$SUN_DMG_LAYOUT" ]; then cp "$SUN_DMG_LAYOUT" "$WORK/stage/.DS_Store"; fi
 
 hdiutil detach "/Volumes/$VOL" -quiet -force >/dev/null 2>&1 || true
 hdiutil create -quiet -srcfolder "$WORK/stage" -volname "$VOL" -fs HFS+ -format UDRW -ov "$WORK/rw.dmg"
-hdiutil attach -quiet -readwrite -noverify -noautoopen "$WORK/rw.dmg"
+hdiutil attach -quiet -readwrite -noverify -noautoopen ${SUN_DMG_LAYOUT:+-nobrowse} "$WORK/rw.dmg"
 
+if [ -z "$SUN_DMG_LAYOUT" ]; then
 osascript <<EOF
 tell application "Finder"
   tell disk "$VOL"
@@ -46,6 +50,7 @@ tell application "Finder"
   end tell
 end tell
 EOF
+fi
 chflags hidden "/Volumes/$VOL/.background" 2>/dev/null || true
 sync
 hdiutil detach "/Volumes/$VOL" -quiet
