@@ -11,69 +11,73 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * The Esc menu as a ring. It is the vanilla pause menu underneath (every button, Forge's and other mods' included,
- * keeps its own action), only drawn round: each button sits in the direction it has in the vanilla layout, seen from
- * the middle of that layout, so Back to Game stays on top, Quit at the bottom, Options just above Quit, Statistics
- * up on the right. Point toward a button (or hover it) and click; the middle (or Esc) goes back to the game.
+ * The Esc menu, laid out from the owner's sketch: Solar Mods and Options on top, the "Paused" hub in the middle
+ * (click it or press Esc to go back), the other buttons in a column on each side and Quit as a wide bar at the
+ * bottom. It is the vanilla pause menu underneath, so every button (other mods' included) keeps its own action;
+ * a clicked button glides to the middle first.
  */
 public class PauseRadial extends GuiIngameMenu {
     private static final class Node {
         GuiButton b;
-        float angle, hover, x, y, w, h;
+        String label;
+        float vx, vy, hover, x, y, w, h, tx, ty, tw;
     }
 
     private final List<Node> nodes = new ArrayList<Node>();
+    private final List<Node> left = new ArrayList<Node>(), right = new ArrayList<Node>(), top = new ArrayList<Node>();
+    private Node back, quit;
     private int builtFor = -1;
     private final long openedAt = System.currentTimeMillis();
     private long last;
-    private float cx, cy, R, hub;
+    private float cx, cy, hubW, hubH;
     private Node pick;
+    /** The clicked button glides to the middle before its action runs. */
+    private Node fly;
+    private long flyAt;
+    private static final float FLY_MS = 260f;
 
-    @Override
-    public void initGui() {
-        super.initGui();
-        builtFor = -1;
-    }
-
-    /** Angles from the vanilla positions, then pushed apart so no two buttons overlap on the ring. */
+    /**
+     * Layout (the owner's sketch): Solar Mods and Options on top, a gap, then the hub (Back to Game) with the other
+     * buttons in a column on each side, and Quit as a wide bar along the bottom. Sides follow the vanilla positions.
+     */
     private void build() {
+        List<GuiButton> buttonList = this.buttonList;
         int visible = 0;
         for (GuiButton b : buttonList) if (b.visible) visible++;
         if (builtFor == visible * 1000 + buttonList.size() && !nodes.isEmpty()) return;
         builtFor = visible * 1000 + buttonList.size();
-        nodes.clear();
-        float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
-        for (GuiButton b : buttonList) {
-            if (!b.visible) continue;
-            minX = Math.min(minX, b.xPosition); maxX = Math.max(maxX, b.xPosition + b.getButtonWidth());
-            minY = Math.min(minY, b.yPosition); maxY = Math.max(maxY, b.yPosition + 20);
-        }
-        float mx = (minX + maxX) / 2f, my = (minY + maxY) / 2f;
+        nodes.clear(); left.clear(); right.clear(); top.clear();
+        back = quit = null;
+        float minX = 1e9f, maxX = -1e9f;
         for (GuiButton b : buttonList) {
             if (!b.visible) continue;
             Node n = new Node();
             n.b = b;
-            float dx = b.xPosition + b.getButtonWidth() / 2f - mx, dy = b.yPosition + 20 / 2f - my;
-            n.angle = Math.abs(dx) < 1 && Math.abs(dy) < 1 ? -90 : (float) Math.toDegrees(Math.atan2(dy, dx * 0.9f));
+            n.label = b.displayString;
+            n.vx = b.xPosition + b.getButtonWidth() / 2f; n.vy = b.yPosition;
+            minX = Math.min(minX, b.xPosition); maxX = Math.max(maxX, b.xPosition + b.getButtonWidth());
             nodes.add(n);
         }
-        Collections.sort(nodes, new Comparator<Node>() { public int compare(Node a, Node b) { return Float.compare(a.angle, b.angle); } });
-        int n = nodes.size();
-        if (n < 2) return;
-        float gap = Math.min(46, 360f / n * 0.86f);
-        for (int pass = 0; pass < 60; pass++) {
-            boolean moved = false;
-            for (int i = 0; i < n; i++) {
-                Node a = nodes.get(i), b = nodes.get((i + 1) % n);
-                float d = b.angle - a.angle + (i == n - 1 ? 360 : 0);
-                if (d < gap) {
-                    float push = (gap - d) / 2f;
-                    a.angle -= push; b.angle += push;
-                    moved = true;
-                }
-            }
-            if (!moved) break;
+        if (nodes.isEmpty()) return;
+        Node topmost = nodes.get(0), lowest = nodes.get(0);
+        for (Node n : nodes) { if (n.vy < topmost.vy) topmost = n; if (n.vy > lowest.vy) lowest = n; }
+        back = topmost; quit = lowest == topmost ? null : lowest;
+        float mid = (minX + maxX) / 2f;
+        List<Node> rest = new ArrayList<Node>();
+        for (Node n : nodes) {
+            if (n == back || n == quit) continue;
+            String l = n.label.toLowerCase();
+            if (top.size() < 2 && (l.contains("solar mods") || l.startsWith("options"))) top.add(n);
+            else rest.add(n);
         }
+        Collections.sort(top, new Comparator<Node>() { public int compare(Node a, Node b) { return a.label.toLowerCase().contains("solar") ? -1 : b.label.toLowerCase().contains("solar") ? 1 : 0; } });
+        Collections.sort(rest, new Comparator<Node>() { public int compare(Node a, Node b) { return a.vy != b.vy ? Float.compare(a.vy, b.vy) : Float.compare(a.vx, b.vx); } });
+        for (Node n : rest) {
+            boolean l = n.vx < mid - 1 || (Math.abs(n.vx - mid) <= 1 && left.size() <= right.size());
+            (l ? left : right).add(n);
+        }
+        while (left.size() > right.size() + 1) right.add(0, left.remove(left.size() - 1));
+        while (right.size() > left.size() + 1) left.add(right.remove(right.size() - 1));
     }
 
     private float open() {
@@ -83,8 +87,57 @@ public class PauseRadial extends GuiIngameMenu {
 
     private static float q(float v) { return Math.round(v * 2f) / 2f; }
 
-    @Override
-    public void drawScreen(int mouseX, int mouseY, float pt) {
+    private static float ease(float t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+
+    /** Target spots for every button (smaller than before: about 60% of the screen height at most). */
+    private float place(float e) {
+        float S = Math.min(height, width * 0.62f);
+        float ls = q(Math.max(6, S * 0.024f));
+        float bh = ls * 2.4f, bw = ls * 10.5f, gap = ls * 0.7f;
+        hubW = ls * 8.4f; hubH = ls * 6.4f;                   // a soft rounded square, not a circle
+        int rows = Math.max(Math.max(left.size(), right.size()), 1);
+        float colH = rows * bh + (rows - 1) * gap;
+        float colX = hubW / 2f + gap * 2.2f + bw / 2f;
+        float slide = (1 - e) * ls * 2;
+        for (int i = 0; i < left.size(); i++) set(left.get(i), cx - colX - slide, cy - colH / 2f + i * (bh + gap) + bh / 2f, bw);
+        for (int i = 0; i < right.size(); i++) set(right.get(i), cx + colX + slide, cy - colH / 2f + i * (bh + gap) + bh / 2f, bw);
+        float topY = cy - Math.max(colH, hubH) / 2f - ls * 4.2f - bh / 2f - slide;
+        for (int i = 0; i < top.size(); i++)
+            set(top.get(i), top.size() == 1 ? cx : cx + (i == 0 ? -1 : 1) * (bw / 2f + gap * 1.5f), topY, bw);
+        if (quit != null) set(quit, cx, cy + Math.max(colH, hubH) / 2f + gap * 2.4f + bh / 2f + slide, colX * 2 + bw);
+        for (Node n : nodes) n.h = bh;
+        return ls;
+    }
+
+    private static void set(Node n, float x, float y, float w) { n.tx = x; n.ty = y; n.tw = w; }
+
+    private void drawButton(Node n, float px, float py, float w, float h, float ls, float e, float hover) {
+        float rad = h * 0.42f;
+        float x = px - w / 2f, y = py - h / 2f;
+        Shape.shadow(x, y + h * 0.15f, w, h, rad, h * 0.5f, Theme.alpha(0x000000, Math.round(0x60 * e)));
+        if (hover > 0.02f) Shape.glow(px, py, w * 0.45f, h, Theme.alpha(Look.lo(), Math.round(0x80 * hover * e)));
+        if (!Glass.draw(x, y, w, h, rad, Theme.alpha(0x181222, 0x90)))
+            Shape.box(x, y, w, h, rad, Theme.alpha(0x221A30, Math.round(0xD8 * e)), Theme.alpha(0x140E1E, Math.round(0xD8 * e)), 0, 0);
+        if (hover > 0.02f)
+            Shape.box(x, y, w, h, rad, Theme.alpha(Look.hi(), Math.round(255 * hover * e)), Theme.alpha(Look.lo(), Math.round(255 * hover * e)), 0, 0);
+        Shape.outline(x, y, w, h, rad, 0.6f, Theme.alpha(RenderUtil.lerpColor(0xFFFFFFFF, Look.soft(), hover), Math.round((0x30 + 0x90 * hover) * e)));
+        int col = n.b.enabled ? RenderUtil.lerpColor(0xFFFFF3EA, Look.ink(), hover) : 0xFF8A7F8C;
+        String label = n.label;
+        float fs = ls * Math.min(1f, (w - h * 0.8f) / Math.max(1, Text.width(label, ls, Text.SEMIBOLD)));
+        Text.centered(label, px, py - Text.height(fs) / 2f, fs, Text.SEMIBOLD, Theme.alpha(col, Math.round(255 * e)));
+    }
+
+    /** A faint link from the hub to a top button, as in the sketch. */
+    private void link(Node n, float e) {
+        float x0 = cx, y0 = cy - hubH / 2f, x1 = n.tx, y1 = n.ty + n.h / 2f;
+        int steps = 14;
+        for (int i = 1; i < steps; i++) {
+            float t = i / (float) steps;
+            RenderUtil.rect(x0 + (x1 - x0) * t - 0.5f, y0 + (y1 - y0) * t - 0.5f, 1, 1, Theme.alpha(Look.hi(), Math.round(0x70 * e)));
+        }
+    }
+
+    private void drawAll(int mouseX, int mouseY) {
         build();
         long now = System.nanoTime();
         float dt = last == 0 ? 0 : Math.min(0.1f, (now - last) / 1e9f);
@@ -92,92 +145,92 @@ public class PauseRadial extends GuiIngameMenu {
         float e = open();
         cx = width / 2f;
         cy = height / 2f;
-        float S = Math.min(height, width * 0.7f);
-        R = S * 0.34f * (0.8f + 0.2f * e);
-        hub = S * 0.11f;
-        float ls = q(Math.max(6, S * 0.028f));
+        float ls = place(e);
+        float ft = fly == null ? 0 : ease((System.currentTimeMillis() - flyAt) / FLY_MS);
+        float others = 1 - ft;
 
-        pick = pointed(mouseX, mouseY, ls);
+        pick = fly != null ? null : pointed(mouseX, mouseY);
 
         RenderUtil.rect(0, 0, width, height, Theme.alpha(0x0A0612, Math.round(0x90 * e)));
-        Shape.glow(cx, cy, S * 0.4f, S * 0.5f, Theme.alpha(0x0A0612, Math.round(0x40 * e)));
+        Shape.glow(cx, cy, height * 0.4f, height * 0.5f, Theme.alpha(0x0A0612, Math.round(0x40 * e)));
         Glass.capture();
-        Shape.outline(cx - R, cy - R, R * 2, R * 2, R, 0.6f, Theme.alpha(Look.hi(), Math.round(0x38 * e)));
-        if (pick != null) {
-            RenderUtil.ringSegment(cx, cy, R - 0.9f, R + 0.9f, pick.angle - 12, pick.angle + 12,
-                    Theme.alpha(Look.lo(), Math.round(0xB0 * e)), Theme.alpha(Look.lo(), Math.round(0xB0 * e)));
-        }
+        for (Node n : top) link(n, e * others);
 
-        // the middle: back to the game
-        boolean overHub = dist(mouseX, mouseY) < hub;
-        float hs = hub * (overHub ? 1.06f : 1f) * (0.6f + 0.4f * e);
-        Shape.glow(cx, cy, hs * 1.05f, hs * 1.2f, Theme.alpha(Look.lo(), Math.round((overHub ? 0x90 : 0x50) * e)));
-        Shape.circle(cx, cy, hs, Theme.alpha(RenderUtil.lerpColor(Look.hi(), 0xFFFFFFFF, 0.4f), Math.round(255 * e)), Theme.alpha(Look.lo(), Math.round(255 * e)), 0, 0);
-        Text.centered("Paused", cx, cy - ls * 0.9f, ls * 1.15f, Text.DISPLAY, Theme.alpha(Look.ink(), Math.round(255 * e)));
-        Text.centered(overHub ? "Back to game" : "Esc to resume", cx, cy + ls * 0.55f, q(ls * 0.75f), Text.SEMIBOLD, Theme.alpha(Look.ink(), Math.round(0xB0 * e)));
+        // the hub: back to the game
+        boolean overHub = fly == null && overHub(mouseX, mouseY);
+        float grow = (overHub ? 1.05f : 1f) * (0.7f + 0.3f * e);
+        float hw = hubW * grow, hh = hubH * grow, ea = e * (back == fly || fly == null ? 1 : others);
+        Shape.glow(cx, cy, hw * 0.6f, hh * 0.9f, Theme.alpha(Look.lo(), Math.round((overHub ? 0x90 : 0x50) * ea)));
+        Shape.box(cx - hw / 2f, cy - hh / 2f, hw, hh, hh * 0.38f, Theme.alpha(RenderUtil.lerpColor(Look.hi(), 0xFFFFFFFF, 0.4f), Math.round(255 * ea)), Theme.alpha(Look.lo(), Math.round(255 * ea)), 0, 0);
+        Text.centered("Paused", cx, cy - ls * 0.95f, ls * 1.15f, Text.DISPLAY, Theme.alpha(Look.ink(), Math.round(255 * ea)));
+        Text.centered(overHub ? "Back to game" : "Esc to resume", cx, cy + ls * 0.55f, q(ls * 0.75f), Text.SEMIBOLD, Theme.alpha(Look.ink(), Math.round(0xB0 * ea)));
 
         for (Node n : nodes) {
+            if (n == back || n == fly) continue;
             n.hover += ((n == pick ? 1 : 0) - n.hover) * Math.min(1, dt * 14);
-            boolean on = n.b.enabled;
-            String label = n.b.displayString;
-            n.h = ls * 2.6f;
-            n.w = Math.max(n.h * 2.6f, Text.width(label, ls, Text.SEMIBOLD) + n.h * 1.1f);
-            float px = cx + (float) Math.cos(Math.toRadians(n.angle)) * R, py = cy + (float) Math.sin(Math.toRadians(n.angle)) * R;
-            float grow = 1 + 0.08f * n.hover, w = n.w * grow, h = n.h * grow;
-            n.x = px - w / 2f; n.y = py - h / 2f;
-            float rad = h / 2f;
-            Shape.shadow(n.x, n.y + h * 0.15f, w, h, rad, h * 0.5f, Theme.alpha(0x000000, Math.round(0x60 * e)));
-            if (n.hover > 0.02f) Shape.glow(px, py, w * 0.45f, h, Theme.alpha(Look.lo(), Math.round(0x80 * n.hover * e)));
-            if (!Glass.draw(n.x, n.y, w, h, rad, Theme.alpha(0x181222, 0x90)))
-                Shape.box(n.x, n.y, w, h, rad, Theme.alpha(0x221A30, Math.round(0xD8 * e)), Theme.alpha(0x140E1E, Math.round(0xD8 * e)), 0, 0);
-            if (n.hover > 0.02f)
-                Shape.box(n.x, n.y, w, h, rad, Theme.alpha(Look.hi(), Math.round(255 * n.hover * e)), Theme.alpha(Look.lo(), Math.round(255 * n.hover * e)), 0, 0);
-            Shape.outline(n.x, n.y, w, h, rad, 0.6f, Theme.alpha(RenderUtil.lerpColor(0xFFFFFFFF, Look.soft(), n.hover), Math.round((0x30 + 0x90 * n.hover) * e)));
-            int col = on ? RenderUtil.lerpColor(0xFFFFF3EA, Look.ink(), n.hover) : 0xFF8A7F8C;
-            Text.centered(label, px, py - Text.height(ls) / 2f, ls, Text.SEMIBOLD, Theme.alpha(col, Math.round(255 * e)));
-            n.w = w; n.h = h;
+            float g = 1 + 0.06f * n.hover, w = n.tw * g, h = n.h * g;
+            n.x = n.tx - w / 2f; n.y = n.ty - h / 2f; n.w = w;
+            if (others > 0.01f) drawButton(n, n.tx, n.ty, w, h, ls, e * others, n.hover);
         }
-        GlStateManager.color(1f, 1f, 1f, 1f);
+        if (fly != null && fly != back) {           // the clicked one glides into the middle and grows a little
+            float px = fly.tx + (cx - fly.tx) * ft, py = fly.ty + (cy - fly.ty) * ft;
+            float g = 1.06f + 0.24f * ft;
+            drawButton(fly, px, py, fly.tw * g, fly.h * g, ls * (1 + 0.15f * ft), e, 1);
+        }
+        if (fly != null && System.currentTimeMillis() - flyAt >= FLY_MS + 40) {
+            Node n = fly;
+            fly = null;
+            run(n);
+        }
     }
 
-    private float dist(int mx, int my) { float dx = mx - cx, dy = my - cy; return (float) Math.sqrt(dx * dx + dy * dy); }
+    private boolean overHub(int mx, int my) { return Math.abs(mx - cx) < hubW / 2f && Math.abs(my - cy) < hubH / 2f; }
 
-    /** The button under the mouse, else the one in the mouse's direction from the middle. */
-    private Node pointed(int mx, int my, float ls) {
-        for (Node n : nodes) if (n.b.enabled && mx >= n.x && mx <= n.x + n.w && my >= n.y && my <= n.y + n.h) return n;
-        if (dist(mx, my) < hub * 1.1f) return null;
-        double ang = Math.toDegrees(Math.atan2(my - cy, mx - cx));
-        Node best = null;
-        double bestD = 999;
-        for (Node n : nodes) {
-            if (!n.b.enabled) continue;
-            double d = Math.abs(((ang - n.angle) % 360 + 540) % 360 - 180);
-            if (d < bestD) { bestD = d; best = n; }
-        }
-        return bestD < 40 ? best : null;
+    private Node pointed(int mx, int my) {
+        for (Node n : nodes) if (n != back && n.b.enabled && mx >= n.x && mx <= n.x + n.w && my >= n.y && my <= n.y + n.h) return n;
+        return null;
+    }
+
+    @Override
+    public void initGui() {
+        super.initGui();
+        builtFor = -1;
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float pt) {
+        drawAll(mouseX, mouseY);
+        GlStateManager.color(1f, 1f, 1f, 1f);
     }
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
-        if (button != 0) return;
-        if (dist(mouseX, mouseY) < hub) {
+        if (button != 0 || fly != null) return;
+        if (overHub(mouseX, mouseY)) {
             UiSound.click();
             mc.displayGuiScreen(null);
             mc.setIngameFocus();
             return;
         }
-        Node n = pointed(mouseX, mouseY, 8);
+        Node n = pointed(mouseX, mouseY);
         if (n == null) return;
-        // let the vanilla click path run (sound, Forge events, the button's own action) on just this button
+        UiSound.click();
+        fly = n;
+        flyAt = System.currentTimeMillis();
+    }
+
+    /** Runs the vanilla click path (Forge events, the button's own action) on just this button. */
+    private void run(Node n) {
         int[][] saved = new int[buttonList.size()][];
+        int mx = (int) n.tx, my = (int) n.ty;
         for (int i = 0; i < buttonList.size(); i++) {
             GuiButton b = buttonList.get(i);
             saved[i] = new int[]{b.xPosition, b.yPosition};
-            if (b == n.b) { b.xPosition = mouseX - 1; b.yPosition = mouseY - 1; }
+            if (b == n.b) { b.xPosition = mx - 1; b.yPosition = my - 1; }
             else { b.xPosition = -10000; b.yPosition = -10000; }
         }
         try {
-            super.mouseClicked(mouseX, mouseY, button);
+            super.mouseClicked(mx, my, 0);
         } catch (Exception e) {
             throw com.sunclient.util.Sneaky.rethrow(e);
         } finally {

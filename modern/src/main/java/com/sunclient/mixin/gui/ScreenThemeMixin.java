@@ -33,8 +33,7 @@ public abstract class ScreenThemeMixin {
     private void sun$background(GuiGraphics g, int mx, int my, float pt, CallbackInfo ci) {
         if (!MenuTheme.themed((Screen) (Object) this)) return;
         RenderUtil.G = g;
-        if (Minecraft.getInstance().level == null) Theme.backdrop(width, height);
-        else Theme.worldBackground(width, height);
+        Theme.backdrop(width, height);                 // in a world too: menus cover the screen like the title menus
         ci.cancel();
     }
 }

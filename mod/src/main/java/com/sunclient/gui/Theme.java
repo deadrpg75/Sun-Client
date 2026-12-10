@@ -223,12 +223,12 @@ public final class Theme {
         RenderUtil.roundedRect(x, y + 1, w, h, 3, LIGHT ? 0x33000000 : 0x55000000);
         RenderUtil.roundedRect(x, y, w, h, 3, hover ? SURFACE_HI : SURFACE);
         if (slider >= 0) {
-            // thin track along the bottom edge, so the label in the middle stays readable
-            float tx = x + 6, tw = w - 12, ty = y + h - 4;
-            float kx = tx + Math.max(0f, Math.min(1f, slider)) * tw;
-            RenderUtil.roundedRect(tx, ty, tw, 1.5f, 0.75f, LINE);
-            RenderUtil.roundedRect(tx, ty, kx - tx, 1.5f, 0.75f, ACCENT);
-            RenderUtil.circle(kx, ty + 0.75f, 2.2f, hover ? ACCENT : INK);
+            // the button fills up like a gauge: an accent wash up to a glowing pill knob, the label stays on top
+            float k = Math.max(0f, Math.min(1f, slider)), kx = x + 3 + k * (w - 6);
+            if (kx - x - 1 > 1) RenderUtil.roundedRect(x + 1, y + 1, kx - x - 1, h - 2, 2.5f, alpha(ACCENT, hover ? 0x70 : 0x4C));
+            for (int i = 1; i < 4; i++) RenderUtil.roundedRect(x + 1 + (w - 2) * i / 4f, y + h - 3.5f, 0.75f, 1.5f, 0.3f, alpha(INK, 0x30));
+            RenderUtil.roundedRect(kx - 3.5f, y + 1.5f, 7, h - 3, 3.5f, alpha(ACCENT, hover ? 0x60 : 0x38));
+            RenderUtil.roundedRect(kx - 2, y + 2.5f, 4, h - 5, 2, hover ? 0xFFFFFFFF : ACCENT);
         } else if (hover) {
             float bw = Math.min(64, w * 0.7f);
             RenderUtil.beam(x + w / 2f - bw / 2f, y + h - 2.5f, bw, ACCENT);       // Horizon beam

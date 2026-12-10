@@ -157,7 +157,8 @@ public class ClientEvents {
     /** Themed backdrop behind vanilla screens (drawn over vanilla's dirt / dark tint). */
     @SubscribeEvent
     public void onBackground(GuiScreenEvent.BackgroundDrawnEvent event) {
-        if (mc.theWorld == null) Theme.backdrop(event.gui.width, event.gui.height);
+        // menus cover the screen in a world too (like the title menus); inventories and chat keep the world behind
+        if (mc.theWorld == null || isVanillaMenu(event.gui)) Theme.backdrop(event.gui.width, event.gui.height);
         else Theme.worldBackground(event.gui.width, event.gui.height);
     }
 
