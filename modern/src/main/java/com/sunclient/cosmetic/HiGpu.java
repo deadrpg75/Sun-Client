@@ -12,7 +12,11 @@ import java.nio.ByteBuffer;
 
 /** The version-specific part of {@link HiTex}: a mipmapped RGBA texture and writes into it. */
 final class HiGpu extends AbstractTexture {
+    private final int texW, texH;
+
     HiGpu(String label, int w, int h, int levels) {
+        this.texW = Math.max(1, w);
+        this.texH = Math.max(1, h);
         var device = RenderSystem.getDevice();
         texture = device.createTexture(label, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, w, h, 1, levels);
         textureView = device.createTextureView(texture);
@@ -22,6 +26,18 @@ final class HiGpu extends AbstractTexture {
 
     /** RGBA bytes for rows {@code y .. y + rows} of mip level {@code level} (width {@code w}). */
     void write(ByteBuffer rgba, int level, int y, int w, int rows) {
-        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, NativeImage.Format.RGBA, level, 0, 0, y, w, rows);
+        // The GPU's own mip size can be smaller than ours on very thin art (height 0 at a deep level), and the
+        // driver throws "Dest texture is not large enough" on the render thread. Clip the write to what exists.
+        int levelW = texW >> level, levelH = texH >> level;
+        if (levelW <= 0 || levelH <= 0) return;
+        int cw = Math.min(w, levelW);
+        int cr = Math.min(rows, levelH - y);
+        if (cw <= 0 || cr <= 0 || y < 0 || y >= levelH) return;
+        if (cw != w || cr != rows) return;   // our data doesn't fit this level: skip rather than write a wrong slice
+        try {
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, NativeImage.Format.RGBA, level, 0, 0, y, w, rows);
+        } catch (IllegalArgumentException badSize) {
+            // The driver rejected this slice (the cosmetic stays unpainted). A bad texture must never stop the game.
+        }
     }
 }
