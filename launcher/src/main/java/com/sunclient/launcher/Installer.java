@@ -218,7 +218,7 @@ final class Installer {
      * build made from LWJGL's own source (tools/lwjgl-arm64). Its natives go to natives-arm64/ (overlaid by
      * prepareNatives) and its Java jars replace Mojang's LWJGL jars, so Java and native code always match.
      */
-    private void useBundledArm64Lwjgl(List<File> classpath) throws IOException {
+    void useBundledArm64Lwjgl(List<File> classpath) throws IOException {
         File javaDir = new File(paths.nativesArm64, "java");
         javaDir.mkdirs();
         for (String n : new String[]{"liblwjgl.dylib", "openal.dylib"}) extractBundled("/arm64/" + n, new File(paths.nativesArm64, n));
@@ -344,7 +344,7 @@ final class Installer {
         return p[0] + ":" + p[1];
     }
 
-    private static void unzipNatives(File zip, File dir) throws IOException {
+    static void unzipNatives(File zip, File dir) throws IOException {
         ZipInputStream in = new ZipInputStream(new FileInputStream(zip));
         try {
             ZipEntry e;
@@ -366,7 +366,7 @@ final class Installer {
         } finally { in.close(); }
     }
 
-    private static void copyFile(File from, File to) throws IOException {
+    static void copyFile(File from, File to) throws IOException {
         InputStream in = new FileInputStream(from);
         OutputStream out = new FileOutputStream(to);
         try { Http.copy(in, out); } finally { in.close(); out.close(); }

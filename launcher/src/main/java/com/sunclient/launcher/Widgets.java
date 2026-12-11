@@ -57,6 +57,36 @@ final class Widgets {
         menu.show(anchor, anchor.getWidth() - d.width, anchor.getHeight() + 4);
     }
 
+    /** Every Minecraft release from Mojang's manifest (like the vanilla launcher); Solar versions are marked. */
+    static void minecraftVersionMenu(Component anchor, java.util.List<VersionManifest.Entry> releases, String current,
+                                     final Consumer<String> pick) {
+        final JPopupMenu menu = Ui.popup();
+        menu.add(Ui.menuLabel("Minecraft versions"));
+        JPanel list = new JPanel();
+        list.setOpaque(false);
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+        int width = 280;
+        for (final VersionManifest.Entry e : releases) {
+            boolean solar = GameVersion.of(e.id).solar();
+            String date = e.released != null && e.released.length() >= 10 ? e.released.substring(0, 10) : "";
+            Ui.MenuRow row = new Ui.MenuRow(e.id, e.id.equals(current), new Runnable() {
+                public void run() { menu.setVisible(false); pick.accept(e.id); }
+            }).extra(solar ? "Solar mods  ·  " + date : "Vanilla  ·  " + date, solar ? "Solar" : null);
+            width = Math.max(width, row.getPreferredSize().width);
+            list.add(row);
+        }
+        JScrollPane sp = Ui.scroll(list);
+        sp.setAlignmentX(0f);
+        int h = Math.min(releases.size() * 34, 34 * 10);
+        sp.setPreferredSize(new Dimension(Math.min(480, width + 14), h));
+        sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+        menu.add(sp);
+        menu.pack();
+        Dimension d = menu.getPreferredSize();
+        menu.setPopupSize(d.width, d.height);
+        menu.show(anchor, anchor.getWidth() - d.width, anchor.getHeight() + 4);
+    }
+
     // ------------------------------------------------------------------ Modrinth project row
 
     static final class ProjectRow extends JPanel {

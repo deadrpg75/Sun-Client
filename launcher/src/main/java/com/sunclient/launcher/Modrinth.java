@@ -26,6 +26,8 @@ final class Modrinth {
         String unavailable(boolean curseforge) { return unavailable(curseforge, GameVersion.LEGACY); }
 
         String unavailable(boolean curseforge, GameVersion v) {
+            if ((this == MOD || this == SHADER) && v.vanilla())
+                return "Vanilla " + v.id + " has no mod loader, so it can't load mods or shaders. Resource packs and maps work.";
             if (this == DATAPACK && !v.modern()) return "Data packs were added in Minecraft 1.13, so 1.8.9 can't load them. Use mods or resource packs instead.";
             if (this == WORLD && !curseforge) return "Modrinth doesn't host maps. Switch Source to CurseForge to find " + v.id + " maps.";
             return null;

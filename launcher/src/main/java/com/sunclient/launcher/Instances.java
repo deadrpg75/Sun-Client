@@ -65,6 +65,9 @@ final class Instances {
         in.name = name.trim().isEmpty() ? "New instance" : name.trim();
         in.version = v.id;
         if (!v.modern()) in.loader = Instance.preferredLoader;   // the loader you last played 1.8.9 with
+        // every new instance downloads right away (Solar mod, game files); "Empty" until a template says otherwise
+        in.setupPending = true;
+        if (in.preset == null || in.preset.isEmpty()) in.preset = "Empty";
         in.created = System.currentTimeMillis();
         in.save();
         list.add(in);
@@ -100,6 +103,7 @@ final class Instances {
             if (meta != null && meta.get("name") != null) name = Json.str(meta.get("name"));
         } catch (Exception ignored) {}
         Instance in = create(customName != null && !customName.trim().isEmpty() ? customName : name, v);
+        in.preset = "";
         for (String rel : template(v)) {
             try {
                 String data = resource(v, rel);
@@ -146,6 +150,7 @@ final class Instances {
     }
 
     static String resource(GameVersion v, String rel) throws IOException {
+        if (v.template == null) return null;                    // vanilla versions have no template
         java.io.InputStream in = Instances.class.getResourceAsStream("/defaults/" + v.template + "/" + rel);
         if (in == null) return null;
         try { return Modrinth.readAll(in); } finally { in.close(); }
@@ -155,6 +160,22 @@ final class Instances {
      * Installs a template instance's mods (first start, or a new preset instance): the version's Max FPS list from
      * Modrinth, plus Iris and a shader pack for shader presets, plus OptiFine from ~/Downloads on 1.8.9.
      */
+    /**
+     * A new instance's downloads, shown as progress in the launcher: the Solar mod for its version (GitHub release,
+     * SHA-256 checked) and, for Fabric and vanilla versions, the game files and Java. Then the template's mods.
+     */
+    static void setup(Paths paths, Instance in, Installer.Log log) throws Exception {
+        GameVersion v = in.game();
+        if (v.solar() && in.includeSun) Addons.installBundledMod(paths, in, log);
+        if (v.vanilla()) {
+            GameLauncher.vanillaInstall(paths, v.id, log);
+        } else if (v.fabric()) {
+            String java = Runtimes.java(paths, v.java, log);
+            new ModernInstaller(paths, v, log).install(Platform.inspect(java).isArm64());
+        }
+        setup(in, log);
+    }
+
     static void setup(Instance in, Installer.Log log) throws IOException {
         boolean shaders = SolarPresets.wantsShaders(in);
         boolean empty = "Empty".equals(in.preset);            // an empty Fabric instance only gets Fabric API

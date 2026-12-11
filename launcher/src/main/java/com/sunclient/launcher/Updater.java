@@ -352,7 +352,7 @@ final class Updater {
         }
     }
 
-    private static String read(String url) throws IOException {
+    static String read(String url) throws IOException {
         InputStream in = openStream(url);
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -363,7 +363,7 @@ final class Updater {
         }
     }
 
-    private static InputStream openStream(String url) throws IOException {
+    static InputStream openStream(String url) throws IOException {
         if (url.startsWith("file:")) return new BufferedInputStream(new java.net.URL(url).openStream());   // tests
         return Http.open(url);
     }

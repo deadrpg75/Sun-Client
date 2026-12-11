@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 plugins {
     java
 }
@@ -76,8 +77,13 @@ val buildLegacyFabric = tasks.register<Exec>("buildLegacyFabric") {
     outputs.dir(legacyFabricDir.resolve("build/libs"))
 }
 
+// -PnoBundledSolar: a launcher without the per-version Solar jars inside; it downloads them from the GitHub
+// release (SolarJars.java). Use it once a release carries the SunClient-solar-*.jar assets (see solarAssets).
+val bundleSolar = !project.hasProperty("noBundledSolar")
+
 tasks.processResources {
     dependsOn(modJar, syncDefaultInstance, buildModern, buildModern26, buildLegacyFabric)
+    if (!bundleSolar) exclude("sun-client.jar", "sun-client-legacyfabric.jar", "sun-client-modern.jar", "sun-client-26.jar")
     from(modJar) {
         rename { "sun-client.jar" }
     }
@@ -95,6 +101,33 @@ tasks.processResources {
         include("sun-client-26-*.jar")
         exclude("*-sources.jar")
         rename { "sun-client-26.jar" }
+    }
+}
+
+// ./gradlew :launcher:solarAssets  ->  build/release/SunClient-solar-<mc>-<loader>.jar (+ .sha256) for every version
+// with a Solar build. Upload them to the GitHub release; launchers download the one an instance needs (SolarJars).
+tasks.register("solarAssets") {
+    group = "distribution"
+    description = "Per-version Solar mod jars for a GitHub release"
+    dependsOn(tasks.processResources)
+    doLast {
+        val res = layout.buildDirectory.dir("resources/main").get().asFile
+        val out = layout.buildDirectory.dir("release").get().asFile
+        out.mkdirs()
+        val names = mapOf("sun-client.jar" to "SunClient-solar-1.8.9-forge.jar",
+                "sun-client-legacyfabric.jar" to "SunClient-solar-1.8.9-legacyfabric.jar",
+                "sun-client-modern.jar" to "SunClient-solar-1.21.11-fabric.jar",
+                "sun-client-26.jar" to "SunClient-solar-26.3-fabric.jar")
+        for ((from, to) in names) {
+            val src = res.resolve(from)
+            if (!src.isFile) throw GradleException("Missing " + src + " (build without -PnoBundledSolar)")
+            val dest = out.resolve(to)
+            src.copyTo(dest, overwrite = true)
+            val md = MessageDigest.getInstance("SHA-256")
+            val hex = md.digest(dest.readBytes()).joinToString("") { "%02x".format(it) }
+            out.resolve(to + ".sha256").writeText(hex + "  " + to + "\n")
+            println("" + dest + "  " + hex)
+        }
     }
 }
 

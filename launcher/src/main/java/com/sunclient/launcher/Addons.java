@@ -79,7 +79,7 @@ final class Addons {
      * Copies the Sun mod packed inside the launcher jar into the instance's mods/ (or removes it when
      * the instance has it switched off), and cleans up jars left by older builds.
      */
-    static void installBundledMod(Instance instance, Installer.Log log) throws IOException {
+    static void installBundledMod(Paths paths, Instance instance, Installer.Log log) throws IOException {
         File mods = instance.mods();
         mods.mkdirs();
         File target = new File(mods, MOD_FILE);
@@ -93,12 +93,13 @@ final class Addons {
             if (target.delete()) log.line("Sun Client mod switched off for " + instance.name + ".");
             return;
         }
-        // each Minecraft version has its own Sun Client build (Forge 1.8.9 / Fabric 1.21.11); in mods/ it's always sun-client.jar
-        InputStream in = Addons.class.getResourceAsStream("/" + (instance.legacyFabric() ? "sun-client-legacyfabric.jar" : instance.game().modResource));
-        if (in == null) {
-            log.line("Launcher was built without a bundled mod; using whatever is in the mods folder.");
+        // the version's Solar build, downloaded from GitHub and SHA-256 checked (SolarJars); none for vanilla versions
+        File solar = SolarJars.get(paths, instance, log);
+        if (solar == null) {
+            if (target.delete()) log.line("Minecraft " + instance.version + " has no Solar build; playing vanilla.");
             return;
         }
+        InputStream in = new FileInputStream(solar);
         File tmp = new File(mods, MOD_FILE + ".part");
         try (OutputStream out = new FileOutputStream(tmp)) { Http.copy(in, out); } finally { in.close(); }
         if (target.isFile() && Http.sha1(target).equals(Http.sha1(tmp))) {

@@ -105,10 +105,23 @@ final class NewInstanceDialog extends JComponent {
 
     private void buildHow() {
         content.add(tag(new Title("New instance", "For Minecraft " + version.id + " (" + version.loader + "). You can change everything later."), "title"));
-        int vsel = 0;
-        String[] names = new String[GameVersion.ALL.length];
-        for (int i = 0; i < names.length; i++) { names[i] = GameVersion.ALL[i].id; if (GameVersion.ALL[i] == version) vsel = i; }
-        content.add(tag(new Segmented(names, vsel, i -> { version = GameVersion.ALL[i]; presetIndex = 0; showStep(0); }), "version"));
+        int vsel = GameVersion.ALL.length;
+        String[] names = new String[GameVersion.ALL.length + 1];
+        for (int i = 0; i < GameVersion.ALL.length; i++) { names[i] = GameVersion.ALL[i].id; if (GameVersion.ALL[i] == version) vsel = i; }
+        // the last segment: any other release from Mojang's list (vanilla), like the vanilla launcher's version picker
+        names[GameVersion.ALL.length] = version.vanilla() ? version.id + " ▾" : "More ▾";
+        final Segmented[] seg = new Segmented[1];
+        seg[0] = new Segmented(names, vsel, i -> {
+            if (i < GameVersion.ALL.length) { version = GameVersion.ALL[i]; presetIndex = 0; showStep(0); return; }
+            pickOtherVersion(seg[0]);
+        });
+        content.add(tag(seg[0], "version"));
+        if (version.vanilla()) {
+            content.add(tag(new Choice(Icons.BOX, "Vanilla " + version.id, "Plain Minecraft " + version.id
+                    + ". Sun Client has no Solar build for this version, so it plays as Mojang ships it.",
+                    null, new Color(0x7A8BA8), new Color(0x4A5670), () -> showStep(2)), "empty"));
+            return;
+        }
         content.add(tag(new Choice(Icons.SPARK, "Solar preset", "Ready in seconds. Solar mods already set up for how you play.",
                 "Recommended", new Color(0xFFB347), new Color(0xFF5E7E), () -> showStep(1)), "preset"));
         content.add(tag(new Choice(Icons.COMPASS, "Modrinth modpack", "Pick a " + version.label() + " modpack. It becomes its own instance.",
@@ -119,11 +132,28 @@ final class NewInstanceDialog extends JComponent {
                 null, new Color(0x7A8BA8), new Color(0x4A5670), () -> showStep(2)), "empty"));
     }
 
+    /** Loads Mojang's release list off the UI thread, then shows it under the version switch. */
+    private void pickOtherVersion(final Segmented anchor) {
+        new Thread(() -> {
+            try {
+                final java.util.List<VersionManifest.Entry> releases = VersionManifest.releases(app.paths);
+                SwingUtilities.invokeLater(() -> Widgets.minecraftVersionMenu(anchor, releases, version.id, id -> {
+                    version = GameVersion.of(id);
+                    presetIndex = 0;
+                    showStep(0);
+                }));
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> app.setStatus(e.getMessage(), Ui.RED));
+            }
+        }, "versions").start();
+    }
+
     private void buildDetails(boolean preset) {
         content.add(tag(new Ui.Button("Back", Icons.ARROW_LEFT.size(13), Ui.Button.GHOST, 30, () -> showStep(0)), "back"));
         content.add(tag(new Title(preset ? "Pick a preset" : "Empty instance",
                 preset ? (version.modern() ? "Each one starts from Max FPS (Sodium and friends) and sets up Solar mods and a HUD for a kit."
                         : "Each one starts from Max FPS and sets up Solar mods for a style of play.")
+                        : version.vanilla() ? "Plain Minecraft " + version.id + ". The game downloads as soon as you create it."
                         : version.label() + " with Solar mods built in" + (version.modern() ? " and Fabric API." : ".") + " Nothing else, until you add it."), "title"));
         if (preset) {
             for (int i = 0; i < presets().size(); i++) content.add(tag(new PresetCard(i), "card" + i));
@@ -172,7 +202,7 @@ final class NewInstanceDialog extends JComponent {
             if ("Max FPS".equals(p.name)) in.preset = p.name;
         } else {
             in = app.instances.create(n, version);
-            if (version.modern()) {                              // empty modern instances still need Fabric API
+            if (version.fabric()) {                              // empty modern instances still need Fabric API
                 in.setupPending = true;
                 in.preset = "Empty";
             }

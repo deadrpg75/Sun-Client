@@ -114,6 +114,8 @@ final class GameLauncher {
         vars.put("user_type", ses.online() ? "msa" : "legacy");
         vars.put("version_type", "release");
         vars.put("user_properties", "{}");
+        vars.put("game_assets", paths.assets.getAbsolutePath());          // versions before 1.7
+        vars.put("auth_session", ses.token);
 
         List<String> cmd = new ArrayList<String>();
         cmd.add(Platform.gameJava(java));
@@ -188,7 +190,8 @@ final class GameLauncher {
     static int launch(Paths paths, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
         s.session = s.accounts.session(s, log);
         GameVersion v = instance.game();
-        Addons.installBundledMod(instance, log);
+        Addons.installBundledMod(paths, instance, log);
+        if (v.vanilla()) return start(paths, modernCommand(paths, vanillaInstall(paths, v.id, log), lastJava, s, instance), s, instance, log, onStarted);
         if (!v.modern()) {
             if (!instance.loader.equals(s.lastLoader)) { s.lastLoader = instance.loader; s.save(); }
             Instance.preferredLoader = s.lastLoader;
@@ -204,6 +207,29 @@ final class GameLauncher {
         log.line("Using " + info);
         ModernInstaller.Result r = new ModernInstaller(paths, v, log).install(info.isArm64());
         return runModern(paths, r, java, s, instance, log, onStarted);
+    }
+
+    private static String lastJava;
+
+    /**
+     * Installs a vanilla version and picks its Java (see VanillaInstaller for Apple Silicon): the version's own
+     * major version, native where LWJGL allows it, Intel under Rosetta otherwise. Sets lastJava.
+     */
+    static ModernInstaller.Result vanillaInstall(Paths paths, String id, Installer.Log log) throws Exception {
+        VanillaInstaller vi = new VanillaInstaller(paths, id, log).prepare();
+        String java;
+        if (vi.needsRosetta()) {
+            log.line("Minecraft " + id + " has no Apple Silicon natives; it runs on an Intel Java under Rosetta.");
+            java = Runtimes.javaX64(paths, vi.javaMajor, log);
+        } else if (Platform.isAppleSilicon() && vi.javaMajor == 8) {
+            java = Runtimes.java8Arm64Or(paths, log);
+        } else {
+            java = Runtimes.java(paths, vi.javaMajor, log);
+        }
+        Platform.JavaInfo info = Platform.inspect(java);
+        log.line("Using " + info);
+        lastJava = java;
+        return vi.install(info);
     }
 
     /**

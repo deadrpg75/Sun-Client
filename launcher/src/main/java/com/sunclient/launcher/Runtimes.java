@@ -19,9 +19,21 @@ final class Runtimes {
         return download(paths, major, log).getAbsolutePath();
     }
 
+    /**
+     * An Intel (x86_64) Java of this major version for Apple Silicon, for old Minecraft versions whose LWJGL 3 has no
+     * arm64 natives (1.13 to 1.18): it runs under Rosetta, like the vanilla launcher does. Kept in runtimes/java-N-x64.
+     */
+    static String javaX64(Paths paths, int major, Installer.Log log) throws IOException {
+        File own = ownJava(paths, major + "-x64");
+        if (own != null) return own.getAbsolutePath();
+        return download(paths, major, true, log).getAbsolutePath();
+    }
+
     /** The java Sun Client downloaded before, or null. */
-    static File ownJava(Paths paths, int major) {
-        File dir = new File(paths.runtimes, "java-" + major);
+    static File ownJava(Paths paths, int major) { return ownJava(paths, String.valueOf(major)); }
+
+    private static File ownJava(Paths paths, String name) {
+        File dir = new File(paths.runtimes, "java-" + name);
         for (String rel : new String[]{"Contents/Home/bin/java", "bin/java", "bin/java.exe"}) {
             File f = new File(dir, rel);
             if (f.isFile() && (Platform.isWindows() || f.canExecute())) return f;
@@ -47,18 +59,21 @@ final class Runtimes {
         }
     }
 
-    private static File download(Paths paths, int major, Installer.Log log) throws IOException {
+    private static File download(Paths paths, int major, Installer.Log log) throws IOException { return download(paths, major, false, log); }
+
+    private static File download(Paths paths, int major, boolean forceX64, Installer.Log log) throws IOException {
         String os = Platform.isMac() ? "mac" : System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win") ? "windows" : "linux";
         // Windows on ARM: Adoptium has no aarch64 JRE for every version, and LWJGL ships arm64 natives only for modern Minecraft;
         // x64 Java runs fine under Windows' emulation, so use it there
-        boolean arm = Platform.isAppleSilicon() || (!os.equals("windows") && System.getProperty("os.arch").contains("aarch64"));
+        boolean arm = !forceX64 && (Platform.isAppleSilicon() || (!os.equals("windows") && System.getProperty("os.arch").contains("aarch64")));
+        String name = major + (forceX64 ? "-x64" : "");
         String arch = arm ? "aarch64" : "x64";
         String url = "https://api.adoptium.net/v3/binary/latest/" + major + "/ga/" + os + "/" + arch + "/jre/hotspot/normal/eclipse";
         paths.runtimes.mkdirs();
-        File archive = new File(paths.runtimes, "java-" + major + (os.equals("windows") ? ".zip" : ".tar.gz"));
+        File archive = new File(paths.runtimes, "java-" + name + (os.equals("windows") ? ".zip" : ".tar.gz"));
         log.line("Downloading Java " + major + " (Eclipse Temurin, " + arch + ")…");
         Http.download(url, archive, null);
-        File tmp = new File(paths.runtimes, "java-" + major + ".extract");
+        File tmp = new File(paths.runtimes, "java-" + name + ".extract");
         deleteTree(tmp);
         tmp.mkdirs();
         log.line("Unpacking Java " + major + "…");
@@ -77,12 +92,12 @@ final class Runtimes {
         File[] top = tmp.listFiles();
         if (top == null || top.length == 0) throw new IOException("The Java " + major + " download was empty");
         File root = top.length == 1 && top[0].isDirectory() ? top[0] : tmp;
-        File dest = new File(paths.runtimes, "java-" + major);
+        File dest = new File(paths.runtimes, "java-" + name);
         deleteTree(dest);
         if (!root.renameTo(dest)) throw new IOException("Couldn't move Java " + major + " into " + dest);
         deleteTree(tmp);
         archive.delete();
-        File java = ownJava(paths, major);
+        File java = ownJava(paths, name);
         if (java == null) throw new IOException("Java " + major + " was unpacked but has no bin/java");
         log.line("Java " + major + " ready.");
         return java;
@@ -93,6 +108,13 @@ final class Runtimes {
      * (half the FPS, and Rosetta + Apple's GL crashed on window resizes). Adoptium has no arm64 Java 8 for macOS, so
      * this is Azul Zulu's JRE, checked against the SHA-256 Azul lists, downloaded once into runtimes/java-8-arm64.
      */
+    /** An arm64 Java 8 (installed, or Azul's, downloaded once). */
+    static String java8Arm64Or(Paths paths, Installer.Log log) throws IOException {
+        String sys = systemJava(8);
+        if (sys != null) return sys;
+        return java8Arm64(paths, log);
+    }
+
     static String java8Arm64(Paths paths, Installer.Log log) throws IOException {
         File dir = new File(paths.runtimes, "java-8-arm64");
         File own = findJava(dir, 4);

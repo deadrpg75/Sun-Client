@@ -411,15 +411,17 @@ final class LauncherWindow {
     void finishDefaultSetup() {
         for (final Instance in : instances.all()) {
             if (!in.setupPending) continue;
-            setStatus("Setting up " + in.name + " for max FPS…", Ui.MUTED);
+            setStatus(in.game().vanilla() ? "Downloading Minecraft " + in.version + " for " + in.name + "…"
+                    : "Setting up " + in.name + "…", Ui.MUTED);
             job(new Job() {
                 public void run() throws Exception {
-                    Instances.setup(in, log);
+                    Instances.setup(paths, in, log);
                 }
             }, new java.util.function.Consumer<Exception>() {
                 public void accept(Exception e) {
                     // offline: try again next start
-                    setStatus(e == null ? in.name + " is ready" : "Couldn't download " + in.name + "'s mods. Will retry next start.", e == null ? Ui.ACCENT : Ui.RED);
+                    if (e != null) log.line("Setting up " + in.name + " failed: " + e.getMessage());
+                    setStatus(e == null ? in.name + " is ready" : "Couldn't set up " + in.name + ": " + e.getMessage() + " Will retry next start.", e == null ? Ui.ACCENT : Ui.RED);
                     refresh();
                 }
             });

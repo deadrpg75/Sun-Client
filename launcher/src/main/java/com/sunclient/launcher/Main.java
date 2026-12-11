@@ -78,7 +78,7 @@ public final class Main {
             if (gui) { settings.selectedInstance = in.id; settings.gameVersion = v.id; }
             else { settings.selectedInstance = in.id; }
             for (String a : args) if (a.equals("--no-launch")) {
-                if (in.setupPending) Instances.setup(in, line -> System.out.println(line));
+                if (in.setupPending) Instances.setup(paths, in, line -> System.out.println(line));
                 System.exit(0);
             }
         }
@@ -102,7 +102,7 @@ public final class Main {
             String problem = validate(settings, instance);
             if (problem != null) { log.line(problem); return 1; }
             settings.save();
-            if (instance.setupPending) Instances.setup(instance, log);
+            if (instance.setupPending) Instances.setup(paths, instance, log);
             return GameLauncher.launch(paths, settings, instance, log, null);
         } catch (Exception e) {
             log.line("Error: " + e.getMessage());

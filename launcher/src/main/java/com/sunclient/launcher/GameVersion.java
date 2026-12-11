@@ -42,14 +42,39 @@ final class GameVersion {
         this.loaderVersion = loaderVersion;
     }
 
+    /** Every other Minecraft version from Mojang's manifest: plain vanilla, no loader, no Solar, no template. */
+    private static final java.util.Map<String, GameVersion> VANILLA = new java.util.HashMap<String, GameVersion>();
+
+    static synchronized GameVersion vanilla(String id) {
+        GameVersion v = VANILLA.get(id);
+        if (v == null) {
+            v = new GameVersion(id, "Vanilla", "vanilla", 0, null, null, "Minecraft " + id,
+                    "Plain Minecraft " + id + ", as Mojang ships it. No Solar mods for this version.", "");
+            VANILLA.put(id, v);
+        }
+        return v;
+    }
+
+    /** A version with its own Solar build (Forge / Legacy Fabric 1.8.9, Fabric 1.21.11 and 26.3). */
+    boolean solar() { return modResource != null; }
+
+    /** Plain vanilla: no mod loader, no Solar. */
+    boolean vanilla() { return modResource == null; }
+
+    /** Fabric or vanilla on the modern code path (true for every version but Forge 1.8.9). */
     boolean modern() { return this != LEGACY; }
+
+    /** Fabric with Solar (1.21.11 / 26.3). */
+    boolean fabric() { return this == MODERN || this == LATEST; }
 
     /** "Fabric 1.21.11" / "Forge 1.8.9". */
     String label() { return loader + " " + id; }
 
+    /** A known Solar version, else a vanilla one; no id (old instances) means 1.8.9. */
     static GameVersion of(String id) {
-        if (id != null) for (GameVersion v : ALL) if (v.id.equals(id)) return v;
-        return LEGACY;
+        if (id == null || id.trim().isEmpty()) return LEGACY;
+        for (GameVersion v : ALL) if (v.id.equals(id)) return v;
+        return vanilla(id);
     }
 
     @Override public String toString() { return id; }
