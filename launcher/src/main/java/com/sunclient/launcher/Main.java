@@ -30,6 +30,7 @@ public final class Main {
             javax.imageio.ImageIO.write(LauncherWindow.renderIcon(1024), "png", new File(args[1]));
             return;
         }
+        Anim.hiResTimer();                                       // Windows: 1 ms sleeps for every animation and the Home video
         Paths paths = new Paths();
         paths.create();
         Settings settings = new Settings(paths).load();

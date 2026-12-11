@@ -63,6 +63,32 @@ final class Anim {
 
     private Anim() {}
 
+    /** Windows sleeps in 15.6 ms steps unless something asks for 1 ms timer resolution; see {@link #hiResTimer}. */
+    static final boolean WINDOWS = System.getProperty("os.name", "").startsWith("Windows");
+
+    /**
+     * Windows only: a thread that sleeps forever. HotSpot raises the system timer to 1 ms (timeBeginPeriod) for any
+     * sleep that isn't a multiple of 10 ms, for as long as it lasts, so this keeps every sleep and park in the process
+     * precise. Without it a 16.7 ms frame wait often became 31 ms (frames at 30-45 fps).
+     */
+    static void hiResTimer() {
+        if (!WINDOWS || hiRes != null) return;
+        hiRes = new Thread(() -> {
+            while (true) try { Thread.sleep(Integer.MAX_VALUE); } catch (InterruptedException e) { return; }
+        }, "sun-hires-timer");
+        hiRes.setDaemon(true);
+        hiRes.start();
+    }
+    private static Thread hiRes;
+
+    /** Waits until {@code deadline} (nanoTime): parks for most of it, then (Windows) yields through the last 1.5 ms. */
+    private static void waitUntil(long deadline) {
+        long wait = deadline - System.nanoTime();
+        if (!WINDOWS) { if (wait > 0) java.util.concurrent.locks.LockSupport.parkNanos(wait); return; }
+        if (wait > 2_000_000L) java.util.concurrent.locks.LockSupport.parkNanos(wait - 1_500_000L);
+        while (System.nanoTime() < deadline) Thread.yield();
+    }
+
     private static int refreshRate() {
         try {
             int r = GraphicsEnvironment.isHeadless() ? 60
@@ -79,6 +105,7 @@ final class Anim {
     static void run(Frame f) {
         if (!active.contains(f)) active.add(f);
         if (clock != null) { synchronized (Anim.class) { idle = false; Anim.class.notifyAll(); } return; }
+        hiResTimer();
         clock = new Thread(() -> {
             long next = System.nanoTime();
             while (true) {
@@ -87,7 +114,7 @@ final class Anim {
                 }
                 next += PERIOD;
                 long wait = next - System.nanoTime();
-                if (wait > 0) java.util.concurrent.locks.LockSupport.parkNanos(wait);
+                if (wait > 0) waitUntil(next);
                 else if (wait < -PERIOD * 2) next = System.nanoTime();          // fell behind: don't try to catch up
                 if (pending) continue;
                 pending = true;

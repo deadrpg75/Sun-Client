@@ -19,15 +19,19 @@ public abstract class MixinEntityRendererMods {
         if (m == null || !m.isEnabled()) return;
         ci.cancel();
         float k = m.strength.getFloat() / 100f;
-        if (k <= 0 || !(Minecraft.getMinecraft().getRenderViewEntity() instanceof EntityLivingBase)) return;
+        if (!(Minecraft.getMinecraft().getRenderViewEntity() instanceof EntityLivingBase)) return;
         EntityLivingBase e = (EntityLivingBase) Minecraft.getMinecraft().getRenderViewEntity();
-        float f = e.hurtTime - pt;
-        if (e.getHealth() <= 0) GlStateManager.rotate(40f - 8000f / (e.deathTime + pt + 200f), 0, 0, 1);
-        if (f < 0) return;
-        f /= e.maxHurtTime;
+        if (e.getHealth() <= 0 && m.deathTilt.on()) GlStateManager.rotate(40f - 8000f / (e.deathTime + pt + 200f), 0, 0, 1);
+        if (e.maxHurtTime <= 0) return;
+        // Shake length shortens the same curve: at 50% the shake is over in half the time.
+        float len = m.length.getFloat() / 100f;
+        float f = (e.hurtTime - pt) / e.maxHurtTime;          // 1 → 0 over the hurt time
+        f = 1f - (1f - f) / len;
+        if (f < 0 || f > 1) return;
         f = MathHelper.sin(f * f * f * f * (float) Math.PI);
-        GlStateManager.rotate(-e.attackedAtYaw, 0, 1, 0);
+        float yaw = m.hitDirection.on() ? e.attackedAtYaw : 0f;
+        GlStateManager.rotate(-yaw, 0, 1, 0);
         GlStateManager.rotate(-f * 14f * k, 0, 0, 1);
-        GlStateManager.rotate(e.attackedAtYaw, 0, 1, 0);
+        GlStateManager.rotate(yaw, 0, 1, 0);
     }
 }

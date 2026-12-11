@@ -8,6 +8,9 @@ import com.sunclient.module.setting.NumberSetting;
 public class FogCustomizer extends Module {
     public static FogCustomizer INSTANCE;
     public final NumberSetting distance = add(new NumberSetting("Fog distance", 100, 20, 200, 5, "%"));
+    public final NumberSetting start = add(new NumberSetting("Fog starts at", 75, 0, 95, 5, "%"));
+    public final com.sunclient.module.setting.BoolSetting noFog = add(new com.sunclient.module.setting.BoolSetting("No fog at all", false));
+    public final com.sunclient.module.setting.BoolSetting liquids = add(new com.sunclient.module.setting.BoolSetting("Change water and lava fog too", false));
 
     public FogCustomizer() {
         super("Fog Customizer", "Moves the fog closer or further away", Category.MODS, false);

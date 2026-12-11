@@ -44,6 +44,8 @@ final class Settings {
     transient volatile String joinServer;
     /** Set only for one launch: the game runs the FPS finder (1.8.9) and quits. */
     transient volatile boolean findFps;
+    /** Set for one launch by "Test all mods": the game runs the mod sweep, the instance's settings are put back after. */
+    transient volatile boolean modSweep;
     /**
      * Quick Play tiles on Home, in order, separated by ";": "v:<version>" (that version's current instance),
      * "i:<instance id>", "s:<address>|<version>|<name>". Empty = the defaults (QuickPlay.DEFAULTS).

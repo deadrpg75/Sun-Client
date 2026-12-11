@@ -94,11 +94,16 @@ public class ModuleManager {
         add(new com.sunclient.module.mods.ShinyPots());
         add(new com.sunclient.module.mods.OldVisuals());
         add(new com.sunclient.module.mods.Momentum());
+        add(new com.sunclient.module.mods.DamageTint());
+        add(new com.sunclient.module.mods.TierTagger());
+        add(new com.sunclient.module.mods.Titles());
+        add(new com.sunclient.module.mods.ScreenshotUploader());
         add(performance = new Performance());
     }
 
     private void add(Module m) {
         modules.add(m);
+        if (m instanceof TextHud) ((TextHud) m).styleLast();
         if (m instanceof HudModule) hud.add((HudModule) m);
     }
 

@@ -11,6 +11,9 @@ public class CoordinatesHud extends TextHud {
     private final BoolSetting showFacing = add(new BoolSetting("Show facing", true));
     private final BoolSetting showBiome = add(new BoolSetting("Show biome", false));
     private final BoolSetting wholeNumbers = add(new BoolSetting("Whole numbers", false));
+    private final BoolSetting oneLine = add(new BoolSetting("One line", false));
+    private final BoolSetting showChunk = add(new BoolSetting("Show chunk", false));
+    private final BoolSetting otherDimension = add(new BoolSetting("Show Nether / Overworld coords", false));
 
     public CoordinatesHud() { super("Coordinates", "XYZ position and direction", false, 0.005f, 0.23f); }
 
@@ -36,6 +39,17 @@ public class CoordinatesHud extends TextHud {
         }
         if (showBiome.on() && mc.theWorld != null) {
             out.add("Biome: " + mc.theWorld.getBiomeGenForCoords(new net.minecraft.util.BlockPos(mc.thePlayer)).biomeName);
+        }
+        if (showChunk.on()) out.add("Chunk: " + (mc.thePlayer.chunkCoordX) + ", " + (mc.thePlayer.chunkCoordZ));
+        if (otherDimension.on()) {
+            int dim = mc.thePlayer.dimension;
+            if (dim == -1) out.add("Overworld: " + Math.round(mc.thePlayer.posX * 8) + ", " + Math.round(mc.thePlayer.posZ * 8));
+            else if (dim == 0) out.add("Nether: " + Math.round(mc.thePlayer.posX / 8) + ", " + Math.round(mc.thePlayer.posZ / 8));
+        }
+        if (oneLine.on() && out.size() >= 3) {
+            String xyz = out.get(0).substring(3) + ", " + out.get(1).substring(3) + ", " + out.get(2).substring(3);
+            out.subList(0, 3).clear();
+            out.add(0, "XYZ: " + xyz);
         }
         return out;
     }

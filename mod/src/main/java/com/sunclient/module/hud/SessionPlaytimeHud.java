@@ -9,9 +9,12 @@ import java.util.List;
 
 /** Time since the game was started this session (not the server or world). */
 public class SessionPlaytimeHud extends TextHud {
-    private static final long STARTED = System.currentTimeMillis();
+    private static long STARTED = System.currentTimeMillis();
     private final ModeSetting style = add(new ModeSetting("Style", "1h 04m", "1:04:09", "Minutes"));
     private final BoolSetting label = add(new BoolSetting("Show label", true));
+    private final com.sunclient.module.setting.ActionSetting reset = add(new com.sunclient.module.setting.ActionSetting("Start counting again", "Reset", new Runnable() {
+        public void run() { STARTED = System.currentTimeMillis(); }
+    }));
 
     public SessionPlaytimeHud() { super("Session Playtime", "How long you've been playing since the game started", false, 0.005f, 0.165f); }
 

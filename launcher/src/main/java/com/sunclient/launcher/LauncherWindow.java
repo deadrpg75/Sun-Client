@@ -747,6 +747,8 @@ final class LauncherWindow {
         pendingJoin = null;
         final boolean find = pendingFindFps;
         pendingFindFps = false;
+        final boolean sweep = pendingSweep;
+        pendingSweep = false;
         if (instance == null) return;
         String problem = Main.validate(settings, instance);
         if (problem != null) {
@@ -769,6 +771,7 @@ final class LauncherWindow {
                 int code = -1;
                 settings.joinServer = join;
                 settings.findFps = find;
+                settings.modSweep = sweep;
                 try {
                     code = GameLauncher.launch(paths, settings, instance, log, new Runnable() {
                         public void run() {
@@ -789,9 +792,10 @@ final class LauncherWindow {
                 } finally {
                     settings.joinServer = null;
                     settings.findFps = false;
+                    settings.modSweep = false;
                 }
                 final int exit = code;
-                final String findReport = find ? readFindReport(instance) : null;
+                final String findReport = find ? readFindReport(instance) : sweep ? readReport(instance, "modsweep.txt") : null;
                 SwingUtilities.invokeLater(new Runnable() {
                     public void run() {
                         launching = false;
@@ -799,7 +803,15 @@ final class LauncherWindow {
                         if (net != null) { net.quietHeartbeat(false); net.setInGame(false, ""); net.beatNow(); }
                         refreshPlayButtons();
                         if (frame != null) { frame.setVisible(true); frame.toFront(); }
-                        if (find) {
+                        if (sweep) {
+                            if (findReport != null) {
+                                log.line("Mod test results for " + instance.name + ":");
+                                for (String l : findReport.split("\n")) log.line(l);
+                                setStatus("Mod test finished for " + instance.name + ".", Ui.ACCENT);
+                                Dialogs.choose(frame, "Mod test finished", sweepSummary(findReport)
+                                        + "\n\nThe FPS of every mod is in Console and in modsweep.txt in the instance folder. Your settings were put back.", "Done", null);
+                            } else setStatus("The mod test didn't finish. See Console.", Ui.RED);
+                        } else if (find) {
                             if (findReport != null) {
                                 log.line("FPS finder results for " + instance.name + ":");
                                 for (String l : findReport.split("\n")) log.line(l);
@@ -834,6 +846,61 @@ final class LauncherWindow {
         if (old.exists()) old.delete();
         pendingFindFps = true;
         play();
+    }
+
+    /** "Test all mods": the next Play runs every Solar mod on its own in a test world and reports its FPS (1.8.9). */
+    private boolean pendingSweep;
+
+    void testAllMods(Instance in) {
+        if (launching || running || in == null || in.modern()) return;
+        if (!Dialogs.confirm(frame, "Test all mods?",
+                "Sun Client opens " + in.name + " in a test world and turns every Solar mod on by itself, measuring the FPS each time. "
+                + "It takes about ten minutes. Leave the game window in front and don't touch it; it closes by itself and shows "
+                + "which mods cost FPS or hit an error. Your mod settings are put back afterwards.", "Start")) return;
+        select(in);
+        File old = new File(in.dir, "modsweep.txt");
+        if (old.exists()) old.delete();
+        pendingSweep = true;
+        play();
+    }
+
+    /** "Baseline 1400 FPS, all mods 1310 (-6%). Costliest: …; errors: …" */
+    private static String sweepSummary(String report) {
+        String base = null, all = null;
+        java.util.List<String[]> rows = new java.util.ArrayList<String[]>();
+        java.util.List<String> errs = new java.util.ArrayList<String>();
+        for (String l : report.split("\n")) {
+            if (l.startsWith("baseline")) base = l.replaceAll(".*:\\s*", "");
+            else if (l.startsWith("all mods on")) all = l.replaceAll("^all mods on:\\s*", "").replaceAll("\\s+errors:.*", "");
+            else {
+                String[] c = l.split("\t");
+                if (c.length >= 4 && c[3].endsWith("%")) {
+                    rows.add(c);
+                    if (c.length >= 5 && !c[4].trim().isEmpty()) errs.add(c[1]);
+                }
+            }
+        }
+        rows.sort((a, b) -> Double.compare(pct(a[3]), pct(b[3])));
+        StringBuilder sb = new StringBuilder();
+        sb.append(rows.size()).append(" mods tested. ");
+        if (base != null) sb.append("Without mods: ").append(base).append(". ");
+        if (all != null) sb.append("All mods on: ").append(all).append(". ");
+        StringBuilder cost = new StringBuilder();
+        for (int i = 0; i < rows.size() && i < 5; i++) if (pct(rows.get(i)[3]) < -10) cost.append(cost.length() == 0 ? "" : ", ").append(rows.get(i)[1]).append(" ").append(rows.get(i)[3]);
+        sb.append(cost.length() > 0 ? "Costliest: " + cost + "." : "No mod cost more than 10%.");
+        sb.append(errs.isEmpty() ? " No errors." : " Errors in: " + String.join(", ", errs) + ".");
+        return sb.toString();
+    }
+
+    private static double pct(String s) {
+        try { return Double.parseDouble(s.replace("%", "").replace("+", "")); } catch (Exception e) { return 0; }
+    }
+
+    private static String readReport(Instance in, String name) {
+        File f = new File(in.dir, name);
+        if (!f.isFile()) return null;
+        try { return new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8"); }
+        catch (Exception e) { return null; }
     }
 
     private static String readFindReport(Instance in) {

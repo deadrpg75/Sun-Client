@@ -14,7 +14,17 @@ public abstract class MixinFogCustomizer {
     private void sun$fog(int pass, float partialTicks, CallbackInfo ci) {
         FogCustomizer m = FogCustomizer.INSTANCE;
         if (m == null || !m.isEnabled()) return;
-        float end = ((com.sunclient.mixin.access.AccessorEntityRenderer) (Object) this).sun$farPlaneDistance() * m.distance.getFloat() / 100f;
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        net.minecraft.entity.Entity view = mc.getRenderViewEntity();
+        if (view != null && !m.liquids.on()) {
+            net.minecraft.block.material.Material mat = net.minecraft.client.renderer.ActiveRenderInfo.getBlockAtEntityViewpoint(mc.theWorld, view, partialTicks).getMaterial();
+            if (mat.isLiquid()) return;
+        }
+        if (view instanceof net.minecraft.entity.EntityLivingBase && ((net.minecraft.entity.EntityLivingBase) view).isPotionActive(net.minecraft.potion.Potion.blindness)) return;
+        float far = ((com.sunclient.mixin.access.AccessorEntityRenderer) (Object) this).sun$farPlaneDistance();
+        float end = m.noFog.on() ? far * 100f : far * m.distance.getFloat() / 100f;
+        GL11.glFogi(GL11.GL_FOG_MODE, GL11.GL_LINEAR);
+        GL11.glFogf(GL11.GL_FOG_START, pass == -1 ? 0f : end * m.start.getFloat() / 100f);
         GL11.glFogf(GL11.GL_FOG_END, end);
     }
 }

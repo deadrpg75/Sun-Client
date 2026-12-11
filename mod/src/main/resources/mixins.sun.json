@@ -10,6 +10,7 @@
     "MixinTileEntityRendererDispatcher",
     "access.AccessorEntityRenderer",
     "access.AccessorGuiContainer",
+    "access.AccessorGuiIngame",
     "access.AccessorGuiScreen",
     "access.AccessorRenderManager",
     "access.AccessorShaderGroup"

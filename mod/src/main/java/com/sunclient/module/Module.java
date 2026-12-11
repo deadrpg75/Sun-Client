@@ -29,6 +29,11 @@ public abstract class Module {
         return setting;
     }
 
+    /** Moves these settings to the end of the options page (shared style rows go after the mod's own options). */
+    protected void moveLast(Setting<?>... list) {
+        for (Setting<?> s : list) if (settings.remove(s)) settings.add(s);
+    }
+
     public List<Setting<?>> getSettings() { return Collections.unmodifiableList(settings); }
 
     public String getName() { return name; }

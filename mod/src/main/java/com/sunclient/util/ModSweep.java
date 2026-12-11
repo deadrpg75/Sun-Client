@@ -95,6 +95,20 @@ public final class ModSweep {
     @SubscribeEvent
     public void onRender(TickEvent.RenderTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
+        if (inside) {                                   // a screen change or mod toggle drew a frame inside this step
+            if (reentered++ < 5) SunClient.LOG.warn("ModSweep: render tick inside a step ({}, phase {}, frames {})", current, phase, frames);
+            return;
+        }
+        inside = true;
+        try { step(); } finally { inside = false; }
+    }
+
+    private boolean inside;
+    private int rebased = -1;
+    private boolean optOpen;
+    private int reentered;
+
+    private void step() {
         switch (phase) {
             case 0: {                                   // title screen → all mods off → flat creative world
                 if (!(mc.currentScreen instanceof SunMainMenu)) { since = System.nanoTime(); return; }
@@ -150,6 +164,15 @@ public final class ModSweep {
                 if (index >= mods.size()) { phase = 4; restart(); return; }
                 Module m = mods.get(index);
                 look();
+                if (index > 0 && index % 8 == 0 && rebased != index && !optOpen) {      // FPS drifts (heat, other apps): fresh baseline
+                    current = "(baseline)";
+                    if (frames++ == 0) counted = 0;
+                    if (ms() < 3000 || !measure()) return;
+                    baseline = lastFps;
+                    line(String.format("baseline again: %.0f FPS", baseline));
+                    rebased = index; restart();
+                    return;
+                }
                 if (frames == 0) {
                     current = m.getId();
                     counted = 0;
@@ -163,8 +186,8 @@ public final class ModSweep {
                     catch (RuntimeException x) { addError("enable: " + x); SunClient.LOG.error("ModSweep: enabling " + current, x); }
                 }
                 frames++;
-                if (frames < 100000) {
-                    if (ms() < 1500) return;              // warm up (textures, caches)
+                if (!optOpen) {
+                    if (ms() < 3000) return;              // warm up (textures, caches; Forge renders a burst of empty frames after a menu closes)
                     if (!measure()) return;
                     shot("mod-" + m.getId());
                     double fps = lastFps;
@@ -173,13 +196,14 @@ public final class ModSweep {
                             errs == null ? "" : String.join(" | ", errs)));
                     try { mc.displayGuiScreen(new ModMenuScreen(null, m)); }
                     catch (RuntimeException x) { addError("options: " + x); SunClient.LOG.error("ModSweep: options of " + current, x); }
-                    frames = 100000; since = System.nanoTime();
+                    optOpen = true; since = System.nanoTime();
                     return;
                 }
                 if (ms() < 1500) return;                 // options page fades in
                 shot("opt-" + m.getId());
                 mc.displayGuiScreen(null);
                 try { m.setEnabled(false); } catch (RuntimeException x) { SunClient.LOG.error("ModSweep: disabling " + current, x); }
+                optOpen = false;
                 index++; restart();
                 return;
             }

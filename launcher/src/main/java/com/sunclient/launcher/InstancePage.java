@@ -303,6 +303,9 @@ final class InstancePage extends JPanel {
         if (!in.modern()) content.add(SettingsPage.row("Find my best settings", "Tries video, OptiFine and Solar settings one at a time on this computer "
                 + "and keeps the fastest. Takes about four minutes; the game opens and closes by itself.",
                 new Ui.Button("Find", null, Ui.Button.SECONDARY, 34, new Runnable() { public void run() { app.findBestSettings(in); } })));
+        if (!in.modern()) content.add(SettingsPage.row("Test all mods", "Turns every Solar mod on by itself in a test world and shows the FPS "
+                + "each one costs on this computer, and any errors. About ten minutes; your settings are put back after.",
+                new Ui.Button("Test", null, Ui.Button.SECONDARY, 34, new Runnable() { public void run() { app.testAllMods(in); } })));
 
         copyRows(in);
 

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinCoachChat {
     @Inject(method = "sendChatMessage", at = @At("HEAD"), cancellable = true)
     private void sun$coach(String message, CallbackInfo ci) {
-        if (SunCoach.onSend(message) || com.sunclient.util.PartyCommand.onSend(message)) ci.cancel();
+        if (SunCoach.onSend(message) || com.sunclient.util.PartyCommand.onSend(message)
+                || com.sunclient.module.mods.ScreenshotUploader.onSend(message)) ci.cancel();
     }
 }

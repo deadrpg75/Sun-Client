@@ -47,6 +47,24 @@ final class SettingsSync {
         if (n > 0) log.line("Synced settings into " + in.name + " (" + n + " files)");
     }
 
+    /** The instance's settings files as they are now (for test runs that must leave them unchanged). */
+    static java.util.Map<String, byte[]> snapshot(Instance in) {
+        java.util.Map<String, byte[]> out = new java.util.LinkedHashMap<String, byte[]>();
+        for (String rel : files(in)) {
+            File f = new File(in.dir, rel);
+            if (!f.isFile()) continue;
+            try { out.put(rel, java.nio.file.Files.readAllBytes(f.toPath())); } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    /** Puts back what {@link #snapshot} saw. */
+    static void restore(Instance in, java.util.Map<String, byte[]> snap) {
+        for (java.util.Map.Entry<String, byte[]> e : snap.entrySet()) {
+            try { java.nio.file.Files.write(new File(in.dir, e.getKey()).toPath(), e.getValue()); } catch (Exception ignored) {}
+        }
+    }
+
     /** After the game closes: instance -> shared copy. */
     static void push(Paths paths, Instance in) {
         for (String rel : files(in)) {

@@ -10,6 +10,10 @@ import java.util.List;
 /** A stopwatch: start / stop and reset from the mod's settings. */
 public class StopwatchHud extends TextHud {
     private final BoolSetting hundredths = add(new BoolSetting("Show hundredths", true));
+    private final BoolSetting label = add(new BoolSetting("Show label", false));
+    private final BoolSetting startOnJoin = add(new BoolSetting("Start when you join a world", false));
+    private final BoolSetting hideStopped = add(new BoolSetting("Hide while stopped at zero", false));
+    private boolean wasInWorld;
     private final ActionSetting startStop = add(new ActionSetting("Start / stop", "Start", new Runnable() {
         public void run() { toggleRun(); }
     }));
@@ -45,12 +49,16 @@ public class StopwatchHud extends TextHud {
 
     @Override
     protected List<String> lines(boolean editing) {
+        boolean inWorld = mc.theWorld != null;
+        if (inWorld && !wasInWorld && startOnJoin.on()) { resetTime(); toggleRun(); }
+        wasInWorld = inWorld;
+        if (!editing && hideStopped.on() && !running && accumulated == 0) return Collections.emptyList();
         long ms = editing && accumulated == 0 && !running ? 83450 : elapsedMillis();
         long totalSeconds = ms / 1000;
         long h = totalSeconds / 3600, m = (totalSeconds / 60) % 60, s = totalSeconds % 60;
         long cs = (ms % 1000) / 10;
         String clock = h > 0 ? String.format("%d:%02d:%02d", h, m, s) : String.format("%02d:%02d", m, s);
         if (hundredths.on()) clock += String.format(".%02d", cs);
-        return Collections.singletonList(clock);
+        return Collections.singletonList(label.on() ? "Stopwatch: " + clock : clock);
     }
 }

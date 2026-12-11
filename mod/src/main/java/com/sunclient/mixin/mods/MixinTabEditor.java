@@ -86,4 +86,12 @@ public abstract class MixinTabEditor {
         if (mc.thePlayer != null && info.getGameProfile() != null && mc.thePlayer.getUniqueID().equals(info.getGameProfile().getId()))
             cir.setReturnValue(TabEditor.INSTANCE.highlightCode() + "§l" + cir.getReturnValue().replaceAll("§.", ""));
     }
+
+    /** Tier Tagger: the player's PvP tier after their name. */
+    @Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true, require = 0)
+    private void sun$tier(NetworkPlayerInfo info, CallbackInfoReturnable<String> cir) {
+        if (info.getGameProfile() == null) return;
+        String t = com.sunclient.module.mods.TierTagger.tabSuffix(info.getGameProfile().getId());
+        if (!t.isEmpty()) cir.setReturnValue(cir.getReturnValue() + t);
+    }
 }

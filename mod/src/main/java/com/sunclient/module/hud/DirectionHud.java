@@ -13,6 +13,8 @@ public class DirectionHud extends TextHud {
     private static final String[] NAMES = {"South", "South-West", "West", "North-West", "North", "North-East", "East", "South-East"};
     private final BoolSetting degrees = add(new BoolSetting("Show degrees", true));
     private final BoolSetting fullNames = add(new BoolSetting("Full names", false));
+    private final BoolSetting axis = add(new BoolSetting("Show axis (+X / -Z)", false));
+    private static final String[] AXES = {"+Z", "+Z -X", "-X", "-X -Z", "-Z", "-Z +X", "+X", "+X +Z"};
 
     public DirectionHud() { super("Direction", "Compass direction you're facing", false, 0.45f, 0.005f); }
 
@@ -22,6 +24,7 @@ public class DirectionHud extends TextHud {
         float deg = (yaw + 360) % 360;
         int idx = Math.round(deg / 45f) & 7;
         String dir = fullNames.on() ? NAMES[idx] : DIRS[idx];
+        if (axis.on()) dir += " (" + AXES[idx] + ")";
         return Collections.singletonList(degrees.on() ? dir + "  " + Math.round(deg) + "°" : dir);
     }
 }

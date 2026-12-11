@@ -54,6 +54,7 @@ final class GameLauncher {
         cmd.add("-Dminecraft.launcher.brand=sun");
         cmd.add("-Dsun.data=" + paths.base.getAbsolutePath());          // SunNet session + config for the game
         if (s.findFps) cmd.add("-Dsun.fpsfind=true");                    // "Find my best settings"
+        if (s.modSweep) cmd.add("-Dsun.modsweep=true");                  // "Test all mods"
         if (s.skinName != null && GameLauncher.VALID_NAME.matcher(s.skinName).matches()) cmd.add("-Dsun.skin=" + s.skinName);
         if (install.loggingArgument != null) cmd.add(install.loggingArgument);
 
@@ -250,6 +251,7 @@ final class GameLauncher {
 
     private static int start(Paths paths, List<String> cmd, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
         if (s.syncSettings && !instance.ownSettings) SettingsSync.pull(paths, instance, log);
+        java.util.Map<String, byte[]> before = s.modSweep ? SettingsSync.snapshot(instance) : null;
         instance.lastPlayed = System.currentTimeMillis();
         instance.save();
         Accounts.Session ses = session(s);
@@ -273,6 +275,12 @@ final class GameLauncher {
             stats.end(instance);
         }
         log.line("Game exited with code " + code);
+        if (before != null) {                                   // the sweep turns every mod on and off: undo that
+            SettingsSync.restore(instance, before);
+            Runtimes.deleteTree(new File(instance.dir, "saves/sun-modsweep"));
+            File[] shots = new File(instance.dir, "screenshots").listFiles();
+            if (shots != null) for (File f : shots) if (f.getName().startsWith("sweep-")) f.delete();
+        }
         if (s.syncSettings && !instance.ownSettings) SettingsSync.push(paths, instance);
         return code;
     }

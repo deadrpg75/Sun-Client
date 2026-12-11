@@ -2,6 +2,7 @@ package com.sunclient.module.hud;
 
 import com.sunclient.module.TextHud;
 import com.sunclient.module.setting.ActionSetting;
+import com.sunclient.module.setting.BoolSetting;
 import com.sunclient.module.setting.NumberSetting;
 import net.minecraft.client.Minecraft;
 
@@ -21,6 +22,8 @@ import java.util.List;
  */
 public class StickyNotesHud extends TextHud {
     private final NumberSetting maxLines = add(new NumberSetting("Max lines", 8, 1, 20, 1, ""));
+    private final BoolSetting bullets = add(new BoolSetting("Bullet points", false));
+    private final BoolSetting colorCodes = add(new BoolSetting("Allow & color codes", true));
     private final ActionSetting open = add(new ActionSetting("Notes file", "Open", new Runnable() {
         public void run() { openNotes(); }
     }));
@@ -51,9 +54,12 @@ public class StickyNotesHud extends TextHud {
         cachedStamp = -1;
     }
 
+    private boolean lastBullets, lastCodes;
+
     private List<String> notes() {
         File f = file();
         long stamp = f.lastModified();
+        if (lastBullets != bullets.on() || lastCodes != colorCodes.on()) { cachedStamp = -1; lastBullets = bullets.on(); lastCodes = colorCodes.on(); }
         if (stamp == cachedStamp) return cache;
         List<String> out = new ArrayList<String>();
         if (f.isFile()) {
@@ -62,7 +68,11 @@ public class StickyNotesHud extends TextHud {
                 try {
                     String line;
                     while ((line = r.readLine()) != null && out.size() < maxLines.getInt()) {
-                        if (!line.trim().isEmpty()) out.add(line.replaceAll("§.", ""));
+                        if (!line.trim().isEmpty()) {
+                            String t = line.replaceAll("\u00a7.", "");
+                            if (colorCodes.on()) t = t.replaceAll("&([0-9a-fk-orA-FK-OR])", "\u00a7$1") + "\u00a7r";
+                            out.add(bullets.on() ? "\u2022 " + t : t);
+                        }
                     }
                 } finally { r.close(); }
             } catch (Exception ignored) {

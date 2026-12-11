@@ -39,12 +39,15 @@ final class SidebarPanel extends JComponent {
         };
         addMouseListener(m);
         addMouseMotionListener(m);
-        Timer t = new Timer(16, e -> {                   // the drifting light: repaint only when it moved a device pixel
-            if (!isShowing() || app.frame == null || !app.frame.isActive()) return;
+        // the drifting light: on Anim's display-paced clock (a 16 ms Swing Timer ran at 30-60 fps on Windows);
+        // repaints only when it moved a device pixel. A slow timer re-arms it when the window comes back.
+        final Anim.Frame light = now -> {
+            if (!isShowing() || app.frame == null || !app.frame.isActive()) return false;
             Point p = lightPos(getHeight());
             if (!p.equals(lastLight)) { lastLight = p; repaint(); }
-        });
-        t.setCoalesce(true);
+            return true;
+        };
+        Timer t = new Timer(250, e -> { if (isShowing() && app.frame != null && app.frame.isActive()) Anim.run(light); });
         t.start();
     }
 

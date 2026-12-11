@@ -95,11 +95,15 @@ final class QuickPlayDialog extends JComponent {
         });
         address.addActionListener(e -> confirm());
         name.addActionListener(e -> confirm());
-        pulse = new Timer(33, e -> {                // the "pinging" light and the turning refresh arrow
-            if (step != 1 || !isShowing() || statusFor.isEmpty()) return;
+        // the "pinging" light and the turning refresh arrow, at the display rate (Anim's clock)
+        final Anim.Frame pinging = now -> {
+            if (step != 1 || !isShowing() || statusFor.isEmpty()) return false;
             ServerStatus.Info i = ServerStatus.get(statusFor, null);
-            if (i == null || !i.address.equalsIgnoreCase(statusFor)) repaint(card());
-        });
+            if (i != null && i.address.equalsIgnoreCase(statusFor)) return false;
+            repaint(card());
+            return true;
+        };
+        pulse = new Timer(100, e -> { if (step == 1 && isShowing() && !statusFor.isEmpty()) Anim.run(pinging); });
         MouseAdapter m = new MouseAdapter() {
             @Override public void mouseMoved(MouseEvent e) { hover(e.getPoint()); }
             @Override public void mouseExited(MouseEvent e) { hover(new Point(-1, -1)); }
