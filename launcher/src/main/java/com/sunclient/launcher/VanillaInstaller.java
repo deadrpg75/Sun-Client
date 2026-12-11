@@ -52,7 +52,17 @@ final class VanillaInstaller {
     }
 
     /** Apple Silicon only: true when this version must run on an Intel Java (Rosetta). */
-    boolean needsRosetta() { return Platform.isAppleSilicon() && !lwjgl2 && !hasArm64Natives; }
+    boolean needsRosetta() { return Platform.isAppleSilicon() && (lwjgl2 ? awtWindow() : !hasArm64Natives); }
+
+    /**
+     * Before 1.6 the game draws into an AWT frame (launchwrapper + a vanilla tweaker, LWJGL's Display.setParent).
+     * Our arm64 LWJGL 2 has no AWT canvas support (it crashed in AWTSurfaceLock), so those run under Rosetta
+     * with Mojang's Intel LWJGL.
+     */
+    boolean awtWindow() {
+        String main = Json.str(json.get("mainClass"));
+        return main != null && main.startsWith("net.minecraft.launchwrapper.");
+    }
 
     ModernInstaller.Result install(Platform.JavaInfo java) throws Exception {
         if (json == null) prepare();

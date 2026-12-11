@@ -219,7 +219,7 @@ final class GameLauncher {
         VanillaInstaller vi = new VanillaInstaller(paths, id, log).prepare();
         String java;
         if (vi.needsRosetta()) {
-            log.line("Minecraft " + id + " has no Apple Silicon natives; it runs on an Intel Java under Rosetta.");
+            log.line("Minecraft " + id + " can't run natively on Apple Silicon; it runs on an Intel Java under Rosetta.");
             java = Runtimes.javaX64(paths, vi.javaMajor, log);
         } else if (Platform.isAppleSilicon() && vi.javaMajor == 8) {
             java = Runtimes.java8Arm64Or(paths, log);
