@@ -506,9 +506,14 @@ final class SkybeatStage {
 
     private void content(NowPlaying.Track t, float a) {
         float[] acc = mod.accent;
-        if (t == null && !com.sunclient.util.OS.isMac()) {
+        if (t == null && !com.sunclient.util.OS.isMac() && !com.sunclient.util.OS.isWindows()) {
             txt("Music needs macOS for now", COL, 30, 13, Text.BOLD, white(a));
             txt("Now playing reads Spotify / Apple Music on a Mac", COL, 48, 7.5f, Text.MEDIUM, white(0.85f * a));
+            return;
+        }
+        if (t == null && com.sunclient.util.OS.isWindows()) {
+            txt("Nothing playing", COL, 30, 13, Text.BOLD, white(a));
+            txt("Play something in Spotify, a browser or any player", COL, 48, 7.5f, Text.MEDIUM, white(0.85f * a));
             return;
         }
         if (t == null) {

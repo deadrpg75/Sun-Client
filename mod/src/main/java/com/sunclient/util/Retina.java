@@ -58,8 +58,29 @@ public final class Retina {
         return s == 1f ? points : Math.round(points * s);
     }
 
+    /** Windows High resolution: the display's scale (1.25 at 125 %) once the game is DPI aware, else 1. */
+    private static float winScale = 1f;
+
+    private static boolean winAware;
+
+    public static float windowsScale() { return winScale; }
+
+    /** Windows: whether High resolution is active this session. */
+    public static boolean windowsAware() { return winAware; }
+
     /** Called just before the game window is created. */
     public static void beforeCreate() {
+        if (OS.isWindows()) {
+            // Windows stretches a DPI-unaware game's picture on 125 / 150 % displays (blurry). Aware, it renders at
+            // the real pixel size; LWJGL then reports pixels everywhere, so no mouse or size conversion is needed.
+            if (ClientSettings.get().retina && WinNative.ok()) {
+                int mode = WinNative.dpiAware();
+                winAware = mode > 0;
+                if (mode > 0) winScale = Math.max(1f, WinNative.displayScale() / 100f);
+                SunClient.LOG.info("High resolution: DPI aware mode {}, display scale {}", mode, winScale);
+            }
+            return;
+        }
         if (!MacFullscreen.isMac() || !ClientSettings.get().retina) return;
         boolean hooks;
         try {

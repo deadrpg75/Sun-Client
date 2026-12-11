@@ -45,7 +45,7 @@ public class MusicHud extends HudModule {
     private boolean wasDown;
 
     public MusicHud() {
-        super("Music", "Spotify / Apple Music: song, artist, album art, time left and controls", Category.HUD, false, 0.005f, 0.80f);
+        super("Music", "Spotify, Apple Music or any player: song, artist, album art, time left and controls", Category.HUD, false, 0.005f, 0.80f);
     }
 
     @Override
@@ -89,7 +89,7 @@ public class MusicHud extends HudModule {
             tx = H;
         }
         float right = w - 7;
-        if (t == null && !com.sunclient.util.OS.isMac()) {
+        if (t == null && !com.sunclient.util.OS.isMac() && !com.sunclient.util.OS.isWindows()) {
             Text.draw("Music needs macOS for now", tx, 8, 8.5f, Text.SEMIBOLD, 0xFFFFFFFF);
             Text.draw("Spotify / Apple Music on a Mac", tx, 20, 6.5f, Text.MEDIUM, 0xB3FFFFFF);
             return;
@@ -97,7 +97,7 @@ public class MusicHud extends HudModule {
         if (t == null) {
             String msg = NowPlaying.error() != null ? "Can't reach your music app" : "Nothing playing";
             Text.draw(msg, tx, 8, 8.5f, Text.SEMIBOLD, 0xFFFFFFFF);
-            Text.draw(NowPlaying.error() != null ? "Allow it under Privacy → Automation" : "Play something in Spotify or Music",
+            Text.draw(NowPlaying.error() != null ? "Allow it under Privacy → Automation" : (com.sunclient.util.OS.isWindows() ? "Play something in Spotify or any player" : "Play something in Spotify or Music"),
                     tx, 20, 6.5f, Text.MEDIUM, 0xB3FFFFFF);
             return;
         }

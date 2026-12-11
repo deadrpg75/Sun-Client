@@ -34,10 +34,23 @@ public final class Afterglow {
 
     private Afterglow() {}
 
+    // the native encoder: AVFoundation on macOS, Media Foundation on Windows
+    static boolean nativeOk() { return MacNative.ok() || WinNative.ok(); }
+    private static long open(String path, boolean seg, int w, int h, int ow, int oh, int fps, int kbps, int keep) {
+        return MacNative.ok() ? MacNative.recOpen(path, seg, w, h, ow, oh, fps, kbps, keep) : WinNative.recOpen(path, seg, w, h, ow, oh, fps, kbps, keep);
+    }
+    private static void write(long h, ByteBuffer px, int stride, long ns) {
+        if (MacNative.ok()) MacNative.recFrame(h, px, stride, ns); else WinNative.recFrame(h, px, stride, ns);
+    }
+    private static boolean saveLast(long h, String out, int seconds) {
+        return MacNative.ok() ? MacNative.recSaveLast(h, out, seconds) : WinNative.recSaveLast(h, out, seconds);
+    }
+    private static void close(long h) { if (MacNative.ok()) MacNative.recClose(h); else WinNative.recClose(h); }
+
     static {
         // quitting while recording still finishes the file (an unfinished .mp4 has no index and won't play)
         Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() {
-            public void run() { try { if (record != 0) { MacNative.recClose(record); record = 0; } } catch (Throwable ignored) {} }
+            public void run() { try { if (record != 0) { close(record); record = 0; } } catch (Throwable ignored) {} }
         }, "Afterglow finish"));
     }
 
@@ -70,19 +83,19 @@ public final class Afterglow {
 
     public static void toggleRecording() {
         AfterglowMod m = AfterglowMod.INSTANCE;
-        if (!MacNative.ok()) { say("Afterglow recording is macOS only for now"); return; }
+        if (!nativeOk()) { say("Afterglow recording needs macOS or 64-bit Windows"); return; }
         if (m == null || !m.isEnabled()) { say("Turn on Afterglow in Solar Mods first"); return; }
         if (record != 0) {
             long h = record;
             record = 0;
-            MacNative.recClose(h);
+            close(h);
             say("Recording saved to recordings/");
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
         int[] o = outSize(mc.displayWidth, mc.displayHeight);
         File f = new File(dir(), "Afterglow " + stamp() + ".mp4");
-        record = MacNative.recOpen(f.getAbsolutePath(), false, mc.displayWidth, mc.displayHeight, o[0], o[1], m.fpsValue(), m.kbps(), 0);
+        record = open(f.getAbsolutePath(), false, mc.displayWidth, mc.displayHeight, o[0], o[1], m.fpsValue(), m.kbps(), 0);
         if (record == 0) { say("Couldn't start recording"); return; }
         capW = mc.displayWidth; capH = mc.displayHeight;
         recordStart = System.currentTimeMillis();
@@ -101,7 +114,7 @@ public final class Afterglow {
         Thread t = new Thread(new Runnable() {
             public void run() {
                 boolean ok = false;
-                try { ok = MacNative.recSaveLast(h, out.getAbsolutePath(), seconds); } catch (Throwable ignored) {}
+                try { ok = saveLast(h, out.getAbsolutePath(), seconds); } catch (Throwable ignored) {}
                 say(ok ? "Clip saved: " + out.getName() : "Couldn't save the clip");
                 saving = false;
             }
@@ -111,18 +124,18 @@ public final class Afterglow {
     }
 
     public static void stopAll() {
-        if (record != 0) { MacNative.recClose(record); record = 0; }
-        if (shadow != 0 && !saving) { MacNative.recClose(shadow); shadow = 0; }
+        if (record != 0) { close(record); record = 0; }
+        if (shadow != 0 && !saving) { close(shadow); shadow = 0; }
     }
 
     // ------------------------------------------------------------------ capture (game thread, before swap)
 
     public static void frame() {
         AfterglowMod m = AfterglowMod.INSTANCE;
-        if (m == null || !MacNative.ok()) return;
+        if (m == null || !nativeOk()) return;
         Minecraft mc = Minecraft.getMinecraft();
         boolean wantShadow = m.isEnabled() && m.shadow.on();
-        if (!wantShadow && shadow != 0 && !saving) { MacNative.recClose(shadow); shadow = 0; }
+        if (!wantShadow && shadow != 0 && !saving) { close(shadow); shadow = 0; }
         if (record == 0 && !wantShadow) return;
         long now = System.nanoTime();
         if (now - lastNs < 1_000_000_000L / m.fpsValue()) return;
@@ -130,14 +143,14 @@ public final class Afterglow {
 
         int w = mc.displayWidth, h = mc.displayHeight;
         if (w != capW || h != capH) {                       // window changed size (fullscreen, Retina menus)
-            if (record != 0) { MacNative.recClose(record); record = 0; say("Recording stopped: the window size changed"); }
-            if (shadow != 0 && !saving) { MacNative.recClose(shadow); shadow = 0; }
+            if (record != 0) { close(record); record = 0; say("Recording stopped: the window size changed"); }
+            if (shadow != 0 && !saving) { close(shadow); shadow = 0; }
             capW = w; capH = h;
             pboFull[0] = pboFull[1] = false;
         }
         if (wantShadow && shadow == 0 && !saving) {
             int[] o = outSize(w, h);
-            shadow = MacNative.recOpen(new File(dir(), ".shadow").getAbsolutePath(), true, w, h, o[0], o[1], m.fpsValue(), m.kbps(), m.length.getInt());
+            shadow = open(new File(dir(), ".shadow").getAbsolutePath(), true, w, h, o[0], o[1], m.fpsValue(), m.kbps(), m.length.getInt());
         }
 
         int size = w * h * 4;
@@ -162,8 +175,8 @@ public final class Afterglow {
             GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[prev]);
             ByteBuffer px = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, size, null);
             if (px != null) {
-                if (record != 0) MacNative.recFrame(record, px, w * 4, pboTime[prev]);
-                if (shadow != 0) MacNative.recFrame(shadow, px, w * 4, pboTime[prev]);
+                if (record != 0) write(record, px, w * 4, pboTime[prev]);
+                if (shadow != 0) write(shadow, px, w * 4, pboTime[prev]);
                 GL15.glUnmapBuffer(GL21.GL_PIXEL_PACK_BUFFER);
             }
             pboFull[prev] = false;

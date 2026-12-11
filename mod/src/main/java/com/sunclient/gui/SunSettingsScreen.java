@@ -110,6 +110,19 @@ public class SunSettingsScreen extends SunScreen {
             y += 10;
         }
         }
+        if (com.sunclient.util.OS.isWindows()) {
+            final String[] HIGH = {"Off", "On"};
+            y = row(x, y, colW, "High resolution", "Draws at your display's real pixels on 125 / 150 % scaling instead of a stretched, blurry picture. Costs FPS on high scaling.", new Control() {
+                public void draw(float rx, float ry, float rw) { chips("highres", HIGH, s.retina ? "On" : "Off", rx, ry, new Pick() {
+                    public void pick(String v) { s.retina = "On".equals(v); } }); }
+                public float width() { return chipsWidth(HIGH); }
+            });
+            if (s.retina != com.sunclient.util.Retina.windowsAware()) {
+                Text.draw(s.retina ? "Turns on next time you start the game." : "Turns off next time you start the game.",
+                        x + 12, y - 4, 7, Text.MEDIUM, Theme.ACCENT);
+                y += 10;
+            }
+        }
 
         y = section("SunNet", null, x, y);
         y = row(x, y, colW, "Party invites", "Where invites pop up in game. Accept and reject keys are under Keybinds below.", new Control() {

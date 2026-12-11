@@ -19,6 +19,11 @@ public abstract class MixinRetinaMinecraft {
     @Inject(method = "createDisplay", at = @At("HEAD"))
     private void sun$beforeCreate(CallbackInfo ci) {
         Retina.beforeCreate();
+        float k = Retina.windowsScale();               // Windows: keep the window the same size on screen
+        if (k > 1f && !((Minecraft) (Object) this).isFullScreen()) {
+            displayWidth = Math.round(displayWidth * k);
+            displayHeight = Math.round(displayHeight * k);
+        }
     }
 
     @Inject(method = "createDisplay", at = @At("RETURN"))

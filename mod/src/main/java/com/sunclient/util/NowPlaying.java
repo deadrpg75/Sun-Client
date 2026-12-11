@@ -15,7 +15,8 @@ import java.nio.charset.Charset;
 /**
  * What's playing in Spotify or Apple Music, read once a second through AppleScript (both apps support
  * it), plus play/pause, next, previous and seek. The first time, macOS asks whether the game may control
- * the app. Polling only happens while the Music mod is on.
+ * the app. On Windows it reads the system media session instead ({@link WinMedia}): any player works.
+ * Polling only happens while the Music mod is on.
  */
 public final class NowPlaying {
     public static final class Track {
@@ -66,10 +67,12 @@ public final class NowPlaying {
     /** Starts polling; every call needs a matching {@link #stop()}. */
     public static synchronized void start() {
         users++;
-        if (running || !MacFullscreen.isMac()) return;
+        if (running || !(MacFullscreen.isMac() || OS.isWindows())) return;
+        if (Boolean.getBoolean("sun.noAutomation")) return;
         running = true;
         poller = new Thread(new Runnable() {
             public void run() {
+                if (OS.isWindows()) { windows(); return; }
                 while (running) {
                     poll();
                     try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
@@ -84,6 +87,7 @@ public final class NowPlaying {
         if (users > 0) users--;
         if (users > 0) return;
         running = false;
+        if (OS.isWindows()) WinMedia.stop();
         if (poller != null) poller.interrupt();
         poller = null;
         track = null;
@@ -126,6 +130,23 @@ public final class NowPlaying {
                 artFor = key;
                 loadArt(best);
             }
+        }
+    }
+
+    /** Windows: the system media session, restarted if PowerShell ever exits. */
+    private static void windows() {
+        File dir = new File(ClientSettings.dir(), "music-art");
+        while (running) {
+            WinMedia.run(dir, new WinMedia.Sink() {
+                public void track(Track t, BufferedImage img, boolean newArt) {
+                    polledAt = System.currentTimeMillis();
+                    track = t;
+                    if (t != null && t.playing()) lastApp = t.app;
+                    if (newArt) { art = img; artVersion++; }
+                }
+            });
+            if (!running) return;
+            try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
         }
     }
 
@@ -180,6 +201,12 @@ public final class NowPlaying {
         }
         Thread th = new Thread(new Runnable() {
             public void run() {
+                if (OS.isWindows()) {
+                    String c = command.startsWith("set player position") ? "seek" : command.startsWith("next") ? "next"
+                            : command.startsWith("previous") ? "previous" : "playpause";
+                    WinMedia.control(c, t != null ? t.position : 0);
+                    return;
+                }
                 osascript("tell application \"" + app + "\" to " + command);
                 poll();
             }
