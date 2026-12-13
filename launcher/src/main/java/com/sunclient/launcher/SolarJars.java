@@ -36,12 +36,25 @@ final class SolarJars {
     }
 
     /**
-     * A verified Solar jar for this instance: downloaded (or cached), else the bundled one. Null for versions with no
+     * The Solar jar for this instance: the one bundled in this launcher, else downloaded (or cached). Null for versions with no
      * Solar build. Throws with a clear message when neither works.
      */
     static File get(Paths paths, Instance in, Installer.Log log) throws IOException {
         if (!in.game().solar()) return null;
         String asset = assetName(in);
+        // The copy built into this launcher first: it is the same build as the launcher (the updater keeps the
+        // launcher on the newest release), and a local build carries fixes the last release doesn't have yet.
+        String own = bundledResource(in);
+        if (own != null && !"false".equals(System.getProperty("sun.solar.bundled"))) {
+            InputStream bundled = SolarJars.class.getResourceAsStream(own);
+            if (bundled != null) {
+                File f = new File(paths.cache, "solar/bundled/" + asset);
+                f.getParentFile().mkdirs();
+                OutputStream out = new FileOutputStream(f);
+                try { Http.copy(bundled, out); } finally { bundled.close(); out.close(); }
+                return f;
+            }
+        }
         IOException failure;
         try {
             return download(paths, asset, log);

@@ -341,7 +341,8 @@ final class HomePage extends JPanel {
                 @Override public void mouseReleased(MouseEvent e) {
                     press.to(0, 260, true);
                     String id = at(e.getPoint());
-                    if ("play".equals(id)) app.playCard();
+                    if (id != null && id.startsWith("ldr:")) switchLoader(id.substring(4));
+                    else if ("play".equals(id)) app.playCard();
                     else if ("chip".equals(id)) { if (serverMode()) serverPicker(regions.get("chip")); else app.showInstancePicker(Hero.this, regions.get("chip")); }
                     else if ("mode:instance".equals(id) || "mode:server".equals(id)) setMode(id.substring(5));
                     else if ("focus".equals(id)) app.toggleFocus();
@@ -362,6 +363,10 @@ final class HomePage extends JPanel {
         }
 
         private String at(Point p) {
+            for (String l : new String[]{"ldr:forge", "ldr:fabric"}) {           // the loader pill sits on the target chip
+                Rectangle r = regions.get(l);
+                if (r != null && r.contains(p) && app.focus.get() < 0.5f) return l;
+            }
             for (GameVersion v : GameVersion.ALL) {
                 Rectangle r = regions.get("ver:" + v.id);
                 if (r != null && r.contains(p) && app.focus.get() < 0.5f) return "ver:" + v.id;
@@ -892,7 +897,8 @@ final class HomePage extends JPanel {
                 g2.drawString(Ui.ellipsize(in == null ? "No instance" : in.name, g2.getFontMetrics(), w - is - 70), x + 18 + is + 14, ty + 25);
                 g2.setFont(Ui.font(Ui.MEDIUM, 12f));
                 g2.setColor(soft);
-                g2.drawString(in == null ? "Make one in Instances" : in.game().label() + (in.recommended ? "  ·  Recommended" : ""), x + 18 + is + 14, ty + 45);
+                if (in != null && !in.modern()) loaderPill(g2, in, x + 18 + is + 14, ty + 31, clickable);
+                else g2.drawString(in == null ? "Make one in Instances" : in.game().label() + (in.recommended ? "  ·  Recommended" : ""), x + 18 + is + 14, ty + 45);
                 Stats st = Stats.get(app.paths);
                 Stats.Inst si = in == null ? new Stats.Inst() : st.inst(in.id);
                 String top = si.topServer();
@@ -961,6 +967,51 @@ final class HomePage extends JPanel {
             playButton(g2, px, py, pw, ph, 18, hv, now, 16f);
             g2.setTransform(keep);
             if (clickable) put("play", new Rectangle((int) px, (int) py, (int) pw, (int) ph));
+        }
+
+        /** 1.8.9: "1.8.9" and a small Forge | Fabric switch for the selected instance's mod loader. */
+        private void loaderPill(Graphics2D g2, Instance in, float x, float y, boolean clickable) {
+            Color soft = new Color(255, 255, 255, 178);
+            g2.setFont(Ui.font(Ui.MEDIUM, 12f));
+            g2.setColor(soft);
+            g2.drawString(in.game().id, x, y + 14);
+            float px = x + g2.getFontMetrics().stringWidth(in.game().id) + 10, ph = 20;
+            g2.setFont(Ui.font(Ui.SEMIBOLD, 10.5f));
+            String[] names = {"Forge", "Fabric"}, ids = {"ldr:forge", "ldr:fabric"};
+            float[] ws = new float[2];
+            for (int i = 0; i < 2; i++) ws[i] = g2.getFontMetrics().stringWidth(names[i]) + 18;
+            g2.setColor(new Color(255, 255, 255, 22));
+            g2.fill(Ui.rr(px, y, ws[0] + ws[1] + 4, ph, ph / 2f));
+            float sx = px + 2;
+            for (int i = 0; i < 2; i++) {
+                boolean on = (i == 1) == in.legacyFabric();
+                if (on) {
+                    g2.setPaint(new GradientPaint(sx, y, new Color(0xFFE29E), sx + ws[i], y + ph, new Color(0xFFB54D)));
+                    g2.fill(Ui.rr(sx, y + 2, ws[i], ph - 4, (ph - 4) / 2f));
+                } else if (hv(ids[i]) > 0.01f) {
+                    g2.setColor(new Color(255, 255, 255, (int) (30 * hv(ids[i]))));
+                    g2.fill(Ui.rr(sx, y + 2, ws[i], ph - 4, (ph - 4) / 2f));
+                }
+                g2.setColor(on ? new Color(0x1A1206) : soft);
+                Ui.textMid(g2, names[i], sx + 9, y + ph / 2f);
+                if (clickable) put(ids[i], new Rectangle((int) sx, (int) y, (int) ws[i], (int) ph));
+                sx += ws[i];
+            }
+        }
+
+        /** The play card's loader pill: the same switch as the instance's Settings → Mod loader. */
+        private void switchLoader(String which) {
+            final Instance in = app.selected();
+            if (in == null || in.modern()) return;
+            final boolean fabric = "fabric".equals(which);
+            if (fabric == in.legacyFabric()) return;
+            in.loader = fabric ? Instance.LOADER_LEGACY_FABRIC : Instance.LOADER_FORGE;
+            in.save();
+            new Thread(new Runnable() { public void run() {   // mods for the other loader step aside right away
+                LoaderMods.sort(in, new Installer.Log() { public void line(String l) {} });
+            } }, "Loader switch").start();
+            app.setStatus(in.name + " now plays on " + (fabric ? "Legacy Fabric" : "Forge") + ".", Ui.ACCENT);
+            repaint();
         }
 
         /** A tiny isometric cube outline (the Instances half of the slider). */
