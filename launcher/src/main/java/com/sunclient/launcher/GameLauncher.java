@@ -82,6 +82,8 @@ final class GameLauncher {
         if (!install.legacyFabric) { cmd.add("--tweakClass"); cmd.add("net.minecraftforge.fml.common.launcher.FMLTweaker"); }
         String[] join = server(s.joinServer);
         if (join != null) { cmd.add("--server"); cmd.add(join[0]); cmd.add("--port"); cmd.add(join[1]); }   // 1.8.9 joins after loading
+        // test hook: extra game arguments for 1.8.9 (e.g. "--width|1470|--height|923" to bench at a real window size)
+        for (String a : System.getProperty("sun.gameArgs", "").split("\\|")) if (!a.trim().isEmpty()) cmd.add(a.trim());
         return cmd;
     }
 
