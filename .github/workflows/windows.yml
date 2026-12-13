@@ -28,6 +28,7 @@ jobs:
           ./gradlew :launcher:windows --console=plain
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: sun-client-windows
           path: |
             launcher/build/windows/Sun Client
@@ -50,5 +51,6 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" "/DAppVersion=$ver" "/DSource=$PWD\launcher\build\windows\Sun Client" "/DOutDir=$PWD\launcher\build\windows" launcher\packaging\windows\sunclient.iss
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: sun-client-windows-installer
           path: launcher/build/windows/SunClientSetup-*.exe
