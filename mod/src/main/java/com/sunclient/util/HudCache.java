@@ -25,6 +25,9 @@ public final class HudCache {
     private static boolean broken;
     /** How many times the HUD was really drawn (Bench splits frame times by it). */
     public static int redraws;
+    private static int lastTick;
+    private static boolean deferred;
+    private static final boolean DEFER = !Boolean.getBoolean("sun.hud.nodefer");
 
     private HudCache() {}
 
@@ -39,7 +42,14 @@ public final class HudCache {
         }
         int previous = GL11.glGetInteger(org.lwjgl.opengl.EXTFramebufferObject.GL_FRAMEBUFFER_BINDING_EXT);
         long now = System.nanoTime();
-        if (fresh || refreshRate <= 0 || now - lastNanos >= 1_000_000_000L / refreshRate) {
+        // a frame that also ran a game tick is already the slowest kind; move a due redraw to the next frame
+        int tick = mc.ingameGUI != null ? mc.ingameGUI.getUpdateCounter() : 0;
+        boolean tickFrame = tick != lastTick;
+        lastTick = tick;
+        boolean due = fresh || refreshRate <= 0 || now - lastNanos >= 1_000_000_000L / refreshRate;
+        if (DEFER && due && tickFrame && !fresh && refreshRate > 0 && !deferred) { deferred = true; due = false; }
+        if (due) {
+            deferred = false;
             lastNanos = now;
             redraws++;
             OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
