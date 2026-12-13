@@ -28,8 +28,9 @@ public final class Retina {
         if (!enabled) return false;
         if (!ClientSettings.get().lowResWorld) return true;
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
-        // 2x on the title screen and in Sun Client's own menus, 1x while you play
-        return mc.theWorld == null || sunMenu(mc.currentScreen);
+        // 2x on the title screen, 1x whenever a world is loaded (menus included): switching the drawable when a menu
+        // opens or closes in game made the HUD draw at the wrong scale until the new size was picked up
+        return mc.theWorld == null;
     }
 
     /** A Sun Client menu (Right Shift orbit, Solar Mods, settings, HUD editor...), not a vanilla or inventory screen. */
