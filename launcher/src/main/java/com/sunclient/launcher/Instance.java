@@ -41,6 +41,8 @@ final class Instance {
     boolean ownSettings;
     /** The Solar preset it was made from ("" = none). */
     String preset = "";
+    /** HardwareProfile id its defaults were picked for ("" = made before profiles). */
+    String hardwareProfile = "";
     final Map<String, Content> content = new LinkedHashMap<String, Content>();
 
     private Instance(String id, File dir) {
@@ -75,6 +77,7 @@ final class Instance {
                 in.memoryMb = (int) Json.num(m.get("memoryMb"));
                 in.ownSettings = Boolean.TRUE.equals(m.get("ownSettings"));
                 if (m.get("preset") != null) in.preset = Json.str(m.get("preset"));
+                if (m.get("hardwareProfile") != null) in.hardwareProfile = Json.str(m.get("hardwareProfile"));
                 if (m.get("iconUrl") != null) in.iconUrl = Json.str(m.get("iconUrl"));
                 if (m.get("icon") != null) in.icon = Json.str(m.get("icon"));
                 if (m.get("packProjectId") != null) in.packProjectId = Json.str(m.get("packProjectId"));
@@ -112,6 +115,7 @@ final class Instance {
         m.put("memoryMb", memoryMb);
         m.put("ownSettings", ownSettings);
         m.put("preset", preset);
+        if (!hardwareProfile.isEmpty()) m.put("hardwareProfile", hardwareProfile);
         m.put("iconUrl", iconUrl);
         m.put("icon", icon);
         m.put("packProjectId", packProjectId);

@@ -1,0 +1,211 @@
+# Sun Client 1.8.9 performance notes
+
+Everything here was measured on the owner's MacBook Air M4 (10 cores, 16 GB, macOS 27, Apple GL 2.1 on Metal),
+arm64 Zulu 8u514, in a **hidden** game window (`SUN_HIDDEN_WINDOW=1`, no Dock icon, never takes focus) at 854x480,
+render distance 8, fast graphics, VBOs on, FBO off, vsync off, unlimited FPS. The Mac was in use at the same time,
+so single runs swing a lot; every number below is the **median of 3 rounds** inside one game run unless it says
+otherwise, and changes were only kept if they won on repeated runs.
+
+## How to measure
+
+```bash
+# from a test home (a separate user.home with its own data folder); bench.txt lands in the instance folder
+SUN_HIDDEN_WINDOW=1 JAVA_TOOL_OPTIONS="-Dapple.awt.UIElement=true -Duser.home=<fake home> -Dsun.devOffline=true \
+  -Dsun.update.off=true -Dsun.noAutomation=true -Dsun.bench=true -Dsun.bench.rounds=3" \
+  java -jar sun-client-launcher.jar --nogui --instance <id>
+```
+
+Bench options (all `-D`):
+
+| flag | what it does |
+|---|---|
+| `sun.bench=true` | superflat creative world, 12 s warm-up, then forward / ground / sky |
+| `sun.bench.rounds=N` | repeat the views N times; bench.txt ends with the per-column median of the rounds |
+| `sun.bench.scene=true` | houses, trees, water, 8 armoured mobs in front |
+| `sun.bench.crowd=true` | 30 armoured, enchanted, name-tagged zombies in three rings (view "crowd") |
+| `sun.bench.players=true` | 30 client-side **players** (skins, name tags, enchanted diamond armour + sword, swinging every 250 ms), so Sun Client's own per-player work (cosmetics layers, name-tag icons) is included (view "players") |
+| `sun.bench.viewMs` / `crowdMs` / `settleMs` | time per view (11 s / 30 s) and settle time before frames count (2.5 s) |
+| `sun.bench.ab=id,id` | A/B inside one run: rounds alternate between the Solar mods as configured (A) and these module ids switched off (B), 6 rounds by default, a median per side. Both sides see the same machine load, which separate runs on a Mac in use do not |
+| `sun.bench.dump=true` | also writes every frame time (and its kind) to `bench-frames-<view>-<round>.tsv` |
+
+Per view the bench reports: **average FPS** (frames / seconds), **1% and 0.1% lows** (the FPS of the mean of the
+slowest 1% / 0.1% of frames, the usual frame-time-tool definition), frame-time **p50 / p95 / p99 / p99.9 / max**,
+**GC** collections, total GC time and the longest single collection (from the GC MXBeans and their notifications),
+the **client thread's allocation rate** (HotSpot thread allocation counter) and heap used / committed. The header
+line has the hardware (OS, CPU, threads, RAM, Java, GC, GL vendor / renderer / version, refresh rate, profile) and
+the loader.
+
+Launcher test hooks used for this work: `-Dsun.jvmArgs="…"` (extra JVM flags for the game only, e.g. JFR),
+`-Dsun.gc=g1|parallel|cms`, `-Dsun.heap=<MB>`; `java -jar sun-client-launcher.jar --hardware` prints what the
+hardware detection sees and picks.
+
+## Forge vs Legacy Fabric (bare, same settings)
+
+Both instances have only Sun Client (Solar Flare on, every other Solar mod off), identical options.txt (render
+distance 8, fast, VBO on, FBO off) and the same seed; 3 rounds each, 2026-12-13 while the Mac was in light use.
+
+| loader | view | avg FPS | 1% low | 0.1% low | p50 ms | p99 ms | p99.9 ms | max ms | GCs / 11 s | GC ms | longest GC | alloc MB/s | heap used / committed MB |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Legacy Fabric | forward | **1009** | 110 | 64 | 0.55 | 6.28 | 8.01 | 23.6 | 2 | 9 | 5 | 16 | 254 / 1024 |
+| Forge | forward | 622 | 129 | 86 | 0.89 | 7.24 | 8.37 | 15.9 | 3 | 7 | 3 | 18 | 397 / 1136 |
+| Legacy Fabric | ground | 1694 | 167 | 125 | 0.33 | 5.44 | 7.18 | 10.3 | 2 | 6 | 3 | 23 | 253 / 1024 |
+| Forge | ground | 1631 | 133 | 100 | 0.33 | 6.15 | 8.87 | 15.2 | 3 | 6 | 3 | 26 | 394 / 1136 |
+| Legacy Fabric | sky | 1525 | 166 | 107 | 0.35 | 5.20 | 6.61 | 25.5 | 2 | 6 | 3 | 21 | 254 / 1024 |
+| Forge | sky | 1639 | 171 | 109 | 0.36 | 4.77 | 7.00 | 11.9 | 3 | 6 | 2 | 27 | 396 / 1136 |
+| Legacy Fabric | zombie crowd | 1280 | 169 | 116 | 0.52 | 5.02 | 6.66 | 20.4 | 2 | 9 | 5 | 20 | 234 / 1024 |
+| Forge | zombie crowd | 1455 | 145 | 111 | 0.52 | 5.93 | 7.99 | 10.8 | 3 | 7 | 2 | 25 | 416 / 1200 |
+| Legacy Fabric | player crowd | 1039 | 143 | 104 | 0.52 | 6.16 | 8.57 | 18.1 | 2 | 10 | 6 | 20 | 229 / 1024 |
+| Forge | player crowd | 1090 | 131 | 104 | 0.67 | 6.61 | 8.76 | 11.1 | 4 | 13 | 4 | 27 | 378 / 1152 |
+
+- Looking **forward** (terrain to the horizon, the view you play in) Legacy Fabric is ~60% faster (1009 vs 622),
+  the same direction as the earlier bare-loader bench (1319 vs 940). Ground and sky are equal within noise.
+- With crowds the two are within run-to-run noise (±15% on this machine).
+- Legacy Fabric uses ~40% less heap (230-250 MB vs 380-420 MB) and allocates a little less.
+- On both loaders the **lows are far below the average**: half of all frames take ~0.5 ms, but p99 is 5-7 ms. The
+  1% low (110-170 FPS) is set by a few periodic slow frames, not by the average. That is what the profile below
+  went after.
+
+## Profile: crowded PvP on Legacy Fabric
+
+Setup: Legacy Fabric, the default Max FPS Solar config (30 mods on: HUDs, hitboxes, waypoints, crosshair…), the
+**player crowd** (30 armoured players with name tags, swinging). Tools: JFR (JDK 8u514 backport, 1 ms execution
+sampling, `-XX:+DebugNonSafepoints`) plus Bench's own split of frame times by what happened in the frame.
+
+**Frames by kind** (one round; "tick" = a 20 Hz client tick ran in that frame, "hud" = the cached HUD was redrawn):
+
+| frame kind | share of frames | average ms |
+|---|---|---|
+| plain | 94.0% | 0.72 |
+| tick | 1.4% | **3.66** |
+| hud (60 Hz HUD cache refresh) | 4.4% | 1.77 |
+| tick + hud | 0.2% | 4.43 |
+
+So the client tick costs ~3 ms with 30 players around, and the ~1.5% of frames that carry one are exactly the 1%
+low. HUD refreshes add ~0.4-1 ms to 4% of frames.
+
+**JFR, client thread, Java samples** (MCP names):
+
+- `Minecraft.runTick` 13.6% of samples. Half of that is `WorldClient.updateBlocks` →
+  `World.setActivePlayerChunksAndCheckLight`: vanilla adds a 17x17 square of `ChunkCoordIntPair`s around **every
+  player** to a HashSet every tick (31 players x 289 = ~9,000 inserts, with `HashMap$TreeNode` collisions in the
+  profile). On the client that set only chooses chunks for cave mood sounds and relight checks, and the server only
+  sends chunks around you. Most of the rest is `World.updateEntities` (the players themselves).
+- `RenderGlobal.renderEntities` 44%: almost none of it is drawing (that is native). It is the loop over **every
+  visible render chunk** doing `getChunkFromBlockCoords` + entity-list checks, although only a few dozen sections
+  hold entities, plus 5% of all Java samples allocating a `CallbackInfoReturnable` in Sun Client's own entity
+  culling `@Inject` on `RenderManager.shouldRender` (one per entity per frame).
+- `RenderGlobal.renderBlockLayer` 30% (per-layer loops over the visible chunks; the VBO draws are native).
+- Native samples: `swapBuffers` ~50%, chunk `glDrawArrays` ~33%. Nothing from Sun Client's own GL calls shows up.
+- GC is not a factor: 2-3 young collections per 12 s, 3-6 ms each, 230-280 MB of heap in use.
+- Caveat: JFR's inlined-frame attribution on this JDK 8 backport is not exact (it reported `ChunkProviderServer`
+  under the client's `renderEntities`), so every change below was judged by Bench A/B numbers, not the profile.
+
+## Hardware detection and profiles
+
+The game (`util/Hardware`, on every start) logs and writes `<data folder>/hardware.properties`: OS + version, arch,
+CPU model (macOS `sysctl machdep.cpu.brand_string`, Windows the processor name read from the registry, Linux
+`/proc/cpuinfo`), threads, RAM, `GL_VENDOR` / `GL_RENDERER` / `GL_VERSION`, refresh rate (LWJGL desktop mode) and the
+profile. The launcher (`HardwareProfile`) uses that file for the GPU once the game has run; before that it asks the
+system (macOS: the chip; Windows: `Get-CimInstance Win32_VideoController` names, the dedicated one wins on laptops;
+Linux: `lspci`). Everything is read-only: no registry writes, power plans, drivers or other OS settings.
+`java -jar sun-client-launcher.jar --hardware` prints what it sees; launcher Settings shows it under "This computer".
+
+| profile | how it is recognised | 1.8.9 defaults for new instances |
+|---|---|---|
+| `mac-apple-silicon` | macOS on arm64 (Apple GL renderer "Apple M…") | render distance 8, VBO on, FBO off, OptiFine Render Regions **off**, Fast Render on, Smooth FPS off |
+| `mac-intel` | macOS on x86_64 | render distance **6**, rest as above |
+| `nvidia` | GeForce / Quadro / RTX / NVIDIA | render distance 8, VBO on, FBO off, Render Regions **on**, Fast Render on, Smooth FPS off |
+| `amd` | Radeon RX / Pro / Vega 56/64 (discrete) | as NVIDIA |
+| `intel-arc` | Intel Arc A/B-series | as NVIDIA |
+| `integrated` | Intel UHD / Iris / Meteor Lake "Arc Graphics", AMD APUs ("Radeon(TM) Graphics", Vega 3-11, 6x0M/7x0M) | render distance **6**, Render Regions on |
+| `unknown` | anything else (e.g. llvmpipe) | as NVIDIA |
+
+Heap for 1.8.9 when an instance is on "Default": the launcher's Memory setting, capped by RAM (≤ 4 GB → 1.5 GB,
+≤ 8 GB → 2 GB, more → 3 GB). An instance's own memory choice always wins. GC flags: see "JVM flags: GC and heap" below.
+
+Only the Apple Silicon row is measured (this Mac). The Windows / Linux rows follow what those drivers are known to
+do with OptiFine's options (Render Regions batches terrain draws, which helps NVIDIA / AMD / Intel and hurts Apple GL
+by ~65-70%); they were not benchmarked on that hardware.
+
+## Optimisations tried and dropped
+
+The profile pointed at two client-side costs in crowds. Both were built as Solar Flare settings, then judged with
+the in-run A/B mode (rounds alternate on / off inside one game, Max FPS Solar config, 8 rounds, medians):
+
+1. **Light crowd ticking**: build the client's active-chunk set around your own player only, instead of a 17x17
+   square around each of the 30 players (same cave-sound and relight behaviour for you).
+2. **Fast entity lookup**: in `RenderGlobal.renderEntities`, skip render chunks that hold no entities (a hash set
+   of the sections that do, built once per frame).
+
+| test | A (on) avg / 1% / 0.1% | B (off) avg / 1% / 0.1% |
+|---|---|---|
+| player crowd, both | 1234 / 141 / 101 | 1257 / 150 / 99 |
+| player crowd, crowd ticking only | 1271 / 150 / 97 | 1322 / 149 / 102 |
+| zombie crowd, both | 1240 / 145 / 108 | 1157 / 144 / 95 |
+| forward, entity lookup only | 1229 / 141 / 115 | 1299 / 151 / 118 |
+| ground, entity lookup only | 3271 / 249 / 153 | 2956 / 243 / 192 |
+| sky, entity lookup only | 2411 / 209 / 124 | 2182 / 229 / 183 |
+| Forge + OptiFine, player crowd, both (4 rounds) | 1529 / 153 / 98 | 1491 / 179 / 120 |
+
+No consistent win: the averages go both ways within the ±10% noise and the lows are not better. A tick frame
+costs ~2.2 ms with or without (1.5% of frames), so the 3.7 ms in the profiled run was mostly the profiler's own
+overhead. Both were **removed**. Crowd ticking cut the client thread's allocation from 34 to 30 MB/s, which does
+not matter at 1-2 young collections per 10 s. The same goes for replacing the entity-culling `@Inject` (one
+`CallbackInfoReturnable` per entity per frame) with a `@Redirect`: it removes the allocation but showed no FPS change
+worth the compatibility risk of a redirect, so the inject stays. (Both mixins loaded fine next to OptiFine on
+Forge.)
+
+What is left in crowds is the GPU / driver side: buffer swaps and chunk draw calls are ~80% of the client thread's
+native time, and the 1% low comes from "plain" frames with no tick or HUD work in them (p99 5-6 ms vs p50 0.5 ms).
+The levers there are the ones the Max FPS preset already pulls (render distance, VBOs, no FBO, no smooth FPS).
+
+## JVM flags: GC and heap
+
+Player crowd, Max FPS Solar config, 3 rounds x 15 s, one run per row:
+
+| GC | heap (-Xmx) | avg | 1% | 0.1% | p99.9 ms | GCs / 15 s | GC ms / 15 s | longest GC | heap committed |
+|---|---|---|---|---|---|---|---|---|---|
+| G1 (current) | 3072 | **1302** | 139 | **112** | 8.4 | 2 | 7 | 4 ms | 1024 MB |
+| Parallel | 3072 | 1085 | 126 | 92 | 9.4 | 1 | 9 | 9 ms | 1716 MB |
+| CMS | 3072 | 1108 | 139 | 105 | 8.5 | 1 | 2 | 3 ms | 949 MB |
+| Parallel | 2048 | 1114 | 140 | 106 | 8.5 | 2 | 10 | 6 ms | 1347 MB |
+| G1 | 1536 | (see below) | | | | 3 | 12 | 5 ms | 1088 MB |
+| G1 | 2048 | (see below) | | | | 2 | 8-10 | 5 ms | 1104 MB |
+
+- Garbage collection is not what limits 1.8.9: the client thread allocates ~30 MB/s, and every collector does 1-3
+  young collections per 15 s of 2-13 ms in total. None of them shows in the lows.
+- **G1 stays the default** (nothing beat it; Parallel had the longest pauses and grows the heap to 1.7 GB). The
+  launcher can now build Parallel or CMS flags (`-Dsun.gc=parallel|cms`, for testing), but no profile uses them.
+- Heap size makes no measurable difference between 1.5 and 3 GB (GC count and pauses barely change; 230-250 MB is in
+  use). So the heap default is about RAM, not speed: 1.5 GB on 4 GB machines, 2 GB up to 8 GB, 3 GB above.
+- The G1 1536 / 2048 rows ran during a "slow mode" (below), so only their GC columns count. Repeats are in the
+  same state, so their FPS is not reported.
+
+## Legacy Fabric 1.8.9 performance mods (Modrinth)
+
+Every Legacy Fabric 1.8.9 mod on Modrinth that claims a performance gain was checked (download hashes verified):
+
+| mod | result |
+|---|---|
+| Phosphor (phosphor-legacy 0.1.5, lighting engine) | forward 1339 vs 1134, ground / sky equal, player crowd 1410 vs 1369 avg but 1% low 166 vs 246 (one run each, separate runs). No consistent gain in these scenes; its strength is light updates while chunks load, which the bench does not stress. Not added. |
+| OptiFabric 2.3.6 + OptiFine HD U M5 | **crashes at start together with Sun Client** on Legacy Fabric 1.8.9 (`NoClassDefFoundError: Could not initialize class net.optifine.reflect.Reflector`). Without Sun Client, OptiFine gets past that point and then hits the known macOS crash (`Display.setResizable` off the main thread) that Sun Client's OptiFine mixin normally prevents. So it is a Sun Client + OptiFabric compatibility bug, not measured yet. Not added. |
+| Ksyxis | speeds up world loading only, no FPS effect. Not added. |
+| WindowsPriorityBoost | Windows only (MMCSS thread priority), cannot be measured here. Not added. |
+| McMouser | input handling, not FPS. Not added. |
+| fpspluslf | replaces sin/cos with lower-precision tables, which changes movement maths: an anticheat risk on servers. Rejected. |
+| pylon | replaces LWJGL 2 with SDL3; conflicts with our arm64 LWJGL, Retina and fullscreen code. Rejected. |
+| netfix, G1ax crystal optimizer, menufpsunlocker | networking / gameplay / menus only. Rejected. |
+
+So the Legacy Fabric Max FPS setup stays Sun Client alone. Legacy Fabric without extra mods is already the fastest
+1.8.9 setup measured (see the loader table).
+
+## Test environment caveat: "slow mode"
+
+Some runs fell to 150-210 FPS in every view at once (p50 ~5 ms instead of 0.5 ms), with the game using *less*
+CPU (~90% of one core instead of 100-130%) and less GPU (60% instead of 85-90%), while the Mac was being used with a
+browser page, video calls or other GPU apps in front, and after long benchmark series on this fanless Mac. The
+client thread's allocation per second doubles at the same time (~70 MB/s instead of ~30). The cause was not found
+(the hidden test window getting a small share of the GPU, or the Mac's own throttling, are the likely candidates);
+it hits every view, configuration and loader alike. Such runs are discarded above, and A/B results were only taken
+from runs where both sides were in the same state (in-run A/B). Before trusting a bench run, check that the
+ground / sky views are above ~1500 FPS on this Mac.

@@ -26,6 +26,14 @@ public final class Main {
             writeIco(new File(args[1]));
             return;
         }
+        if (args.length == 1 && args[0].equals("--hardware")) {   // prints what HardwareProfile detects and picks
+            Paths hp = new Paths();
+            HardwareProfile h = HardwareProfile.get(hp);
+            System.out.println(h.summary());
+            System.out.println("profile " + h.id + " | video " + h.videoOptions() + " | OptiFine " + h.optifineOptions()
+                    + " | heap " + h.legacyHeapMb() + " MB | GC " + h.legacyGcFlags());
+            return;
+        }
         if (args.length == 2 && args[0].equals("--write-icon")) { // used when packaging the .app
             javax.imageio.ImageIO.write(LauncherWindow.renderIcon(1024), "png", new File(args[1]));
             return;
@@ -34,6 +42,10 @@ public final class Main {
         Paths paths = new Paths();
         paths.create();
         Settings settings = new Settings(paths).load();
+        final Paths hwPaths = paths;                             // hardware detection (PowerShell on Windows) off the UI thread
+        Thread hw = new Thread(new Runnable() { public void run() { HardwareProfile.get(hwPaths); } }, "Hardware detection");
+        hw.setDaemon(true);
+        hw.start();
 
         boolean gui = true;
         String[] newInstance = null;

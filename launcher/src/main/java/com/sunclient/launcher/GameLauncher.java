@@ -24,22 +24,22 @@ final class GameLauncher {
     }
 
     static List<String> command(Paths paths, Installer.Result install, String java, Settings s, Instance instance) {
-        int memory = instance.memoryMb > 0 ? instance.memoryMb : s.memoryMb;
+        HardwareProfile hw = HardwareProfile.get(paths);
+        // An instance's own choice wins; "Default" = the launcher's setting, capped by the hardware profile so a
+        // 4 / 8 GB computer doesn't give 1.8.9 a heap it has to swap for. -Dsun.heap=N (MB) overrides (benchmarks).
+        int memory = Integer.getInteger("sun.heap", instance.memoryMb > 0 ? instance.memoryMb : Math.min(s.memoryMb, hw.legacyHeapMb()));
         Accounts.Session ses = session(s);
         List<String> cmd = new ArrayList<String>();
         cmd.add(Platform.gameJava(java));
         Platform.preferDedicatedGpu(Platform.gameJava(java), s.dedicatedGpu);
         cmd.add("-Xms" + Math.min(memory, 1024) + "M");
         cmd.add("-Xmx" + memory + "M");
-        // Low-pause GC flags that work on Java 8 and smooth out frame-time spikes.
-        cmd.add("-XX:+UseG1GC");
-        cmd.add("-XX:+ParallelRefProcEnabled");
-        cmd.add("-XX:MaxGCPauseMillis=50");
-        cmd.add("-XX:+UnlockExperimentalVMOptions");
-        cmd.add("-XX:G1NewSizePercent=20");
-        cmd.add("-XX:G1ReservePercent=20");
-        cmd.add("-XX:G1HeapRegionSize=16M");
-        cmd.add("-XX:+DisableExplicitGC");
+        // Java 8 GC flags per hardware profile (HardwareProfile.legacyGcFlags; measurements in docs/PERF.md)
+        cmd.addAll(hw.legacyGcFlags());
+        // test hook: extra JVM flags for the game only (JFR, GC experiments), separated by spaces or "|";
+        // JAVA_TOOL_OPTIONS would reach the launcher too
+        String extra = System.getProperty("sun.jvmArgs", "").trim();
+        if (!extra.isEmpty()) for (String x : extra.split("[\\s|]+")) cmd.add(x);
         if (Platform.isMac()) cmd.add("-Xdock:name=Sun Client");
         if (Platform.isWindows()) {
             // Mojang's flag: Intel's driver picks its fast path for a process called javaw.exe with this in its arguments
@@ -282,6 +282,7 @@ final class GameLauncher {
         instance.save();
         Accounts.Session ses = session(s);
         log.line("Launching " + instance.name + " as " + ses.name + (ses.online() ? " (Microsoft account)…" : " (offline)…"));
+        log.line("Hardware: " + HardwareProfile.get(paths).summary());
         if (Platform.isWindows()) {
             String gpu = Platform.gpuPreference(cmd.get(0));
             log.line("Graphics for " + cmd.get(0) + ": " + ("GpuPreference=2;".equals(gpu) ? "high performance (dedicated GPU)"

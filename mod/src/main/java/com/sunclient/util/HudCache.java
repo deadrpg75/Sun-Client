@@ -23,6 +23,8 @@ public final class HudCache {
     private static int fbo = -1, tex = -1, depth = -1, w, h;
     private static long lastNanos;
     private static boolean broken;
+    /** How many times the HUD was really drawn (Bench splits frame times by it). */
+    public static int redraws;
 
     private HudCache() {}
 
@@ -39,6 +41,7 @@ public final class HudCache {
         long now = System.nanoTime();
         if (fresh || refreshRate <= 0 || now - lastNanos >= 1_000_000_000L / refreshRate) {
             lastNanos = now;
+            redraws++;
             OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
             GlStateManager.viewport(0, 0, w, h);
             GlStateManager.clearColor(0f, 0f, 0f, 0f);

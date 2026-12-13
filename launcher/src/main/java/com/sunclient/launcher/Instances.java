@@ -114,12 +114,13 @@ final class Instances {
                 try { w.write(data); } finally { w.close(); }
             } catch (IOException ignored) {}
         }
-        if (!v.modern() && !Platform.isMac()) {
-            // The template was tuned on Apple's OpenGL, where OptiFine's Render Regions cost ~70%. NVIDIA, AMD and
-            // Intel drivers on Windows / Linux draw the terrain faster with them on.
-            Map<String, String> pc = new java.util.HashMap<String, String>();
-            pc.put("ofRenderRegions", "true");
-            SolarPresets.patchOptions(new File(in.dir, "optionsof.txt"), pc);
+        if (!v.modern()) {
+            // Defaults for this computer (HardwareProfile): the template was tuned on Apple's OpenGL, where OptiFine's
+            // Render Regions cost ~70%; NVIDIA, AMD and Intel drivers draw the terrain faster with them on.
+            HardwareProfile hw = HardwareProfile.get(paths);
+            SolarPresets.patchOptions(new File(in.dir, "options.txt"), hw.videoOptions());
+            SolarPresets.patchOptions(new File(in.dir, "optionsof.txt"), hw.optifineOptions());
+            in.hardwareProfile = hw.id;
         }
         if (preset != null) {
             preset.apply(in.dir);

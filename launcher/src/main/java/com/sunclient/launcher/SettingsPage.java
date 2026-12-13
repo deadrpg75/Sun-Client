@@ -157,6 +157,24 @@ final class SettingsPage extends JPanel {
         anchors.put("memory", memR);
         c.add(memR);
 
+        // what HardwareProfile detected (GPU from the game's last start, else from the system) and the 1.8.9 defaults it picks
+        final JLabel hwInfo = Ui.label("Detecting…", Ui.REGULAR, 12.5f, Ui.MUTED);
+        hwInfo.setPreferredSize(new Dimension(360, hwInfo.getPreferredSize().height * 3));
+        c.add(row("This computer", "New 1.8.9 instances start with defaults for it: render distance, VBOs, OptiFine Render Regions, heap.", hwInfo));
+        Thread hwThread = new Thread(new Runnable() {
+            public void run() {
+                final HardwareProfile hw = HardwareProfile.get(app.paths);
+                javax.swing.SwingUtilities.invokeLater(new Runnable() {
+                    public void run() {
+                        hwInfo.setText("<html>" + hw.label + "<br>" + html(hw.cpu) + " · " + hw.threads + " threads · " + (hw.ramMb / 1024) + " GB"
+                                + (hw.gpu.isEmpty() ? "" : "<br>" + html(hw.gpu)) + "</html>");
+                    }
+                });
+            }
+        }, "Hardware detection");
+        hwThread.setDaemon(true);
+        hwThread.start();
+
         if (Platform.isAppleSilicon()) {
             String arm = Platform.findJava8Arm64();
             c.add(row("Native Apple Silicon", arm != null
@@ -305,4 +323,6 @@ final class SettingsPage extends JPanel {
             }
         }, "java-check").start();
     }
+
+    private static String html(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
 }

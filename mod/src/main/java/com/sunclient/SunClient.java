@@ -87,6 +87,7 @@ public class SunClient {
             ((net.minecraft.client.resources.IReloadableResourceManager) rm).registerReloadListener(pc);
             pc.onResourceManagerReload(rm);           // the packs that are already loaded
         }
+        com.sunclient.util.Hardware.capture();       // GL renderer, CPU, RAM -> log + hardware.properties for the launcher
         if (com.sunclient.util.Bench.enabled()) EventBus.register(new com.sunclient.util.Bench());
         if (com.sunclient.util.FpsFinder.enabled()) EventBus.register(new com.sunclient.util.FpsFinder());
         if (com.sunclient.util.ModSweep.enabled()) EventBus.register(new com.sunclient.util.ModSweep());
