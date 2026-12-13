@@ -280,6 +280,23 @@ final class InstancePage extends JPanel {
         name.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { fr.run(); } });
         content.add(SettingsPage.row("Name", "Shown in the sidebar and on Home.", name));
 
+        if (!in.modern()) {
+            Segmented loader = new Segmented(new String[]{"Forge", "Legacy Fabric"}, in.legacyFabric() ? 1 : 0, new IntConsumer() {
+                public void accept(int i) {
+                    in.loader = i == 1 ? Instance.LOADER_LEGACY_FABRIC : Instance.LOADER_FORGE;
+                    in.save();
+                    new Thread(new Runnable() { public void run() {   // mods for the other loader step aside right away
+                        LoaderMods.sort(in, new Installer.Log() { public void line(String l) {} });
+                    } }, "Loader switch").start();
+                    app.setStatus("Next Play starts " + in.name + " on " + (i == 1 ? "Legacy Fabric" : "Forge") + ".", Ui.ACCENT);
+                }
+            });
+            loader.setPreferredSize(new Dimension(240, 36));
+            content.add(SettingsPage.row("Mod loader", "Legacy Fabric is the faster one for Sun Client. Forge runs Forge mods. "
+                    + "Mods for the other loader are set aside and come back when you switch; OptiFine works on both.", loader));
+        }
+
+
         int sel = 0;
         for (int i = 0; i < MEMORY.length; i++) if (MEMORY[i] == in.memoryMb) sel = i;
         Ui.Select mem = new Ui.Select(null, MEMORY_LABELS, sel, new IntConsumer() {
@@ -287,18 +304,6 @@ final class InstancePage extends JPanel {
         });
         mem.setPreferredSize(new Dimension(200, 36));
         content.add(SettingsPage.row("Memory", "RAM for this instance. Big modpacks may want more.", mem));
-
-        if (!in.modern()) {
-            Segmented loader = new Segmented(new String[]{"Forge", "Legacy Fabric"}, in.legacyFabric() ? 1 : 0, new IntConsumer() {
-                public void accept(int i) {
-                    in.loader = i == 1 ? Instance.LOADER_LEGACY_FABRIC : Instance.LOADER_FORGE;
-                    in.save();
-                }
-            });
-            loader.setPreferredSize(new Dimension(240, 36));
-            content.add(SettingsPage.row("Mod loader", "Forge runs OptiFine and Forge mods. Legacy Fabric (beta) runs Fabric mods; "
-                    + "Sun Client's own mod isn't on it yet.", loader));
-        }
 
         if (!in.modern()) content.add(SettingsPage.row("Find my best settings", "Tries video, OptiFine and Solar settings one at a time on this computer "
                 + "and keeps the fastest. Takes about four minutes; the game opens and closes by itself.",

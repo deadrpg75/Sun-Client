@@ -195,6 +195,7 @@ final class GameLauncher {
         if (!v.modern()) {
             if (!instance.loader.equals(s.lastLoader)) { s.lastLoader = instance.loader; s.save(); }
             Instance.preferredLoader = s.lastLoader;
+            LoaderMods.prepare(instance, log);                  // mods for the other loader set aside, OptiFabric for OptiFine
             String java = legacyJava(paths, s, log);
             Platform.JavaInfo info = Platform.inspect(java);
             log.line("Using " + info);

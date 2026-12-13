@@ -41,6 +41,13 @@ public abstract class MixinFabricMinecraft {
     @Inject(method = "startGame", at = @At("RETURN"))
     private void sun$startLate(CallbackInfo ci) { FabricEntry.start(); }        // no-op once started
 
+    /** OptiFine (OptiFabric) on macOS: keep it from changing the window off the main thread (fabric/OptiFineGuard). */
+    @Inject(method = "createDisplay", at = @At("RETURN"), require = 0)
+    private void sun$optifineAfterDisplay(CallbackInfo ci) { com.sunclient.fabric.OptiFineGuard.guard(); }
+
+    @Inject(method = "runGameLoop", at = @At("HEAD"), require = 0)
+    private void sun$optifineEachFrame(CallbackInfo ci) { com.sunclient.fabric.OptiFineGuard.guard(); }
+
     @Inject(method = "runTick", at = @At("HEAD"))
     private void sun$tickStart(CallbackInfo ci) { EventBus.post(new TickEvent.ClientTickEvent(TickEvent.Phase.START)); }
 

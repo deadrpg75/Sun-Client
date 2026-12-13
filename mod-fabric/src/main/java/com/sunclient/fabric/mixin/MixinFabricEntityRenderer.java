@@ -19,19 +19,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Screen drawing, fog colour, FOV, the block outline and world-last drawing (Forge: ForgeHooksClient). */
 @Mixin(EntityRenderer.class)
+/* require = 0: OptiFine rewrites EntityRenderer; with it installed these hooks may not find their target, and a
+ * required injection would stop the game at start (OptiFabric). */
 public abstract class MixinFabricEntityRenderer {
     @Shadow @Final private Minecraft mc;
     @Shadow private float fogColorRed;
     @Shadow private float fogColorGreen;
     @Shadow private float fogColorBlue;
 
-    @Redirect(method = "updateCameraAndRender", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiScreen;drawScreen(IIF)V"))
+    @Redirect(require = 0, method = "updateCameraAndRender", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiScreen;drawScreen(IIF)V"))
     private void sun$drawScreen(GuiScreen gui, int mx, int my, float pt) {
         if (!EventBus.post(new GuiScreenEvent.DrawScreenEvent.Pre(gui, mx, my, pt))) gui.drawScreen(mx, my, pt);
         EventBus.post(new GuiScreenEvent.DrawScreenEvent.Post(gui, mx, my, pt));
     }
 
-    @Redirect(method = "updateFogColor", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GlStateManager;clearColor(FFFF)V"))
+    @Redirect(require = 0, method = "updateFogColor", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GlStateManager;clearColor(FFFF)V"))
     private void sun$fogColor(float r, float g, float b, float a) {
         EntityViewRenderEvent.FogColors e = new EntityViewRenderEvent.FogColors((EntityRenderer) (Object) this,
                 mc.getRenderViewEntity(), null, 0, r, g, b);
@@ -40,7 +42,7 @@ public abstract class MixinFabricEntityRenderer {
         GlStateManager.clearColor(e.red, e.green, e.blue, a);
     }
 
-    @Inject(method = "getFOVModifier", at = @At("RETURN"), cancellable = true)
+    @Inject(require = 0, method = "getFOVModifier", at = @At("RETURN"), cancellable = true)
     private void sun$fov(float pt, boolean useSetting, CallbackInfoReturnable<Float> cir) {
         EntityViewRenderEvent.FOVModifier e = new EntityViewRenderEvent.FOVModifier((EntityRenderer) (Object) this,
                 mc.getRenderViewEntity(), null, pt, cir.getReturnValue());
@@ -48,12 +50,12 @@ public abstract class MixinFabricEntityRenderer {
         cir.setReturnValue(e.getFOV());
     }
 
-    @Redirect(method = "renderWorldPass", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderGlobal;drawSelectionBox(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/MovingObjectPosition;IF)V"))
+    @Redirect(require = 0, method = "renderWorldPass", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderGlobal;drawSelectionBox(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/MovingObjectPosition;IF)V"))
     private void sun$outline(RenderGlobal rg, EntityPlayer player, MovingObjectPosition target, int sub, float pt) {
         if (!EventBus.post(new DrawBlockHighlightEvent(rg, player, target, sub, player.getHeldItem(), pt))) rg.drawSelectionBox(player, target, sub, pt);
     }
 
-    @Inject(method = "renderWorldPass", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/profiler/Profiler;endStartSection(Ljava/lang/String;)V", args = "ldc=hand"))
+    @Inject(require = 0, method = "renderWorldPass", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/profiler/Profiler;endStartSection(Ljava/lang/String;)V", args = "ldc=hand"))
     private void sun$worldLast(int pass, float pt, long finish, CallbackInfo ci) {
         EventBus.post(new RenderWorldLastEvent(mc.renderGlobal, pt));
     }
