@@ -99,6 +99,9 @@ public class ModuleManager {
         add(new com.sunclient.module.mods.Titles());
         add(new com.sunclient.module.mods.ScreenshotUploader());
         add(performance = new Performance());
+        // engine work savers; their hooks exist only in the Legacy Fabric build
+        if (com.sunclient.platform.Platform.get() != null && "Legacy Fabric".equals(com.sunclient.platform.Platform.get().name()))
+            add(new com.sunclient.module.mods.SolarCore());
     }
 
     private void add(Module m) {

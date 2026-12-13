@@ -12,7 +12,15 @@
     "MixinFabricGuiScreen",
     "MixinFabricMinecraft",
     "MixinFabricNetHandler",
-    "MixinFabricRendererLiving"
+    "MixinFabricRendererLiving",
+    "perf.MixinPerfArmour",
+    "perf.MixinPerfEntity",
+    "perf.MixinPerfFont",
+    "perf.MixinPerfNameTag",
+    "perf.MixinPerfTick",
+    "perf.MixinPerfWorldChange"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

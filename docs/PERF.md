@@ -209,3 +209,33 @@ client thread's allocation per second doubles at the same time (~70 MB/s instead
 it hits every view, configuration and loader alike. Such runs are discarded above, and A/B results were only taken
 from runs where both sides were in the same state (in-run A/B). Before trusting a bench run, check that the
 ground / sky views are above ~1500 FPS on this Mac.
+
+## Solar Core (Legacy Fabric engine work savers, 2026-12-13)
+
+Our own implementations of the allocation and work-saving techniques found in other 1.8.9 performance mods (ideas
+only, no code taken). Module `solar_core`, registered on Legacy Fabric only; hooks in
+`mod-fabric/.../fabric/mixin/perf` (all `require = 0`, so a hook that OptiFine's rewrite moves just switches off).
+Measured with the in-run A/B on the "Fabric Max FPS" setup (Legacy Fabric + OptiFabric + OptiFine, owner's options),
+30 chat lines a second (`-Dsun.bench.chat=30`, new) and the 30 armoured players:
+
+| switch (`solar_core.<id>`) | what it does | result | kept |
+|---|---|---|---|
+| whole module, views | | alloc 70-123 → 29-52 MB/s, FPS same (sky +23%, noise) | yes |
+| whole module, players | | alloc 89 → 39 MB/s, FPS same | yes |
+| `name_tag_cache` | display name + formatted text built once per tick per entity | +6% avg, alloc same | yes |
+| `armour_texture_cache` | armour texture locations from an array instead of 2x String.format + map per piece per frame | alloc 48 → 21 MB/s | yes |
+| `colour_code_lookups` | font lowercases the whole string once per drawn string, not once per colour code | alloc 74 → 37 MB/s, +7% | yes |
+| `background_logging` | log4j appenders wrapped: INFO/DEBUG written by a daemon thread, WARN+ at once after the queue, full queue = direct | 1% low 52 vs 43 (busy-Mac run) | yes |
+| `no_pause_on_world_change` | drops the forced System.gc() at the end of Minecraft.loadWorld (joins, server switches, dimension changes) | removes a full-GC pause; not an FPS number | yes |
+| chunk lookup cache | one-entry cache in front of ChunkProviderClient.provideChunk (game thread only) | 690 vs 801 FPS, worse | **dropped** |
+| entity light cache | Entity.getBrightnessForRender once per tick | alloc same, FPS +3% (noise) | **dropped** |
+
+On the M4 the frame time is Apple's GL driver (buffer swap, chunk draws), so cutting Java work and garbage barely
+moves FPS here; it shows as fewer allocations (fewer GC pauses) and matters more on weaker CPUs.
+
+**Forge vs Legacy Fabric with the owner's own instance** (OptiFine on both, 854x480, 2 rounds): Legacy Fabric
+1453 / 3883 / 3564 forward / ground / sky, 1371 player crowd; Forge 507 / 1837 / 1198, 674. A new instance
+"Fabric Max FPS" (Legacy Fabric + OptiFabric + OptiFine) was made for the owner from Max FPS.
+
+Not copied: a full terrain/entity renderer replacement with instancing (a multi-week project that replaces what
+OptiFine does, and Apple GL caps it), an SDL3 window layer (rejected earlier: conflicts with our arm64 LWJGL work).

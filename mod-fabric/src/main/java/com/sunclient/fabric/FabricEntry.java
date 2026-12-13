@@ -23,5 +23,10 @@ public final class FabricEntry {
         Minecraft mc = Minecraft.getMinecraft();
         mc.gameSettings.loadOptions();
         KeyBinding.resetKeyBindingArrayAndHash();
+        // Solar Core: background log writing follows its switch
+        com.sunclient.module.mods.SolarCore.loggingChanged = new Runnable() {
+            public void run() { com.sunclient.fabric.perf.AsyncLog.set(com.sunclient.module.mods.SolarCore.logging()); }
+        };
+        com.sunclient.fabric.perf.AsyncLog.set(com.sunclient.module.mods.SolarCore.logging());
     }
 }

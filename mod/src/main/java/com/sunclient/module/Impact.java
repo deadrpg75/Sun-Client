@@ -30,6 +30,7 @@ public final class Impact {
     private static final Map<String, Level[]> MODULES = new HashMap<String, Level[]>();   // id -> {fps, quality}
     static {
         mod("fps_boost", Level.GOOD, Level.MID);          // culls far entities / tile entities
+        mod("solar_core", Level.GOOD, Level.GOOD);        // removes repeated work; looks the same
         mod("skybeat", Level.BAD, Level.GOOD);
         mod("fullbright", Level.GOOD, Level.MID);          // flattens lighting
         mod("low_fire", Level.GOOD, Level.MID);

@@ -47,14 +47,29 @@ public final class Bench {
     private static final int ROUNDS = Math.max(AB.isEmpty() ? 1 : 2, Integer.getInteger("sun.bench.rounds", AB.isEmpty() ? 1 : 6));
     private static String side(int round) { return AB.isEmpty() ? "" : round % 2 == 0 ? "A" : "B"; }
     private final java.util.Map<com.sunclient.module.Module, Boolean> abWas = new java.util.HashMap<com.sunclient.module.Module, Boolean>();
+    private final java.util.Map<com.sunclient.module.setting.BoolSetting, Boolean> abSettingWas = new java.util.HashMap<com.sunclient.module.setting.BoolSetting, Boolean>();
     private void applySide(int round) {
         if (AB.isEmpty()) return;
-        for (String id : AB.split(","))
+        for (String id : AB.split(",")) {
+            id = id.trim();
+            // "module.setting" switches one on/off setting of a module instead of the whole module
+            String setting = id.indexOf('.') > 0 ? id.substring(id.indexOf('.') + 1) : null;
+            String mod = setting != null ? id.substring(0, id.indexOf('.')) : id;
             for (com.sunclient.module.Module m : SunClient.modules.all()) {
-                if (!m.getId().equals(id.trim())) continue;
-                if (!abWas.containsKey(m)) abWas.put(m, m.isEnabled());
-                m.setEnabled(round % 2 == 0 && abWas.get(m));
+                if (!m.getId().equals(mod)) continue;
+                if (setting == null) {
+                    if (!abWas.containsKey(m)) abWas.put(m, m.isEnabled());
+                    m.setEnabled(round % 2 == 0 && abWas.get(m));
+                    continue;
+                }
+                for (com.sunclient.module.setting.Setting<?> s : m.getSettings()) {
+                    if (!(s instanceof com.sunclient.module.setting.BoolSetting) || !s.getId().equals(setting)) continue;
+                    com.sunclient.module.setting.BoolSetting b = (com.sunclient.module.setting.BoolSetting) s;
+                    if (!abSettingWas.containsKey(b)) abSettingWas.put(b, b.on());
+                    b.set(round % 2 == 0 && abSettingWas.get(b));
+                }
             }
+        }
     }
     /** Seconds of settling per view before frames count (chunk rebuilds after turning, JIT). */
     private static final long SETTLE_MS = Long.getLong("sun.bench.settleMs", 2500L);
@@ -162,7 +177,17 @@ public final class Bench {
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase == TickEvent.Phase.START) ticksSinceFrame++;
+        // -Dsun.bench.chat=N: N chat lines a second (colour codes, capitals) while measuring, like a busy server
+        if (e.phase == TickEvent.Phase.START && CHAT > 0 && measuring && mc.ingameGUI != null) {
+            chatDebt += CHAT / 20.0;
+            for (; chatDebt >= 1; chatDebt--)
+                mc.ingameGUI.getChatGUI().printChatMessage(new net.minecraft.util.ChatComponentText(
+                        "\u00a77[\u00a7bVIP\u00a77] \u00a7aPlayer" + (chatLine % 97) + "\u00a7f: \u00a7eGG \u00a7cWP \u00a76Line " + (chatLine++)));
+        }
     }
+    private static final int CHAT = Integer.getInteger("sun.bench.chat", 0);
+    private double chatDebt;
+    private int chatLine;
 
     @SubscribeEvent
     public void onRender(TickEvent.RenderTickEvent e) {
