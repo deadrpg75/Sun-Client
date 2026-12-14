@@ -823,7 +823,7 @@ final class LauncherWindow {
                             } else setStatus("The FPS finder didn't finish. See Console.", Ui.RED);
                         } else if (exit == 0) setStatus("Thanks for playing.", Ui.MUTED);
                         else {
-                            setStatus(exit == -1 ? "Couldn't start the game. See Console." : "Game crashed (exit " + exit + "). See Console.", Ui.RED);
+                            setStatus(exit == -1 ? "Couldn't start the game. See Console." : "Game crashed (exit " + exit + ")." + (GameLauncher.crashCopied ? " Crash log copied!" : " See Console."), Ui.RED);
                             show("console");
                         }
                         refresh();

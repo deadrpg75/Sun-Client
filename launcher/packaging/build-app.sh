@@ -33,6 +33,7 @@ iconutil -c icns "$WORK/Sun.iconset" -o "$WORK/Sun.icns"
   --mac-package-identifier com.sunclient.launcher \
   --mac-package-name "Sun Client" \
   --dest "$OUT"
+[ -n "${SUN_APP_ONLY:-}" ] && { echo "Built $OUT/Sun Client.app"; exit 0; }
 # Install into /Applications and leave no second copy behind: macOS registers every .app it sees,
 # so a copy in the build folder shows up as a duplicate "Sun Client" in Launchpad and Finder.
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister

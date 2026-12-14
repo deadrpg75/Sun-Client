@@ -178,10 +178,17 @@ public class PauseRadial extends PauseScreen {
             drawButton(fly, px, py, fly.tw * g, fly.h * g, ls * (1 + 0.15f * ft), e, 1);
         }
         if (fly != null && System.currentTimeMillis() - flyAt >= FLY_MS + 40) {
-            Node n = fly;
+            pending = fly;                              // runs in tick(): Save and Quit mid-frame unloaded the world under the renderer
             fly = null;
-            run(n);
         }
+    }
+
+    private Node pending;
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (pending != null) { Node n = pending; pending = null; run(n); }
     }
 
     private boolean overHub(int mx, int my) { return Math.abs(mx - cx) < hubW / 2f && Math.abs(my - cy) < hubH / 2f; }

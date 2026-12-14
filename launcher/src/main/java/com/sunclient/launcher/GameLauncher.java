@@ -312,7 +312,11 @@ final class GameLauncher {
             stats.end(instance);
         }
         log.line("Game exited with code " + code);
+<<<<<<< ours
         if (code != 0) copyCrash(crashFile, tail, log);
+=======
+        crashCopied = code != 0 && copyCrash(crashFile, tail, log);
+>>>>>>> theirs
         if (before != null) {                                   // the sweep turns every mod on and off: undo that
             SettingsSync.restore(instance, before);
             Runtimes.deleteTree(new File(instance.dir, "saves/sun-modsweep"));
@@ -324,7 +328,14 @@ final class GameLauncher {
     }
 
     /** After a crash: the crash report (or the last console lines) goes to the clipboard, so it can be pasted straight away. */
+<<<<<<< ours
     private static void copyCrash(String crashFile, java.util.Collection<String> tail, Installer.Log log) {
+=======
+    /** The last game crash was copied to the clipboard (shown in the launcher's status line). */
+    static volatile boolean crashCopied;
+
+    private static boolean copyCrash(String crashFile, java.util.Collection<String> tail, Installer.Log log) {
+>>>>>>> theirs
         try {
             String text = null;
             if (crashFile != null) {
@@ -340,8 +351,15 @@ final class GameLauncher {
                     .setContents(new java.awt.datatransfer.StringSelection(text), null);
             log.line(crashFile != null ? "Crash report copied to the clipboard (" + crashFile + ")."
                     : "Crash log (last " + tail.size() + " lines) copied to the clipboard.");
+<<<<<<< ours
         } catch (Throwable e) {
             log.line("Couldn't copy the crash log: " + e);
+=======
+            return true;
+        } catch (Throwable e) {
+            log.line("Couldn't copy the crash log: " + e);
+            return false;
+>>>>>>> theirs
         }
     }
 }
