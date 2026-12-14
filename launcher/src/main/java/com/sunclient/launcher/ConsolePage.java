@@ -17,9 +17,13 @@ final class ConsolePage extends JPanel {
         head.add(Ui.gap(12));
         Ui.Row title = new Ui.Row(8);
         title.add(Ui.flex(Ui.displayLabel("Console", Ui.LIGHT_W, 44f, Ui.TEXT)));
-        title.add(new Ui.Button("Copy", null, Ui.Button.SECONDARY, 32, new Runnable() {
-            public void run() { Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text.getText()), null); }
-        }));
+        final Ui.Button copyBtn = new Ui.Button("Copy", null, Ui.Button.SECONDARY, 32, null);
+        copyBtn.action = () -> {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text.getText()), null);
+            copyBtn.setText("Copied!");
+            new javax.swing.Timer(2000, e -> { ((javax.swing.Timer) e.getSource()).stop(); copyBtn.setText("Copy"); }).start();
+        };
+        title.add(copyBtn);
         title.add(new Ui.Button("Clear", null, Ui.Button.GHOST, 32, new Runnable() { public void run() { text.setText(""); } }));
         title.add(new Ui.Button("Game logs", Icons.FOLDER.size(15), Ui.Button.GHOST, 32, new Runnable() {
             public void run() { app.openFolder(new File(app.selected().dir, "logs")); }

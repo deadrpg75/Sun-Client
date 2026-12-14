@@ -18,7 +18,7 @@ public class ItemPhysics extends Module {
     public final BoolSetting randomTurn = add(new BoolSetting("Random direction on the ground", true));
 
     public ItemPhysics() {
-        super("Gravity", "Item physics: dropped items fall, tumble and lie flat instead of floating", Category.MODS, false);
+        super("Gravity", "Dropped items fall and settle", Category.MODS, false);
         withId("item_physics");
         INSTANCE = this;
     }

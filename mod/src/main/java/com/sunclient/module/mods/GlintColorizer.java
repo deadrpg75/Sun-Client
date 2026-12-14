@@ -16,7 +16,7 @@ public class GlintColorizer extends Module {
     public final BoolSetting armour = add(new BoolSetting("Armour too", true));
 
     public GlintColorizer() {
-        super("Glint Colorizer", "Change the colour and speed of the enchantment glint", Category.MODS, false);
+        super("Glint Colorizer", "Recolour the enchantment glint", Category.MODS, false);
         withId("glint_colorizer");
         INSTANCE = this;
     }

@@ -13,7 +13,7 @@ public class FogCustomizer extends Module {
     public final com.sunclient.module.setting.BoolSetting liquids = add(new com.sunclient.module.setting.BoolSetting("Change water and lava fog too", false));
 
     public FogCustomizer() {
-        super("Fog Customizer", "Moves the fog closer or further away", Category.MODS, false);
+        super("Fog Customizer", "Push fog closer or further", Category.MODS, false);
         withId("fog_customizer");
         INSTANCE = this;
     }

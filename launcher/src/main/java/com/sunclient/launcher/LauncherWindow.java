@@ -143,6 +143,7 @@ final class LauncherWindow {
         root.add(main);
 
         if (instances.get(settings.selectedInstance) != null) settings.selectedInstance = selected().id;
+        GameVersion.loadReleases();
         refresh();
         show("home");
         log.line("Sun Client " + VERSION + " — data folder: " + paths.base);
@@ -569,7 +570,7 @@ final class LauncherWindow {
         if (v == version() && selected() != null && selected().version.equals(v.id)) return;
         Instance pick = instanceFor(v);
         if (pick == null) {
-            pick = instances.createDefault(v);
+            pick = v.solar() ? instances.createDefault(v) : instances.create("Minecraft " + v.id, v);
             log.line("Created " + pick.name + " for Minecraft " + v.id + ".");
         }
         final BufferedImage before = frame != null && frame.isShowing() && root.getWidth() > 0
@@ -1043,6 +1044,33 @@ final class LauncherWindow {
             java.nio.file.Files.copy(src.toPath(), new File(panoramaDir(), src.getName()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             setStatus("Added " + src.getName() + " to the screensaver", Ui.ACCENT);
         } catch (Exception e) { setStatus("Couldn't add " + src.getName() + ": " + e.getMessage(), Ui.RED); }
+    }
+
+    /** Home's version dropdown: every Minecraft version (Solar ones first, then Mojang's releases), scrollable. */
+    void showVersionPicker(Component c, Rectangle r) {
+        final JPopupMenu menu = Ui.popup();
+        final GameVersion cur = version();
+        menu.add(Ui.menuLabel("Minecraft version"));
+        JPanel list = new JPanel();
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+        list.setOpaque(false);
+        for (final GameVersion v : GameVersion.everything()) {
+            Ui.MenuRow row = new Ui.MenuRow(v.id, v == cur, () -> { menu.setVisible(false); selectVersion(v); });
+            list.add(row.extra(v.solar() ? v.title : "Vanilla", null));
+        }
+        JScrollPane sp = Ui.scroll(list);
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        sp.setBorder(null);
+        int rows = Math.min(GameVersion.everything().size(), 9);
+        sp.setPreferredSize(new Dimension(230, Math.max(44, rows * 40)));
+        menu.add(sp);
+        menu.pack();
+        int w = Math.max(menu.getPreferredSize().width, r.width);
+        int mh = menu.getPreferredSize().height;
+        menu.setPopupSize(w, mh);
+        boolean below = r.y + r.height + 8 + mh <= c.getHeight();
+        menu.show(c, r.x + r.width - w, below ? r.y + r.height + 8 : r.y - mh - 8);
     }
 
     /** The list under Home's instance chip: switch instance, make one, or manage them. */

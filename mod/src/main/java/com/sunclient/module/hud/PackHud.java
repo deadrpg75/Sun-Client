@@ -9,6 +9,7 @@ import java.util.List;
 
 /** The resource pack you're using. */
 public class PackHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("Pack: [pack]");
     private final BoolSetting showLabel = add(new BoolSetting("Show label", false));
     private final BoolSetting all = add(new BoolSetting("Show every pack", false));
     private final BoolSetting hideDefault = add(new BoolSetting("Hide with no pack", false));
@@ -27,7 +28,7 @@ public class PackHud extends TextHud {
             return out;
         }
         String name = packs.isEmpty() ? "Default" : clean(packs.get(packs.size() - 1).getResourcePackName());
-        return Collections.singletonList(showLabel.on() ? "Pack: " + name : name);
+        return Collections.singletonList(shaped(showLabel.on() ? "Pack: " + name : name, "pack", name));
     }
 
     private String clean(String name) {

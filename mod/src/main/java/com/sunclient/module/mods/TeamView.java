@@ -38,7 +38,7 @@ public class TeamView extends Module {
     private long partyAt;
 
     public TeamView() {
-        super("Team View", "Markers above your party and teammates so you can find each other", Category.MODS, false);
+        super("Team View", "Markers above party members", Category.MODS, false);
         withId("team_view");
         INSTANCE = this;
         EventBus.register(this);

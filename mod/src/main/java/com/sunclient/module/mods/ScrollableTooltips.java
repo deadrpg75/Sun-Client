@@ -17,7 +17,7 @@ public class ScrollableTooltips extends Module {
     public int lastHash;
 
     public ScrollableTooltips() {
-        super("Scrollable Tooltips", "Scroll and resize long item tooltips", Category.MODS, false);
+        super("Scrollable Tooltips", "Scroll and resize item tooltips", Category.MODS, false);
         withId("scrollable_tooltips");
         INSTANCE = this;
     }

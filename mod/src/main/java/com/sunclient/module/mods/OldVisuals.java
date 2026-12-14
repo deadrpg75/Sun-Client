@@ -22,7 +22,7 @@ public class OldVisuals extends Module {
     public float eye = -1;
 
     public OldVisuals() {
-        super("1.7 Visuals", "1.7 animations: block hitting, swing while using items, smooth sneak, red armour when hit", Category.MODS, false);
+        super("1.7 Visuals", "1.7 animations and visuals", Category.MODS, false);
         withId("old_visuals");
         INSTANCE = this;
     }

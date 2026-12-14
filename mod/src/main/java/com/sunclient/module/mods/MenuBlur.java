@@ -28,7 +28,7 @@ public class MenuBlur extends Module {
     private boolean active;
 
     public MenuBlur() {
-        super("Menu Blur", "Blurs the world behind menus you open in game", Category.MODS, false);
+        super("Menu Blur", "Blur the world behind menus", Category.MODS, false);
         withId("menu_blur");
         INSTANCE = this;
         EventBus.register(this);

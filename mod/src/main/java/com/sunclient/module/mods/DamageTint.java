@@ -34,7 +34,7 @@ public class DamageTint extends Module {
     public final NumberSetting flashOpacity = add(new NumberSetting("Flash opacity", 35, 5, 100, 5, "%"));
 
     public DamageTint() {
-        super("Damage Tint", "Screen edges tint red when your health is low", Category.MODS, false);
+        super("Damage Tint", "Red edges at low health", Category.MODS, false);
         withId("damage_tint");
         INSTANCE = this;
         EventBus.register(this);

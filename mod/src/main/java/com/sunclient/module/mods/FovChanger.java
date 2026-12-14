@@ -13,7 +13,7 @@ public class FovChanger extends Module {
     public final NumberSetting dynamic = add(new NumberSetting("Sprint / speed FOV change", 100, 0, 100, 5, "%").zeroLabel("Off"));
     public final NumberSetting underwater = add(new NumberSetting("Underwater FOV change", 100, 0, 100, 5, "%").zeroLabel("Off"));
 
-    public FovChanger() { super("FOV Changer", "Your field of view, on its own slider", Category.MODS, false); withId("fov_changer"); }
+    public FovChanger() { super("FOV Changer", "Field of view slider", Category.MODS, false); withId("fov_changer"); }
 
     /** Replaces the base FOV from the Video settings with this module's value. */
     public float apply(float fovFromGame) {

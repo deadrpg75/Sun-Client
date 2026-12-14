@@ -27,7 +27,7 @@ public class ArmorHud extends HudModule {
     private final BoolSetting showHeld = add(new BoolSetting("Show held item", true));
     private final ModeSetting durability = add(new ModeSetting("Durability", "Value", "Percent", "Off"));
 
-    public ArmorHud() { super("Armor HUD", "Your armor by the hotbar with durability bars (or the classic list)", true, 0.995f, 0.42f); }
+    public ArmorHud() { super("Armor HUD", "Armour by the hotbar", true, 0.995f, 0.42f); }
 
     private boolean hotbar() { return style.is("Hotbar"); }
     private boolean upright() { return orient.is("Vertical"); }

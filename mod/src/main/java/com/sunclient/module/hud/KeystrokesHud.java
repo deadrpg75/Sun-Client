@@ -23,7 +23,7 @@ public class KeystrokesHud extends HudModule {
     private final ColorSetting pressedColor = add(new ColorSetting("Pressed color", 0xFFFFFFFF));
     private final float[] fade = new float[7];
 
-    public KeystrokesHud() { super("Keystrokes", "Shows WASD, mouse and space presses", true, 0.88f, 0.01f); }
+    public KeystrokesHud() { super("Keystrokes", "Shows WASD, mouse and space", true, 0.88f, 0.01f); }
 
     @Override
     public int getWidth(boolean editing) { return W; }

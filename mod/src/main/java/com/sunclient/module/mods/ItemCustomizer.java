@@ -20,7 +20,7 @@ public class ItemCustomizer extends Module {
     public final BoolSetting hideEmptyHand = add(new BoolSetting("Hide empty hand", false));
 
     public ItemCustomizer() {
-        super("Item Customizer", "Move, resize and turn the item in your hand, change the swing speed", Category.MODS, false);
+        super("Item Customizer", "Reposition and resize held items", Category.MODS, false);
         withId("item_customizer");
         INSTANCE = this;
     }

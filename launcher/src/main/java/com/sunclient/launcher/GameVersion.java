@@ -1,5 +1,8 @@
 package com.sunclient.launcher;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+
 /**
  * The Minecraft versions Sun Client runs. Each one has its own mod loader, Java, bundled Sun Client mod,
  * default instance template and content filters (Modrinth / CurseForge).
@@ -75,6 +78,39 @@ final class GameVersion {
         if (id == null || id.trim().isEmpty()) return LEGACY;
         for (GameVersion v : ALL) if (v.id.equals(id)) return v;
         return vanilla(id);
+    }
+
+    /** Mojang's release ids, newest first, once loadReleases() has run (empty while offline). */
+    private static volatile java.util.List<String> releases = new java.util.ArrayList<String>();
+
+    /** Fetches Mojang's version manifest in the background: the version picker offers every release. */
+    static void loadReleases() {
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    java.util.Map<String, Object> m = Json.obj(Json.parse(Http.getString("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")));
+                    java.util.List<String> out = new java.util.ArrayList<String>();
+                    for (Object o : Json.arr(m.get("versions"))) {
+                        java.util.Map<String, Object> e = Json.obj(o);
+                        if (!"release".equals(Json.str(e.get("type")))) continue;
+                        String id = Json.str(e.get("id"));
+                        out.add(id);
+                    }
+                    releases = out;
+                } catch (Exception ignored) {
+                    // offline: the picker shows the Solar versions only
+                }
+            }
+        }, "mc-versions");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Every version the picker offers. */
+    static java.util.List<GameVersion> everything() {
+        // Only the Solar versions for now: plain Mojang releases crash on launch (no loader, no Java/LWJGL setup yet).
+        // Put the release loop back here once plain versions launch.
+        return new ArrayList<GameVersion>(Arrays.asList(ALL));
     }
 
     @Override public String toString() { return id; }

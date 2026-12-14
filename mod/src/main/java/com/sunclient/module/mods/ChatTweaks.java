@@ -63,7 +63,7 @@ public class ChatTweaks extends Module {
     private ChatLine feedbackLine;
 
     public ChatTweaks() {
-        super("Chat Tweaks", "Copy, delete and screenshot chat messages, stack repeats, longer history", Category.MODS, true);
+        super("Chat Tweaks", "Copy, delete and stack chat", Category.MODS, true);
         INSTANCE = this;
     }
 

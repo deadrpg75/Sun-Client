@@ -46,7 +46,7 @@ public class AutoGG extends Module {
     private int sendIn = -1;
 
     public AutoGG() {
-        super("Auto GG", "Says gg in chat when a game ends", Category.MODS, false);
+        super("Auto GG", "Says gg when games end", Category.MODS, false);
         INSTANCE = this;
     }
 

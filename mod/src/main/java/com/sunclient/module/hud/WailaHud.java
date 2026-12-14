@@ -18,7 +18,7 @@ public class WailaHud extends TextHud {
     private final BoolSetting showEntities = add(new BoolSetting("Show entities", true));
     private final BoolSetting showHealth = add(new BoolSetting("Show mob health", true));
 
-    public WailaHud() { super("WAILA", "Name of the block or mob you're looking at", false, 0.5f, 0.42f); }
+    public WailaHud() { super("WAILA", "Names what you look at", false, 0.5f, 0.42f); }
 
     @Override
     protected List<String> lines(boolean editing) {

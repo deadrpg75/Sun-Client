@@ -3,6 +3,8 @@ package com.sunclient.module;
 import com.sunclient.module.setting.BoolSetting;
 import com.sunclient.module.setting.ColorSetting;
 import com.sunclient.module.setting.ModeSetting;
+import com.sunclient.module.setting.Setting;
+import com.sunclient.module.setting.TemplateSetting;
 import com.sunclient.module.setting.NumberSetting;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
@@ -31,6 +33,23 @@ public abstract class TextHud extends HudModule {
     public final BoolSetting labelColorOn = add(new BoolSetting("Separate label color", false));
     public final ColorSetting labelColor = add(new ColorSetting("Label color", 0xFFFFC46B));
 
+    private TemplateSetting template;
+
+    /** The HUD's wording box, shown first in its options. The default text is the HUD's own wording. */
+    protected TemplateSetting template(String defaultText) {
+        template = add(new TemplateSetting("Text", defaultText));
+        return template;
+    }
+
+    /**
+     * The line to draw: the HUD's own wording while the text box is untouched, else the box with [token] replaced by
+     * the value.
+     */
+    protected String shaped(String fallback, String token, String value) {
+        if (template == null || template.isDefault()) return fallback;
+        return template.get().replace("[" + token + "]", value);
+    }
+
     protected TextHud(String name, String description, boolean enabledByDefault, float x, float y) {
         super(name, description, enabledByDefault, x, y);
     }
@@ -43,7 +62,14 @@ public abstract class TextHud extends HudModule {
     public void styleLast() {
         moveLast(background, backgroundColor, backgroundOpacity, radius, border, borderColor, padding, align, spacing,
                 brackets, shadow, textColor, labelColorOn, labelColor);
+        styleRows = java.util.Arrays.<Setting<?>>asList(background, backgroundColor, backgroundOpacity, radius, border,
+                borderColor, padding, align, spacing, brackets, shadow, textColor, labelColorOn, labelColor);
     }
+
+    private List<Setting<?>> styleRows = java.util.Collections.emptyList();
+
+    /** True for the shared style rows (they go under their own "Style" heading in the options). */
+    public boolean isStyle(Setting<?> s) { return styleRows.contains(s); }
 
     /** Lines to show. Return an empty list to hide the element (unless editing). */
     protected abstract List<String> lines(boolean editing);

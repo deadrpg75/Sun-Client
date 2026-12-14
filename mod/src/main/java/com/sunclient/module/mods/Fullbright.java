@@ -8,7 +8,7 @@ public class Fullbright extends Module {
     private final NumberSetting brightness = add(new NumberSetting("Brightness", 100, 50, 100, 1, "%"));
     private float savedGamma = 1f;
 
-    public Fullbright() { super("Daylight", "Fullbright: see clearly in the dark", Category.MODS, false); withId("fullbright"); }
+    public Fullbright() { super("Daylight", "See clearly in the dark", Category.MODS, false); withId("fullbright"); }
 
     @Override
     protected void onEnable() {

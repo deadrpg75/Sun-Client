@@ -20,7 +20,7 @@ public class TabEditor extends Module {
     public final ColorSetting highlightColor = add(new ColorSetting("Your name colour", 0xFFFFC44D));
 
     public TabEditor() {
-        super("Tab Editor", "Resize and restyle the Tab player list: ping as numbers, background, header and footer", Category.MODS, false);
+        super("Tab Editor", "Restyle the tab player list", Category.MODS, false);
         withId("tab_editor");
         INSTANCE = this;
     }

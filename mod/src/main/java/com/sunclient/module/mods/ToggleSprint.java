@@ -21,7 +21,7 @@ public class ToggleSprint extends TextHud {
     private boolean sprinting, sneaking;
 
     public ToggleSprint() {
-        super("Toggle Sprint & Sneak", "Tap sprint or sneak to keep it on, or always sprint", Category.MODS, true, 0.005f, 0.94f);
+        super("Toggle Sprint & Sneak", "Keep sprint or sneak toggled", Category.MODS, true, 0.005f, 0.94f);
         withId("toggle_sprint");
         background.set(false);
     }

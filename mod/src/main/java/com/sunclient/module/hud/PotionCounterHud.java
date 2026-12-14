@@ -13,9 +13,10 @@ import java.util.List;
 
 /** Splash healing potions you carry (Pot PvP). */
 public class PotionCounterHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("[count] pots");
     public final ModeSetting count = add(new ModeSetting("Count", "Healing", "All splash", "All potions"));
 
-    public PotionCounterHud() { super("Potion Counter", "How many healing potions you have left", false, 0.995f, 0.36f); }
+    public PotionCounterHud() { super("Potion Counter", "Healing potions you have left", false, 0.995f, 0.36f); }
 
     @Override
     protected List<String> lines(boolean editing) {
@@ -31,6 +32,6 @@ public class PotionCounterHud extends TextHud {
             if (fx == null) continue;
             for (PotionEffect e : fx) if (e.getPotionID() == Potion.heal.id) { n += st.stackSize; break; }
         }
-        return Collections.singletonList(n + (n == 1 ? " pot" : " pots"));
+        return Collections.singletonList(shaped(n + (n == 1 ? " pot" : " pots"), "count", String.valueOf(n)));
     }
 }

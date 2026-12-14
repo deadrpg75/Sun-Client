@@ -10,6 +10,7 @@ import java.util.List;
 
 /** Hits landed in a row without getting hit back (resets when you take damage or stop hitting). */
 public class ComboHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("[combo] Combo");
     public static ComboHud INSTANCE;
     private final NumberSetting timeout = add(new NumberSetting("Reset after", 2.5, 1, 6, 0.5, "s"));
     private final ModeSetting label = add(new ModeSetting("Label", "Combo", "Streak", "Hits"));
@@ -19,7 +20,7 @@ public class ComboHud extends TextHud {
     private int lastHurt;
 
     public ComboHud() {
-        super("Combo Counter", "Hits in a row without being hit back", false, 0.005f, 0.39f);
+        super("Combo Counter", "Hits in a row, unanswered", false, 0.005f, 0.39f);
         INSTANCE = this;
     }
 
@@ -44,6 +45,6 @@ public class ComboHud extends TextHud {
         if (!editing && combo == 0) {
             return hideAtZero.on() ? Collections.<String>emptyList() : Collections.singletonList("0 " + word);
         }
-        return Collections.singletonList((editing ? 3 : combo) + " " + word);
+        return Collections.singletonList(shaped((editing ? 3 : combo) + " " + word, "combo", String.valueOf(editing ? 3 : combo)));
     }
 }

@@ -18,7 +18,7 @@ public class SolarFont extends Module {
     public final ColorSetting color = add(new ColorSetting("HUD text color", 0xFFFFFFFF));
 
     public SolarFont() {
-        super("Solar Font", "Sharp font for menus and the HUD instead of your resource pack's font", Category.MODS, false);
+        super("Solar Font", "Sharp menu and HUD font", Category.MODS, false);
         withId("vortex_font");
         INSTANCE = this;
     }

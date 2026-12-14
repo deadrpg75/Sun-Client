@@ -347,6 +347,7 @@ final class HomePage extends JPanel {
                     else if ("mode:instance".equals(id) || "mode:server".equals(id)) setMode(id.substring(5));
                     else if ("focus".equals(id)) app.toggleFocus();
                     else if ("folder".equals(id) && app.selected() != null) app.openFolder(app.selected().dir);
+                    else if ("ver:more".equals(id)) app.showVersionPicker(Hero.this, regions.get("ver:more"));
                     else if (id != null && id.startsWith("ver:")) app.selectVersion(GameVersion.of(id.substring(4)));
                     else if (id != null && (id.startsWith("qp:") || id.startsWith("qpx:") || id.startsWith("qpe:"))) quickPlayClick(id, e);
                     else if (id == null && app.focus.target() > 0.5f) app.toggleFocus();   // click the empty scene to come back
@@ -371,6 +372,8 @@ final class HomePage extends JPanel {
                 Rectangle r = regions.get("ver:" + v.id);
                 if (r != null && r.contains(p) && app.focus.get() < 0.5f) return "ver:" + v.id;
             }
+            Rectangle more = regions.get("ver:more");
+            if (more != null && more.contains(p) && app.focus.get() < 0.5f) return "ver:more";
             if (app.focus.get() < 0.5f) {
                 for (String pre : new String[]{"qpx:", "qpe:", "qp:"})       // the tile's own buttons first
                     for (Map.Entry<String, Rectangle> q : regions.entrySet())
@@ -564,8 +567,8 @@ final class HomePage extends JPanel {
             // ---- the game version, first and big: each has its own instances
             {
                 GameVersion cur = app.version();
-                int n = GameVersion.ALL.length, segW = 188, segH = 48, gap = 6;
-                int total = n * segW + (n - 1) * gap + 12;
+                int n = GameVersion.ALL.length, segW = 188, segH = 48, gap = 6, chevW = 56;
+                int total = n * segW + (n - 1) * gap + 12 + gap + chevW;
                 float vx = w / 2f - total / 2f, vy = cy - 214 + up;
                 g2.setColor(new Color(0, 0, 0, 78));
                 g2.fill(Ui.rr(vx, vy, total, segH + 12, (segH + 12) / 2f));
@@ -597,6 +600,22 @@ final class HomePage extends JPanel {
                     g2.drawString(sub2, tx, sy2 + 39);
                     put("ver:" + v.id, new Rectangle((int) qx, (int) sy2, segW, segH));
                 }
+                // the dropdown: every other version (Mojang's releases too)
+                float dx = vx + 6 + n * (segW + gap) - gap + gap, dy = vy + 6;
+                boolean chevOn = !java.util.Arrays.asList(GameVersion.ALL).contains(cur), chevHov = "ver:more".equals(over);
+                if (chevOn) {
+                    g2.setPaint(new GradientPaint(dx, dy, new Color(0xFFE29E), dx, dy + segH, new Color(0xFFB54D)));
+                    g2.fill(Ui.rr(dx, dy, chevW, segH, segH / 2f));
+                } else if (chevHov) {
+                    g2.setColor(new Color(255, 255, 255, 34));
+                    g2.fill(Ui.rr(dx, dy, chevW, segH, segH / 2f));
+                }
+                g2.setColor(chevOn ? new Color(0x241708) : white);
+                float tcx = dx + chevW / 2f, tcy = dy + segH / 2f + 2;
+                java.awt.Polygon tri = new java.awt.Polygon(new int[]{(int) (tcx - 7), (int) (tcx + 7), (int) tcx},
+                        new int[]{(int) (tcy - 4), (int) (tcy - 4), (int) (tcy + 4)}, 3);
+                g2.fill(tri);
+                put("ver:more", new Rectangle((int) dx, (int) dy, chevW, segH));
             }
             g2.setFont(Ui.font(Ui.SEMIBOLD, 11f));
             g2.setColor(gold);

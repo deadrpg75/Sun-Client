@@ -44,7 +44,7 @@ public class ScoreboardHud extends HudModule {
     public final NumberSetting spacing = add(new NumberSetting("Line spacing", 0, 0, 4, 1, "px"));
 
     public ScoreboardHud() {
-        super("Scoreboard", "Resize and move the scoreboard, hide the score numbers, and restyle it", true, 1.0f, 0.36f);
+        super("Scoreboard", "Resize, move and restyle scoreboard", true, 1.0f, 0.36f);
         INSTANCE = this;
     }
 

@@ -9,6 +9,7 @@ import java.util.List;
 
 /** The way you're facing, e.g. "NE  135°". */
 public class DirectionHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("[direction]");
     private static final String[] DIRS = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
     private static final String[] NAMES = {"South", "South-West", "West", "North-West", "North", "North-East", "East", "South-East"};
     private final BoolSetting degrees = add(new BoolSetting("Show degrees", true));
@@ -25,6 +26,6 @@ public class DirectionHud extends TextHud {
         int idx = Math.round(deg / 45f) & 7;
         String dir = fullNames.on() ? NAMES[idx] : DIRS[idx];
         if (axis.on()) dir += " (" + AXES[idx] + ")";
-        return Collections.singletonList(degrees.on() ? dir + "  " + Math.round(deg) + "°" : dir);
+        return Collections.singletonList(shaped(degrees.on() ? dir + "  " + Math.round(deg) + "°" : dir, "direction", dir));
     }
 }

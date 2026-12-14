@@ -16,7 +16,7 @@ public class ItemCounterHud extends TextHud {
     private String cachedFor;
     private final List<Item> list = new ArrayList<Item>();
 
-    public ItemCounterHud() { super("Item Counter", "How many gapples, pearls, arrows… you carry (item ids, comma separated)", false, 0.005f, 0.62f); }
+    public ItemCounterHud() { super("Item Counter", "Count gapples, pearls, arrows carried", false, 0.005f, 0.62f); }
 
     private List<Item> list() {
         if (!items.get().equals(cachedFor)) {

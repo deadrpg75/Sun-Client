@@ -14,7 +14,7 @@ public class ShinyPots extends Module {
     public final BoolSetting water = add(new BoolSetting("Water bottles too", false));
 
     public ShinyPots() {
-        super("Shiny Pots", "Potions shimmer like enchanted items, in the potion's own colour", Category.MODS, false);
+        super("Shiny Pots", "Potions shimmer like enchanted items", Category.MODS, false);
         withId("shiny_pots");
         INSTANCE = this;
     }

@@ -52,7 +52,7 @@ public class Waypoints extends Module {
     private boolean have, wasDead;
 
     public Waypoints() {
-        super("Waypoints", "Mark places and find your way back: J adds one, Right Shift → Waypoints edits them", Category.MODS, true);
+        super("Waypoints", "Mark and find places", Category.MODS, true);
         INSTANCE = this;
         com.sunclient.event.EventBus.register(this);
     }

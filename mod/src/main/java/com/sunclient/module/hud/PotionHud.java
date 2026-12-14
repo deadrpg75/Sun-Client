@@ -33,7 +33,7 @@ public class PotionHud extends HudModule {
     /** Longest duration seen per effect, so the bar knows what "full" is. */
     private final Map<Integer, Integer> full = new HashMap<Integer, Integer>();
 
-    public PotionHud() { super("Potion Effects", "Every active effect with its icon and time left", true, 0.005f, 0.55f); }
+    public PotionHud() { super("Potion Effects", "Active effects with timers", true, 0.005f, 0.55f); }
 
     private boolean cards() { return style.is("Cards"); }
 

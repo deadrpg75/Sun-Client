@@ -46,7 +46,7 @@ public class Hitboxes extends Module {
     public final BoolSetting self = add(new BoolSetting("Your own (third person)", false));
 
     public Hitboxes() {
-        super("Halo", "Hitboxes per kind of entity, with eye line and look direction", Category.MODS, false);
+        super("Halo", "Hitboxes by entity kind", Category.MODS, false);
         withId("hitboxes");
         for (int i = 0; i < KINDS.length; i++) {
             show[i] = add(new BoolSetting(KINDS[i], DEFAULT_ON[i]));

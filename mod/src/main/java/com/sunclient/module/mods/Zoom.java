@@ -20,7 +20,7 @@ public class Zoom extends Module {
     private boolean zooming;
     private boolean savedSmoothCamera;
 
-    public Zoom() { super("Telescope", "Zoom: hold the zoom key to zoom in, scroll to adjust", Category.MODS, true); withId("zoom"); }
+    public Zoom() { super("Telescope", "Hold to zoom in", Category.MODS, true); withId("zoom"); }
 
     public boolean isZooming() { return zooming; }
 

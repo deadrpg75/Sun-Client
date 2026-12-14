@@ -30,7 +30,7 @@ public class AfterglowMod extends Module {
     }));
 
     public AfterglowMod() {
-        super("Afterglow", "Record clips (F9), or save the last 30 seconds after it happened (F10)", Category.MODS, false);
+        super("Afterglow", "Record clips, save last 30s", Category.MODS, false);
         withId("recorder");
         INSTANCE = this;
     }

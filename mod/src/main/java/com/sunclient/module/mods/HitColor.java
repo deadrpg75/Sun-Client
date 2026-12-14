@@ -19,7 +19,7 @@ public class HitColor extends Module {
     public final BoolSetting armor = add(new BoolSetting("Tint armour too", true));
 
     public HitColor() {
-        super("Sunburn", "Hit colour: the tint enemies flash when you hit them, with your colour and opacity", Category.MODS, false);
+        super("Sunburn", "Colour enemies flash when hit", Category.MODS, false);
         withId("hit_color");
         INSTANCE = this;
     }

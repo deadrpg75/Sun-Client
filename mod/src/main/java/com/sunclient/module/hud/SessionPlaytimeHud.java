@@ -9,6 +9,7 @@ import java.util.List;
 
 /** Time since the game was started this session (not the server or world). */
 public class SessionPlaytimeHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("Session [time]");
     private static long STARTED = System.currentTimeMillis();
     private final ModeSetting style = add(new ModeSetting("Style", "1h 04m", "1:04:09", "Minutes"));
     private final BoolSetting label = add(new BoolSetting("Show label", true));
@@ -16,7 +17,7 @@ public class SessionPlaytimeHud extends TextHud {
         public void run() { STARTED = System.currentTimeMillis(); }
     }));
 
-    public SessionPlaytimeHud() { super("Session Playtime", "How long you've been playing since the game started", false, 0.005f, 0.165f); }
+    public SessionPlaytimeHud() { super("Session Playtime", "Playtime since game start", false, 0.005f, 0.165f); }
 
     @Override
     protected List<String> lines(boolean editing) {
@@ -26,6 +27,6 @@ public class SessionPlaytimeHud extends TextHud {
         if (style.is("Minutes")) time = (secs / 60) + " min";
         else if (style.is("1:04:09")) time = String.format("%d:%02d:%02d", h, m, s);
         else time = h > 0 ? h + "h " + String.format("%02dm", m) : m + "m " + String.format("%02ds", s);
-        return Collections.singletonList(label.on() ? "Session " + time : time);
+        return Collections.singletonList(shaped(label.on() ? "Session " + time : time, "time", time));
     }
 }

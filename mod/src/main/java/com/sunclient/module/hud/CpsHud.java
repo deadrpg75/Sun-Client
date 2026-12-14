@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 public class CpsHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("CPS: [cps]");
     private final BoolSetting showRight = add(new BoolSetting("Show right click", true));
     private final BoolSetting showLabel = add(new BoolSetting("Show label", true));
     private final com.sunclient.module.setting.TextSetting separator = add(new com.sunclient.module.setting.TextSetting("Separator", " | "));
@@ -19,6 +20,6 @@ public class CpsHud extends TextHud {
     protected List<String> lines(boolean editing) {
         String nums = showRight.on() ? CpsCounter.left() + separator.get() + CpsCounter.right() : String.valueOf(CpsCounter.left());
         if (!showLabel.on()) return Collections.singletonList(nums);
-        return Collections.singletonList(labelFirst.on() ? "CPS: " + nums : nums + " CPS");
+        return Collections.singletonList(shaped(labelFirst.on() ? "CPS: " + nums : nums + " CPS", "cps", nums));
     }
 }

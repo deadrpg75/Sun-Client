@@ -9,6 +9,7 @@ import java.util.List;
 
 /** A stopwatch: start / stop and reset from the mod's settings. */
 public class StopwatchHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("Stopwatch: [time]");
     private final BoolSetting hundredths = add(new BoolSetting("Show hundredths", true));
     private final BoolSetting label = add(new BoolSetting("Show label", false));
     private final BoolSetting startOnJoin = add(new BoolSetting("Start when you join a world", false));
@@ -25,7 +26,7 @@ public class StopwatchHud extends TextHud {
     private long startedAt;
     private boolean running;
 
-    public StopwatchHud() { super("Stopwatch", "Counts up from zero: start, stop and reset in the settings", false, 0.005f, 0.13f); }
+    public StopwatchHud() { super("Stopwatch", "Counts up from zero", false, 0.005f, 0.13f); }
 
     private void toggleRun() {
         if (running) {
@@ -59,6 +60,6 @@ public class StopwatchHud extends TextHud {
         long cs = (ms % 1000) / 10;
         String clock = h > 0 ? String.format("%d:%02d:%02d", h, m, s) : String.format("%02d:%02d", m, s);
         if (hundredths.on()) clock += String.format(".%02d", cs);
-        return Collections.singletonList(label.on() ? "Stopwatch: " + clock : clock);
+        return Collections.singletonList(shaped(label.on() ? "Stopwatch: " + clock : clock, "time", clock));
     }
 }

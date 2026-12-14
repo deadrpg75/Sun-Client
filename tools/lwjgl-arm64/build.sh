@@ -37,6 +37,8 @@ python3 "$HERE/patch_update.py" "$WORK/lwjgl"
 python3 "$HERE/patch_mousebuttons.py" "$WORK/lwjgl"
 # Test runs: SUN_HIDDEN_WINDOW=1 creates the window invisible, at the back, without focus
 python3 "$HERE/patch_hidden.py" "$WORK/lwjgl"
+# The Java patches above only take effect after a recompile (the first compile ran before them)
+ant compile
 
 # 3. Compile the natives for arm64 (jawt_md.h restores a struct from Apple's removed JavaVM.framework)
 mkdir -p "$WORK/compat/JavaVM" "$WORK/obj"

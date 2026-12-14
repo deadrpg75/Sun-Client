@@ -33,7 +33,7 @@ public class PackOrganizer extends Module {
     private int sx, sy, sw = 70;
 
     public PackOrganizer() {
-        super("Pack Organizer", "Search and sort your resource packs", Category.MODS, false);
+        super("Pack Organizer", "Search and sort resource packs", Category.MODS, false);
         withId("pack_organizer");
         INSTANCE = this;
         EventBus.register(this);

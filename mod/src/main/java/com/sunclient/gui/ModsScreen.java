@@ -120,6 +120,7 @@ public class ModsScreen extends SunScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
+        if (ModuleSettings.typed(c, key)) return;
         if (key == Keyboard.KEY_ESCAPE) { back(); return; }
         if (!searchFocused) return;
         if (key == Keyboard.KEY_BACK) { if (!query.isEmpty()) query = query.substring(0, query.length() - 1); }

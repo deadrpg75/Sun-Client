@@ -15,7 +15,7 @@ public class NoHurtCam extends Module {
     public final BoolSetting deathTilt = add(new BoolSetting("Tilt when you die", true));
 
     public NoHurtCam() {
-        super("Hurt Cam", "Hurt cam: more, less or no camera shake when you get hit", Category.MODS, false);
+        super("Hurt Cam", "Camera shake when hit", Category.MODS, false);
         withId("no_hurt_cam");
         INSTANCE = this;
     }

@@ -28,6 +28,7 @@ public final class SunLobby extends SunScreen {
 
     private int tab = HOME, mode = 1, lockerCat;
     private float zoom = 1f, knob = -1, passScroll, spinY, dragFrom = Float.NaN;
+    private long idCopiedUntil;
     private boolean partyOpen;
     private String toast = "";
     private long toastAt;
@@ -1186,10 +1187,11 @@ public final class SunLobby extends SunScreen {
         final String myId = n.sunId();
         float iy = cy + 13;
         if (!myId.isEmpty()) {
-            float iw = Text.width("ID " + myId, 6.5f, Text.SEMIBOLD) + 14;
-            boolean over = hit(cx, iy, iw, 14, () -> { mc.keyboardHandler.setClipboard(myId); say("Copied your Sun ID " + myId); });
+            String idLabel = System.currentTimeMillis() < idCopiedUntil ? "Copied!" : "ID " + myId;
+            float iw = Text.width(idLabel, 6.5f, Text.SEMIBOLD) + 14;
+            boolean over = hit(cx, iy, iw, 14, () -> { mc.keyboardHandler.setClipboard(myId); idCopiedUntil = System.currentTimeMillis() + 1500; say("Copied your Sun ID " + myId); });
             RenderUtil.roundedRect(cx, iy, iw, 14, 7, Theme.alpha(Theme.INK, over ? 0x22 : 0x10));
-            Text.draw("ID " + myId, cx + 7, iy + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.INK);
+            Text.draw(idLabel, cx + 7, iy + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.INK);
             if (over) tooltip("Click to copy. Friends can add you by it.", cx, iy + 18, false);
         }
         final String st = n.status();

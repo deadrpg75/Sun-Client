@@ -81,7 +81,7 @@ public class Skybeat extends Module {
     boolean skyInView;
 
     public Skybeat() {
-        super("Skybeat", "Now playing floating in the sky, with the sky painted from the album cover", Category.MODS, true);
+        super("Skybeat", "Album cover paints the sky", Category.MODS, true);
         INSTANCE = this;
     }
 

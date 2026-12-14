@@ -8,6 +8,7 @@ import java.util.List;
 
 /** The server you're on. */
 public class ServerHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("Server: [server]");
     private final BoolSetting hideAddress = add(new BoolSetting("Hide address", false));
     private final BoolSetting label = add(new BoolSetting("Show label", false));
     private final BoolSetting players = add(new BoolSetting("Show players online", false));
@@ -27,6 +28,6 @@ public class ServerHud extends TextHud {
             net.minecraft.client.network.NetworkPlayerInfo me = mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID());
             if (me != null) s += "  " + me.getResponseTime() + " ms";
         }
-        return Collections.singletonList(s);
+        return Collections.singletonList(shaped(s, "server", s));
     }
 }

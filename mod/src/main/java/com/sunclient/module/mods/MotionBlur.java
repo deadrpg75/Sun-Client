@@ -20,7 +20,7 @@ public class MotionBlur extends Module {
     private int loaded = -1;
 
     public MotionBlur() {
-        super("Motion Blur", "Smooth trails when you turn (needs framebuffers: OptiFine Fast Render off)", Category.MODS, false);
+        super("Motion Blur", "Smooth trails when turning", Category.MODS, false);
         INSTANCE = this;
     }
 

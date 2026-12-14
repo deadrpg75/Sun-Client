@@ -27,7 +27,7 @@ public class ItemTrackerHud extends TextHud {
     private String tracked = "";
     private int lastCount = -1;
 
-    public ItemTrackerHud() { super("Item Tracker", "Items gained (+) and lost (-) recently", false, 0.005f, 0.56f); }
+    public ItemTrackerHud() { super("Item Tracker", "Items gained and lost recently", false, 0.005f, 0.56f); }
 
     private static String idOf(ItemStack st) {
         Object key = Item.itemRegistry.getNameForObject(st.getItem());

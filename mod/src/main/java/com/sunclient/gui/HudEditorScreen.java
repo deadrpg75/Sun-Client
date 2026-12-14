@@ -471,6 +471,7 @@ public class HudEditorScreen extends SunScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
+        if (ModuleSettings.typed(c, key)) return;
         if (key == Keyboard.KEY_ESCAPE) {
             if (popup != null || elementsOpen) { popup = null; elementsOpen = false; }
             else back();

@@ -174,11 +174,17 @@ final class FriendsPage extends JPanel {
         Ui.Select status = new Ui.Select("Status", STATUS_NAMES, si, i -> run("Updating status…", () -> { net.setStatus(STATUS_IDS[i]); return "You're " + STATUS_NAMES[i].toLowerCase(); }));
         status.setPreferredSize(new Dimension(220, 36));
         you.add(status);
-        if (!me.sunId.isEmpty()) you.add(new Ui.Button("Copy ID", null, Ui.Button.GHOST, 36, () -> {
-            java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(me.sunId), null);
-            note.setText("Copied your Sun ID " + me.sunId + ". Friends can add you by it, or by your username.");
-            note.setForeground(Ui.ACCENT);
-        }));
+        if (!me.sunId.isEmpty()) {
+            final Ui.Button idBtn = new Ui.Button("Copy ID", null, Ui.Button.GHOST, 36, null);
+            idBtn.action = () -> {
+                java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(me.sunId), null);
+                note.setText("Copied your Sun ID " + me.sunId + ". Friends can add you by it, or by your username.");
+                note.setForeground(Ui.ACCENT);
+                idBtn.setText("Copied!");
+                new javax.swing.Timer(2000, e -> { ((javax.swing.Timer) e.getSource()).stop(); idBtn.setText("Copy ID"); }).start();
+            };
+            you.add(idBtn);
+        }
         you.add(new Ui.Button(renaming ? "Cancel" : "Change username", null, Ui.Button.SECONDARY, 36, () -> { renaming = !renaming; rebuild(); }));
         you.add(new Ui.Button("Sign out", null, Ui.Button.GHOST, 36, () -> run("Signing out…", () -> { renaming = false; net.signOut(); return "Signed out"; })));
         content.add(card(you));

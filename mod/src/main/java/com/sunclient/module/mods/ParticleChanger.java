@@ -17,7 +17,7 @@ public class ParticleChanger extends Module {
     public final BoolSetting alwaysSharp = add(new BoolSetting("Sharpness on every hit", false));
 
     public ParticleChanger() {
-        super("Particle Changer", "More hit particles, and crits on every hit you land", Category.MODS, false);
+        super("Particle Changer", "More hit particles and crits", Category.MODS, false);
         com.sunclient.event.EventBus.register(this);
     }
 

@@ -525,6 +525,7 @@ public class ModMenuScreen extends SunScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
+        if (ModuleSettings.typed(c, key)) return;
         if (naming != null) {
             if (key == Keyboard.KEY_ESCAPE) naming = null;
             else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) saveClicked();

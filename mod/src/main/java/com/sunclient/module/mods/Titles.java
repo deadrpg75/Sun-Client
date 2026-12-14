@@ -35,7 +35,7 @@ public class Titles extends Module {
     private String title, subtitle;
 
     public Titles() {
-        super("Titles", "Resize, move, fade or hide the big titles servers show", Category.MODS, false);
+        super("Titles", "Resize, move or hide titles", Category.MODS, false);
         withId("titles");
         INSTANCE = this;
         EventBus.register(this);

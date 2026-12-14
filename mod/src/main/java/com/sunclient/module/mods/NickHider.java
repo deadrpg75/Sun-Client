@@ -13,7 +13,7 @@ public class NickHider extends Module {
     private String cachedIn, cachedOut;
 
     public NickHider() {
-        super("Nick Hider", "Shows a nickname instead of your name (chat, tab list, name tags, scoreboard)", Category.MODS, false);
+        super("Nick Hider", "Nickname replaces your name", Category.MODS, false);
         INSTANCE = this;
     }
 

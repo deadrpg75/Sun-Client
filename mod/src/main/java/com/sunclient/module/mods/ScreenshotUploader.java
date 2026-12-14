@@ -41,7 +41,7 @@ public class ScreenshotUploader extends Module {
     private long newest;
 
     public ScreenshotUploader() {
-        super("Screenshot Uploader", "Copies screenshots to the clipboard, with open / upload / delete buttons", Category.MODS, false);
+        super("Screenshot Uploader", "Copy and upload screenshots", Category.MODS, false);
         withId("screenshot_uploader");
         INSTANCE = this;
     }

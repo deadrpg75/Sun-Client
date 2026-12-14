@@ -20,7 +20,7 @@ public class Momentum extends Module {
     private long last;
 
     public Momentum() {
-        super("Momentum", "The camera leans into strafes and widens with speed, smoothly", Category.MODS, false);
+        super("Momentum", "Camera leans into strafes", Category.MODS, false);
         withId("momentum");
         INSTANCE = this;
     }

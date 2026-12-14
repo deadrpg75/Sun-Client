@@ -9,6 +9,7 @@ import java.util.List;
 
 /** The biome you're standing in. */
 public class BiomeHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("Biome: [biome]");
     private final BoolSetting showLabel = add(new BoolSetting("Show label", false));
     private final BoolSetting showTemp = add(new BoolSetting("Show temperature", false));
     private final BoolSetting colorName = add(new BoolSetting("Color by biome", false));
@@ -22,7 +23,7 @@ public class BiomeHud extends TextHud {
         String name = b == null ? "Forest" : b.biomeName;
         if (colorName.on()) name = nearestCode(b == null ? 0x056621 : b.color) + name + "\u00a7r";
         if (showTemp.on()) name += " (" + (b == null ? "0.7" : String.format("%.1f", b.temperature)) + ")";
-        return Collections.singletonList(showLabel.on() ? "Biome: " + name : name);
+        return Collections.singletonList(shaped(showLabel.on() ? "Biome: " + name : name, "biome", name));
     }
 
     /** The chat colour code closest to the biome's map colour. */

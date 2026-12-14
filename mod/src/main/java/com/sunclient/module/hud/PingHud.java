@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 public class PingHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("Ping: [ping] ms");
     private final BoolSetting showLabel = add(new BoolSetting("Show label", false));
 
     public PingHud() { super("Ping", "Your latency to the server", true, 0.005f, 0.12f); }
@@ -21,6 +22,6 @@ public class PingHud extends TextHud {
         if (mc.isSingleplayer()) return Collections.singletonList(label + "0 ms");
         NetworkPlayerInfo info = mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID());
         int ping = info == null ? 0 : info.getResponseTime();
-        return Collections.singletonList(label + ping + " ms");
+        return Collections.singletonList(shaped(label + ping + " ms", "ping", String.valueOf(ping)));
     }
 }

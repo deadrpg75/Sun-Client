@@ -31,7 +31,7 @@ public class StickyNotesHud extends TextHud {
     private List<String> cache = Collections.emptyList();
     private long cachedStamp = -1;
 
-    public StickyNotesHud() { super("Sticky Notes", "Your own on-screen notes, from config/sun/notes.txt", false, 0.005f, 0.80f); }
+    public StickyNotesHud() { super("Sticky Notes", "On-screen notes from notes.txt", false, 0.005f, 0.80f); }
 
     private static File file() { return new File(Minecraft.getMinecraft().mcDataDir, "config/sun/notes.txt"); }
 

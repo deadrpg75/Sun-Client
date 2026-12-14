@@ -67,7 +67,7 @@ public class TierTagger extends Module {
     });
 
     public TierTagger() {
-        super("Tier Tagger", "PvP tiers (MCTiers, SubTiers, PvPTiers) next to names and in the tab list", Category.MODS, false);
+        super("Tier Tagger", "PvP tiers next to names", Category.MODS, false);
         withId("tier_tagger");
         INSTANCE = this;
         EventBus.register(this);

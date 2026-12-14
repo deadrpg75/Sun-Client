@@ -8,6 +8,8 @@ import com.sunclient.module.setting.ColorSetting;
 import com.sunclient.module.setting.ModeSetting;
 import com.sunclient.module.setting.NumberSetting;
 import com.sunclient.module.setting.Setting;
+import com.sunclient.module.setting.TemplateSetting;
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 /** Draws a module's settings as rows inside a {@link SunScreen}: switches, sliders, chips, swatches, buttons. */
@@ -16,29 +18,96 @@ final class ModuleSettings {
     private float dragX, dragW;
 
     static final float ROW = 26;
+    /** Height of a text-box row: the label line plus the box. */
+    static final float TEMPLATE_ROW = 42;
+
+    /** The wording box being typed into, if any (one at a time, across every screen). */
+    private static TemplateSetting focused;
+    private static boolean mouseDown;
+    private static int blink;
 
     /** Height the rows for {@code m} need. */
     static float height(Module m) {
         float h = 0;
-        for (Setting<?> s : m.getSettings()) h += rowHeight(s);
+        boolean style = false;
+        for (Setting<?> s : m.getSettings()) {
+            if (!style && isStyleRow(m, s)) { h += HEADING; style = true; }
+            h += rowHeight(s);
+        }
         return h;
     }
 
+    /** Height of a "Style" heading above the shared style rows. */
+    static final float HEADING = 22;
+
+    private static boolean isStyleRow(Module m, Setting<?> s) {
+        return m instanceof com.sunclient.module.TextHud && ((com.sunclient.module.TextHud) m).isStyle(s);
+    }
+
     private static float rowHeight(Setting<?> s) {
+        if (s instanceof TemplateSetting) return TEMPLATE_ROW;
         if (s instanceof com.sunclient.module.setting.TextSetting) return 0;   // saved data, not a control
         return s instanceof ColorSetting ? ROW + 14 : ROW;
     }
 
+    /** Feeds a typed key to the wording box being edited. Returns true when the box took it. */
+    static boolean typed(char c, int key) {
+        TemplateSetting t = focused;
+        if (t == null) return false;
+        if (key == Keyboard.KEY_ESCAPE || key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) { focused = null; return true; }
+        String text = t.get();
+        if (key == Keyboard.KEY_BACK) { if (!text.isEmpty()) text = text.substring(0, text.length() - 1); }
+        else if (c >= 32 && c != 127 && text.length() < 160) text += c;
+        t.set(text);
+        blink = 0;
+        return true;
+    }
+
+    /** The wording box: a label, a Reset button, and a text field with its [token] hints. */
+    private float drawTemplate(SunScreen sc, final TemplateSetting t, Module m, float x, float y, float w, boolean pressed) {
+        Text.draw("Text", x + 9, y + 5, 8, Text.SEMIBOLD, Theme.INK);
+        float right = x + w;
+        float bw = Text.width("Reset", 7.5f, Text.SEMIBOLD) + 20;
+        sc.button("tplreset" + m.getId(), "Reset", right - bw, y + 3, bw, 15, false, new Runnable() { public void run() { t.reset(); } });
+        float fx = x + 9, fy = y + 20, fw = w - 18, fh = 17;
+        boolean over = sc.mx >= fx && sc.mx < fx + fw && sc.my >= fy && sc.my < fy + fh;
+        if (pressed && focused == t && !over) focused = null;
+        if (pressed && over) { focused = t; blink = 0; }
+        boolean on = focused == t;
+        RenderUtil.roundedRect(fx, fy, fw, fh, 6, Theme.alpha(Theme.INK, on ? 0x1C : 0x10));
+        if (on) RenderUtil.outline(fx, fy, fw, fh, 0.8f, Theme.alpha(Theme.ACCENT, 0xFF));
+        String shown = Text.trim(t.get(), fw - 16, 7.5f, Text.MEDIUM);
+        float ty = fy + (fh - Text.height(7.5f)) / 2f;
+        float tw = Text.draw(shown, fx + 7, ty, 7.5f, Text.MEDIUM, Theme.INK_STRONG);
+        if (on && (blink++ / 24) % 2 == 0) RenderUtil.rect(fx + 7 + tw + 0.5f, ty, 0.75f, Text.height(7.5f), Theme.INK_STRONG);
+        Text.draw("use [value] for the number", fx + 7, fy + fh + 3, 6.5f, Text.REGULAR, Theme.INK_FAINT);
+        return TEMPLATE_ROW;
+    }
+
     /** Draws the rows from y; returns the y after the last row. */
     float draw(final SunScreen sc, Module m, float x, float y, float w) {
+        boolean down = Mouse.isButtonDown(0);
+        boolean pressed = down && !mouseDown;
+        mouseDown = down;
         if (dragging != null) {
             if (!Mouse.isButtonDown(0)) dragging = null;
             else dragging.setFraction(Math.max(0, Math.min(1, (sc.mx - dragX) / dragW)));
         }
+        boolean style = false;
         for (final Setting<?> s : m.getSettings()) {
+            if (!style && isStyleRow(m, s)) {
+                style = true;
+                Text.draw("STYLE", x + 9, y + 9, 6.5f, Text.SEMIBOLD, Theme.INK_FAINT);
+                RenderUtil.rect(x, y + HEADING - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
+                y += HEADING;
+            }
             float rh = rowHeight(s);
             if (rh == 0) continue;
             RenderUtil.rect(x, y + rh - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
+            if (s instanceof TemplateSetting) {
+                y += drawTemplate(sc, (TemplateSetting) s, m, x, y, w, pressed);
+                continue;
+            }
             if (com.sunclient.module.Impact.rated(s)) {
                 int ic = com.sunclient.module.Impact.color(com.sunclient.module.Impact.setting(m, s, ModMenuScreen.quality()));
                 RenderUtil.circle(x + 2.5f, y + 9.5f, 2.3f, ic);

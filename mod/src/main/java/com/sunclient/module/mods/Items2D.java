@@ -13,7 +13,7 @@ public class Items2D extends Module {
     public final BoolSetting blocks = add(new BoolSetting("Blocks flat too", true));
 
     public Items2D() {
-        super("2D Items", "Dropped items are flat pictures that always face you", Category.MODS, false);
+        super("2D Items", "Dropped items as flat sprites", Category.MODS, false);
         withId("items_2d");
         INSTANCE = this;
     }

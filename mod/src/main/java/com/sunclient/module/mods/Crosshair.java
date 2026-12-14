@@ -43,7 +43,7 @@ public class Crosshair extends Module {
     private CrosshairArt cached;
     private String cachedFor = "";
 
-    public Crosshair() { super("Crosshair", "Custom crosshair with presets and a pixel-art builder", Category.HUD, false); }
+    public Crosshair() { super("Crosshair", "Custom crosshair and pixel builder", Category.HUD, false); }
 
     public CrosshairArt art() {
         if (!art.get().equals(cachedFor)) {

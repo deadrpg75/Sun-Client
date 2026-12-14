@@ -16,7 +16,7 @@ public class PvpInfoHud extends TextHud {
     private final BoolSetting showDistance = add(new BoolSetting("Show distance", true));
     private final BoolSetting showWhenIdle = add(new BoolSetting("Show when no target", false));
 
-    public PvpInfoHud() { super("PvP Info", "Name, health and distance of what you're looking at", false, 0.005f, 0.70f); }
+    public PvpInfoHud() { super("PvP Info", "Name, health, distance of target", false, 0.005f, 0.70f); }
 
     @Override
     protected List<String> lines(boolean editing) {

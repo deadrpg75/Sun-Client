@@ -10,7 +10,7 @@ public class LowFire extends Module {
     public final NumberSetting height = add(new NumberSetting("Lower by", 30, 10, 60, 5, "%"));
 
     public LowFire() {
-        super("Low Fire", "Lower fire overlay so you can see when burning", Category.MODS, false);
+        super("Low Fire", "Lower fire overlay while burning", Category.MODS, false);
         INSTANCE = this;
     }
 }

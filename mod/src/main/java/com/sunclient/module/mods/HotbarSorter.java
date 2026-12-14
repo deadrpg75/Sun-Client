@@ -55,7 +55,7 @@ public class HotbarSorter extends Module {
     private long nextMove;
 
     public HotbarSorter() {
-        super("Sundial", "Hotbar sorter: sorts your items into the slots you choose, when you ask", Category.MODS, false);
+        super("Sundial", "Sort your hotbar on demand", Category.MODS, false);
         withId("hotbar_sorter");
         INSTANCE = this;
     }

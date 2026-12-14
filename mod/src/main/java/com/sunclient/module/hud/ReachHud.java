@@ -11,6 +11,7 @@ import java.util.List;
 
 /** Distance of your last hit (display only). */
 public class ReachHud extends TextHud {
+    private final com.sunclient.module.setting.TemplateSetting tpl = template("Reach: [reach]");
     public static ReachHud INSTANCE;
     private final NumberSetting decimals = add(new NumberSetting("Decimal places", 2, 0, 3, 1, ""));
     private final BoolSetting showUnit = add(new BoolSetting("Show unit", true));
@@ -36,6 +37,6 @@ public class ReachHud extends TextHud {
         String fmt = "%." + decimals.getInt() + "f" + (showUnit.on() ? " blocks" : "");
         if (editing) return Collections.singletonList(String.format(fmt, 2.87));
         if (reach < 0 || System.currentTimeMillis() - when > resetAfter.get() * 1000) return Collections.singletonList("Hasn't attacked");
-        return Collections.singletonList(String.format(fmt, reach));
+        return Collections.singletonList(shaped(String.format(fmt, reach), "reach", String.format(fmt, reach)));
     }
 }

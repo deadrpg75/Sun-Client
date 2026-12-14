@@ -16,7 +16,7 @@ public class ChatTimestamps extends Module {
     private final ModeSetting format = add(new ModeSetting("Format", "14:05", "2:05 PM", "14:05:09"));
 
     public ChatTimestamps() {
-        super("Chat Timestamps", "Shows when each chat message arrived", Category.MODS, false);
+        super("Chat Timestamps", "Time each chat message arrived", Category.MODS, false);
         INSTANCE = this;
     }
 

@@ -26,7 +26,7 @@ public class FocalPoint extends Module {
     public final ModeSetting shape;
 
     public FocalPoint() {
-        super("Focal Point", "Crosshair changes colour, size or shape when a target is in hitting range", Category.MODS, false);
+        super("Focal Point", "Crosshair changes on targets", Category.MODS, false);
         withId("target_crosshair");
         String[] shapes = new String[Crosshair.STYLES.length + 1];
         shapes[0] = "Same";

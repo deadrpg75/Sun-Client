@@ -18,7 +18,7 @@ public class ClearWeather extends Module {
     private final BoolSetting thunder = add(new BoolSetting("Hide thunder", true));
 
     public ClearWeather() {
-        super("Weather Changer", "Weather changer: clear skies, rain or thunder, client side only", Category.MODS, false);
+        super("Weather Changer", "Clear, rain or thunder locally", Category.MODS, false);
         withId("clear_weather");
     }
 

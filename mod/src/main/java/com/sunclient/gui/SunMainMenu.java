@@ -39,6 +39,7 @@ import java.util.List;
  */
 public class SunMainMenu extends GuiScreen {
     private static final ResourceLocation LAKESIDE = new ResourceLocation("sun", "textures/gui/menu_hero.png");
+    private long idCopiedUntil;
     private static final ResourceLocation PANORAMA = new ResourceLocation("textures/gui/title/background/panorama_0.png");
     private static ResourceLocation customPhoto;
     private static float customW, customH;
@@ -1972,13 +1973,14 @@ public class SunMainMenu extends GuiScreen {
         Text.draw("You: " + n.sunName(), cx, cy, 8, Text.SEMIBOLD, Theme.INK_STRONG);
         final String myId = n.sunId();
         float idx = cx + Text.width("You: " + n.sunName(), 8, Text.SEMIBOLD) + 8;
+        String idLabel = System.currentTimeMillis() < idCopiedUntil ? "Copied!" : "ID " + myId;
         if (!myId.isEmpty()) {
-            boolean over = hit(idx, cy - 3, Text.width("ID " + myId, 6.5f, Text.SEMIBOLD) + 14, 14, new Runnable() { public void run() {
-                setClipboardString(myId); say("Copied your Sun ID " + myId); } });
-            RenderUtil.roundedRect(idx, cy - 3, Text.width("ID " + myId, 6.5f, Text.SEMIBOLD) + 14, 14, 7, Theme.alpha(Theme.INK, over ? 0x22 : 0x10));
-            Text.draw("ID " + myId, idx + 7, cy - 3 + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.INK);
+            boolean over = hit(idx, cy - 3, Text.width(idLabel, 6.5f, Text.SEMIBOLD) + 14, 14, new Runnable() { public void run() {
+                setClipboardString(myId); idCopiedUntil = System.currentTimeMillis() + 1500; say("Copied your Sun ID " + myId); } });
+            RenderUtil.roundedRect(idx, cy - 3, Text.width(idLabel, 6.5f, Text.SEMIBOLD) + 14, 14, 7, Theme.alpha(Theme.INK, over ? 0x22 : 0x10));
+            Text.draw(idLabel, idx + 7, cy - 3 + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.INK);
             if (over) tooltip("Click to copy. Friends can add you by it.", idx, cy + 14, false);
-            idx += Text.width("ID " + myId, 6.5f, Text.SEMIBOLD) + 20;
+            idx += Text.width(idLabel, 6.5f, Text.SEMIBOLD) + 20;
         }
         float sx = Math.max(cx + 110, idx);
         for (int i = 0; i < 4; i++) {

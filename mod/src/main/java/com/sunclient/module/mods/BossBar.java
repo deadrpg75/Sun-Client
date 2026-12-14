@@ -20,7 +20,7 @@ public class BossBar extends Module {
     public final BoolSetting shadow = add(new BoolSetting("Text shadow", true));
 
     public BossBar() {
-        super("Boss Bar", "The health bar for bosses at the top of the screen", Category.HUD, true);
+        super("Boss Bar", "Boss health bar at top", Category.HUD, true);
         withId("boss_bar");
         INSTANCE = this;
     }

@@ -30,7 +30,7 @@ public class InventoryHud extends HudModule {
     private boolean toggled;
 
     public InventoryHud() {
-        super("Inventory HUD", "Shows your inventory while you play (key in its options)", true, 0.5f, 0.02f);
+        super("Inventory HUD", "Shows your inventory while playing", true, 0.5f, 0.02f);
         INSTANCE = this;
     }
 

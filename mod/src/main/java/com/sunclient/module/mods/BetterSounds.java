@@ -19,7 +19,7 @@ public class BetterSounds extends Module {
     public final NumberSetting other = add(new NumberSetting("Everything else", 100, 0, 200, 5, "%"));
 
     public BetterSounds() {
-        super("Better Sounds", "Set the volume of hits, footsteps, explosions, rain and more", Category.MODS, false);
+        super("Better Sounds", "Volume for hits, steps, explosions", Category.MODS, false);
         withId("better_sounds");
         INSTANCE = this;
     }

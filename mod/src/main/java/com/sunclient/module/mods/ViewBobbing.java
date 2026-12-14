@@ -9,7 +9,7 @@ public class ViewBobbing extends Module {
     private final BoolSetting headBob = add(new BoolSetting("Head bobbing", false));
     private boolean savedBob;
 
-    public ViewBobbing() { super("View Bobbing", "Head bobbing while you walk, on or off", Category.MODS, false); withId("view_bobbing"); }
+    public ViewBobbing() { super("View Bobbing", "Head bobbing while walking", Category.MODS, false); withId("view_bobbing"); }
 
     @Override
     protected void onEnable() {
