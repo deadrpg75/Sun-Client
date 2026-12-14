@@ -262,6 +262,61 @@ final class InstancePage extends JPanel {
         content.add(SettingsPage.row("Copy settings from", "Take another " + in.version + " instance's settings.", r2));
     }
 
+    /** One file (.sunprofile) with this instance's settings, Solar presets and mod list, to move to another computer. */
+    private void profileRows(final Instance in) {
+        Ui.Row r = new Ui.Row(8);
+        r.add(new Ui.Button("Export", Icons.ARROW_RIGHT.size(13), Ui.Button.SECONDARY, 34, new Runnable() {
+            public void run() {
+                java.awt.FileDialog fd = new java.awt.FileDialog(app.frame, "Export profile", java.awt.FileDialog.SAVE);
+                fd.setFile(in.name + "." + ProfileBundle.EXT);
+                fd.setVisible(true);
+                if (fd.getFile() == null) return;
+                String n = fd.getFile().endsWith("." + ProfileBundle.EXT) ? fd.getFile() : fd.getFile() + "." + ProfileBundle.EXT;
+                File out = new File(fd.getDirectory(), n);
+                try {
+                    int files = ProfileBundle.export(in, out);
+                    app.setStatus("Exported " + in.name + " (" + files + " files) to " + out.getName(), Ui.ACCENT);
+                } catch (IOException e) {
+                    out.delete();
+                    app.setStatus("Export failed: " + e.getMessage(), new java.awt.Color(0xD9, 0x4F, 0x4F));
+                }
+            }
+        }));
+        r.add(new Ui.Button("Import", Icons.ARROW_LEFT.size(13), Ui.Button.SECONDARY, 34, new Runnable() {
+            public void run() {
+                java.awt.FileDialog fd = new java.awt.FileDialog(app.frame, "Import profile", java.awt.FileDialog.LOAD);
+                fd.setFilenameFilter(new java.io.FilenameFilter() {
+                    public boolean accept(File d, String name) { return name.endsWith("." + ProfileBundle.EXT); }
+                });
+                fd.setVisible(true);
+                if (fd.getFile() == null) return;
+                final File zip = new File(fd.getDirectory(), fd.getFile());
+                try {
+                    java.util.Map<String, Object> m = ProfileBundle.readManifest(zip);
+                    String game = Json.str(m.get("game"));
+                    if (game == null || !game.equals(in.version)) {
+                        app.setStatus("This profile is for Minecraft " + game + ". " + in.name + " is " + in.version + ".", new java.awt.Color(0xD9, 0x4F, 0x4F));
+                        return;
+                    }
+                } catch (IOException e) {
+                    app.setStatus("Import failed: " + e.getMessage(), new java.awt.Color(0xD9, 0x4F, 0x4F));
+                    return;
+                }
+                if (!Dialogs.confirm(app.frame, "Import into " + in.name + "?", "Settings, Solar presets and HUD positions in " + in.name
+                        + " are replaced by the profile's. Worlds, mods and packs stay as they are.", "Import")) return;
+                try {
+                    ProfileBundle.Result res = ProfileBundle.importInto(zip, in, app.paths, app.settings);
+                    String mods = res.mods.isEmpty() ? "" : " The profile's mod list has " + res.mods.size() + " mods; install them from Browse if you need them.";
+                    app.setStatus("Imported " + (res.name == null ? zip.getName() : res.name) + " into " + in.name + " (" + res.written + " files)." + mods, Ui.ACCENT);
+                    app.refresh();
+                } catch (IOException e) {
+                    app.setStatus("Import failed: " + e.getMessage(), new java.awt.Color(0xD9, 0x4F, 0x4F));
+                }
+            }
+        }));
+        content.add(SettingsPage.row("Profile", "Export this instance's settings, Solar presets and HUD positions as one file, or import one from another computer.", r));
+    }
+
     private void settings(final Instance in) {
         content.add(Ui.gap(10));
         final Ui.Field name = new Ui.Field(in.name, "Instance name", null);
@@ -313,6 +368,7 @@ final class InstancePage extends JPanel {
                 new Ui.Button("Test", null, Ui.Button.SECONDARY, 34, new Runnable() { public void run() { app.testAllMods(in); } })));
 
         copyRows(in);
+        profileRows(in);
 
         content.add(SettingsPage.row("Folder", in.dir.getAbsolutePath(), new Ui.Button("Open", Icons.FOLDER.size(15), Ui.Button.SECONDARY, 34,
                 new Runnable() { public void run() { app.openFolder(in.dir); } })));

@@ -49,7 +49,36 @@ public final class PresetFiles {
             mods.add(m.id, o);
         }
         root.add("modules", mods);
+        root.add("client", clientSnapshot());
         return root;
+    }
+
+    /** Fields of ClientSettings that belong to the account or this computer, never written to a preset. */
+    private static final java.util.Set<String> CLIENT_EXCLUDED = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "unlocked", "bestSprint", "welcomed", "lastMenu", "menuQuery", "menuMod", "menuChip", "preset",
+            "retina", "lowResWorld"));
+
+    /** Solar's own settings (theme, look, cosmetics outfit, HUD style choices), minus account and display-specific ones. */
+    static JsonObject clientSnapshot() {
+        JsonObject all = GSON.toJsonTree(com.sunclient.config.ClientSettings.get()).getAsJsonObject();
+        JsonObject out = new JsonObject();
+        for (java.util.Map.Entry<String, JsonElement> e : all.entrySet())
+            if (!CLIENT_EXCLUDED.contains(e.getKey())) out.add(e.getKey(), e.getValue());
+        return out;
+    }
+
+    /** Copies the preset's client section into ClientSettings, field by field (unknown or excluded keys are ignored). */
+    static void applyClient(JsonObject c) {
+        com.sunclient.config.ClientSettings cs = com.sunclient.config.ClientSettings.get();
+        for (java.util.Map.Entry<String, JsonElement> e : c.entrySet()) {
+            if (CLIENT_EXCLUDED.contains(e.getKey())) continue;
+            try {
+                java.lang.reflect.Field f = com.sunclient.config.ClientSettings.class.getDeclaredField(e.getKey());
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || java.lang.reflect.Modifier.isFinal(f.getModifiers())) continue;
+                f.setAccessible(true);
+                f.set(cs, GSON.fromJson(e.getValue(), f.getGenericType()));
+            } catch (Exception ignored) {}
+        }
     }
 
     private static String clean(String name) {
@@ -108,6 +137,7 @@ public final class PresetFiles {
             try { m.load(o); n++; } catch (Exception ignored) {}
         }
         Config.hudPreset = "";
+        if (preset.has("client") && preset.get("client").isJsonObject()) applyClient(preset.getAsJsonObject("client"));
         Config.save();
         return n;
     }
