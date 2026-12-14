@@ -35,6 +35,7 @@ public final class RetinaSwitch {
         if (!s.retina) return true;
         Minecraft mc = Minecraft.getInstance();
         // Menus only: 1x while you play; Sun Client's own menus stay sharp in a world too
+        if (mc == null || mc.gui == null) return false;            // called while the window is made, before Gui exists
         Object sc = mc.gui.screen();
         boolean sun = sc != null && sc.getClass().getName().startsWith("com.sunclient.ui.");
         return s.lowResWorld && mc.level != null && !sun;

@@ -296,15 +296,23 @@ final class GameLauncher {
         Stats stats = Stats.get(paths);
         stats.begin(instance);
         int code;
+        java.util.ArrayDeque<String> tail = new java.util.ArrayDeque<String>();
+        String crashFile = null;
         try {
             BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
             String line;
-            while ((line = r.readLine()) != null) { log.line(line); stats.line(instance, line); }
+            while ((line = r.readLine()) != null) {
+                log.line(line); stats.line(instance, line);
+                tail.addLast(line); if (tail.size() > 400) tail.removeFirst();
+                int at = line.indexOf("Crash report saved to:");
+                if (at >= 0) crashFile = line.substring(at + 22).replace("#@!@#", "").trim();
+            }
             code = p.waitFor();
         } finally {
             stats.end(instance);
         }
         log.line("Game exited with code " + code);
+        if (code != 0) copyCrash(crashFile, tail, log);
         if (before != null) {                                   // the sweep turns every mod on and off: undo that
             SettingsSync.restore(instance, before);
             Runtimes.deleteTree(new File(instance.dir, "saves/sun-modsweep"));
@@ -313,5 +321,27 @@ final class GameLauncher {
         }
         if (s.syncSettings && !instance.ownSettings) SettingsSync.push(paths, instance);
         return code;
+    }
+
+    /** After a crash: the crash report (or the last console lines) goes to the clipboard, so it can be pasted straight away. */
+    private static void copyCrash(String crashFile, java.util.Collection<String> tail, Installer.Log log) {
+        try {
+            String text = null;
+            if (crashFile != null) {
+                File f = new File(crashFile);
+                if (f.isFile()) text = new String(java.nio.file.Files.readAllBytes(f.toPath()), Charset.forName("UTF-8"));
+            }
+            if (text == null) {
+                StringBuilder b = new StringBuilder();
+                for (String l : tail) b.append(l).append('\n');
+                text = b.toString();
+            }
+            java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+                    .setContents(new java.awt.datatransfer.StringSelection(text), null);
+            log.line(crashFile != null ? "Crash report copied to the clipboard (" + crashFile + ")."
+                    : "Crash log (last " + tail.size() + " lines) copied to the clipboard.");
+        } catch (Throwable e) {
+            log.line("Couldn't copy the crash log: " + e);
+        }
     }
 }
