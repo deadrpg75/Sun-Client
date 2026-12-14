@@ -222,7 +222,7 @@ public class PauseRadial extends PauseScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
         int mouseX = (int) e.x(), mouseY = (int) e.y();
-        if (e.button() != 0 || fly != null) return true;
+        if (Mouse.button(e.button()) != 0 || fly != null) return true;
         if (overHub(mouseX, mouseY)) {
             UiSound.click();
             onClose();
