@@ -41,7 +41,7 @@ public final class Setups {
         o.save();
         s.preset = name;
         s.persist();
-        Minecraft.getInstance().levelRenderer.resetLevelRenderData();
+        Minecraft.getInstance().levelExtractor.allChanged();
         return "Max quality".equals(name) && !s.retina ? "Turn on Retina in Solar Settings for the sharpest picture" : null;
     }
 }

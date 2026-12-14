@@ -44,7 +44,7 @@ SUBS = [
     (r'\.getDayTime\(\)', '.getOverworldClockTime()'),
     (r'net\.fabricmc\.fabric\.api\.client\.keybinding\.v1\.KeyBindingHelper', 'net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper'),
     (r'KeyBindingHelper\.registerKeyBinding\(', 'KeyMappingHelper.registerKeyMapping('),
-    (r'levelRenderer\.allChanged\(\)', 'levelRenderer.resetLevelRenderData()'),
+    (r'levelRenderer\.allChanged\(\)', 'levelExtractor.allChanged()'),
     (r'net\.minecraft\.util\.Util\.getPlatform\(\)\.openFile\((\w+)\);', r'com.mojang.blaze3d.Blaze3D.openPath(\1.toPath());'),
     (r'public void render\(GuiGraphicsExtractor g, int (\w+), int (\w+), float (\w+)\)', r'public void extractRenderState(GuiGraphicsExtractor g, int \1, int \2, float \3)'),
     (r'public void renderBackground\(GuiGraphicsExtractor', 'public void extractBackground(GuiGraphicsExtractor'),
