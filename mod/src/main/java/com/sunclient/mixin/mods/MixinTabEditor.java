@@ -24,6 +24,7 @@ public abstract class MixinTabEditor {
 
     @Inject(method = "renderPlayerlist", at = @At("HEAD"), require = 0)
     private void sun$begin(int width, Scoreboard sb, ScoreObjective obj, CallbackInfo ci) {
+        sun$logos.clear();
         GlStateManager.pushMatrix();
         sun$header = header; sun$footer = footer;
         if (!TabEditor.on()) return;
@@ -93,5 +94,31 @@ public abstract class MixinTabEditor {
         if (info.getGameProfile() == null) return;
         String t = com.sunclient.module.mods.TierTagger.tabSuffix(info.getGameProfile().getId());
         if (!t.isEmpty()) cir.setReturnValue(cir.getReturnValue() + t);
+    }
+
+    /** Names that start with the Sun logo's space, and the logo colour (filled in getPlayerName, drawn below). */
+    private static final java.util.Map<String, Integer> sun$logos = new java.util.HashMap<String, Integer>();
+    /** Two spaces: room for the 8px logo, so every name lines up whether or not it has one. */
+    private static final String SUN$INDENT = "  ";
+
+    @Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true, require = 0)
+    private void sun$logo(NetworkPlayerInfo info, CallbackInfoReturnable<String> cir) {
+        if (!com.sunclient.config.ClientSettings.get().tabLogos || info.getGameProfile() == null) return;
+        String n = SUN$INDENT + cir.getReturnValue();
+        int c = com.sunclient.util.Cosmetics.tabIcon(info.getGameProfile().getName());
+        if (c != 0) sun$logos.put(n, c);
+        cir.setReturnValue(n);
+    }
+
+    @Redirect(method = "renderPlayerlist", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/FontRenderer;drawStringWithShadow(Ljava/lang/String;FFI)I"), require = 0)
+    private int sun$drawName(net.minecraft.client.gui.FontRenderer fr, String text, float x, float y, int color) {
+        int r = fr.drawStringWithShadow(text, x, y, color);
+        Integer c = text == null ? null : sun$logos.get(text);
+        if (c != null) {
+            com.sunclient.gui.RenderUtil.icon("solar", x, y - 0.5f, 8, c);
+            net.minecraft.client.renderer.GlStateManager.color(1f, 1f, 1f, 1f);
+            net.minecraft.client.renderer.GlStateManager.enableBlend();
+        }
+        return r;
     }
 }

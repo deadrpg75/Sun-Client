@@ -120,6 +120,8 @@ public class CosmeticsScreen extends SunSettingsScreen {
             } else {
                 y = row(x, y, w, "Their icons", "The sun icon by other Sun Client players' names.", toggleControl("others", s.othersIcons, new Runnable() {
                     public void run() { s.othersIcons = !s.othersIcons; s.save(); } }));
+                y = row(x, y, w, "Tab list logos", "The sun by Sun Client players in the tab list.", toggleControl("tablogo", s.tabLogos, new Runnable() {
+                    public void run() { s.tabLogos = !s.tabLogos; s.save(); } }));
                 y = row(x, y, w, "Their capes", "Sun Client capes, outfits and pets on other players.", toggleControl("ocapes", s.othersCapes, new Runnable() {
                     public void run() { s.othersCapes = !s.othersCapes; s.save(); } }));
             }

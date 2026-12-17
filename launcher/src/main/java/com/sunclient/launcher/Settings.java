@@ -112,10 +112,12 @@ final class Settings {
             playAfterUpdate = Boolean.parseBoolean(p.getProperty("playAfterUpdate", "false"));
             lastLoader = Instance.LOADER_FORGE.equals(p.getProperty("lastLoader")) ? Instance.LOADER_FORGE : Instance.LOADER_LEGACY_FABRIC;
             playServer = p.getProperty("playServer", playServer);
-            for (GameVersion v : GameVersion.ALL) {
-                String id = p.getProperty("selected." + v.id);
-                if (id != null) selectedFor.put(v.id, id);
-            }
+            for (String k : p.stringPropertyNames())
+                if (k.startsWith("selected.")) selectedFor.put(k.substring(9), p.getProperty(k));
+            GameVersion.setMain(p.getProperty("mainVersions", ""));
+            // 26.4 replaced 26.3 as the newest Sun Client version: what pointed at the old latest follows it
+            if ("26.3".equals(gameVersion)) gameVersion = GameVersion.LATEST.id;
+            quickPlay = quickPlay.replace("v:26.3;", "v:26.4;").replaceAll("v:26\\.3$", "v:26.4");
             notificationsAsked = Boolean.parseBoolean(p.getProperty("notificationsAsked", "false"));
             tourDone = Boolean.parseBoolean(p.getProperty("tourDone", String.valueOf(tourDone)));
             dedicatedGpu = Boolean.parseBoolean(p.getProperty("dedicatedGpu", String.valueOf(dedicatedGpu)));
@@ -148,6 +150,7 @@ final class Settings {
         p.setProperty("notificationsAsked", String.valueOf(notificationsAsked));
         p.setProperty("caffeinate", caffeinate);
         p.setProperty("gameVersion", gameVersion);
+        p.setProperty("mainVersions", GameVersion.mainCsv());
         p.setProperty("quickPlay", quickPlay);
         p.setProperty("playMode", playMode);
         p.setProperty("lastLoader", lastLoader);

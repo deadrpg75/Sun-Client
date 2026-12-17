@@ -27,7 +27,7 @@ public final class Crosshair extends Module {
     public final Setting.Bool scaleWithGui = add(new Setting.Bool("Scale with GUI", false));
 
     public Crosshair() {
-        super("crosshair", "Crosshair", "Your own crosshair: styles, colour, gap, outline, a target colour.", Category.VISUAL, false);
+        super("crosshair", "Crosshair", "Custom crosshair styles and colours", Category.VISUAL, false);
         focalColor.when(focal::on);
         outlineColor.when(outline::on);
     }

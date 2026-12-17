@@ -9,8 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -127,7 +125,7 @@ public final class SkinLayers3D extends Module {
         if (tex == null) return null;
         long now = System.currentTimeMillis();
         String key = tex + (slim ? "#slim" : "");
-        AbstractTexture t = Minecraft.getInstance().getTextureManager().getTexture(tex);
+        net.minecraft.client.renderer.texture.TextureHandle t = Minecraft.getInstance().getTextureManager().getTexture(tex);
         Skin s = SKINS.get(key);
         if (s == null || s.texture != t || (s.px == null && now - s.made > 3000)) {
             s = new Skin(t, pixels(tex, t), slim, now);
@@ -142,9 +140,10 @@ public final class SkinLayers3D extends Module {
     }
 
     /** ARGB pixels: downloaded skins keep theirs in memory, built-in ones are read from the resource packs. */
-    private static int[][] pixels(Identifier id, AbstractTexture t) {
+    private static int[][] pixels(Identifier id, net.minecraft.client.renderer.texture.TextureHandle t) {
         try {
-            if (t instanceof DynamicTexture dt && dt.getPixels() != null) return read(dt.getPixels());
+            int[][] cached = com.sunclient.hooks.SkinPixels.get(id);
+            if (cached != null) return cached;
             Optional<net.minecraft.server.packs.resources.Resource> r = Minecraft.getInstance().getResourceManager().getResource(id);
             if (r.isEmpty()) return null;
             try (InputStream in = r.get().open(); NativeImage img = NativeImage.read(in)) { return read(img); }
@@ -162,7 +161,7 @@ public final class SkinLayers3D extends Module {
     }
 
     private static final class Skin {
-        final AbstractTexture texture;
+        final net.minecraft.client.renderer.texture.TextureHandle texture;
         final int[][] px;
         final boolean slim;
         final long made;
@@ -170,7 +169,7 @@ public final class SkinLayers3D extends Module {
         final Mesh[] meshes = new Mesh[6];
         final boolean[] built = new boolean[6];
 
-        Skin(AbstractTexture texture, int[][] px, boolean slim, long now) { this.texture = texture; this.px = px; this.slim = slim; this.made = now; }
+        Skin(net.minecraft.client.renderer.texture.TextureHandle texture, int[][] px, boolean slim, long now) { this.texture = texture; this.px = px; this.slim = slim; this.made = now; }
 
         Mesh mesh(int p) {
             if (!built[p]) { built[p] = true; meshes[p] = build(p); }

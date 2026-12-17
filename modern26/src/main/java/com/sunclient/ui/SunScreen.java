@@ -75,13 +75,14 @@ public abstract class SunScreen extends Screen {
             // the screen behind may never have been shown at this size (opened straight into the panel)
             if (inMenu() && !(parent instanceof HudEditorScreen)) { if (mc.level == null) drawBackdrop(); return; }
             if (parent.width != width || parent.height != height) parent.init(width, height);
-            parent.extractRenderState(g, -1, -1, pt);
+            parent.extractRenderState(g);
             RenderUtil.G = g;
         } else drawBackdrop();
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partialTicks = g.deltaTracker().getGameTimeDeltaPartialTick(true);
         RenderUtil.G = g;
         Theme.pollAuto();
         realW = width; realH = height;
@@ -136,7 +137,8 @@ public abstract class SunScreen extends Screen {
         try { return r.get(); } finally { width = w; height = h; }
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float pt) {}
+    @Override public void extractBackground(GuiGraphicsExtractor g) {
+        int mx = g.mouseX(), my = g.mouseY(); float pt = g.deltaTracker().getGameTimeDeltaPartialTick(true);}
 
     /** For screens that draw their own frame (the lobby): forget last frame's click areas. */
     protected void clearHits() { hits.clear(); }

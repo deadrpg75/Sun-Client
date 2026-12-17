@@ -21,14 +21,16 @@ import org.lwjgl.opengl.GL11;
 /** Custom block selection box: colour, thickness and an optional fill. */
 public class BlockOutline extends Module {
     public static BlockOutline INSTANCE;
+    public final BoolSetting fill = add(new BoolSetting("Block overlay", true));
+    public final ColorSetting fillColor = add(new ColorSetting("Overlay color", 0xFFFFFFFF));
+    public final NumberSetting fillOpacity = add(new NumberSetting("Overlay opacity", 25, 5, 80, 5, "%"));
+    public final BoolSetting outline = add(new BoolSetting("Outline", true));
     public final ColorSetting color = add(new ColorSetting("Outline color", 0xFFFFFFFF));
     public final NumberSetting thickness = add(new NumberSetting("Thickness", 2, 1, 6, 0.5, "px"));
     public final NumberSetting opacity = add(new NumberSetting("Outline opacity", 70, 10, 100, 5, "%"));
-    public final BoolSetting fill = add(new BoolSetting("Fill the block", false));
-    public final NumberSetting fillOpacity = add(new NumberSetting("Fill opacity", 15, 5, 60, 5, "%"));
 
     public BlockOutline() {
-        super("Highlight", "Outline colour and thickness", Category.MODS, false);
+        super("Highlight", "Block overlay and outline", Category.MODS, false);
         withId("block_outline");
         INSTANCE = this;
     }
@@ -52,12 +54,15 @@ public class BlockOutline extends Module {
         GlStateManager.disableTexture2D();
         GlStateManager.depthMask(false);
         if (fill.on()) {
-            GlStateManager.color(r, g, b, fillOpacity.getFloat() / 100f);
+            int f = fillColor.argb();
+            GlStateManager.color((f >> 16 & 255) / 255f, (f >> 8 & 255) / 255f, (f & 255) / 255f, fillOpacity.getFloat() / 100f);
             fillBox(box);
         }
-        GL11.glLineWidth(thickness.getFloat());
-        GlStateManager.color(r, g, b, opacity.getFloat() / 100f);
-        RenderGlobal.drawSelectionBoundingBox(box);
+        if (outline.on()) {
+            GL11.glLineWidth(thickness.getFloat());
+            GlStateManager.color(r, g, b, opacity.getFloat() / 100f);
+            RenderGlobal.drawSelectionBoundingBox(box);
+        }
         GlStateManager.depthMask(true);
         GlStateManager.enableTexture2D();
         GlStateManager.disableBlend();

@@ -45,7 +45,7 @@ public class EmojiPicker extends Module {
     private int bx, by, gx, gy, cell = 14;
 
     public EmojiPicker() {
-        super("Chat Emoji Picker", "Symbol picker and :shortcodes:", Category.MODS, false);
+        super("Chat Emoji Picker", "Symbol picker and :shortcodes:", Category.MODS, true);
         withId("emoji_picker");
         INSTANCE = this;
         EventBus.register(this);

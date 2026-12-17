@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -28,6 +28,7 @@ public final class SunLobby extends SunScreen {
 
     private int tab = HOME, mode = 1, lockerCat;
     private float zoom = 1f, knob = -1, passScroll, spinY, dragFrom = Float.NaN;
+    private long idCopiedUntil;
     private boolean partyOpen;
     private String toast = "";
     private long toastAt;
@@ -62,7 +63,8 @@ public final class SunLobby extends SunScreen {
     // ------------------------------------------------------------------ frame
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float pt) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float pt = g.deltaTracker().getGameTimeDeltaPartialTick(true);
         RenderUtil.G = g;
         Theme.pollAuto();
         int realW = width, realH = height;
@@ -1186,10 +1188,11 @@ public final class SunLobby extends SunScreen {
         final String myId = n.sunId();
         float iy = cy + 13;
         if (!myId.isEmpty()) {
-            float iw = Text.width("ID " + myId, 6.5f, Text.SEMIBOLD) + 14;
-            boolean over = hit(cx, iy, iw, 14, () -> { mc.keyboardHandler.setClipboard(myId); say("Copied your Sun ID " + myId); });
+            String idLabel = System.currentTimeMillis() < idCopiedUntil ? "Copied!" : "ID " + myId;
+            float iw = Text.width(idLabel, 6.5f, Text.SEMIBOLD) + 14;
+            boolean over = hit(cx, iy, iw, 14, () -> { mc.keyboardHandler.setClipboard(myId); idCopiedUntil = System.currentTimeMillis() + 1500; say("Copied your Sun ID " + myId); });
             RenderUtil.roundedRect(cx, iy, iw, 14, 7, Theme.alpha(Theme.INK, over ? 0x22 : 0x10));
-            Text.draw("ID " + myId, cx + 7, iy + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.INK);
+            Text.draw(idLabel, cx + 7, iy + (14 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, Theme.INK);
             if (over) tooltip("Click to copy. Friends can add you by it.", cx, iy + 18, false);
         }
         final String st = n.status();
@@ -1270,8 +1273,8 @@ public final class SunLobby extends SunScreen {
         PlayerSkin s = Skins.of(name);
         Identifier tex = s.body().texturePath();
         int sz = Math.round(size);
-        RenderUtil.G.blit(RenderPipelines.GUI_TEXTURED, tex, (int) x, (int) y, 8, 8, sz, sz, 8, 8, 64, 64);
-        RenderUtil.G.blit(RenderPipelines.GUI_TEXTURED, tex, (int) x, (int) y, 40, 8, sz, sz, 8, 8, 64, 64);
+        RenderUtil.G.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, (int) x, (int) y, 8, 8, sz, sz, 8, 8, 64, 64);
+        RenderUtil.G.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, (int) x, (int) y, 40, 8, sz, sz, 8, 8, 64, 64);
     }
 
     private void addFriend(String text) {

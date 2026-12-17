@@ -57,6 +57,7 @@ public abstract class Module {
         if (value == enabled) return;
         enabled = value;
         if (value) onEnable(); else onDisable();
+        ProfileTracker.changed();
     }
 
     public void toggle() { setEnabled(!enabled); }
@@ -80,7 +81,10 @@ public abstract class Module {
     }
 
     public void load(JsonObject o) {
-        if (o.has("enabled")) enabled = o.get("enabled").getAsBoolean();
-        for (Setting<?> s : settings) s.load(o);
+        ProfileTracker.begin();                         // loading isn't an edit
+        try {
+            if (o.has("enabled")) enabled = o.get("enabled").getAsBoolean();
+            for (Setting<?> s : settings) s.load(o);
+        } finally { ProfileTracker.end(); }
     }
 }

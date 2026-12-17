@@ -88,6 +88,10 @@ public final class ClientSettings {
     public static final String[] CORNERS = {"Top left", "Top right", "Bottom left", "Bottom right"};
     /** The last preset applied from Sun Mods ("" = none yet). */
     public String preset = "";
+    /** Your current profile (a preset file in config/sun/presets), "" while a built-in preset is active. */
+    public String profile = "";
+    /** The Sun logo left of Sun Client players in the tab list (names indented so they line up). */
+    public boolean tabLogos = true;
     /** Resource pack crosshairs already offered for the library (see util.PackCrosshair). */
     public java.util.List<String> crosshairPacksAsked = new java.util.ArrayList<String>();
 

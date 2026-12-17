@@ -15,12 +15,13 @@ public final class HudRenderer {
 
     private static List<HudModule> huds;
 
-    public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() == null) com.sunclient.ui.InvitePopup.INSTANCE.draw(g, g.guiWidth(), g.guiHeight(), -1, -1);
         if (mc.gui.hud.isHidden() || mc.player == null) return;
         if (mc.gui.screen() instanceof HudEditorScreen || mc.gui.screen() instanceof com.sunclient.ui.OrbitScreen || (mc.gui.screen() instanceof com.sunclient.ui.SunScreen && ((com.sunclient.ui.SunScreen) mc.gui.screen()).inMenu())) return;           // the editor draws them itself
-        if (mc.getDebugOverlay().showDebugScreen()) return;
+        // only while F3 is open: showDebugScreen() is also true when any debug line is set to "always", which hid the whole HUD
+        if (mc.debugEntries.isOverlayVisible()) return;
         if (huds == null) huds = Modules.huds();
         com.sunclient.ui.RenderUtil.G = g;
         int sw = g.guiWidth(), sh = g.guiHeight();
@@ -32,6 +33,6 @@ public final class HudRenderer {
 
     public static boolean crosshairVisible() {
         Minecraft mc = Minecraft.getInstance();
-        return !mc.gui.hud.isHidden() && !mc.getDebugOverlay().showDebugScreen();
+        return !mc.gui.hud.isHidden() && !mc.debugEntries.isOverlayVisible();
     }
 }

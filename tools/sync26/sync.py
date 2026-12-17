@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Copies Sun Client code from the 1.21.11 mod (modern/) to the 26.3 mod (modern26/), applying the 26.x API renames.
+"""Copies Sun Client code from the 1.21.11 mod (modern/) to the 26.4 mod (modern26/), applying the 26.x API renames.
 
 Usage: sync.py [--check] [file ...]   (paths relative to src/main/java/com/sunclient; default: every file not in KEEP)
---check only reports which files would differ after renaming (to spot hand-ported 26.3 files).
+--check only reports which files would differ after renaming (to spot hand-ported 26.x files).
 """
 import os, re, sys
 
@@ -22,6 +22,8 @@ KEEP = {
     'hooks/HudAlpha.java', 'module/hud/ScoreboardHud.java', 'mixin/gui/GuiRenderStateMixin.java', 'mixin/gui/GuiRendererMixin.java',
     'module/mods/SkinLayers3D.java', 'mixin/render/PlayerModelMixin.java', 'mixin/render/PlayerModelAccess.java',
     'mixin/render/AvatarRendererMixin.java', 'mixin/render/ModelPartMixin.java',
+    'hooks/OverlayTextureHook.java', 'mixin/render/OverlayTextureMixin.java', 'cosmetic/HiTex.java', 'hud/HudRenderer.java',
+    'mixin/render/SkinTextureDownloaderMixin.java', 'hooks/SkinPixels.java', 'compat/Tex26.java',
     'ui/Preview.java', 'mixin/render/GuiSkinRendererMixin.java', 'cosmetic/HiGpu.java', 'mixin/render/GameRendererFrameMixin.java', 'hooks/PartyCommand.java', 'ui/PauseRadial.java',
 }
 
@@ -30,7 +32,18 @@ SUBS = [
     (r'\bnet\.minecraft\.client\.gui\.GuiGraphics\b(?!Extractor)', 'net.minecraft.client.gui.GuiGraphicsExtractor'),
     (r'\bGuiGraphics\b(?!Extractor)', 'GuiGraphicsExtractor'),
     (r'net\.minecraft\.client\.gui\.render\.state\.', 'net.minecraft.client.renderer.state.gui.'),
-    (r'com\.mojang\.blaze3d\.pipeline\.RenderPipeline\b', 'com.mojang.renderpearl.api.pipeline.RenderPipeline'),
+    # 26.4: GUI drawing takes a GuiPipeline; world pipelines moved to client.renderer.pipeline
+    (r'RenderPipelines\.GUI_TEXTURED\b', 'net.minecraft.client.gui.GuiPipeline.TEXTURED'),
+    (r'RenderPipelines\.GUI\b', 'net.minecraft.client.gui.GuiPipeline.DEFAULT'),
+    (r'public RenderPipeline pipeline\(\)', 'public net.minecraft.client.gui.GuiPipeline pipeline()'),
+    (r'net\.minecraft\.client\.renderer\.RenderPipelines\b', 'net.minecraft.client.renderer.pipeline.RenderPipelines'),
+    (r'\.isHoveredOrFocused\(\)', '.isHighlighted()'),
+    (r'SimpleSoundInstance\.forUI\((\w+), ', r'SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(\1), '),
+    (r'Minecraft\.getInstance\(\)\.getTextureManager\(\)\.register\(([\w.]+), new DynamicTexture\(\(\) -> ("[^"]*"), (\w+)\)\);',
+     r'com.sunclient.compat.Tex26.register(\1, \2, \3);\n        \3.close();'),
+    (r'import net\.minecraft\.client\.renderer\.texture\.DynamicTexture;\n', ''),
+    (r'Optional\.empty\(\); \},\n(\s*)net\.minecraft\.network\.chat\.Style\.EMPTY\);',
+     r'Optional.<net.minecraft.util.Unit>empty(); },\n\1net.minecraft.util.Unit.INSTANCE, net.minecraft.network.chat.Style.EMPTY);'),
     (r'\.drawString\(', '.text('), (r'\.drawCenteredString\(', '.centeredText('),
     (r'\.renderItem\(', '.item('), (r'\.renderFakeItem\(', '.fakeItem('), (r'\.renderItemDecorations\(', '.itemDecorations('),
     (r'\.submitSkinRenderState\(', '.skin('), (r'\.submitGuiElement\(', '.addGuiElement('),
@@ -46,8 +59,12 @@ SUBS = [
     (r'KeyBindingHelper\.registerKeyBinding\(', 'KeyMappingHelper.registerKeyMapping('),
     (r'levelRenderer\.allChanged\(\)', 'levelExtractor.allChanged()'),
     (r'net\.minecraft\.util\.Util\.getPlatform\(\)\.openFile\((\w+)\);', r'com.mojang.blaze3d.Blaze3D.openPath(\1.toPath());'),
-    (r'public void render\(GuiGraphicsExtractor g, int (\w+), int (\w+), float (\w+)\)', r'public void extractRenderState(GuiGraphicsExtractor g, int \1, int \2, float \3)'),
-    (r'public void renderBackground\(GuiGraphicsExtractor', 'public void extractBackground(GuiGraphicsExtractor'),
+    (r'public void render\(GuiGraphicsExtractor (\w+), int (\w+), int (\w+), float (\w+)\)\s*\{',
+     r'public void extractRenderState(GuiGraphicsExtractor \1) {\n        int \2 = \1.mouseX(), \3 = \1.mouseY(); float \4 = \1.deltaTracker().getGameTimeDeltaPartialTick(true);'),
+    (r'public void renderBackground\(GuiGraphicsExtractor (\w+), int (\w+), int (\w+), float (\w+)\)\s*\{',
+     r'public void extractBackground(GuiGraphicsExtractor \1) {\n        int \2 = \1.mouseX(), \3 = \1.mouseY(); float \4 = \1.deltaTracker().getGameTimeDeltaPartialTick(true);'),
+    (r'super\.render\((\w+), \w+, \w+, \w+\);', r'super.extractRenderState(\1);'),
+    (r'super\.renderBackground\((\w+), \w+, \w+, \w+\);', r'super.extractBackground(\1);'),
     (r'import net\.minecraft\.client\.model\.player\.PlayerModel;', 'import net.minecraft.client.model.Model;'),
     (r'\bPlayerModel (wide|slim|model)\b', r'Model.Simple \1'),
     (r'private PlayerModel wide, slim;', 'private Model.Simple wide, slim;'),
@@ -58,7 +75,7 @@ SUBS = [
     (r'\.displayClientMessage\(([^;]*?), true\);', r'.sendOverlayMessage(\1);'),
     (r'\.getMainCamera\(\)', '.mainCamera()'),
     (r'getChat\(\)\.addMessage\(', 'getChat().addClientSystemMessage('),
-    (r'parent\.render\(g, -1, -1, pt\)', 'parent.extractRenderState(g, -1, -1, pt)'),
+    (r'parent\.render\(g, -1, -1, pt\)', 'parent.extractRenderState(g)'),
     # mouse buttons: 26.x reports SDL numbers
     (r'\bint button = e\.button\(\);', 'int button = Mouse.button(e.button());'),
     (r'\be\.button\(\) == 0\b', 'Mouse.button(e.button()) == 0'),

@@ -5,12 +5,14 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 
 import java.nio.ByteBuffer;
 
 /** The version-specific part of {@link HiTex} (26.x GPU API): a mipmapped RGBA texture and writes into it. */
-final class HiGpu extends AbstractTexture {
+final class HiGpu {
+    private final com.mojang.renderpearl.api.textures.GpuTexture texture;
+    private final com.mojang.renderpearl.api.textures.GpuTextureView textureView;
+    private final com.mojang.renderpearl.api.textures.GpuSampler sampler;
     private final int texW, texH;
 
     HiGpu(String label, int w, int h, int levels) {
@@ -22,6 +24,8 @@ final class HiGpu extends AbstractTexture {
         sampler = RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE,
                 FilterMode.LINEAR, FilterMode.LINEAR, levels > 1);
     }
+
+    net.minecraft.client.renderer.texture.TextureResources handle() { return new net.minecraft.client.renderer.texture.TextureResources(texture, textureView, sampler); }
 
     /** RGBA bytes for rows {@code y .. y + rows} of mip level {@code level} (width {@code w}). */
     void write(ByteBuffer rgba, int level, int y, int w, int rows) {

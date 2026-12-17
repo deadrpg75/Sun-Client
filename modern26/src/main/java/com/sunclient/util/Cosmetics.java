@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.sunclient.config.ClientSettings;
 import com.sunclient.net.SunNet;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;

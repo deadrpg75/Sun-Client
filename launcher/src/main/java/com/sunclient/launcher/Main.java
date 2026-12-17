@@ -131,7 +131,7 @@ public final class Main {
         if (in != null && in.modern()) return null;          // modern versions find or download their own Java
         if (!Platform.isMac()) return null;                  // Windows / Linux: downloads Temurin 8 when none fits
         if (s.javaPath == null || s.javaPath.isEmpty() || !new File(s.javaPath).canExecute())
-            return "No Java 8 found. Install an arm64 Java 8 (e.g. Azul Zulu 8 for macOS ARM) or pass --java.";
+            return null;   // no Java 8 installed: GameLauncher downloads one
         return null;
     }
 

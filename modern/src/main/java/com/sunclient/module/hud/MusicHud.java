@@ -27,7 +27,7 @@ public final class MusicHud extends HudModule {
     private boolean hasArt;
 
     public MusicHud() {
-        super("music", "Music", "Spotify / Apple Music: song, artist, album art, time left and controls", false, 0.005, 0.80, 0, 0);
+        super("music", "Music", "Now playing with controls", false, 0.005, 0.80, 0, 0);
     }
 
     @Override protected void onEnable() { NowPlaying.start(); }

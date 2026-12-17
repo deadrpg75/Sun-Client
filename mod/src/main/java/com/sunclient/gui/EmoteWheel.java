@@ -137,10 +137,10 @@ public class EmoteWheel extends GuiScreen {
         float in = Math.min(1f, (now - opened) / 220f);
         float ease = 1 - (1 - in) * (1 - in) * (1 - in);
 
-        // the scene of your theme, dimmed so the wheel reads
+        // in a world: see-through, so the game stays visible behind the wheel; outside one (lobby): the theme's scene
         GlStateManager.disableFog();
         GlStateManager.disableLighting();
-        Scenery.draw(0, 0, width, height, 0.55f);
+        if (mc.theWorld == null) Scenery.draw(0, 0, width, height, 0.55f);
         RenderUtil.gradient(0, 0, width, height, Theme.alpha(0x000000, (int) (0x55 * ease)), Theme.alpha(0x000000, (int) (0x99 * ease)));
 
         float cx = width / 2f, cy = height / 2f + 6;

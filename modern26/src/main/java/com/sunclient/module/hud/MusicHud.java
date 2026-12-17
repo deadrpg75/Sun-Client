@@ -8,8 +8,7 @@ import com.sunclient.ui.Text;
 import com.sunclient.util.NowPlaying;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 import java.awt.image.BufferedImage;
@@ -27,7 +26,7 @@ public final class MusicHud extends HudModule {
     private boolean hasArt;
 
     public MusicHud() {
-        super("music", "Music", "Spotify / Apple Music: song, artist, album art, time left and controls", false, 0.005, 0.80, 0, 0);
+        super("music", "Music", "Now playing with controls", false, 0.005, 0.80, 0, 0);
     }
 
     @Override protected void onEnable() { NowPlaying.start(); }
@@ -77,13 +76,14 @@ public final class MusicHud extends HudModule {
             if (b != null) {
                 NativeImage img = new NativeImage(b.getWidth(), b.getHeight(), false);
                 for (int py = 0; py < b.getHeight(); py++) for (int px = 0; px < b.getWidth(); px++) img.setPixel(px, py, b.getRGB(px, py) | 0xFF000000);
-                Minecraft.getInstance().getTextureManager().register(ART, new DynamicTexture(() -> "Sun Client album art", img));
+                com.sunclient.compat.Tex26.register(ART, "Sun Client album art", img);
+        img.close();
                 hasArt = true;
             }
         }
         if (!hasArt) { RenderUtil.roundedRect(x, y, s, s, 4, 0x33FFFFFF); return; }
         int is = Math.round(s);
-        g.blit(RenderPipelines.GUI_TEXTURED, ART, Math.round(x), Math.round(y), 0, 0, is, is, is, is);
+        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, ART, Math.round(x), Math.round(y), 0, 0, is, is, is, is);
     }
 
     private static String clock(double sec) {

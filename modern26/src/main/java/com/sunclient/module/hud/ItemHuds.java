@@ -8,7 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -73,7 +73,7 @@ public final class ItemHuds {
             return sample;
         }
 
-        public Armor() { super("armor", "Armour status", "Your armour by the hotbar with durability bars, warned when low.", true, 0.994, 0.5, 1, 0.5); }
+        public Armor() { super("armor", "Armour status", "Armour and durability by hotbar", true, 0.994, 0.5, 1, 0.5); }
 
         private boolean hotbar() { return style.is("Hotbar"); }
         private boolean upright() { return orient.is("Vertical"); }
@@ -159,14 +159,14 @@ public final class ItemHuds {
             if (up) {
                 // one slot box per piece, stacked (each 22 px box overlaps the next by its 2 px frame, as in the hotbar)
                 for (int i = 0; i < list.size(); i++) {
-                    g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 0, 0, 0, i * STEP, SIZE - 3, SIZE, -1);
-                    g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 182 - 3, 0, SIZE - 3, i * STEP, 3, SIZE, -1);
+                    g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, HOTBAR, 182, 22, 0, 0, 0, i * STEP, SIZE - 3, SIZE, -1);
+                    g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, HOTBAR, 182, 22, 182 - 3, 0, SIZE - 3, i * STEP, 3, SIZE, -1);
                 }
             } else {
                 int w = SIZE + (list.size() - 1) * STEP;
                 // the hotbar texture: its left part, then its 3 px right edge
-                g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 0, 0, 0, 0, w - 3, SIZE, -1);
-                g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 182 - 3, 0, w - 3, 0, 3, SIZE, -1);
+                g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, HOTBAR, 182, 22, 0, 0, 0, 0, w - 3, SIZE, -1);
+                g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, HOTBAR, 182, 22, 182 - 3, 0, w - 3, 0, 3, SIZE, -1);
             }
             for (int i = 0; i < list.size(); i++) {
                 ItemStack st = list.get(i);
@@ -178,7 +178,7 @@ public final class ItemHuds {
                     // above the slot when horizontal, beside it (on the screen's inner side) when vertical
                     int wx = up ? (ax > 0.66 ? -10 + jig : SIZE + 2 + jig) : x + (SIZE - 8) / 2;
                     int wy = up ? y + (SIZE - 8) / 2 : -(8 + 2) + jig + 1;
-                    g.blit(RenderPipelines.GUI_TEXTURED, WARNING, wx, wy, 0, 0, 8, 8, 8, 8);
+                    g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, WARNING, wx, wy, 0, 0, 8, 8, 8, 8);
                 }
             }
         }
@@ -193,7 +193,7 @@ public final class ItemHuds {
         final Setting.Color ready = add(new Setting.Color("Ready colour", 0xFF34C759));
         final Setting.Color disabled = add(new Setting.Color("Disabled colour", 0xFFFF3B30));
 
-        public ShieldStatus() { super("shield_status", "Shield status", "Red while your shield is disabled, green when it's ready.", false, 0.5, 0.62, 0.5, 0); }
+        public ShieldStatus() { super("shield_status", "Shield status", "Shows if your shield works", false, 0.5, 0.62, 0.5, 0); }
 
         private ItemStack shield() {
             Player p = mc().player;
@@ -243,7 +243,7 @@ public final class ItemHuds {
         final Setting.Color nameColor = add(new Setting.Color("Name colour", 0xFFFFFFFF));
         final Setting.Color timeColor = add(new Setting.Color("Time colour", 0xFFB8C0D0));
 
-        public Potions() { super("potions", "Potion effects", "Your effects with time left; blinks in the last seconds.", true, 0.994, 0.01, 1, 0); }
+        public Potions() { super("potions", "Potion effects", "Active effects with time left", true, 0.994, 0.01, 1, 0); }
 
         public boolean hidesVanilla() { return on() && hideVanilla.on(); }
 
@@ -300,7 +300,7 @@ public final class ItemHuds {
                 float alpha = ending ? 0.45f + 0.55f * (float) Math.abs(Math.sin(System.currentTimeMillis() / 250.0)) : 1f;
                 Identifier sprite = net.minecraft.client.gui.Hud.getMobEffectSprite(e.getEffect());
                 int ix = right ? w - 18 : 0;
-                g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, ix, y + 2, 18, 18, Draw.alpha(0xFFFFFFFF, alpha));
+                g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, sprite, ix, y + 2, 18, 18, Draw.alpha(0xFFFFFFFF, alpha));
                 String time = e.isInfiniteDuration() ? "**:**" : MobEffectUtil.formatDuration(e, 1.0f, tickRate).getString();
                 if (names.on()) {
                     String n = name(e);
@@ -320,7 +320,7 @@ public final class ItemHuds {
             boolean right = ax > 0.66;
             int w = width();
             int ix = right ? w - 18 : 0;
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("mob_effect/" + effect), ix, y + 2, 18, 18, -1);
+            g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("mob_effect/" + effect), ix, y + 2, 18, 18, -1);
             if (names.on()) {
                 drawText(g, name, right ? w - 22 - textWidth(name) : 22, y + 2, nameColor.argb(), true);
                 drawText(g, time, right ? w - 22 - textWidth(time) : 22, y + 12, timeColor.argb(), true);
@@ -342,7 +342,7 @@ public final class ItemHuds {
         private long countedAt;
 
         public ItemCounter() {
-            super("item_counter", "Item counter", "How many totems, pearls, gapples, crystals, wind charges… you carry.", false, 0.006, 0.62, 0, 0);
+            super("item_counter", "Item counter", "Counts your key items", false, 0.006, 0.62, 0, 0);
             items.help("Item ids, comma separated (e.g. end_crystal, wind_charge, splash_potion)");
         }
 
@@ -420,7 +420,7 @@ public final class ItemHuds {
             return sample;
         }
 
-        public Cooldowns() { super("cooldowns", "Cooldowns", "Ender pearl, wind charge, shield, chorus fruit… with time left.", false, 0.5, 0.58, 0.5, 0); }
+        public Cooldowns() { super("cooldowns", "Cooldowns", "Item cooldowns with time left", false, 0.5, 0.58, 0.5, 0); }
 
         private List<ItemStack> active() {
             List<ItemStack> out = new ArrayList<>();
@@ -485,7 +485,7 @@ public final class ItemHuds {
         final Setting.Num keep = add(new Setting.Num("Show for", 30, 5, 120, 5).suffix(" s"));
         final Setting.Color background = add(new Setting.Color("Background", 0x50000000));
 
-        public TotemTracker() { super("totem_tracker", "Totem tracker", "Counts totem pops per player and says so in chat.", false, 0.994, 0.30, 1, 0); }
+        public TotemTracker() { super("totem_tracker", "Totem tracker", "Counts totem pops per player", false, 0.994, 0.30, 1, 0); }
 
         public void popped(net.minecraft.world.entity.Entity e, int count) {
             if (!on()) return;

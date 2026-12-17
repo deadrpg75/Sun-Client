@@ -98,7 +98,7 @@ final class Shots {
                     System.exit(0);
                 }
                 if (Boolean.getBoolean("sun.shots.quickplay")) {         // Home's Play card, Quick Play tiles and the add popup
-                    app.settings.quickPlay = "i:" + app.selected().id + ";s:mc.hypixel.net|1.8.9|Hypixel;v:1.21.11;s:play.cubecraft.net|1.21.11|CubeCraft;v:26.3";
+                    app.settings.quickPlay = "i:" + app.selected().id + ";s:mc.hypixel.net|1.8.9|Hypixel;v:1.21.11;s:play.cubecraft.net|1.21.11|CubeCraft;v:26.4";
                     app.selected().icon = "block:furnace";
                     for (String theme : new String[]{"Sunset", "Sunrise"}) {
                         on(() -> { app.settings.theme = theme; app.switchTheme(theme); app.show("home"); app.home.testMode("instance"); });

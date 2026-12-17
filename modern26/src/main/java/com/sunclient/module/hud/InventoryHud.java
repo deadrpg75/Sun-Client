@@ -12,7 +12,7 @@ public final class InventoryHud extends HudModule {
     final Setting.Color background = add(new Setting.Color("Background", 0x70000000));
     final Setting.Bool hideEmpty = add(new Setting.Bool("Hide when empty", false));
 
-    public InventoryHud() { super("inventory_hud", "Inventory HUD", "Shows your inventory while you play", false, 0.5, 0.02, 0.5, 0); }
+    public InventoryHud() { super("inventory_hud", "Inventory HUD", "Your inventory on screen", false, 0.5, 0.02, 0.5, 0); }
 
     @Override public int width() { return 9 * 18 + 4; }
     @Override public int height() { return 3 * 18 + 4; }

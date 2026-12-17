@@ -51,6 +51,15 @@ public final class Cosmetics {
         return l == null || !l.icon ? 0 : l.color | 0xFF000000;
     }
 
+    /** The tab list logo colour: their name icon colour, Sun gold for you, 0 = not a Sun Client player. */
+    public static int tabIcon(String mcName) {
+        if (mcName == null) return 0;
+        if (isMe(mcName)) { int c = nameIcon(mcName); return c != 0 ? c : 0xFFFFC44D; }
+        if (!ClientSettings.get().othersIcons) return 0;
+        SunNet.Look l = look(mcName);
+        return l == null ? 0 : (l.icon ? l.color | 0xFF000000 : 0xFFFFC44D);
+    }
+
     /** Another player's Sun Client cape id, or null. */
     public static String capeOf(String mcName) {
         if (isMe(mcName) || !ClientSettings.get().othersCapes) return null;

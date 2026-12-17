@@ -130,6 +130,11 @@ public final class PresetFiles {
     public static int apply(String name) throws Exception { return apply(read(new File(dir(), clean(name) + "." + EXT))); }
 
     public static int apply(JsonObject preset) {
+        ProfileTracker.begin();
+        try { return applyQuiet(preset); } finally { ProfileTracker.end(); }
+    }
+
+    private static int applyQuiet(JsonObject preset) {
         JsonObject mods = preset.getAsJsonObject("modules");
         boolean sameFamily = !preset.has("game") || preset.get("game").getAsString().startsWith("1.8");
         int n = 0;

@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** 3D Skins: the arm you see in first person, drawn with your skin's voxel sleeve. */
 @Mixin(AvatarRenderer.class)
 public abstract class AvatarRendererMixin {
-    @Inject(method = "renderHand", at = @At("HEAD"), require = 0)
+    @Inject(method = "submitHand", at = @At("HEAD"), require = 0)
     private void sunclient$arm(PoseStack poseStack, SubmitNodeCollector collector, int light, Identifier texture, ModelPart arm, boolean sleeve, CallbackInfo ci) {
         PlayerModel model = ((AvatarRenderer<?>) (Object) this).getModel();
         SkinLayers3D.assignArms(model, texture, ((PlayerModelAccess) model).sunclient$slim());

@@ -10,5 +10,5 @@
   "environment": "client",
   "entrypoints": { "client": ["com.sunclient.SunClient"] },
   "mixins": ["sunclient.mixins.json"],
-  "depends": { "fabricloader": ">=0.17.0", "minecraft": "~26.3", "java": ">=25", "fabric-api": "*" }
+  "depends": { "fabricloader": ">=0.17.0", "minecraft": "~26.4", "java": ">=25", "fabric-api": "*" }
 }

@@ -16,8 +16,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(targets = "net.minecraft.client.gui.components.tabs.MenuTabBar$MenuTabButton")
 public abstract class TabButtonMixin {
     @Redirect(method = "extractWidgetRenderState", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
-    private void sun$tab(net.minecraft.client.gui.GuiGraphicsExtractor g, com.mojang.renderpearl.api.pipeline.RenderPipeline p, Identifier sprite, int x, int y, int w, int h) {
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+    private void sun$tab(net.minecraft.client.gui.GuiGraphicsExtractor g, net.minecraft.client.gui.GuiPipeline p, Identifier sprite, int x, int y, int w, int h) {
         if (!MenuTheme.drawingThemed()) { g.blitSprite(p, sprite, x, y, w, h); return; }
         AbstractWidget self = (AbstractWidget) (Object) this;
         boolean selected = ((net.minecraft.client.gui.components.TabButton) (Object) this).isSelected();

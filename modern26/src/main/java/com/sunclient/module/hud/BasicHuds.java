@@ -43,7 +43,7 @@ public final class BasicHuds {
 
     public static final class Cps extends TextHud {
         final Setting.Bool right = add(new Setting.Bool("Show right click", true));
-        public Cps() { super("cps", "CPS", "Clicks per second (left | right).", false, 0.006, 0.08, 0, 0); }
+        public Cps() { super("cps", "CPS", "Clicks per second", false, 0.006, 0.08, 0, 0); }
         @Override protected String value(boolean preview) {
             return right.on() ? Stats.cps(0) + " | " + Stats.cps(1) + " CPS" : Stats.cps(0) + " CPS";
         }
@@ -61,7 +61,7 @@ public final class BasicHuds {
     }
 
     public static final class Combo extends TextHud {
-        public Combo() { super("combo", "Combo", "Hits in a row before you get hit (resets after 3 s).", false, 0.5, 0.62, 0.5, 0); }
+        public Combo() { super("combo", "Combo", "Hits in a row", false, 0.5, 0.62, 0.5, 0); }
         @Override protected String value(boolean preview) {
             int c = Stats.combo();
             if (c == 0) return preview ? "3 Combo" : "No combo";
@@ -70,7 +70,7 @@ public final class BasicHuds {
     }
 
     public static final class Reach extends TextHud {
-        public Reach() { super("reach", "Reach", "How far away your last hit landed.", false, 0.5, 0.66, 0.5, 0); }
+        public Reach() { super("reach", "Reach", "Distance of your last hit", false, 0.5, 0.66, 0.5, 0); }
         @Override protected String value(boolean preview) {
             if (Stats.reach < 0 || System.currentTimeMillis() - Stats.reachAt > 4000) return preview ? "2.84 blocks" : "Hasn't attacked";
             return String.format(Locale.ROOT, "%.2f blocks", Stats.reach);
@@ -81,7 +81,7 @@ public final class BasicHuds {
         final Setting.Bool biome = add(new Setting.Bool("Show biome", false));
         final Setting.Bool direction = add(new Setting.Bool("Show direction", false));
         final Setting.Bool onlyHeight = add(new Setting.Bool("Only height", false));
-        public Coords() { super("coords", "Coordinates", "Where you are (X Y Z), with biome and facing.", false, 0.006, 0.01, 0, 0); }
+        public Coords() { super("coords", "Coordinates", "Your position and facing", false, 0.006, 0.01, 0, 0); }
         @Override protected long refreshMs() { return 100; }
         @Override protected String value(boolean preview) {
             Player p = mc().player;
@@ -163,7 +163,7 @@ public final class BasicHuds {
     }
 
     public static final class Session extends TextHud {
-        public Session() { super("session", "Session time", "How long you've been in this world or server.", false, 0.994, 0.155, 1, 0); }
+        public Session() { super("session", "Session time", "Time spent in this world", false, 0.994, 0.155, 1, 0); }
         @Override protected long refreshMs() { return 1000; }
         @Override protected String value(boolean preview) {
             long s = (System.currentTimeMillis() - Stats.joinedAt) / 1000;
@@ -173,7 +173,7 @@ public final class BasicHuds {
     }
 
     public static final class SprintStatus extends TextHud {
-        public SprintStatus() { super("sprint_status", "Sprint status", "Shows when you sprint or sneak (and if it's toggled).", false, 0.006, 0.97, 0, 1); }
+        public SprintStatus() { super("sprint_status", "Sprint status", "Shows sprint and sneak state", false, 0.006, 0.97, 0, 1); }
         @Override protected String value(boolean preview) {
             Minecraft mc = mc();
             Player p = mc.player;
@@ -202,7 +202,7 @@ public final class BasicHuds {
         final Setting.Bool onlyNear = add(new Setting.Bool("Only when close", false));
         final Setting.Color warnColor = add(new Setting.Color("Warning colour", 0xFFFF5555));
         private boolean close;
-        public HeightLimit() { super("height_limit", "Height limit", "Blocks left before the build limit.", false, 0.5, 0.18, 0.5, 0); }
+        public HeightLimit() { super("height_limit", "Height limit", "Blocks left to build limit", false, 0.5, 0.18, 0.5, 0); }
         @Override protected long refreshMs() { return 100; }
         @Override protected int textColor() { return close ? warnColor.argb() : super.textColor(); }
         @Override protected String value(boolean preview) {
@@ -219,7 +219,7 @@ public final class BasicHuds {
     /** Splash healing potions you carry (Pot PvP). */
     public static final class PotionCounter extends TextHud {
         final Setting.Choice count = add(new Setting.Choice("Count", "Healing", "Healing", "All splash", "All potions"));
-        public PotionCounter() { super("potion_counter", "Potion counter", "How many healing potions you have left.", false, 0.994, 0.23, 1, 0); }
+        public PotionCounter() { super("potion_counter", "Potion counter", "Healing potions left", false, 0.994, 0.23, 1, 0); }
         @Override protected long refreshMs() { return 200; }
         @Override protected String value(boolean preview) {
             Player p = mc().player;

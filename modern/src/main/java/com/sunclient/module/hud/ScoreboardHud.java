@@ -43,7 +43,7 @@ public final class ScoreboardHud extends HudModule {
     private int w = 90, h = 60;
 
     public ScoreboardHud() {
-        super("scoreboard", "Scoreboard", "The server's sidebar: move it, hide the numbers, change the background.", false, 0.994, 0.5, 1, 0.5);
+        super("scoreboard", "Scoreboard", "Move, resize and restyle scoreboard", false, 0.994, 0.5, 1, 0.5);
     }
 
     private Objective objective() {

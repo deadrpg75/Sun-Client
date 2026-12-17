@@ -40,6 +40,7 @@ public abstract class ClientPacketListenerMixin {
         if (level == null) return;
         Entity e = p.getEntity(level);
         if (e == null) return;
+        com.sunclient.hooks.ShieldTint.entityEvent(e, p.getEventId());
         if (p.getEventId() == 35) { Modules.TOTEMS.popped(e, Stats.totemPop(e)); com.sunclient.module.mods.SunCoach.onTotem(e); }
         else if (p.getEventId() == 3) Stats.died(e);
     }

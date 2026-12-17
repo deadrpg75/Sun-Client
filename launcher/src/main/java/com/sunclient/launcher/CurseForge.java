@@ -78,6 +78,9 @@ final class CurseForge {
         Map<String, Object> logo = Json.obj(m.get("logo"));
         p.iconUrl = logo == null ? null : Json.str(logo.get("thumbnailUrl"));
         p.downloads = Json.num(m.get("downloadCount"));
+        Object shots = m.get("screenshots");
+        if (shots instanceof java.util.List && !((java.util.List<?>) shots).isEmpty())
+            p.bannerUrl = Json.str(Json.obj(((java.util.List<?>) shots).get(0)).get("thumbnailUrl"));
         p.kind = kind;
         Map<String, Object> links = Json.obj(m.get("links"));
         p.websiteUrl = links == null ? null : Json.str(links.get("websiteUrl"));

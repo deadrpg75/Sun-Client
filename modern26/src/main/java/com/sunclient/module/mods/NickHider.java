@@ -16,7 +16,7 @@ public final class NickHider extends Module {
     public final Setting.Bool tag = add(new Setting.Bool("On your name tag", true));
     public final Setting.Bool board = add(new Setting.Bool("On the scoreboard", true));
 
-    public NickHider() { super("nick_hider", "Nick Hider", "Shows a nickname instead of your name (only on your screen).", Category.UTILITY, false); }
+    public NickHider() { super("nick_hider", "Nick Hider", "Hides your real name", Category.UTILITY, false); }
 
     private static String me() {
         Minecraft mc = Minecraft.getInstance();
@@ -34,8 +34,8 @@ public final class NickHider extends Module {
         String n = me();
         if (!on() || c == null || n.length() < 2 || !c.getString().contains(n)) return c;
         MutableComponent out = Component.empty();
-        c.visit((style, text) -> { out.append(Component.literal(text.replace(n, nick.get())).withStyle(style)); return Optional.empty(); },
-                net.minecraft.network.chat.Style.EMPTY);
+        c.visit((style, text) -> { out.append(Component.literal(text.replace(n, nick.get())).withStyle(style)); return Optional.<net.minecraft.util.Unit>empty(); },
+                net.minecraft.util.Unit.INSTANCE, net.minecraft.network.chat.Style.EMPTY);
         return out;
     }
 

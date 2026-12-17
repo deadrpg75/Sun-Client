@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.6.6";
+    static final String VERSION = "0.6.7";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -147,7 +147,7 @@ final class LauncherWindow {
         refresh();
         show("home");
         log.line("Sun Client " + VERSION + " — data folder: " + paths.base);
-        if (settings.javaPath.isEmpty()) log.line("No Java 8 found yet. Install Azul Zulu 8 or pick one in Settings.");
+        if (settings.javaPath.isEmpty()) log.line("No Java 8 on this computer yet: Sun Client downloads its own the first time you play 1.8.9.");
     }
 
     private void showFrame() {
@@ -1046,6 +1046,52 @@ final class LauncherWindow {
         } catch (Exception e) { setStatus("Couldn't add " + src.getName() + ": " + e.getMessage(), Ui.RED); }
     }
 
+    /** Right click on a main version (Home's switch, Instances' cards): put another Minecraft version in its place. */
+    void replaceSlot(Component c, Rectangle r, final int slot) {
+        final JPopupMenu menu = Ui.popup();
+        final GameVersion[] mainNow = GameVersion.main();
+        menu.add(Ui.menuLabel("Replace " + mainNow[slot].id + " with"));
+        JPanel list = new JPanel();
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+        list.setOpaque(false);
+        for (final GameVersion v : GameVersion.everything()) {
+            if (java.util.Arrays.asList(mainNow).contains(v)) continue;
+            String tag = v == GameVersion.LATEST ? "Newest Sun Client" : v.solar() ? v.title : "Vanilla";
+            list.add(new Ui.MenuRow(v.id, false, () -> {
+                menu.setVisible(false);
+                GameVersion.setSlot(slot, v);
+                settings.save();
+                versionsChanged();
+            }).extra(tag, null));
+        }
+        JScrollPane sp = Ui.scroll(list);
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        sp.setBorder(null);
+        sp.setPreferredSize(new Dimension(230, Math.min(9, Math.max(1, list.getComponentCount())) * 40));
+        menu.add(sp);
+        menu.add(Ui.menuDivider());
+        menu.add(new Ui.MenuRow("Reset to " + GameVersion.LATEST.id + " · 1.21.11 · 1.8.9", false, () -> {
+            menu.setVisible(false);
+            GameVersion.setMain("");
+            settings.save();
+            versionsChanged();
+        }));
+        menu.pack();
+        int w = Math.max(menu.getPreferredSize().width, Math.min(r.width, 320));
+        int mh = menu.getPreferredSize().height;
+        menu.setPopupSize(w, mh);
+        boolean below = r.y + r.height + 8 + mh <= c.getHeight();
+        menu.show(c, r.x, below ? r.y + r.height + 8 : r.y - mh - 8);
+    }
+
+    /** The main versions changed: redraw everything that lists them. */
+    void versionsChanged() {
+        if (instancesPage != null) instancesPage.versionsChanged();
+        if (home != null) home.repaint();
+        frame.repaint();
+    }
+
     /** Home's version dropdown: every Minecraft version (Solar ones first, then Mojang's releases), scrollable. */
     void showVersionPicker(Component c, Rectangle r) {
         final JPopupMenu menu = Ui.popup();
@@ -1077,20 +1123,26 @@ final class LauncherWindow {
     void showInstancePicker(Component c, Rectangle r) {
         final JPopupMenu menu = Ui.popup();
         final GameVersion cur = version();
-        menu.add(Ui.menuLabel("Minecraft " + cur.id + "  ·  " + cur.loader));
-        for (final Instance in : instances.of(cur)) {
-            menu.add(new Ui.MenuRow(in.name, in.id.equals(settings.selectedInstance), () -> {
-                menu.setVisible(false);
-                select(in);
-                if (tour != null) tour.event("picked");
-            }).extra(null, in.recommended ? "Recommended" : null));
+        // every instance, grouped by Minecraft version (the current version first)
+        java.util.List<GameVersion> order = new java.util.ArrayList<GameVersion>();
+        order.add(cur);
+        for (GameVersion v : GameVersion.main()) if (!order.contains(v)) order.add(v);
+        for (Instance in : instances.all()) { GameVersion v = GameVersion.of(in.version); if (!order.contains(v)) order.add(v); }
+        for (final GameVersion v : order) {
+            java.util.List<Instance> of = instances.of(v);
+            if (of.isEmpty() && v != cur) continue;
+            menu.add(Ui.menuLabel("Minecraft " + v.id + "  ·  " + v.loader));
+            for (final Instance in : of) {
+                menu.add(new Ui.MenuRow(in.name, v == cur && in.id.equals(settings.selectedInstance), () -> {
+                    menu.setVisible(false);
+                    if (v != cur) selectVersion(v);
+                    select(in);
+                    if (tour != null) tour.event("picked");
+                }).extra(null, in.recommended ? "Recommended" : null));
+            }
         }
         menu.add(Ui.menuDivider());
-        for (final GameVersion v : GameVersion.ALL) {
-            if (v == cur) continue;
-            menu.add(new Ui.MenuRow("Switch to " + v.id, false, () -> { menu.setVisible(false); selectVersion(v); }).extra(v.title, null));
-        }
-        menu.add(Ui.menuDivider());
+        menu.add(new Ui.MenuRow("Other Minecraft versions…", false, () -> { menu.setVisible(false); showVersionPicker(c, r); }));
         menu.add(new Ui.MenuRow("New instance…", false, () -> { menu.setVisible(false); createInstance(); }));
         menu.add(new Ui.MenuRow("Manage instances", false, () -> { menu.setVisible(false); show("instances"); }));
         if (tour != null) tour.event("picker");
@@ -1526,7 +1578,7 @@ final class LauncherWindow {
         dir.mkdirs();
         final LauncherWindow[] w = new LauncherWindow[1];
         SwingUtilities.invokeAndWait(new Runnable() { public void run() { w[0] = new LauncherWindow(paths, settings, instances); } });
-        final String[] names = {"home", "browse", "instance", "settings", "console"};
+        final String[] names = {"home", "instances", "browse", "instance", "settings", "console"};
         for (final String n : names) {
             SwingUtilities.invokeAndWait(new Runnable() { public void run() { w[0].show(n); layout(w[0].root, 1320, 840); } });
             Thread.sleep(n.equals("browse") || n.equals("home") ? 4000 : 600);

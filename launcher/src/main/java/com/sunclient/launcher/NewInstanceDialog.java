@@ -105,14 +105,14 @@ final class NewInstanceDialog extends JComponent {
 
     private void buildHow() {
         content.add(tag(new Title("New instance", "For Minecraft " + version.id + " (" + version.loader + "). You can change everything later."), "title"));
-        int vsel = GameVersion.ALL.length;
-        String[] names = new String[GameVersion.ALL.length + 1];
-        for (int i = 0; i < GameVersion.ALL.length; i++) { names[i] = GameVersion.ALL[i].id; if (GameVersion.ALL[i] == version) vsel = i; }
+        int vsel = GameVersion.main().length;
+        String[] names = new String[GameVersion.main().length + 1];
+        for (int i = 0; i < GameVersion.main().length; i++) { names[i] = GameVersion.main()[i].id; if (GameVersion.main()[i] == version) vsel = i; }
         // the last segment: any other release from Mojang's list (vanilla), like the vanilla launcher's version picker
-        names[GameVersion.ALL.length] = version.vanilla() ? version.id + " ▾" : "More ▾";
+        names[GameVersion.main().length] = version.vanilla() ? version.id + " ▾" : "More ▾";
         final Segmented[] seg = new Segmented[1];
         seg[0] = new Segmented(names, vsel, i -> {
-            if (i < GameVersion.ALL.length) { version = GameVersion.ALL[i]; presetIndex = 0; showStep(0); return; }
+            if (i < GameVersion.main().length) { version = GameVersion.main()[i]; presetIndex = 0; showStep(0); return; }
             pickOtherVersion(seg[0]);
         });
         content.add(tag(seg[0], "version"));

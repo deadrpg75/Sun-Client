@@ -79,6 +79,7 @@ final class InstancesPage extends JPanel {
                 : picked.size() + " selected  ·  click cards to select them", Ui.REGULAR, 15f, Ui.MUTED));
         content.add(Ui.gap(20));
         if (versions == null) versions = new VersionCards(app);
+        versions.setToolTipText("Right click a version to replace it with another one");
         versions.sync();
         content.add(versions);
         content.add(Ui.gap(22));
@@ -203,4 +204,7 @@ final class InstancesPage extends JPanel {
     }
 
     private static boolean contains(java.util.List<Instance> l, String id) { for (Instance i : l) if (i.id.equals(id)) return true; return false; }
+
+    /** The main versions changed (right click → Replace): redraw the cards. */
+    void versionsChanged() { if (versions != null) { versions.sync(); versions.repaint(); } }
 }

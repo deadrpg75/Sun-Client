@@ -1253,6 +1253,26 @@ final class Ui {
             return null;
         }
 
+        /** Like get, but cropped to fill a w×h box (project banners). */
+        static BufferedImage get(final String url, final int w, final int h, final Component c) {
+            if (url == null || url.isEmpty() || w <= 0 || h <= 0) return null;
+            final String key = url + "@" + w + "x" + h;
+            BufferedImage img = MEM.get(key);
+            if (img != null || !PENDING.add(key)) return img;
+            POOL.submit(new Runnable() {
+                public void run() {
+                    try {
+                        BufferedImage src = load(url);
+                        if (src != null) MEM.put(key, cover(src, w, h));
+                    } catch (Exception ignored) {
+                    } finally {
+                        SwingUtilities.invokeLater(new Runnable() { public void run() { c.repaint(); } });
+                    }
+                }
+            });
+            return null;
+        }
+
         private static BufferedImage load(String url) throws Exception {
             File dir = new File(cacheDir, "icons");
             dir.mkdirs();

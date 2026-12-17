@@ -7,7 +7,7 @@ import com.sunclient.net.SunNet;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -288,7 +288,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
         RenderUtil.G.pose().pushMatrix();
         RenderUtil.G.pose().translate(x, y);
         RenderUtil.G.pose().scale(sc, sc);
-        RenderUtil.G.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 12, 1, 10, 16, 64, 32, 0xFFFFFFFF);
+        RenderUtil.G.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, 0, 0, 12, 1, 10, 16, 64, 32, 0xFFFFFFFF);
         RenderUtil.G.pose().popMatrix();
     }
 

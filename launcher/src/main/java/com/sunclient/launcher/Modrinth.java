@@ -61,6 +61,10 @@ final class Modrinth {
 
     static final class Project {
         String id, slug, title, description, author, iconUrl;
+        /** A wide picture for the card's banner (Modrinth's featured gallery image, CurseForge's first screenshot), or null. */
+        String bannerUrl;
+        /** The project's brand colour (RGB), 0 when unknown: the banner's colour when there's no picture. */
+        int color;
         long downloads, follows;
         Kind kind;
         List<String> categories = new ArrayList<String>();
@@ -145,6 +149,10 @@ final class Modrinth {
             p.description = Json.str(h.get("description"));
             p.author = Json.str(h.get("author"));
             p.iconUrl = Json.str(h.get("icon_url"));
+            p.bannerUrl = Json.str(h.get("featured_gallery"));
+            if ((p.bannerUrl == null || p.bannerUrl.isEmpty()) && h.get("gallery") instanceof List && !((List<?>) h.get("gallery")).isEmpty())
+                p.bannerUrl = Json.str(((List<?>) h.get("gallery")).get(0));
+            if (h.get("color") instanceof Number) p.color = ((Number) h.get("color")).intValue();
             p.downloads = Json.num(h.get("downloads"));
             p.follows = Json.num(h.get("follows"));
             p.kind = Kind.of(Json.str(h.get("project_type")));

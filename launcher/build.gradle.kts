@@ -3,7 +3,7 @@ plugins {
     java
 }
 
-version = "0.6.6"
+version = "0.6.7"
 
 // JDK 25 for the Fabric builds: $JAVA25_HOME, else macOS's java_home -v 25, else the JDK running Gradle (if it is 25+)
 fun jdk25(): String {
@@ -52,7 +52,7 @@ val buildModern = tasks.register<Exec>("buildModern") {
     outputs.dir(modernDir.resolve("build/libs"))
 }
 
-// The 26.3 Fabric mod (modern26/): unobfuscated Minecraft, Java 25 target, same Gradle/JDK as buildModern
+// The 26.4 Fabric mod (modern26/): unobfuscated Minecraft, Java 25 target, same Gradle/JDK as buildModern
 val modern26Dir = rootProject.file("modern26")
 val buildModern26 = tasks.register<Exec>("buildModern26") {
     workingDir = modern26Dir
@@ -117,7 +117,7 @@ tasks.register("solarAssets") {
         val names = mapOf("sun-client.jar" to "SunClient-solar-1.8.9-forge.jar",
                 "sun-client-legacyfabric.jar" to "SunClient-solar-1.8.9-legacyfabric.jar",
                 "sun-client-modern.jar" to "SunClient-solar-1.21.11-fabric.jar",
-                "sun-client-26.jar" to "SunClient-solar-26.3-fabric.jar")
+                "sun-client-26.jar" to "SunClient-solar-26.4-fabric.jar")
         for ((from, to) in names) {
             val src = res.resolve(from)
             if (!src.isFile) throw GradleException("Missing " + src + " (build without -PnoBundledSolar)")

@@ -27,7 +27,7 @@ public final class HudAlpha {
 
     private record Faded(GuiElementRenderState e, float a) implements GuiElementRenderState {
         @Override public void buildVertices(VertexConsumer v) { e.buildVertices(new Consumer(v, a)); }
-        @Override public com.mojang.renderpearl.api.pipeline.RenderPipeline pipeline() { return e.pipeline(); }
+        @Override public net.minecraft.client.gui.GuiPipeline pipeline() { return e.pipeline(); }
         @Override public TextureSetup textureSetup() { return e.textureSetup(); }
         @Override public ScreenRectangle scissorArea() { return e.scissorArea(); }
         @Override public ScreenRectangle bounds() { return e.bounds(); }

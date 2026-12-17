@@ -348,6 +348,10 @@ final class HomePage extends JPanel {
                     else if ("focus".equals(id)) app.toggleFocus();
                     else if ("folder".equals(id) && app.selected() != null) app.openFolder(app.selected().dir);
                     else if ("ver:more".equals(id)) app.showVersionPicker(Hero.this, regions.get("ver:more"));
+                    else if (id != null && id.startsWith("ver:") && SwingUtilities.isRightMouseButton(e)) {
+                        GameVersion[] mv = GameVersion.main();
+                        for (int k = 0; k < mv.length; k++) if (mv[k].id.equals(id.substring(4))) app.replaceSlot(Hero.this, regions.get(id), k);
+                    }
                     else if (id != null && id.startsWith("ver:")) app.selectVersion(GameVersion.of(id.substring(4)));
                     else if (id != null && (id.startsWith("qp:") || id.startsWith("qpx:") || id.startsWith("qpe:"))) quickPlayClick(id, e);
                     else if (id == null && app.focus.target() > 0.5f) app.toggleFocus();   // click the empty scene to come back
@@ -368,7 +372,7 @@ final class HomePage extends JPanel {
                 Rectangle r = regions.get(l);
                 if (r != null && r.contains(p) && app.focus.get() < 0.5f) return l;
             }
-            for (GameVersion v : GameVersion.ALL) {
+            for (GameVersion v : GameVersion.main()) {
                 Rectangle r = regions.get("ver:" + v.id);
                 if (r != null && r.contains(p) && app.focus.get() < 0.5f) return "ver:" + v.id;
             }
@@ -567,7 +571,7 @@ final class HomePage extends JPanel {
             // ---- the game version, first and big: each has its own instances
             {
                 GameVersion cur = app.version();
-                int n = GameVersion.ALL.length, segW = 188, segH = 48, gap = 6, chevW = 56;
+                int n = GameVersion.main().length, segW = 188, segH = 48, gap = 6, chevW = 56;
                 int total = n * segW + (n - 1) * gap + 12 + gap + chevW;
                 float vx = w / 2f - total / 2f, vy = cy - 214 + up;
                 g2.setColor(new Color(0, 0, 0, 78));
@@ -575,7 +579,7 @@ final class HomePage extends JPanel {
                 g2.setColor(new Color(255, 255, 255, 40));
                 g2.draw(Ui.rr(vx + 0.5, vy + 0.5, total - 1, segH + 11, (segH + 11) / 2f));
                 for (int i = 0; i < n; i++) {
-                    GameVersion v = GameVersion.ALL[i];
+                    GameVersion v = GameVersion.main()[i];
                     boolean on = v == cur, hov = ("ver:" + v.id).equals(over);
                     float qx = vx + 6 + i * (segW + gap), sy2 = vy + 6;
                     if (on) {
@@ -602,7 +606,7 @@ final class HomePage extends JPanel {
                 }
                 // the dropdown: every other version (Mojang's releases too)
                 float dx = vx + 6 + n * (segW + gap) - gap + gap, dy = vy + 6;
-                boolean chevOn = !java.util.Arrays.asList(GameVersion.ALL).contains(cur), chevHov = "ver:more".equals(over);
+                boolean chevOn = !java.util.Arrays.asList(GameVersion.main()).contains(cur), chevHov = "ver:more".equals(over);
                 if (chevOn) {
                     g2.setPaint(new GradientPaint(dx, dy, new Color(0xFFE29E), dx, dy + segH, new Color(0xFFB54D)));
                     g2.fill(Ui.rr(dx, dy, chevW, segH, segH / 2f));

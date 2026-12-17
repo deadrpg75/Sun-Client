@@ -12,7 +12,7 @@ import java.util.List;
 final class QuickPlay {
     private QuickPlay() {}
 
-    static final String DEFAULTS = "v:1.8.9;v:1.21.11;v:26.3;s:mc.hypixel.net|1.8.9|Hypixel";
+    static final String DEFAULTS = "v:1.8.9;v:1.21.11;v:26.4;s:mc.hypixel.net|1.8.9|Hypixel";
 
     static final class Tile {
         final char kind;            // 'v' version, 'i' instance, 's' server

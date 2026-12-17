@@ -14,7 +14,7 @@ public final class Compass extends HudModule {
     final Setting.Color marker = add(new Setting.Color("Marker", 0xFFFFB347));
     private static final String[] NAMES = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
 
-    public Compass() { super("direction", "Compass", "Which way you're facing, as a sliding compass.", false, 0.5, 0.005, 0.5, 0); }
+    public Compass() { super("direction", "Compass", "A sliding compass", false, 0.5, 0.005, 0.5, 0); }
 
     @Override public int width() { return 160; }
     @Override public int height() { return degrees.on() ? 24 : 15; }

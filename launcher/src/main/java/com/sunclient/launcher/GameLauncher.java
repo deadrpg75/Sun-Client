@@ -242,6 +242,17 @@ final class GameLauncher {
     static String legacyJava(Paths paths, Settings s, Installer.Log log) throws IOException {
         String java = s.runtimeJava();
         if (Platform.isMac()) {
+            boolean have = java != null && !java.isEmpty() && Platform.runnable(java);
+            if (!have) {
+                // a fresh Mac: no Java 8 at all. Download one instead of sending people to a website.
+                log.line("No Java 8 on this Mac: downloading one for Minecraft 1.8.9 (once)...");
+                if (Platform.isAppleSilicon()) {
+                    try { return Runtimes.java8Arm64(paths, log); }
+                    catch (IOException e) { log.line("Couldn't get a native Java 8 (" + e.getMessage() + "), trying an Intel one"); }
+                    return Runtimes.javaX64(paths, 8, log);
+                }
+                return Runtimes.java(paths, 8, log);
+            }
             if (!s.nativeArm64 || !Platform.isAppleSilicon() || (isArm64(java) && !Boolean.getBoolean("sun.java8.download"))) return java;
             // no arm64 Java 8 installed: get one rather than running the game under Rosetta
             try {

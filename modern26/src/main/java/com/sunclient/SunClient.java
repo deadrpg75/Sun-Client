@@ -54,19 +54,19 @@ public final class SunClient implements ClientModInitializer {
         com.sunclient.hooks.SunNetGame.start();
 
         HudElementRegistry.attachElementAfter(VanillaHudElements.SUBTITLES, Identifier.fromNamespaceAndPath("sunclient", "hud"), HudRenderer::render);
-        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (g, delta) -> {
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> g -> {
             if (Minecraft.getInstance().gui.screen() instanceof com.sunclient.ui.SunScreen vs && vs.inMenu() || Minecraft.getInstance().gui.screen() instanceof HudEditorScreen || Minecraft.getInstance().gui.screen() instanceof com.sunclient.ui.OrbitScreen) return;   // it would show through the panel
-            if (!Modules.CROSSHAIR.on() || !HudRenderer.crosshairVisible()) vanilla.extractRenderState(g, delta);
-            else if (!Modules.CROSSHAIR.draw(g)) vanilla.extractRenderState(g, delta);
+            if (!Modules.CROSSHAIR.on() || !HudRenderer.crosshairVisible()) vanilla.extractRenderState(g);
+            else if (!Modules.CROSSHAIR.draw(g)) vanilla.extractRenderState(g);
         });
-        HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, Identifier.fromNamespaceAndPath("sunclient", "waypoints"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, Identifier.fromNamespaceAndPath("sunclient", "waypoints"), g -> {
             if (Modules.WAYPOINTS.on() && !(Minecraft.getInstance().gui.screen() instanceof HudEditorScreen)) Modules.WAYPOINTS.draw(g);
         });
-        HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, vanilla -> (g, delta) -> {
-            if (!Modules.SCOREBOARD.replacesVanilla()) vanilla.extractRenderState(g, delta);
+        HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, vanilla -> g -> {
+            if (!Modules.SCOREBOARD.replacesVanilla()) vanilla.extractRenderState(g);
         });
-        HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, vanilla -> (g, delta) -> {
-            if (!Modules.POTIONS.hidesVanilla()) vanilla.extractRenderState(g, delta);
+        HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, vanilla -> g -> {
+            if (!Modules.POTIONS.hidesVanilla()) vanilla.extractRenderState(g);
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(SunClient::tick);
@@ -84,12 +84,12 @@ public final class SunClient implements ClientModInitializer {
 
         // SunNet party invites: drawn over every menu and clickable there
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
-            ScreenEvents.afterExtract(screen).register((s, g, mx, my, d) -> com.sunclient.ui.InvitePopup.INSTANCE.draw(g, s.width, s.height, mx, my));
+            ScreenEvents.afterExtract(screen).register((s, g) -> com.sunclient.ui.InvitePopup.INSTANCE.draw(g, s.width, s.height, g.mouseX(), g.mouseY()));
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(com.sunclient.ui.Mouse.button(e.button()) == 0 && com.sunclient.ui.InvitePopup.INSTANCE.click()));
             // the sun by your inventory
             if (com.sunclient.ui.InventoryButton.applies(screen) || screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
                     || screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen) {
-                ScreenEvents.afterExtract(screen).register((s, g, mx, my, d) -> com.sunclient.ui.InventoryButton.draw(s, g, mx, my));
+                ScreenEvents.afterExtract(screen).register((s, g) -> com.sunclient.ui.InventoryButton.draw(s, g, g.mouseX(), g.mouseY()));
                 net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(com.sunclient.ui.Mouse.button(e.button()) == 0 && com.sunclient.ui.InventoryButton.click(s, e.x(), e.y())));
             }
         });

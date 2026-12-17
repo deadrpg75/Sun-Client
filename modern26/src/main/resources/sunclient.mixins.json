@@ -40,6 +40,8 @@
     "render.LivingEntityRendererAccess",
     "render.GameRendererFrameMixin",
     "render.ScreenEffectRendererMixin",
+    "render.ShieldSpecialRendererMixin",
+    "render.SkinTextureDownloaderMixin",
     "render.TntRendererMixin",
     "ContainerScreenAccess",
     "PlayerTabOverlayMixin",

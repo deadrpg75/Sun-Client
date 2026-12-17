@@ -21,6 +21,11 @@ public final class Presets {
 
     /** Applies a preset. Returns a note for the user (e.g. that Retina changes need a restart), or null. */
     public static String apply(String preset) {
+        ProfileTracker.begin();
+        try { return applyQuiet(preset); } finally { ProfileTracker.end(); ProfileTracker.select(""); }
+    }
+
+    private static String applyQuiet(String preset) {
         Minecraft mc = Minecraft.getMinecraft();
         GameSettings gs = mc.gameSettings;
         boolean fps = MAX_FPS.equals(preset), quality = MAX_QUALITY.equals(preset);

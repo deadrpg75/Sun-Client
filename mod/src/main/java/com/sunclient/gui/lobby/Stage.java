@@ -820,7 +820,7 @@ public final class Stage {
         float breathe = (float) Math.sin(t * 1.1f) * 0.03f;
         p.bipedRightArm.rotateAngleZ = 0.08f + breathe;
         p.bipedLeftArm.rotateAngleZ = -0.08f - breathe;
-        p.bipedHead.rotateAngleY = (float) Math.toRadians(a.headYaw);
+        p.bipedHead.rotateAngleY = (float) Math.toRadians(-a.headYaw);   // the model faces the camera: mouse right = head turns to the viewer's right
         p.bipedHead.rotateAngleX = (float) Math.toRadians(a.headPitch);
         switch (a.pose) {
             case THINK:

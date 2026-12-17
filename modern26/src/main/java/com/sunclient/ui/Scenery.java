@@ -1,7 +1,7 @@
 package com.sunclient.ui;
 
 import com.sunclient.config.ClientSettings;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /** The Cherry Grove scenes (the same renders as 1.8.9): three for Sunrise, three for Sunset. */
@@ -43,6 +43,6 @@ public final class Scenery {
         if (w / h > pw / ph) { vh = pw * h / w; v = (ph - vh) * focusY; }
         else { uw = ph * w / h; u = (pw - uw) / 2f; }
         int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iw = (int) Math.ceil(x + w) - ix, ih = (int) Math.ceil(y + h) - iy;
-        RenderUtil.G.blit(RenderPipelines.GUI_TEXTURED, tex, ix, iy, u, v, iw, ih, Math.round(uw), Math.round(vh), (int) pw, (int) ph);
+        RenderUtil.G.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, ix, iy, u, v, iw, ih, Math.round(uw), Math.round(vh), (int) pw, (int) ph);
     }
 }

@@ -24,7 +24,7 @@ public final class Keystrokes extends HudModule {
     private long last;
 
     public Keystrokes() {
-        super("keystrokes", "Keystrokes", "W A S D, mouse buttons and space, lit while held.", true, 0.006, 0.12, 0, 0);
+        super("keystrokes", "Keystrokes", "Shows your key presses", true, 0.006, 0.12, 0, 0);
     }
 
     @Override public int width() { return K * 3 + G * 2; }

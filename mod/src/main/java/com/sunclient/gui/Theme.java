@@ -166,6 +166,9 @@ public final class Theme {
      * title screen) the sun half risen behind it.
      */
     public static void horizon(int w, int h, boolean sun) {
+        // opaque base first: loading screens (joining a server) don't clear the frame, so the see-through washes
+        // below used to stack up frame after frame and the screen slowly went dark
+        RenderUtil.rect(0, 0, w, h, 0xFF000000 | (BG_TOP & 0xFFFFFF));
         // the Cherry Grove scene of the theme, under a wash of the theme's colours so text stays readable
         try {
             Scenery.draw(0, 0, w, h, 0.55f);

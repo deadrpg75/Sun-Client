@@ -19,6 +19,8 @@ final class BrowsePage extends JPanel {
     private final LauncherWindow app;
     private final Ui.ScrollCol content = new Ui.ScrollCol(0, 40, 64, 56, 64);
     private final Ui.Col results = new Ui.Col(0);
+    /** The result cards (a grid inside results; messages go in results itself). */
+    private Ui.Grid grid = new Ui.Grid(Widgets.ProjectRow.CARD_W - 40, Widgets.ProjectRow.CARD_H, 16);
     private final JLabel count = Ui.label(" ", Ui.REGULAR, 12.5f, Ui.MUTED);
     private final Ui.Field query;
     private final Ui.Select sort, target;
@@ -41,7 +43,7 @@ final class BrowsePage extends JPanel {
         this.app = app;
         setOpaque(false);
 
-        content.add(Ui.natural(new Ui.Dynamic(() -> "MODRINTH + CURSEFORGE  ·  MINECRAFT " + version().id + "  ·  " + version().loader.toUpperCase(),
+        content.add(Ui.natural(new Ui.Dynamic(() -> "MODRINTH + CURSEFORGE  ·  MINECRAFT " + version().id + "  ·  " + loaderName().toUpperCase(),
                 Icons.COMPASS.size(14).tint(Ui.TEXT_2))));
         content.add(Ui.gap(12));
         content.add(Ui.displayLabel("Browse", Ui.LIGHT_W, 44f, Ui.TEXT));
@@ -126,6 +128,12 @@ final class BrowsePage extends JPanel {
         if (kind == Modrinth.Kind.MODPACK || app == null) return app == null ? GameVersion.LEGACY : app.version();
         Instance in = targetInstance();
         return in != null ? in.game() : app.version();
+    }
+
+    /** The target instance's loader: 1.8.9 instances can be Forge or Legacy Fabric. */
+    String loaderName() {
+        Instance in = kind == Modrinth.Kind.MODPACK ? null : targetInstance();
+        return in != null && in.legacyFabric() ? "Legacy Fabric" : version().loader;
     }
 
     Instance targetInstance() {
@@ -238,6 +246,7 @@ final class BrowsePage extends JPanel {
         if (reset) {
             results.removeAll();
             rows.clear();
+            grid = new Ui.Grid(Widgets.ProjectRow.CARD_W - 40, Widgets.ProjectRow.CARD_H, 16);
         }
         more.setText("Load more");
         more.setEnabled(true);
@@ -252,13 +261,15 @@ final class BrowsePage extends JPanel {
             for (Modrinth.Project p : page.hits) {
                 Widgets.ProjectRow row = new Widgets.ProjectRow(app, p, t);
                 rows.add(row);
-                results.add(row);
+                grid.add(row);
             }
+            if (grid.getParent() == null && !page.hits.isEmpty()) results.add(grid);
+            grid.revalidate();
             if (total == 0) results.add(Widgets.empty("No " + kind.label.toLowerCase() + " match that search."));
             GameVersion v = version();
             count.setText(String.format("%,d %s for %s", total, kind.label.toLowerCase(),
                     kind == Modrinth.Kind.RESOURCEPACK || kind == Modrinth.Kind.DATAPACK ? "Minecraft " + v.id
-                            : kind == Modrinth.Kind.SHADER ? (v.modern() ? "Iris " : "OptiFine ") + v.id : v.label()));
+                            : kind == Modrinth.Kind.SHADER ? (v.modern() ? "Iris " : "OptiFine ") + v.id : loaderName() + " " + v.id));
             more.setVisible(offset < total);
         }
         content.revalidate();

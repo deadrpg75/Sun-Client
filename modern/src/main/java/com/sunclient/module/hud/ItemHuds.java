@@ -73,7 +73,7 @@ public final class ItemHuds {
             return sample;
         }
 
-        public Armor() { super("armor", "Armour status", "Your armour by the hotbar with durability bars, warned when low.", true, 0.994, 0.5, 1, 0.5); }
+        public Armor() { super("armor", "Armour status", "Armour and durability by hotbar", true, 0.994, 0.5, 1, 0.5); }
 
         private boolean hotbar() { return style.is("Hotbar"); }
         private boolean upright() { return orient.is("Vertical"); }
@@ -193,7 +193,7 @@ public final class ItemHuds {
         final Setting.Color ready = add(new Setting.Color("Ready colour", 0xFF34C759));
         final Setting.Color disabled = add(new Setting.Color("Disabled colour", 0xFFFF3B30));
 
-        public ShieldStatus() { super("shield_status", "Shield status", "Red while your shield is disabled, green when it's ready.", false, 0.5, 0.62, 0.5, 0); }
+        public ShieldStatus() { super("shield_status", "Shield status", "Shows if your shield works", false, 0.5, 0.62, 0.5, 0); }
 
         private ItemStack shield() {
             Player p = mc().player;
@@ -243,7 +243,7 @@ public final class ItemHuds {
         final Setting.Color nameColor = add(new Setting.Color("Name colour", 0xFFFFFFFF));
         final Setting.Color timeColor = add(new Setting.Color("Time colour", 0xFFB8C0D0));
 
-        public Potions() { super("potions", "Potion effects", "Your effects with time left; blinks in the last seconds.", true, 0.994, 0.01, 1, 0); }
+        public Potions() { super("potions", "Potion effects", "Active effects with time left", true, 0.994, 0.01, 1, 0); }
 
         public boolean hidesVanilla() { return on() && hideVanilla.on(); }
 
@@ -342,7 +342,7 @@ public final class ItemHuds {
         private long countedAt;
 
         public ItemCounter() {
-            super("item_counter", "Item counter", "How many totems, pearls, gapples, crystals, wind charges… you carry.", false, 0.006, 0.62, 0, 0);
+            super("item_counter", "Item counter", "Counts your key items", false, 0.006, 0.62, 0, 0);
             items.help("Item ids, comma separated (e.g. end_crystal, wind_charge, splash_potion)");
         }
 
@@ -420,7 +420,7 @@ public final class ItemHuds {
             return sample;
         }
 
-        public Cooldowns() { super("cooldowns", "Cooldowns", "Ender pearl, wind charge, shield, chorus fruit… with time left.", false, 0.5, 0.58, 0.5, 0); }
+        public Cooldowns() { super("cooldowns", "Cooldowns", "Item cooldowns with time left", false, 0.5, 0.58, 0.5, 0); }
 
         private List<ItemStack> active() {
             List<ItemStack> out = new ArrayList<>();
@@ -485,7 +485,7 @@ public final class ItemHuds {
         final Setting.Num keep = add(new Setting.Num("Show for", 30, 5, 120, 5).suffix(" s"));
         final Setting.Color background = add(new Setting.Color("Background", 0x50000000));
 
-        public TotemTracker() { super("totem_tracker", "Totem tracker", "Counts totem pops per player and says so in chat.", false, 0.994, 0.30, 1, 0); }
+        public TotemTracker() { super("totem_tracker", "Totem tracker", "Counts totem pops per player", false, 0.994, 0.30, 1, 0); }
 
         public void popped(net.minecraft.world.entity.Entity e, int count) {
             if (!on()) return;

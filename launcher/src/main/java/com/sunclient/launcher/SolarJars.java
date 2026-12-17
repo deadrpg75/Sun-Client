@@ -9,7 +9,7 @@ import java.util.*;
  *
  * Release assets: {@code SunClient-solar-<minecraft version>-<loader>.jar}, loader = forge | legacyfabric | fabric
  * (SunClient-solar-1.8.9-forge.jar, SunClient-solar-1.8.9-legacyfabric.jar, SunClient-solar-1.21.11-fabric.jar,
- * SunClient-solar-26.3-fabric.jar). The release tagged for this launcher (v&lt;VERSION&gt;) wins, otherwise the newest
+ * SunClient-solar-26.4-fabric.jar). The release tagged for this launcher (v&lt;VERSION&gt;) wins, otherwise the newest
  * release that has the asset. Every download must match the SHA-256 GitHub lists for the asset ("digest"), or a
  * "&lt;asset&gt;.sha256" file next to it; otherwise it is refused. Verified jars are kept in cache/solar/&lt;tag&gt;/.
  *

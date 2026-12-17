@@ -19,18 +19,18 @@ public abstract class ScreenThemeMixin {
     @Shadow public int height;
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"))
-    private void sun$begin(GuiGraphicsExtractor g, int mx, int my, float pt, CallbackInfo ci) {
+    private void sun$begin(GuiGraphicsExtractor g, CallbackInfo ci) {
         MenuTheme.active = MenuTheme.themed((Screen) (Object) this);
         MenuTheme.keep = 0;
     }
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("RETURN"))
-    private void sun$end(GuiGraphicsExtractor g, int mx, int my, float pt, CallbackInfo ci) {
+    private void sun$end(GuiGraphicsExtractor g, CallbackInfo ci) {
         MenuTheme.active = false;
     }
 
     @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-    private void sun$background(GuiGraphicsExtractor g, int mx, int my, float pt, CallbackInfo ci) {
+    private void sun$background(GuiGraphicsExtractor g, CallbackInfo ci) {
         if (!MenuTheme.themed((Screen) (Object) this)) return;
         RenderUtil.G = g;
         Theme.backdrop(width, height);                 // in a world too: menus cover the screen like the title menus

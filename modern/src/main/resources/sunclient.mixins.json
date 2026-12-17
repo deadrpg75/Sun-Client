@@ -42,6 +42,7 @@
     "render.AvatarCosmeticsMixin",
     "render.LivingEntityRendererAccess",
     "render.ScreenEffectRendererMixin",
+    "render.ShieldSpecialRendererMixin",
     "render.TntRendererMixin"
   ],
   "injectors": { "defaultRequire": 1 }

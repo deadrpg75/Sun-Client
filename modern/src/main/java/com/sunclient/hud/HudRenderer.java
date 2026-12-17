@@ -20,7 +20,8 @@ public final class HudRenderer {
         if (mc.screen == null) com.sunclient.ui.InvitePopup.INSTANCE.draw(g, g.guiWidth(), g.guiHeight(), -1, -1);
         if (mc.options.hideGui || mc.player == null) return;
         if (mc.screen instanceof HudEditorScreen || mc.screen instanceof com.sunclient.ui.OrbitScreen || (mc.screen instanceof com.sunclient.ui.SunScreen && ((com.sunclient.ui.SunScreen) mc.screen).inMenu())) return;           // the editor draws them itself
-        if (mc.getDebugOverlay().showDebugScreen()) return;
+        // only while F3 is open: showDebugScreen() is also true when any debug line is set to "always", which hid the whole HUD
+        if (mc.debugEntries.isOverlayVisible()) return;
         if (huds == null) huds = Modules.huds();
         com.sunclient.ui.RenderUtil.G = g;
         int sw = g.guiWidth(), sh = g.guiHeight();
@@ -32,6 +33,6 @@ public final class HudRenderer {
 
     public static boolean crosshairVisible() {
         Minecraft mc = Minecraft.getInstance();
-        return !mc.options.hideGui && !mc.getDebugOverlay().showDebugScreen();
+        return !mc.options.hideGui && !mc.debugEntries.isOverlayVisible();
     }
 }

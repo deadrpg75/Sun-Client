@@ -21,7 +21,7 @@ public final class NameTagIcons {
         Minecraft mc = Minecraft.getMinecraft();
         if (p == mc.getRenderViewEntity() || p.isInvisible() || p.riddenByEntity != null || !Minecraft.isGuiEnabled()) return;
         if (p.getDistanceSqToEntity(mc.getRenderViewEntity()) > 64 * 64) return;
-        int color = Cosmetics.nameIcon(p.getName());
+        int color = Cosmetics.tabIcon(p.getName());
         if (color == 0) return;
         String name = p.getDisplayName().getFormattedText();
         name = com.sunclient.module.mods.NickHider.apply(name);

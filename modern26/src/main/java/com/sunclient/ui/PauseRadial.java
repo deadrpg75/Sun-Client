@@ -44,14 +44,14 @@ public class PauseRadial extends PauseScreen {
     private void build() {
         List<AbstractButton> buttonList = buttons();
         int visible = 0;
-        for (AbstractButton b : buttonList) if (b.visible) visible++;
+        for (AbstractButton b : buttonList) if (b.isVisible()) visible++;
         if (builtFor == visible * 1000 + buttonList.size() && !nodes.isEmpty()) return;
         builtFor = visible * 1000 + buttonList.size();
         nodes.clear(); left.clear(); right.clear(); top.clear();
         back = quit = null;
         float minX = 1e9f, maxX = -1e9f;
         for (AbstractButton b : buttonList) {
-            if (!b.visible) continue;
+            if (!b.isVisible()) continue;
             Node n = new Node();
             n.b = b;
             n.label = b.getMessage().getString();
@@ -217,10 +217,12 @@ public class PauseRadial extends PauseScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float pt) {}
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mx = g.mouseX(), my = g.mouseY(); float pt = g.deltaTracker().getGameTimeDeltaPartialTick(true);}
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float pt) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float pt = g.deltaTracker().getGameTimeDeltaPartialTick(true);
         RenderUtil.G = g;
         Theme.pollAuto();
         drawAll(mouseX, mouseY);

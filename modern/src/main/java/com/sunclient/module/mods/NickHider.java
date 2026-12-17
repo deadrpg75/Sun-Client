@@ -16,7 +16,7 @@ public final class NickHider extends Module {
     public final Setting.Bool tag = add(new Setting.Bool("On your name tag", true));
     public final Setting.Bool board = add(new Setting.Bool("On the scoreboard", true));
 
-    public NickHider() { super("nick_hider", "Nick Hider", "Shows a nickname instead of your name (only on your screen).", Category.UTILITY, false); }
+    public NickHider() { super("nick_hider", "Nick Hider", "Hides your real name", Category.UTILITY, false); }
 
     private static String me() {
         Minecraft mc = Minecraft.getInstance();

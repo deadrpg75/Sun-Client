@@ -136,7 +136,7 @@ final class SettingsPage extends JPanel {
         javaButtons.add(new Ui.Button("Auto-detect", null, Ui.Button.SECONDARY, 32, new Runnable() {
             public void run() {
                 String found = Platform.findJava8();
-                if (found == null) javaInfo.setText(Platform.isMac() ? "No Java 8 found. Install Azul Zulu 8 for macOS." : "No Java 8 installed: Sun Client downloads its own (Temurin 8) when you play.");
+                if (found == null) javaInfo.setText("No Java 8 installed: Sun Client downloads its own when you play 1.8.9.");
                 else setJava(found);
             }
         }));
@@ -297,9 +297,8 @@ final class SettingsPage extends JPanel {
     private void describeJava() {
         final String path = app.settings.javaPath;
         if (!Platform.runnable(path)) {
-            javaInfo.setText(Platform.isMac() ? "No Java selected. Install Azul Zulu 8, then Auto-detect."
-                    : "Sun Client's own Java 8 (downloaded on the first 1.8.9 launch).");
-            javaInfo.setForeground(Platform.isMac() ? Ui.RED : Ui.MUTED);
+            javaInfo.setText("Sun Client's own Java 8 (downloaded on the first 1.8.9 launch).");
+            javaInfo.setForeground(Ui.MUTED);
             return;
         }
         javaInfo.setText("Checking…");

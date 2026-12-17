@@ -20,7 +20,11 @@ public abstract class Setting<T> {
 
     public T get() { return value; }
 
-    public void set(T value) { this.value = value; }
+    public void set(T value) {
+        boolean diff = this.value == null ? value != null : !this.value.equals(value);
+        this.value = value;
+        if (diff) com.sunclient.module.ProfileTracker.changed();
+    }
 
     public void reset() { set(defaultValue); }
 

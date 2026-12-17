@@ -164,7 +164,7 @@ public final class HiTex {
                 Identifier id = Identifier.fromNamespaceAndPath("sunclient", t.path + "_thumb");
                 HiGpu g = new HiGpu("Sun Client " + t.key, r.lw[0], r.lh[0], r.levels.length);
                 for (int l = 0; l < r.levels.length; l++) g.write(rgba(r.levels[l], 0, r.lw[l] * r.lh[l]), l, 0, r.lw[l], r.lh[l]);
-                Minecraft.getInstance().getTextureManager().register(id, g);
+                com.sunclient.compat.Tex26.register(id, g.handle());
                 t.thumb = id;
             } else {
                 t.levels = r.levels; t.lw = r.lw; t.lh = r.lh;
@@ -189,7 +189,7 @@ public final class HiTex {
                 long bytes = 0;
                 for (int l = 0; l < t.levels.length; l++) bytes += t.lw[l] * (long) t.lh[l] * 4;
                 if (t.full != null) drop(t);
-                Minecraft.getInstance().getTextureManager().register(t.uploading, t.up);
+                com.sunclient.compat.Tex26.register(t.uploading, t.up.handle());
                 t.full = t.uploading; t.fullBytes = bytes; usedBytes += bytes;
                 t.up = null; t.uploading = null; t.levels = null; t.lw = null; t.lh = null;
                 UPLOADING.remove(i);
@@ -240,7 +240,7 @@ public final class HiTex {
             int[] w = new int[16];
             java.util.Arrays.fill(w, 0xFFFFFFFF);
             g.write(rgba(w, 0, 16), 0, 0, 4, 4);
-            Minecraft.getInstance().getTextureManager().register(white, g);
+            com.sunclient.compat.Tex26.register(white, g.handle());
         }
         return white;
     }

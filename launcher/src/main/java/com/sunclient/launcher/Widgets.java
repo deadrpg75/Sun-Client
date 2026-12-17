@@ -104,7 +104,7 @@ final class Widgets {
             this.p = p;
             this.target = target;
             setOpaque(false);
-            setPreferredSize(new Dimension(600, 86));
+            setPreferredSize(new Dimension(CARD_W, CARD_H));
             action = new Ui.Button("Install", Icons.DOWNLOAD.size(14), Ui.Button.SECONDARY, 32, null);
             action.action = new Runnable() { public void run() { onAction(); } };
             add(action);
@@ -119,7 +119,7 @@ final class Widgets {
                 @Override public void mouseClicked(MouseEvent e) { if (e.getClickCount() == 2) ProjectRow.this.app.browseUrl(ProjectRow.this.p.url()); }
             };
             addMouseListener(m);
-            setToolTipText("Double-click to open on Modrinth");
+            setToolTipText(p.curseforge() ? "Double-click to open on CurseForge" : "Double-click to open on Modrinth");
             update();
         }
 
@@ -237,69 +237,133 @@ final class Widgets {
             });
         }
 
+        /** A card in Browse's grid: banner, icon, name, two lines of description, stats and the install buttons. */
+        static final int CARD_W = 300, CARD_H = 300, BANNER = 104;
+
         @Override public void doLayout() {
             Dimension d = action.getPreferredSize(), pd = pick.getPreferredSize();
-            int right = getWidth() - 12;
+            int pad = 16, by = getHeight() - pad - d.height;
+            int right = getWidth() - pad;
             if (pick.isVisible()) {
-                pick.setBounds(right - pd.width, (getHeight() - pd.height) / 2, pd.width, pd.height);
+                pick.setBounds(right - pd.width, by, pd.width, pd.height);
                 right -= pd.width + 6;
             }
-            action.setBounds(right - d.width, (getHeight() - d.height) / 2, d.width, d.height);
+            action.setBounds(pad, by, right - pad, d.height);       // the install button fills the card's width
         }
 
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = Ui.smooth(g);
-            int w = getWidth(), h = getHeight();
-            if (hover) {
-                g2.setColor(Ui.alpha(Color.WHITE, 6));
-                g2.fill(Ui.rr(0, 4, w, h - 8, 8));
+            int w = getWidth(), h = getHeight(), r = 16, pad = 16;
+            java.awt.Shape card = Ui.rr(0, 0, w, h, r);
+            // a solid glass body, so the scenery behind never shows through the text
+            g2.setColor(Ui.mix(Ui.SURFACE, Ui.SURFACE_2, hover ? 0.6f : 0f));
+            g2.fill(card);
+            g2.setColor(Ui.alpha(Ui.LIGHT ? Color.WHITE : new Color(12, 14, 26), Ui.LIGHT ? 225 : 215));
+            g2.fill(card);
+
+            // banner: the project's picture, or its colour
+            java.awt.Shape oldClip = g2.getClip();
+            g2.clip(Ui.rr(0, 0, w, BANNER + r, r));
+            g2.clipRect(0, 0, w, BANNER);
+            BufferedImage banner = Ui.Images.get(p.bannerUrl, Ui.px(this, w), Ui.px(this, BANNER), this);
+            if (banner != null) g2.drawImage(banner, 0, 0, w, BANNER, null);
+            else {
+                Color base = p.color != 0 ? new Color(p.color) : Ui.mix(new Color(0xFFB54D), new Color(0x7A4BD0), (Math.abs(p.title.hashCode()) % 100) / 100f);
+                g2.setPaint(new GradientPaint(0, 0, base, w, BANNER, Ui.mix(base, Color.BLACK, 0.55f)));
+                g2.fillRect(0, 0, w, BANNER);
+                BufferedImage big = Ui.Images.get(p.iconUrl, Ui.px(this, 140), this);      // the icon, large and faint
+                if (big != null) {
+                    java.awt.Composite c0 = g2.getComposite();
+                    g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.22f));
+                    g2.drawImage(big, w - 130, -18, 140, 140, null);
+                    g2.setComposite(c0);
+                }
             }
-            g2.setColor(Ui.BORDER);
-            g2.fillRect(0, h - 1, w, 1);
-            int icon = 52, ix = 12, iy = (h - icon) / 2;
+            g2.setPaint(new GradientPaint(0, BANNER - 40, Ui.alpha(Color.BLACK, 0), 0, BANNER, Ui.alpha(Color.BLACK, 90)));
+            g2.fillRect(0, BANNER - 40, w, 40);
+            g2.setClip(oldClip);
+
+            // the icon, overlapping the banner's edge
+            int icon = 56, ix = pad, iy = BANNER - icon / 2 - 6;
+            g2.setColor(Ui.alpha(Color.BLACK, 70));
+            g2.fill(Ui.rr(ix - 1, iy + 2, icon + 2, icon + 2, 13));
             BufferedImage img = Ui.Images.get(p.iconUrl, Ui.px(this, icon), this);
-            if (img != null) Ui.drawRounded(g2, img, ix, iy, icon, icon, 10);
-            else Ui.paintInitial(g2, p.title, ix, iy, icon, 10);
-            Ui.hairline(g2, ix, iy, icon, icon, 10, Ui.alpha(Color.WHITE, 18));
+            if (img != null) Ui.drawRounded(g2, img, ix, iy, icon, icon, 12);
+            else Ui.paintInitial(g2, p.title, ix, iy, icon, 12);
+            g2.setStroke(new BasicStroke(2f));
+            g2.setColor(Ui.mix(Ui.SURFACE, Color.WHITE, Ui.LIGHT ? 1f : 0.12f));
+            g2.draw(Ui.rr(ix - 1, iy - 1, icon + 2, icon + 2, 13));
+            g2.setStroke(new BasicStroke(1f));
 
-            int x = ix + icon + 16, right = action.getX() - 24;
-            g2.setFont(Ui.font(Ui.SEMIBOLD, 15f));
-            g2.setColor(Ui.TEXT);
-            FontMetrics fm = g2.getFontMetrics();
-            String title = Ui.ellipsize(p.title, fm, right - x - 80);
-            g2.drawString(title, x, 30);
-            int tx = x + fm.stringWidth(title) + 8;
-            if (p.author != null) {
-                g2.setFont(Ui.font(Ui.REGULAR, 13f));
-                g2.setColor(Ui.MUTED);
-                g2.drawString(Ui.ellipsize("by " + p.author, g2.getFontMetrics(), Math.max(0, right - tx)), tx, 30);
-            }
-            g2.setFont(Ui.font(Ui.REGULAR, 13.5f));
-            g2.setColor(Ui.TEXT_2);
-            g2.drawString(Ui.ellipsize(p.description, g2.getFontMetrics(), right - x), x, 51);
-
-            g2.setFont(Ui.font(Ui.REGULAR, 12f));
-            g2.setColor(Ui.MUTED);
-            int mx = x;
-            Icons.DOWNLOAD.size(12).tint(Ui.MUTED).paintIcon(this, g2, mx, 61);
-            mx += 17;
+            // downloads, top right under the banner
+            g2.setFont(Ui.font(Ui.MEDIUM, 12f));
+            FontMetrics sm = g2.getFontMetrics();
             String dl = Modrinth.compact(p.downloads);
-            g2.drawString(dl, mx, 71);
-            mx += g2.getFontMetrics().stringWidth(dl) + 14;
-            Icons.HEART.size(12).tint(Ui.MUTED).paintIcon(this, g2, mx, 61);
-            mx += 17;
-            String fl = Modrinth.compact(p.follows);
-            g2.drawString(fl, mx, 71);
-            mx += g2.getFontMetrics().stringWidth(fl) + 14;
-            StringBuilder cats = new StringBuilder();
-            for (String c : p.categories) {
-                if (LOADERS.contains(c)) continue;
-                if (cats.length() > 0) cats.append("  ·  ");
-                cats.append(Character.toUpperCase(c.charAt(0))).append(c.substring(1));
+            int dlw = sm.stringWidth(dl);
+            g2.setColor(Ui.MUTED);
+            g2.drawString(dl, w - pad - dlw, BANNER + 22);
+            Icons.DOWNLOAD.size(12).tint(Ui.MUTED).paintIcon(this, g2, w - pad - dlw - 17, BANNER + 12);
+            if (p.follows > 0) {
+                String fl = Modrinth.compact(p.follows);
+                int flw = sm.stringWidth(fl), fx = w - pad - dlw - 17 - 12 - flw;
+                g2.drawString(fl, fx, BANNER + 22);
+                Icons.HEART.size(12).tint(Ui.MUTED).paintIcon(this, g2, fx - 17, BANNER + 12);
             }
-            g2.setColor(Ui.FAINT);
-            g2.drawString(Ui.ellipsize(cats.toString(), g2.getFontMetrics(), Math.max(0, right - mx)), mx, 71);
+
+            int y = iy + icon + 22;
+            g2.setFont(Ui.font(Ui.SEMIBOLD, 16f));
+            g2.setColor(Ui.TEXT);
+            g2.drawString(Ui.ellipsize(p.title, g2.getFontMetrics(), w - pad * 2), pad, y);
+            if (p.author != null && !p.author.isEmpty()) {
+                g2.setFont(Ui.font(Ui.REGULAR, 12.5f));
+                g2.setColor(Ui.MUTED);
+                g2.drawString(Ui.ellipsize("by " + p.author, g2.getFontMetrics(), w - pad * 2), pad, y + 18);
+            }
+            // two lines of description
+            g2.setFont(Ui.font(Ui.REGULAR, 13f));
+            g2.setColor(Ui.TEXT_2);
+            FontMetrics fm = g2.getFontMetrics();
+            String[] lines = wrap(p.description == null ? "" : p.description, fm, w - pad * 2, 2);
+            for (int i = 0; i < lines.length; i++) g2.drawString(lines[i], pad, y + 42 + i * 18);
+
+            // category chips
+            int cx = pad, cy = action.getY() - 32;
+            g2.setFont(Ui.font(Ui.MEDIUM, 11f));
+            FontMetrics cf = g2.getFontMetrics();
+            for (String c : p.categories) {
+                if (LOADERS.contains(c) || c.isEmpty()) continue;
+                String t = Character.toUpperCase(c.charAt(0)) + c.substring(1).replace('-', ' ');
+                int tw = cf.stringWidth(t) + 16;
+                if (cx + tw > w - pad) break;
+                g2.setColor(Ui.alpha(Ui.TEXT, 18));
+                g2.fill(Ui.rr(cx, cy, tw, 20, 10));
+                g2.setColor(Ui.TEXT_2);
+                g2.drawString(t, cx + 8, cy + 14);
+                cx += tw + 6;
+            }
+
+            g2.setColor(hover ? Ui.alpha(new Color(0xF2A23A), 170) : Ui.BORDER);
+            g2.draw(Ui.rr(0.5, 0.5, w - 1, h - 1, r));
             g2.dispose();
+        }
+
+        /** Greedy word wrap into at most max lines; the last one gets an ellipsis if text is left over. */
+        private static String[] wrap(String text, FontMetrics fm, int width, int max) {
+            java.util.List<String> out = new java.util.ArrayList<String>();
+            String[] words = text.trim().split("\\s+");
+            StringBuilder line = new StringBuilder();
+            int i = 0;
+            for (; i < words.length && out.size() < max; i++) {
+                String tryLine = line.length() == 0 ? words[i] : line + " " + words[i];
+                if (fm.stringWidth(tryLine) <= width) { line.setLength(0); line.append(tryLine); continue; }
+                if (line.length() == 0) { out.add(Ui.ellipsize(words[i], fm, width)); continue; }
+                out.add(line.toString());
+                line.setLength(0);
+                line.append(words[i]);
+            }
+            if (out.size() < max && line.length() > 0) out.add(line.toString());
+            else if (out.size() == max && (i < words.length || line.length() > 0)) out.set(max - 1, Ui.ellipsize(out.get(max - 1) + " " + line + " …", fm, width));
+            return out.toArray(new String[0]);
         }
     }
 

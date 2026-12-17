@@ -1,13 +1,13 @@
 package com.sunclient.ui;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
@@ -44,7 +44,7 @@ public final class RenderUtil {
         @Override public void buildVertices(VertexConsumer v) {
             for (int i = 0; i < n; i++) v.addVertexWith2DPose(pose, xy[i * 2], xy[i * 2 + 1]).setColor(col[i]);
         }
-        @Override public RenderPipeline pipeline() { return RenderPipelines.GUI; }
+        @Override public net.minecraft.client.gui.GuiPipeline pipeline() { return net.minecraft.client.gui.GuiPipeline.DEFAULT; }
         @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
         @Override public ScreenRectangle scissorArea() { return scissor; }
         @Override public ScreenRectangle bounds() { return bounds; }
@@ -306,7 +306,7 @@ public final class RenderUtil {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(size / 64f, size / 64f);
-        g.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, 0, 0, 64, 64, 64, 64, color);
+        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, id, 0, 0, 0, 0, 64, 64, 64, 64, color);
         g.pose().popMatrix();
     }
 

@@ -15,9 +15,9 @@ final class GameVersion {
     static final GameVersion MODERN = new GameVersion("1.21.11", "Fabric", "fabric", 21, "sun-client-modern.jar", "maxfps-1.21.11",
             "Modern PvP", "1.21.11 combat. Sodium, Iris shaders, mace, sword and axe kits.", "0.20.1");
 
-    /** 26.3 Fabric: the newest Minecraft (Java 25, SDL3 window), same Sun Client as 1.21.11. */
-    static final GameVersion LATEST = new GameVersion("26.3", "Fabric", "fabric", 25, "sun-client-26.jar", "maxfps-26.3",
-            "Latest PvP", "26.3, the newest Minecraft. Sodium, Iris shaders, every kit.", "0.20.1");
+    /** 26.4 Fabric: the newest Minecraft (Java 25, SDL3 window), same Sun Client as 1.21.11. */
+    static final GameVersion LATEST = new GameVersion("26.4", "Fabric", "fabric", 25, "sun-client-26.jar", "maxfps-26.4",
+            "Latest PvP", "26.4, the newest Minecraft. Sodium, Iris shaders, every kit.", "0.20.1");
 
     /** Newest first, the way the version picker shows them. */
     static final GameVersion[] ALL = {LATEST, MODERN, LEGACY};
@@ -58,7 +58,7 @@ final class GameVersion {
         return v;
     }
 
-    /** A version with its own Solar build (Forge / Legacy Fabric 1.8.9, Fabric 1.21.11 and 26.3). */
+    /** A version with its own Solar build (Forge / Legacy Fabric 1.8.9, Fabric 1.21.11 and 26.4). */
     boolean solar() { return modResource != null; }
 
     /** Plain vanilla: no mod loader, no Solar. */
@@ -67,7 +67,7 @@ final class GameVersion {
     /** Fabric or vanilla on the modern code path (true for every version but Forge 1.8.9). */
     boolean modern() { return this != LEGACY; }
 
-    /** Fabric with Solar (1.21.11 / 26.3). */
+    /** Fabric with Solar (1.21.11 / 26.4). */
     boolean fabric() { return this == MODERN || this == LATEST; }
 
     /** "Fabric 1.21.11" / "Forge 1.8.9". */
@@ -108,9 +108,48 @@ final class GameVersion {
 
     /** Every version the picker offers. */
     static java.util.List<GameVersion> everything() {
-        // Only the Solar versions for now: plain Mojang releases crash on launch (no loader, no Java/LWJGL setup yet).
-        // Put the release loop back here once plain versions launch.
-        return new ArrayList<GameVersion>(Arrays.asList(ALL));
+        java.util.List<GameVersion> out = new ArrayList<GameVersion>(Arrays.asList(main()));
+        for (GameVersion v : ALL) if (!out.contains(v)) out.add(v);
+        for (String id : releases) {
+            GameVersion v = of(id);
+            if (!out.contains(v)) out.add(v);
+        }
+        return out;
+    }
+
+    /**
+     * The three versions on Home, Instances and the pickers. Settings.mainVersions can swap any of them for another
+     * version; "latest" (the first slot by default) always means the newest Sun Client version, so a launcher update
+     * that brings a new Minecraft moves it along by itself.
+     */
+    private static volatile String[] slots = {"latest", MODERN.id, LEGACY.id};
+
+    static void setMain(String csv) {
+        String[] def = {"latest", MODERN.id, LEGACY.id};
+        String[] parts = csv == null || csv.trim().isEmpty() ? new String[0] : csv.split(",");
+        for (int i = 0; i < def.length && i < parts.length; i++) if (!parts[i].trim().isEmpty()) def[i] = parts[i].trim();
+        slots = def;
+    }
+
+    static String mainCsv() { return String.join(",", slots); }
+
+    static GameVersion[] main() {
+        String[] s = slots;
+        java.util.List<GameVersion> out = new ArrayList<GameVersion>();
+        for (String id : s) {
+            GameVersion v = "latest".equals(id) ? LATEST : of(id);
+            if (!out.contains(v)) out.add(v);
+        }
+        for (GameVersion v : ALL) if (out.size() < 3 && !out.contains(v)) out.add(v);
+        return out.toArray(new GameVersion[0]);
+    }
+
+    /** Puts v in slot i (the newest Sun Client version is stored as "latest" so it keeps following new releases). */
+    static void setSlot(int i, GameVersion v) {
+        String[] s = slots.clone();
+        if (i < 0 || i >= s.length) return;
+        s[i] = v == LATEST ? "latest" : v.id;
+        slots = s;
     }
 
     @Override public String toString() { return id; }

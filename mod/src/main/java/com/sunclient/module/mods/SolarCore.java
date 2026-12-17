@@ -23,7 +23,7 @@ public class SolarCore extends Module {
     public final BoolSetting worldGc = add(new BoolSetting("No pause on world change", true));
 
     public SolarCore() {
-        super("Solar Core", "Engine work savers: fewer allocations and repeated lookups each frame, logs written in the background", Category.PERFORMANCE, true);
+        super("Solar Core", "Faster frames, lighter memory use", Category.PERFORMANCE, true);
         INSTANCE = this;
     }
 

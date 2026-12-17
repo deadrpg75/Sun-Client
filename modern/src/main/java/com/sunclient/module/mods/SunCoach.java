@@ -45,7 +45,7 @@ public final class SunCoach extends Module {
     private Analyzer.Report last;
 
     public SunCoach() {
-        super("sun_coach", "Sol AI", "Your PvP coach: ask how to do a technique, and get a report after each match", Category.PVP, true);
+        super("sun_coach", "Sol AI", "Your personal PvP coach", Category.PVP, true);
         INSTANCE = this;
     }
 

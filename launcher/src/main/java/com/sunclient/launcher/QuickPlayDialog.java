@@ -540,7 +540,7 @@ final class QuickPlayDialog extends JComponent {
         String[][] t = {
                 {"s", "Server", "Starts the game and joins it straight away."},
                 {"i", "Instance", "One of your instances, with its own icon."},
-                {"v", "Version", "1.8.9, 1.21.11 or 26.3: whatever you play there."}};
+                {"v", "Version", "1.8.9, 1.21.11 or 26.4: whatever you play there."}};
         int gap = 16, tw = (w - gap * 2) / 3;
         for (int i = 0; i < 3; i++) {
             int tx = x + i * (tw + gap);
@@ -575,8 +575,8 @@ final class QuickPlayDialog extends JComponent {
 
     private void paintVersions(Graphics2D g2, int x, int y, int w, int h) {
         int gap = 16, tw = (w - gap * 2) / 3;
-        for (int i = 0; i < GameVersion.ALL.length && i < 3; i++) {
-            GameVersion v = GameVersion.ALL[i];
+        for (int i = 0; i < GameVersion.main().length && i < 3; i++) {
+            GameVersion v = GameVersion.main()[i];
             int tx = x + i * (tw + gap);
             String id = "ver:" + v.id;
             boolean hov = id.equals(over);
@@ -606,8 +606,8 @@ final class QuickPlayDialog extends JComponent {
         label(g2, "NAME ON THE TILE", x, y + 20 + 44 + 34);
         label(g2, "JOIN WITH", x, y + 20 + 44 + 46 + 40 + 30);
         int vy = y + 20 + 44 + 46 + 40 + 42, vw = (colW - 12) / 3;
-        for (int i = 0; i < GameVersion.ALL.length && i < 3; i++) {
-            GameVersion v = GameVersion.ALL[i];
+        for (int i = 0; i < GameVersion.main().length && i < 3; i++) {
+            GameVersion v = GameVersion.main()[i];
             boolean on = v == joinVersion, hov = ("jv:" + v.id).equals(over);
             int vx = x + i * (vw + 6);
             if (on) {

@@ -56,6 +56,7 @@ public class ModuleManager {
         add(new com.sunclient.module.mods.AfterglowMod());
         add(new com.sunclient.module.mods.SolarFont());
         add(new com.sunclient.module.mods.BlockOutline());
+        add(new com.sunclient.module.mods.WavyCapes());
         add(new com.sunclient.module.mods.NoHurtCam());
         add(new com.sunclient.module.mods.LowFire());
         add(new com.sunclient.module.mods.TimeChanger());
@@ -89,6 +90,7 @@ public class ModuleManager {
         add(new com.sunclient.module.mods.ScrollableTooltips());
         add(new com.sunclient.module.mods.BetterSounds());
         add(new com.sunclient.module.mods.EmojiPicker());
+        add(new com.sunclient.module.mods.ChatChannels());
         add(new com.sunclient.module.mods.PackOrganizer());
         add(new com.sunclient.module.mods.TeamView());
         add(new com.sunclient.module.mods.ShinyPots());

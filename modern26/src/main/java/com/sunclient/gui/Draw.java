@@ -3,8 +3,7 @@ package com.sunclient.gui;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
@@ -84,7 +83,7 @@ public final class Draw {
     }
 
     private static void blit(GuiGraphicsExtractor g, Nine n, int x, int y, int w, int h, int u, int v, int rw, int rh, int argb) {
-        g.blit(RenderPipelines.GUI_TEXTURED, n.id, x, y, u, v, w, h, rw, rh, n.size, n.size, argb);
+        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, n.id, x, y, u, v, w, h, rw, rh, n.size, n.size, argb);
     }
 
     /**
@@ -117,7 +116,8 @@ public final class Draw {
                 img.setPixel(px, py, (alpha << 24) | 0xFFFFFF);
             }
         }
-        Minecraft.getInstance().getTextureManager().register(n.id, new DynamicTexture(() -> "Sun Client panel", img));
+        com.sunclient.compat.Tex26.register(n.id, "Sun Client panel", img);
+        img.close();
         CACHE.put(key, n);
         return n;
     }

@@ -42,6 +42,9 @@ public final class Wardrobe {
         GlStateManager.enableAlpha();
         GlStateManager.alphaFunc(GL11.GL_GREATER, 0.02f);
         GlStateManager.color(1, 1, 1, 1);
+        // ModelBiped.render lowers the whole model by 0.2 while sneaking, but only inside its own push/pop:
+        // layers drawn after it (armour, capes, us) repeat the shift or they float above the crouched body
+        if (mo.sneaking) GlStateManager.translate(0.0F, 0.2F, 0.0F);
         float t = mo.time + (mo.seed % 997) * 0.37f;
 
         Cosmetic c;
