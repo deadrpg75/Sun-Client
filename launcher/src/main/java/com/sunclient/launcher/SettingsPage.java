@@ -195,6 +195,9 @@ final class SettingsPage extends JPanel {
         c.add(row("Hide while playing", "Hide the launcher while the game is running.", new Ui.Toggle(app.settings.hideWhilePlaying, new Consumer<Boolean>() {
             public void accept(Boolean on) { app.settings.hideWhilePlaying = on; app.settings.save(); }
         })));
+        c.add(row("Open while playing", (Platform.isMac() ? "Click Sun Client in the Dock" : "Click the Sun Client icon in the system tray")
+                + " or open Sun Client again to bring the launcher back while the game runs. Off: it stays hidden until the game closes.",
+                new Ui.Toggle(app.settings.openWhilePlaying, on -> { app.settings.openWhilePlaying = on; app.settings.save(); app.playingTray(); })));
 
         Ui.Row bg = new Ui.Row(8);
         bg.add(new Ui.Button("Choose image…", Icons.IMAGE.size(15), Ui.Button.SECONDARY, 34, new Runnable() {

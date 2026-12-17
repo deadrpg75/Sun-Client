@@ -173,7 +173,16 @@ final class LauncherWindow {
         rp.putClientProperty("apple.awt.transparentTitleBar", Boolean.TRUE);
         rp.putClientProperty("apple.awt.windowTitleVisible", Boolean.FALSE);
         rp.putClientProperty("apple.awt.fullscreenable", Boolean.TRUE);      // the green button / ⌃⌘F make it full screen
-        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        // closing while the game runs only hides the launcher, so the game keeps its log and stats; otherwise quit
+        frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        frame.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosing(java.awt.event.WindowEvent e) {
+                if (running || launching) { frame.setVisible(false); playingTray(); }
+                else System.exit(0);
+            }
+        });
+        SingleInstance.listen(paths, () -> SwingUtilities.invokeLater(this::reopen));
+        onDockReopen(() -> SwingUtilities.invokeLater(this::reopen));
         Runtime.getRuntime().addShutdownHook(new Thread(this::stopKeepAwake));      // never leave caffeinate running
         frame.getContentPane().setBackground(Ui.BG);
         frame.setContentPane(root);
@@ -811,6 +820,7 @@ final class LauncherWindow {
                                     setStatus("Playing " + instance.name, Ui.ACCENT);
                                     refreshPlayButtons();
                                     if (settings.hideWhilePlaying && frame != null) frame.setVisible(false);
+                                    playingTray();
                                 }
                             });
                         }
@@ -831,6 +841,7 @@ final class LauncherWindow {
                         if (net != null) { net.quietHeartbeat(false); net.setInGame(false, ""); net.beatNow(); }
                         refreshPlayButtons();
                         if (frame != null) { frame.setVisible(true); frame.toFront(); }
+                        playingTray();
                         if (sweep) {
                             if (findReport != null) {
                                 log.line("Mod test results for " + instance.name + ":");
@@ -1289,6 +1300,61 @@ final class LauncherWindow {
         String esc = body.replace("\\", "").replace("\"", "'"), t = title.replace("\"", "'");
         try { new ProcessBuilder("/usr/bin/osascript", "-e", "display notification \"" + esc + "\" with title \"Sun Client\" subtitle \"" + t + "\" sound name \"Glass\"").start(); }
         catch (Exception ignored) {}
+    }
+
+    /**
+     * Shows the launcher when asked from outside (Dock click, a second launch, the tray icon). While the game runs
+     * this only happens with Settings → Open while playing on.
+     */
+    void reopen() {
+        if (frame == null) return;
+        if ((running || launching) && !settings.openWhilePlaying) return;
+        frame.setVisible(true);
+        frame.setState(Frame.NORMAL);
+        frame.toFront();
+        frame.requestFocus();
+        playingTray();
+    }
+
+    /** macOS: clicking the Dock icon of a running app with no window shown (java.awt.desktop, Java 9+; by reflection). */
+    private static void onDockReopen(final Runnable r) {
+        try {
+            Class<?> l = Class.forName("java.awt.desktop.AppReopenedListener");
+            Object proxy = java.lang.reflect.Proxy.newProxyInstance(l.getClassLoader(), new Class<?>[]{l}, (p, m, a) -> {
+                if ("appReopened".equals(m.getName())) r.run();
+                return null;
+            });
+            Class<?> sys = Class.forName("java.awt.desktop.SystemEventListener");
+            Desktop.class.getMethod("addAppEventListener", sys).invoke(Desktop.getDesktop(), proxy);
+        } catch (Throwable ignored) {}              // Java 8: no Dock events (the bundled app runs on 17)
+    }
+
+    private java.awt.TrayIcon playTray;
+
+    /**
+     * Windows / Linux: while the game runs and the launcher is hidden, a tray icon brings it back (macOS uses the Dock).
+     * Removed again when the launcher shows, the game ends or the setting is off.
+     */
+    void playingTray() {
+        if (Platform.isMac()) return;
+        boolean want = (running || launching) && settings.openWhilePlaying && frame != null && !frame.isVisible();
+        try {
+            if (!java.awt.SystemTray.isSupported()) return;
+            if (want && playTray == null) {
+                playTray = new java.awt.TrayIcon(renderIcon(64, "Sunrise".equals(wantedIcon())), "Sun Client: click to open the launcher");
+                playTray.setImageAutoSize(true);
+                playTray.addActionListener(e -> SwingUtilities.invokeLater(this::reopen));
+                playTray.addMouseListener(new java.awt.event.MouseAdapter() {
+                    @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                        if (e.getButton() == java.awt.event.MouseEvent.BUTTON1) SwingUtilities.invokeLater(LauncherWindow.this::reopen);
+                    }
+                });
+                java.awt.SystemTray.getSystemTray().add(playTray);
+            } else if (!want && playTray != null) {
+                java.awt.SystemTray.getSystemTray().remove(playTray);
+                playTray = null;
+            }
+        } catch (Exception ignored) {}
     }
 
     private java.awt.TrayIcon tray;

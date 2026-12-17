@@ -99,6 +99,10 @@ public final class Main {
             System.exit(0);
         }
         if (gui) {
+            if (SingleInstance.handOff(paths)) {                 // already open (maybe hidden while you play): show that one
+                System.out.println("Sun Client is already running; showing its window.");
+                System.exit(0);
+            }
             LauncherWindow.open(paths, settings, instances);
             return;
         }
