@@ -150,6 +150,22 @@ final class LauncherWindow {
         if (settings.javaPath.isEmpty()) log.line("No Java 8 on this computer yet: Sun Client downloads its own the first time you play 1.8.9.");
     }
 
+    private Rectangle windowedBounds;
+
+    /** Windows / Linux full screen: the window becomes borderless and covers the whole screen; F11 again restores it. */
+    void toggleFullScreen() {
+        if (Platform.isMac() || frame == null) return;
+        GraphicsDevice dev = frame.getGraphicsConfiguration().getDevice();
+        boolean on = windowedBounds == null;
+        if (on) windowedBounds = frame.getBounds();
+        frame.dispose();                                   // decoration can only change while the window isn't shown
+        frame.setUndecorated(on);
+        if (on) frame.setBounds(dev.getDefaultConfiguration().getBounds());
+        else { frame.setBounds(windowedBounds); windowedBounds = null; }
+        frame.setVisible(true);
+        setStatus(on ? "Full screen. Press F11 to leave." : "Left full screen.", Ui.MUTED);
+    }
+
     private void showFrame() {
         frame = new JFrame("Sun Client");
         JRootPane rp = frame.getRootPane();
@@ -194,8 +210,16 @@ final class LauncherWindow {
                 toggleFocus();
             }
         });
+        // F11: full screen on Windows / Linux (macOS uses the green button or the system shortcut)
+        keys.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F11, 0), "sun-fullscreen");
+        keys.getActionMap().put("sun-fullscreen", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) { toggleFullScreen(); }
+        });
         keys.getActionMap().put("sun-unfocus", new AbstractAction() {
-            public void actionPerformed(ActionEvent e) { if (focus.target() > 0.5f) toggleFocus(); }
+            public void actionPerformed(ActionEvent e) {
+                if (windowedBounds != null) { toggleFullScreen(); return; }
+                if (focus.target() > 0.5f) toggleFocus();
+            }
         });
         // Auto theme: follow macOS light / dark while the launcher is open
         Thread watch = new Thread(() -> {
