@@ -109,17 +109,22 @@ final class NewInstanceDialog extends JComponent {
         String[] names = new String[GameVersion.main().length + 1];
         for (int i = 0; i < GameVersion.main().length; i++) { names[i] = GameVersion.main()[i].id; if (GameVersion.main()[i] == version) vsel = i; }
         // the last segment: any other release from Mojang's list (vanilla), like the vanilla launcher's version picker
-        names[GameVersion.main().length] = version.vanilla() ? version.id + " ▾" : "More ▾";
+        names[GameVersion.main().length] = version.plain() ? version.id + " ▾" : "More ▾";
         final Segmented[] seg = new Segmented[1];
         seg[0] = new Segmented(names, vsel, i -> {
             if (i < GameVersion.main().length) { version = GameVersion.main()[i]; presetIndex = 0; showStep(0); return; }
             pickOtherVersion(seg[0]);
         });
         content.add(tag(seg[0], "version"));
-        if (version.vanilla()) {
-            content.add(tag(new Choice(Icons.BOX, "Vanilla " + version.id, "Plain Minecraft " + version.id
+        if (version.plain()) {
+            final String vid = version.id;
+            content.add(tag(new Choice(Icons.BOX, "Vanilla " + vid, "Plain Minecraft " + vid
                     + ". Sun Client has no Solar build for this version, so it plays as Mojang ships it.",
-                    null, new Color(0x7A8BA8), new Color(0x4A5670), () -> showStep(2)), "empty"));
+                    null, new Color(0x7A8BA8), new Color(0x4A5670), () -> { version = GameVersion.vanilla(vid); showStep(2); }), "empty"));
+            if (GameVersion.fabricSupported(vid))
+                content.add(tag(new Choice(Icons.LAYERS, "Fabric " + vid, "Minecraft " + vid
+                        + " with Fabric Loader and Fabric API. Add Fabric mods from Browse.",
+                        null, new Color(0xDBB98A), new Color(0x9A7B55), () -> { version = GameVersion.fabricOf(vid); showStep(2); }), "fabric"));
             return;
         }
         content.add(tag(new Choice(Icons.SPARK, "Solar preset", "Ready in seconds. Solar mods already set up for how you play.",
@@ -153,6 +158,7 @@ final class NewInstanceDialog extends JComponent {
         content.add(tag(new Title(preset ? "Pick a preset" : "Empty instance",
                 preset ? (version.modern() ? "Each one starts from Max FPS (Sodium and friends) and sets up Solar mods and a HUD for a kit."
                         : "Each one starts from Max FPS and sets up Solar mods for a style of play.")
+                        : version.plainFabric ? "Minecraft " + version.id + " with Fabric Loader and Fabric API. Everything downloads as soon as you create it."
                         : version.vanilla() ? "Plain Minecraft " + version.id + ". The game downloads as soon as you create it."
                         : version.label() + " with Solar mods built in" + (version.modern() ? " and Fabric API." : ".") + " Nothing else, until you add it."), "title"));
         if (preset) {

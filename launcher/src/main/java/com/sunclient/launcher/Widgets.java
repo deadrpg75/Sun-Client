@@ -176,7 +176,7 @@ final class Widgets {
         /** Lists the versions that fit the instance and installs the one picked. */
         private void chooseVersion() {
             final Instance in = target.get();
-            final GameVersion v = p.kind == Modrinth.Kind.MODPACK ? app.version() : in == null ? app.version() : in.game();
+            final GameVersion v = p.kind == Modrinth.Kind.MODPACK ? app.browse.version() : in == null ? app.version() : in.game();
             if (p.kind != Modrinth.Kind.MODPACK && in == null) return;
             loadingVersions = true;
             update();
@@ -214,8 +214,8 @@ final class Widgets {
             app.job(new LauncherWindow.Job() {
                 public void run() throws Exception {
                     if (p.kind == Modrinth.Kind.MODPACK) created[0] = p.curseforge()
-                            ? CurseForge.installModpack(p, app.instances, app.paths, app.log, app.version(), vid)
-                            : Modrinth.installModpack(p, app.instances, app.paths, app.log, app.version(), vid);
+                            ? CurseForge.installModpack(p, app.instances, app.paths, app.log, app.browse.version(), vid)
+                            : Modrinth.installModpack(p, app.instances, app.paths, app.log, app.browse.version(), vid);
                     else if (p.curseforge()) CurseForge.install(p, in, app.log, vid);
                     else Modrinth.install(p, in, app.log, vid);
                 }

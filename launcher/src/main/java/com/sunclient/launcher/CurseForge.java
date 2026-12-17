@@ -230,6 +230,12 @@ final class CurseForge {
             String name = manifest.get("name") != null ? Json.str(manifest.get("name")) : (p != null ? p.title : pack.getName());
             Instance instance = instances.create(name);
             instance.version = target.id;
+            boolean fab = false;
+            for (Object lo : Json.arr(mc == null ? null : mc.get("modLoaders"))) {
+                String lid = Json.str(Json.obj(lo).get("id"));
+                if (lid != null && lid.startsWith("fabric")) fab = true;
+            }
+            if (fab && target.plain()) { instance.loader = Instance.LOADER_FABRIC; instance.setupPending = true; }
             if (p != null) { instance.iconUrl = p.iconUrl == null ? "" : p.iconUrl; instance.packProjectId = p.id; }
             instance.packVersion = manifest.get("version") == null ? "" : Json.str(manifest.get("version"));
             instance.save();

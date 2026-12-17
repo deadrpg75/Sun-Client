@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.6.7";
+    static final String VERSION = "0.6.8";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -156,6 +156,7 @@ final class LauncherWindow {
         rp.putClientProperty("apple.awt.fullWindowContent", Boolean.TRUE);
         rp.putClientProperty("apple.awt.transparentTitleBar", Boolean.TRUE);
         rp.putClientProperty("apple.awt.windowTitleVisible", Boolean.FALSE);
+        rp.putClientProperty("apple.awt.fullscreenable", Boolean.TRUE);      // the green button / ⌃⌘F make it full screen
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         Runtime.getRuntime().addShutdownHook(new Thread(this::stopKeepAwake));      // never leave caffeinate running
         frame.getContentPane().setBackground(Ui.BG);

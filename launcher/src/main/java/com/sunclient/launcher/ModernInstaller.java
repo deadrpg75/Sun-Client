@@ -123,7 +123,7 @@ final class ModernInstaller {
     }
 
     /** The newest stable Fabric Loader for this version (remembered for offline starts). */
-    private String loaderVersion(String mc) {
+    String loaderVersion(String mc) {
         File cache = new File(paths.versions, mc + "/fabric-loader.txt");
         try {
             List<Object> list = Json.arr(Json.parse(Http.getString(FABRIC_META + mc)));
@@ -142,7 +142,7 @@ final class ModernInstaller {
         return version.loaderVersion;
     }
 
-    private Map<String, Object> fabricProfile(String mc, String loader) throws IOException {
+    Map<String, Object> fabricProfile(String mc, String loader) throws IOException {
         File f = new File(paths.versions, "fabric-loader-" + loader + "-" + mc + "/fabric-loader-" + loader + "-" + mc + ".json");
         try {
             String json = Http.getString(FABRIC_META + mc + "/" + loader + "/profile/json");

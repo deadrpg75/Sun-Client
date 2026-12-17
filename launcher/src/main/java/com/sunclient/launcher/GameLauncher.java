@@ -193,7 +193,7 @@ final class GameLauncher {
         s.session = s.accounts.session(s, log);
         GameVersion v = instance.game();
         Addons.installBundledMod(paths, instance, log);
-        if (v.vanilla()) return start(paths, modernCommand(paths, vanillaInstall(paths, v.id, log), lastJava, s, instance), s, instance, log, onStarted);
+        if (v.plain()) return start(paths, modernCommand(paths, vanillaInstall(paths, v.id, log, v.plainFabric), lastJava, s, instance), s, instance, log, onStarted);
         if (!v.modern()) {
             if (!instance.loader.equals(s.lastLoader)) { s.lastLoader = instance.loader; s.save(); }
             Instance.preferredLoader = s.lastLoader;
@@ -219,6 +219,11 @@ final class GameLauncher {
      * major version, native where LWJGL allows it, Intel under Rosetta otherwise. Sets lastJava.
      */
     static ModernInstaller.Result vanillaInstall(Paths paths, String id, Installer.Log log) throws Exception {
+        return vanillaInstall(paths, id, log, false);
+    }
+
+    /** Same, with Fabric Loader on top when fabric is set. */
+    static ModernInstaller.Result vanillaInstall(Paths paths, String id, Installer.Log log, boolean fabric) throws Exception {
         VanillaInstaller vi = new VanillaInstaller(paths, id, log).prepare();
         String java;
         if (vi.needsRosetta()) {
@@ -232,7 +237,7 @@ final class GameLauncher {
         Platform.JavaInfo info = Platform.inspect(java);
         log.line("Using " + info);
         lastJava = java;
-        return vi.install(info);
+        return vi.install(info, fabric);
     }
 
     /**

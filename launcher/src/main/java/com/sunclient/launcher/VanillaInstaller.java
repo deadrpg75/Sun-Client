@@ -64,7 +64,10 @@ final class VanillaInstaller {
         return main != null && main.startsWith("net.minecraft.launchwrapper.");
     }
 
-    ModernInstaller.Result install(Platform.JavaInfo java) throws Exception {
+    ModernInstaller.Result install(Platform.JavaInfo java) throws Exception { return install(java, false); }
+
+    /** With fabric set, Fabric Loader's profile goes on top: its libraries first (they win), its main class and arguments. */
+    ModernInstaller.Result install(Platform.JavaInfo java, boolean fabric) throws Exception {
         if (json == null) prepare();
         boolean arm64 = java.isArm64();
         ModernInstaller.Result r = new ModernInstaller.Result();
@@ -73,8 +76,30 @@ final class VanillaInstaller {
         r.natives = new File(paths.base, "natives-" + id + (arm64 ? "" : "-x64"));
         r.natives.mkdirs();
 
-        log.line("Downloading Minecraft " + id + " libraries…");
         Set<String> seen = new HashSet<String>();
+        Map<String, Object> profile = null;
+        if (fabric) {
+            ModernInstaller mi = new ModernInstaller(paths, GameVersion.vanilla(id), log);
+            String loader = mi.loaderVersion(id);
+            if (loader == null || loader.isEmpty()) throw new IOException("Fabric Loader isn't available for Minecraft " + id + ".");
+            profile = mi.fabricProfile(id, loader);
+            r.loaderVersion = loader;
+            r.versionName = Json.str(profile.get("id"));
+            r.mainClass = Json.str(profile.get("mainClass"));
+            log.line("Downloading Fabric Loader " + loader + "…");
+            for (Object o : Json.arr(profile.get("libraries"))) {
+                Map<String, Object> lib = Json.obj(o);
+                String name = Json.str(lib.get("name"));
+                String repo = lib.get("url") != null ? Json.str(lib.get("url")) : "https://maven.fabricmc.net/";
+                if (!repo.endsWith("/")) repo += "/";
+                if (!seen.add(key(name))) continue;
+                File f = new File(paths.libraries, Installer.mavenPath(name));
+                Http.download(repo + Installer.mavenPath(name), f, lib.get("sha1") != null ? Json.str(lib.get("sha1")) : null);
+                r.classpath.add(f);
+            }
+        }
+
+        log.line("Downloading Minecraft " + id + " libraries…");
         List<File> nativeJars = new ArrayList<File>();
         for (Object o : Json.arr(json.get("libraries"))) {
             Map<String, Object> lib = Json.obj(o);
@@ -135,7 +160,14 @@ final class VanillaInstaller {
             r.jvmArgs.add("${classpath}");
             for (String a : Json.str(json.get("minecraftArguments")).trim().split("\\s+")) r.gameArgs.add(a);
         }
-        log.line("Install complete (Minecraft " + id + ", vanilla).");
+        if (profile != null) {
+            Map<String, Object> fArgs = Json.obj(profile.get("arguments"));
+            if (fArgs != null) {
+                addArgs(r.jvmArgs, Json.arr(fArgs.get("jvm")), arm64);
+                addArgs(r.gameArgs, Json.arr(fArgs.get("game")), arm64);
+            }
+        }
+        log.line("Install complete (Minecraft " + id + (fabric ? ", Fabric Loader " + r.loaderVersion : ", vanilla") + ").");
         return r;
     }
 

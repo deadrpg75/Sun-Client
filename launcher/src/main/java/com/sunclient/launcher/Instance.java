@@ -21,7 +21,7 @@ final class Instance {
     String version = GameVersion.LEGACY.id;
     /** 1.8.9 only: "forge" or "legacy-fabric" (instances saved without it are Forge). Modern versions always use Fabric. */
     String loader = LOADER_FORGE;
-    static final String LOADER_FORGE = "forge", LOADER_LEGACY_FABRIC = "legacy-fabric";
+    static final String LOADER_FORGE = "forge", LOADER_LEGACY_FABRIC = "legacy-fabric", LOADER_FABRIC = "fabric";
     /** Loader for new 1.8.9 instances: the one last played (Settings.lastLoader), Legacy Fabric until then. */
     static volatile String preferredLoader = LOADER_LEGACY_FABRIC;
     long created, lastPlayed;
@@ -50,7 +50,10 @@ final class Instance {
         this.dir = dir;
     }
 
-    GameVersion game() { return GameVersion.of(version); }
+    GameVersion game() {
+        GameVersion g = GameVersion.of(version);
+        return LOADER_FABRIC.equals(loader) && g.plain() ? GameVersion.fabricOf(g.id) : g;
+    }
     boolean modern() { return game().modern(); }
     /** A 1.8.9 instance that runs on Legacy Fabric instead of Forge. */
     boolean legacyFabric() { return !modern() && LOADER_LEGACY_FABRIC.equals(loader); }
@@ -70,6 +73,7 @@ final class Instance {
                 if (m.get("name") != null) in.name = Json.str(m.get("name"));
                 if (m.get("version") != null) in.version = Json.str(m.get("version"));
                 if (LOADER_LEGACY_FABRIC.equals(m.get("loader"))) in.loader = LOADER_LEGACY_FABRIC;
+                if (LOADER_FABRIC.equals(m.get("loader"))) in.loader = LOADER_FABRIC;
                 in.created = Json.num(m.get("created"));
                 if (m.get("order") != null) in.order = (int) Json.num(m.get("order"));
                 in.lastPlayed = Json.num(m.get("lastPlayed"));

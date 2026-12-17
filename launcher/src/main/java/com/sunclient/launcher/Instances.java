@@ -64,7 +64,8 @@ final class Instances {
         Instance in = Instance.load(dir);
         in.name = name.trim().isEmpty() ? "New instance" : name.trim();
         in.version = v.id;
-        if (!v.modern()) in.loader = Instance.preferredLoader;   // the loader you last played 1.8.9 with
+        if (!v.modern()) in.loader = Instance.preferredLoader;
+        if (v.plainFabric) in.loader = Instance.LOADER_FABRIC;   // the loader you last played 1.8.9 with
         // every new instance downloads right away (Solar mod, game files); "Empty" until a template says otherwise
         in.setupPending = true;
         if (in.preset == null || in.preset.isEmpty()) in.preset = "Empty";
@@ -168,8 +169,12 @@ final class Instances {
     static void setup(Paths paths, Instance in, Installer.Log log) throws Exception {
         GameVersion v = in.game();
         if (v.solar() && in.includeSun) Addons.installBundledMod(paths, in, log);
-        if (v.vanilla()) {
-            GameLauncher.vanillaInstall(paths, v.id, log);
+        if (v.plain()) {
+            GameLauncher.vanillaInstall(paths, v.id, log, v.plainFabric);
+            if (v.plainFabric && !in.has("P7dR8mSH")) {
+                try { log.line("Installing Fabric API into " + in.name + "…"); Modrinth.install(Modrinth.project("fabric-api"), in, log); }
+                catch (Exception e) { log.line("Couldn't install Fabric API: " + e.getMessage()); }
+            }
         } else if (v.fabric()) {
             String java = Runtimes.java(paths, v.java, log);
             new ModernInstaller(paths, v, log).install(Platform.inspect(java).isArm64());

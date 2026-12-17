@@ -58,11 +58,37 @@ final class GameVersion {
         return v;
     }
 
+    /** Fabric Loader on a version without a Solar build (Fabric supports 1.14 and newer). */
+    boolean plainFabric;
+    private static final java.util.Map<String, GameVersion> FABRIC = new java.util.HashMap<String, GameVersion>();
+
+    static synchronized GameVersion fabricOf(String id) {
+        GameVersion v = FABRIC.get(id);
+        if (v == null) {
+            v = new GameVersion(id, "Fabric", "fabric", 0, null, null, "Minecraft " + id + " · Fabric",
+                    "Minecraft " + id + " with Fabric Loader, for Fabric mods. No Solar mods for this version.", "");
+            v.plainFabric = true;
+            FABRIC.put(id, v);
+        }
+        return v;
+    }
+
+    /** Fabric Loader exists for 1.14 and every newer release. */
+    static boolean fabricSupported(String id) {
+        if (id == null) return false;
+        String[] p = id.split("\\.");
+        if (!"1".equals(p[0])) return p[0].matches("\\d+");      // 26.x and later
+        try { return p.length > 1 && Integer.parseInt(p[1]) >= 14; } catch (NumberFormatException e) { return false; }
+    }
+
+    /** No Solar build: plain vanilla or plain Fabric. */
+    boolean plain() { return modResource == null; }
+
     /** A version with its own Solar build (Forge / Legacy Fabric 1.8.9, Fabric 1.21.11 and 26.4). */
     boolean solar() { return modResource != null; }
 
     /** Plain vanilla: no mod loader, no Solar. */
-    boolean vanilla() { return modResource == null; }
+    boolean vanilla() { return modResource == null && !plainFabric; }
 
     /** Fabric or vanilla on the modern code path (true for every version but Forge 1.8.9). */
     boolean modern() { return this != LEGACY; }

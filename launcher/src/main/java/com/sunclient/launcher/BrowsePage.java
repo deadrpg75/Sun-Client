@@ -58,6 +58,7 @@ final class BrowsePage extends JPanel {
             public void accept(int i) {
                 kind = Modrinth.Kind.values()[i];
                 target.setVisible(kind != Modrinth.Kind.MODPACK);
+                showPackPick();
                 query.placeholder = "Search " + kind.label.toLowerCase() + "…";
                 query.repaint();
                 search(true);
@@ -94,6 +95,19 @@ final class BrowsePage extends JPanel {
         });
         target.setPreferredSize(new Dimension(240, 36));
         bar.add(target);
+        // modpacks: which Minecraft version to look for (packs on versions without Solar run on plain Fabric)
+        packVersions = new java.util.ArrayList<String>();
+        packPick = new Ui.Select("Minecraft", new String[]{app.version().id}, 0, new IntConsumer() {
+            public void accept(int i) {
+                if (i >= packVersions.size()) return;
+                GameVersion g = GameVersion.of(packVersions.get(i));
+                packGame = g.plain() ? GameVersion.fabricOf(g.id) : g;
+                search(true);
+            }
+        });
+        packPick.setPreferredSize(new Dimension(200, 36));
+        packPick.setVisible(false);
+        bar.add(packPick);
         content.add(bar);
         content.add(Ui.gap(14));
         content.add(count);
@@ -115,6 +129,31 @@ final class BrowsePage extends JPanel {
     }
 
     private JLabel blurb;
+    private Ui.Select packPick;
+    private java.util.List<String> packVersions;
+    /** The Minecraft version the Modpacks tab searches (null = the launcher's picked version). */
+    private GameVersion packGame;
+
+    /** Fills the Minecraft picker (Solar versions first, then every release Fabric runs on) when Modpacks shows. */
+    private void showPackPick() {
+        boolean on = kind == Modrinth.Kind.MODPACK;
+        packPick.setVisible(on);
+        if (!on) return;
+        packVersions.clear();
+        for (GameVersion g : GameVersion.everything()) {
+            if (packVersions.contains(g.id)) continue;
+            if (g.solar() || GameVersion.fabricSupported(g.id)) packVersions.add(g.id);
+        }
+        String cur = version().id;
+        String[] names = new String[packVersions.size()];
+        int sel = 0;
+        for (int i = 0; i < names.length; i++) {
+            GameVersion g = GameVersion.of(packVersions.get(i));
+            names[i] = g.id + (g.solar() ? "  ·  Sun Client" : "");
+            if (g.id.equals(cur)) sel = i;
+        }
+        packPick.setItems(names, sel);
+    }
 
     private String blurbText() {
         GameVersion v = version();
@@ -125,7 +164,8 @@ final class BrowsePage extends JPanel {
 
     /** The version being browsed: the target instance's (modpacks: the launcher's picked version). */
     GameVersion version() {
-        if (kind == Modrinth.Kind.MODPACK || app == null) return app == null ? GameVersion.LEGACY : app.version();
+        if (app == null) return GameVersion.LEGACY;
+        if (kind == Modrinth.Kind.MODPACK) return packGame != null ? packGame : app.version();
         Instance in = targetInstance();
         return in != null ? in.game() : app.version();
     }
@@ -184,6 +224,7 @@ final class BrowsePage extends JPanel {
             tabs.selected = k.ordinal();
             tabs.repaint();
             target.setVisible(k != Modrinth.Kind.MODPACK);
+            showPackPick();
             search(true);
         }
     }

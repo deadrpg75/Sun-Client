@@ -335,6 +335,20 @@ final class InstancePage extends JPanel {
         name.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { fr.run(); } });
         content.add(SettingsPage.row("Name", "Shown in the sidebar and on Home.", name));
 
+        if (in.game().plain() && GameVersion.fabricSupported(in.version)) {
+            Segmented pl = new Segmented(new String[]{"Vanilla", "Fabric"}, in.game().plainFabric ? 1 : 0, new IntConsumer() {
+                public void accept(int i) {
+                    in.loader = i == 1 ? Instance.LOADER_FABRIC : Instance.LOADER_FORGE;
+                    if (i == 1) in.setupPending = true;          // Fabric Loader + Fabric API download now
+                    in.save();
+                    app.setStatus("Next Play starts " + in.name + (i == 1 ? " with Fabric Loader." : " as plain Minecraft."), Ui.ACCENT);
+                    if (i == 1) app.finishDefaultSetup();
+                    app.refresh();
+                }
+            });
+            pl.setPreferredSize(new Dimension(240, 36));
+            content.add(SettingsPage.row("Mod loader", "Fabric loads Fabric mods from Browse. Vanilla ignores the mods folder.", pl));
+        }
         if (!in.modern()) {
             Segmented loader = new Segmented(new String[]{"Forge", "Legacy Fabric"}, in.legacyFabric() ? 1 : 0, new IntConsumer() {
                 public void accept(int i) {

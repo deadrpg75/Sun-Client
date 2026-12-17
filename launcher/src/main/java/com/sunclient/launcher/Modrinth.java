@@ -335,6 +335,7 @@ final class Modrinth {
             String name = index.get("name") != null ? Json.str(index.get("name")) : p.title;
             Instance instance = instances.create(name);
             instance.version = v.id;
+            if (v.plainFabric) instance.loader = Instance.LOADER_FABRIC;
             instance.iconUrl = p.iconUrl == null ? "" : p.iconUrl;
             instance.packProjectId = p.id;
             instance.packVersion = Json.str(version.get("version_number"));
