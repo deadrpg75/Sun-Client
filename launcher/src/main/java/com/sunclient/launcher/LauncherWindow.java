@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.6.8";
+    static final String VERSION = "0.6.9";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -158,12 +158,25 @@ final class LauncherWindow {
         GraphicsDevice dev = frame.getGraphicsConfiguration().getDevice();
         boolean on = windowedBounds == null;
         if (on) windowedBounds = frame.getBounds();
+        else dev.setFullScreenWindow(null);
         frame.dispose();                                   // decoration can only change while the window isn't shown
         frame.setUndecorated(on);
-        if (on) frame.setBounds(dev.getDefaultConfiguration().getBounds());
-        else { frame.setBounds(windowedBounds); windowedBounds = null; }
-        frame.setVisible(true);
-        setStatus(on ? "Full screen. Press F11 to leave." : "Left full screen.", Ui.MUTED);
+        if (on) {
+            frame.setBounds(dev.getDefaultConfiguration().getBounds());
+            frame.setVisible(true);
+            // real full screen: the window owns the display, so the taskbar and title bar are gone
+            if (dev.isFullScreenSupported()) dev.setFullScreenWindow(frame);
+            else { frame.setAlwaysOnTop(true); frame.setExtendedState(Frame.MAXIMIZED_BOTH); }
+        } else {
+            frame.setAlwaysOnTop(false);
+            frame.setExtendedState(Frame.NORMAL);
+            frame.setBounds(windowedBounds);
+            windowedBounds = null;
+            frame.setVisible(true);
+        }
+        frame.toFront();
+        frame.requestFocus();
+        setStatus(on ? "Full screen. Press F11 or Esc to leave." : "Left full screen.", Ui.MUTED);
     }
 
     private void showFrame() {
@@ -1159,28 +1172,47 @@ final class LauncherWindow {
     void showInstancePicker(Component c, Rectangle r) {
         final JPopupMenu menu = Ui.popup();
         final GameVersion cur = version();
-        // every instance, grouped by Minecraft version (the current version first)
-        java.util.List<GameVersion> order = new java.util.ArrayList<GameVersion>();
-        order.add(cur);
-        for (GameVersion v : GameVersion.main()) if (!order.contains(v)) order.add(v);
-        for (Instance in : instances.all()) { GameVersion v = GameVersion.of(in.version); if (!order.contains(v)) order.add(v); }
-        for (final GameVersion v : order) {
-            java.util.List<Instance> of = instances.of(v);
-            if (of.isEmpty() && v != cur) continue;
-            menu.add(Ui.menuLabel("Minecraft " + v.id + "  ·  " + v.loader));
-            for (final Instance in : of) {
-                menu.add(new Ui.MenuRow(in.name, v == cur && in.id.equals(settings.selectedInstance), () -> {
-                    menu.setVisible(false);
-                    if (v != cur) selectVersion(v);
-                    select(in);
-                    if (tour != null) tour.event("picked");
-                }).extra(null, in.recommended ? "Recommended" : null));
+        // the selected instance's loader, as one clean switch: Vanilla | Fabric (Forge | Legacy Fabric on 1.8.9)
+        final Instance sel = selected();
+        if (sel != null) {
+            GameVersion g = sel.game();
+            String[] opts = null;
+            int on = 0;
+            if (!g.modern()) { opts = new String[]{"Forge", "Legacy Fabric"}; on = sel.legacyFabric() ? 1 : 0; }
+            else if (g.plain() && GameVersion.fabricSupported(g.id)) { opts = new String[]{"Vanilla", "Fabric"}; on = g.plainFabric ? 1 : 0; }
+            if (opts != null) {
+                menu.add(Ui.menuLabel(sel.name + "  ·  Mod loader"));
+                Segmented seg = new Segmented(opts, on, i -> { menu.setVisible(false); setLoader(sel, i == 1); });
+                JPanel wrap = new JPanel(new BorderLayout());
+                wrap.setOpaque(false);
+                wrap.setBorder(new EmptyBorder(2, 12, 8, 12));
+                seg.setPreferredSize(new Dimension(260, 34));
+                wrap.add(seg, BorderLayout.CENTER);
+                menu.add(wrap);
+                menu.add(Ui.menuDivider());
             }
         }
+        // only the last few you played; everything else is one click away
+        java.util.List<Instance> recent = new java.util.ArrayList<Instance>(instances.all());
+        java.util.Collections.sort(recent, (x, y) -> Long.compare(Math.max(y.lastPlayed, y.created), Math.max(x.lastPlayed, x.created)));
+        if (sel != null) { recent.remove(sel); recent.add(0, sel); }
+        if (recent.size() > 3) recent = recent.subList(0, 3);
+        menu.add(Ui.menuLabel("Recent"));
+        for (final Instance in : recent) {
+            final GameVersion v = GameVersion.of(in.version);
+            GameVersion g = in.game();
+            String kind = g.plainFabric ? "Fabric" : !g.modern() ? (in.legacyFabric() ? "Legacy Fabric" : "Forge") : g.loader;
+            menu.add(new Ui.MenuRow(in.name, sel != null && in.id.equals(sel.id), () -> {
+                menu.setVisible(false);
+                if (v != cur) selectVersion(v);
+                select(in);
+                if (tour != null) tour.event("picked");
+            }).extra(in.version + "  ·  " + kind, null));
+        }
+        menu.add(new Ui.MenuRow("Other instances…", false, () -> { menu.setVisible(false); show("instances"); }));
         menu.add(Ui.menuDivider());
         menu.add(new Ui.MenuRow("Other Minecraft versions…", false, () -> { menu.setVisible(false); showVersionPicker(c, r); }));
         menu.add(new Ui.MenuRow("New instance…", false, () -> { menu.setVisible(false); createInstance(); }));
-        menu.add(new Ui.MenuRow("Manage instances", false, () -> { menu.setVisible(false); show("instances"); }));
         if (tour != null) tour.event("picker");
         menu.pack();
         int w = Math.max(menu.getPreferredSize().width, r.width);
@@ -1188,6 +1220,26 @@ final class LauncherWindow {
         menu.setPopupSize(w, mh);
         boolean below = r.y + r.height + 8 + mh <= c.getHeight();     // Home's Play card sits at the bottom: open upwards
         menu.show(c, r.x + (r.width - w) / 2, below ? r.y + r.height + 8 : r.y - mh - 8);
+    }
+
+    /** Switches an instance's loader: Legacy Fabric / Forge on 1.8.9, Fabric / vanilla elsewhere. */
+    void setLoader(final Instance in, boolean fabric) {
+        {
+            if (!GameVersion.of(in.version).modern()) {
+                in.loader = fabric ? Instance.LOADER_LEGACY_FABRIC : Instance.LOADER_FORGE;
+                in.save();
+                new Thread(() -> LoaderMods.sort(in, l -> {}), "Loader switch").start();
+                setStatus("Next Play starts " + in.name + " on " + (fabric ? "Legacy Fabric" : "Forge") + ".", Ui.ACCENT);
+                refresh();
+                return;
+            }
+        }
+        in.loader = fabric ? Instance.LOADER_FABRIC : Instance.LOADER_FORGE;
+        if (fabric) in.setupPending = true;                  // Fabric Loader + Fabric API download now
+        in.save();
+        setStatus("Next Play starts " + in.name + (fabric ? " with Fabric." : " as plain Minecraft."), Ui.ACCENT);
+        if (fabric) finishDefaultSetup();
+        refresh();
     }
 
     Runnable placePill;
