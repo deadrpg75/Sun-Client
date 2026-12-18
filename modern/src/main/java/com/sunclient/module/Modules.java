@@ -106,6 +106,8 @@ public final class Modules {
     public static final com.sunclient.module.mods.Extras.Fog FOG = add(new com.sunclient.module.mods.Extras.Fog());
     public static final com.sunclient.module.mods.Extras.Items2D ITEMS_2D = add(new com.sunclient.module.mods.Extras.Items2D());
     public static final com.sunclient.module.mods.Extras.ScrollTooltips SCROLL_TOOLTIPS = add(new com.sunclient.module.mods.Extras.ScrollTooltips());
+    public static final com.sunclient.module.mods.Extras.WavyCapes WAVY_CAPES = add(new com.sunclient.module.mods.Extras.WavyCapes());
+    public static final com.sunclient.module.mods.Extras.Afterglow AFTERGLOW = add(new com.sunclient.module.mods.Extras.Afterglow());
     public static final com.sunclient.module.mods.Extras.FovChanger FOV_CHANGER = add(new com.sunclient.module.mods.Extras.FovChanger());
 
     private static <M extends Module> M add(M m) { ALL.add(m); return m; }

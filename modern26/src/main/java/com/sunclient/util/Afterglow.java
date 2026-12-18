@@ -1,0 +1,189 @@
+package com.sunclient.util;
+
+import com.sunclient.module.Modules;
+import net.minecraft.client.Minecraft;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Afterglow's encoder side: frames read back from the GPU (bottom-up RGBA, see hooks/AfterglowGrab) are turned into
+ * BGRA on a worker thread and handed to the native H.264 encoder (AVFoundation on macOS, Media Foundation on
+ * Windows), the same one the 1.8.9 client uses. A manual recording and the shadow rewind share every frame.
+ */
+public final class Afterglow {
+    private Afterglow() {}
+
+    private static volatile long record, shadow;
+    private static int capW, capH;
+    private static long lastNs, recordStart;
+    private static volatile String toast = "";
+    private static volatile long toastUntil;
+    private static volatile boolean saving;
+    /** Frames the GPU still has to hand back; above 3 we skip frames instead of piling up. */
+    public static final AtomicInteger inFlight = new AtomicInteger();
+    private static final ArrayBlockingQueue<Object[]> queue = new ArrayBlockingQueue<>(3);
+    private static final ArrayBlockingQueue<ByteBuffer> pool = new ArrayBlockingQueue<>(4);
+    private static Thread worker;
+
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try { if (record != 0) { close(record); record = 0; } } catch (Throwable ignored) {}
+        }, "Afterglow finish"));
+    }
+
+    static boolean nativeOk() { return MacNative.ok() || WinNative.ok(); }
+    private static long open(String path, boolean seg, int w, int h, int ow, int oh, int fps, int kbps, int keep) {
+        return MacNative.ok() ? MacNative.recOpen(path, seg, w, h, ow, oh, fps, kbps, keep) : WinNative.recOpen(path, seg, w, h, ow, oh, fps, kbps, keep);
+    }
+    private static void write(long h, ByteBuffer px, int stride, long ns) {
+        if (MacNative.ok()) MacNative.recFrame(h, px, stride, ns); else WinNative.recFrame(h, px, stride, ns);
+    }
+    private static boolean saveLast(long h, String out, int seconds) {
+        return MacNative.ok() ? MacNative.recSaveLast(h, out, seconds) : WinNative.recSaveLast(h, out, seconds);
+    }
+    private static void close(long h) { if (MacNative.ok()) MacNative.recClose(h); else WinNative.recClose(h); }
+
+    private static int testTicks = -1;
+    private static boolean logged;
+    /** -Dsun.afterglow.test=true: records 4 s once a world is loaded (test hook). */
+    public static void testTick() {
+        if (!Boolean.getBoolean("sun.afterglow.test") || testTicks == -2) return;
+        if (testTicks == -1 && !logged) { logged = true; com.sunclient.SunClient.LOG.info("Afterglow test: waiting for a world"); }
+        if (Minecraft.getInstance().player == null) return;
+        if (testTicks < 0) { Modules.AFTERGLOW.setEnabled(true); toggleRecording(); testTicks = 0; com.sunclient.SunClient.LOG.info("Afterglow test: recording {}", record != 0); }
+        else if (++testTicks == 80) { toggleRecording(); testTicks = -2; com.sunclient.SunClient.LOG.info("Afterglow test: saved"); }
+    }
+
+    public static boolean recording() { return record != 0; }
+    public static long recordingSeconds() { return record == 0 ? 0 : (System.currentTimeMillis() - recordStart) / 1000; }
+    public static String toast() { return System.currentTimeMillis() < toastUntil ? toast : null; }
+    private static void say(String s) { toast = s; toastUntil = System.currentTimeMillis() + 3000; }
+    static File dir() { File d = new File(Minecraft.getInstance().gameDirectory, "recordings"); d.mkdirs(); return d; }
+    private static String stamp() { return new SimpleDateFormat("yyyy-MM-dd HH-mm-ss").format(new Date()); }
+
+    private static int[] outSize(int w, int h) {
+        var m = Modules.AFTERGLOW;
+        int maxH = m.resolution.is("720p") ? 720 : m.resolution.is("1080p") ? 1080 : 100000;
+        if (h <= maxH) return new int[]{w & ~1, h & ~1};
+        return new int[]{Math.round(w * (maxH / (float) h)) & ~1, maxH & ~1};
+    }
+
+    // ------------------------------------------------------------------ controls (render thread)
+
+    public static void toggleRecording() {
+        var m = Modules.AFTERGLOW;
+        if (!nativeOk()) { say("Afterglow recording needs macOS or 64-bit Windows"); return; }
+        if (!m.on()) { say("Turn on Afterglow in Solar Mods first"); return; }
+        if (record != 0) {
+            long h = record; record = 0;
+            synchronized (Afterglow.class) { close(h); }
+            say("Recording saved to recordings/");
+            return;
+        }
+        var win = Minecraft.getInstance().getWindow();
+        int w = win.getWidth(), h = win.getHeight();
+        int[] o = outSize(w, h);
+        File f = new File(dir(), "Afterglow " + stamp() + ".mp4");
+        record = open(f.getAbsolutePath(), false, w, h, o[0], o[1], m.fpsValue(), m.kbps(), 0);
+        if (record == 0) { say("Couldn't start recording"); return; }
+        capW = w; capH = h;
+        recordStart = System.currentTimeMillis();
+        say("Recording · F9 to stop");
+    }
+
+    public static void saveShadow() {
+        var m = Modules.AFTERGLOW;
+        if (!m.on() || !m.shadow.on() || shadow == 0) { say("Shadow rewind is off (Solar Mods > Afterglow)"); return; }
+        if (saving) return;
+        saving = true;
+        final long h = shadow;
+        final int seconds = m.length.get().intValue();
+        final File out = new File(dir(), "Afterglow clip " + stamp() + ".mp4");
+        say("Saving the last " + seconds + " s…");
+        Thread t = new Thread(() -> {
+            boolean ok = false;
+            try { ok = saveLast(h, out.getAbsolutePath(), seconds); } catch (Throwable ignored) {}
+            say(ok ? "Clip saved: " + out.getName() : "Couldn't save the clip");
+            saving = false;
+        }, "Afterglow save");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    public static void stopAll() {
+        synchronized (Afterglow.class) {
+            if (record != 0) { close(record); record = 0; }
+            if (shadow != 0 && !saving) { close(shadow); shadow = 0; }
+        }
+    }
+
+    /** Render thread, once per frame before it is shown: true = read this frame back now. */
+    public static boolean wantFrame(int w, int h) {
+        var m = Modules.AFTERGLOW;
+        if (m == null || !nativeOk()) return false;
+        boolean wantShadow = m.on() && m.shadow.on();
+        if (!wantShadow && shadow != 0 && !saving) { synchronized (Afterglow.class) { close(shadow); shadow = 0; } }
+        if (record == 0 && !wantShadow) return false;
+        long now = System.nanoTime();
+        if (now - lastNs < 1_000_000_000L / m.fpsValue() || inFlight.get() >= 3) return false;
+        lastNs = now;
+        if (w != capW || h != capH) {
+            synchronized (Afterglow.class) {
+                if (record != 0) { close(record); record = 0; say("Recording stopped: the window size changed"); }
+                if (shadow != 0 && !saving) { close(shadow); shadow = 0; }
+            }
+            capW = w; capH = h;
+        }
+        if (wantShadow && shadow == 0 && !saving) {
+            int[] o = outSize(w, h);
+            shadow = open(new File(dir(), ".shadow").getAbsolutePath(), true, w, h, o[0], o[1], m.fpsValue(), m.kbps(), m.length.get().intValue());
+        }
+        return record != 0 || shadow != 0;
+    }
+
+    /** Called with the mapped GPU copy (RGBA, bottom-up, 4 bytes a pixel): converted and queued for the encoder. */
+    private static boolean firstFrame = true;
+    public static void frame(ByteBuffer src, int w, int h, long ns) {
+        if (firstFrame) { firstFrame = false; com.sunclient.SunClient.LOG.info("Afterglow: first frame {}x{}", w, h); }
+        int size = w * h * 4;
+        ByteBuffer dst = pool.poll();
+        if (dst == null || dst.capacity() != size) dst = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN);
+        src = src.duplicate().order(ByteOrder.LITTLE_ENDIAN);
+        dst.clear();
+        for (int i = 0; i < size; i += 4) {
+            int p = src.getInt(i);                                     // 0xAABBGGRR
+            dst.putInt(i, (p & 0x0000FF00) | (p & 0xFF) << 16 | (p >> 16) & 0xFF | 0xFF000000);
+        }
+        if (!queue.offer(new Object[]{dst, w, ns})) { pool.offer(dst); return; }
+        startWorker();
+    }
+
+    private static synchronized void startWorker() {
+        if (worker != null) return;
+        worker = new Thread(() -> {
+            while (true) {
+                try {
+                    Object[] f = queue.take();
+                    ByteBuffer px = (ByteBuffer) f[0];
+                    int w = (Integer) f[1];
+                    long ns = (Long) f[2];
+                    synchronized (Afterglow.class) {
+                        if (record != 0) write(record, px, w * 4, ns);
+                        if (shadow != 0) write(shadow, px, w * 4, ns);
+                    }
+                    pool.offer(px);
+                } catch (InterruptedException e) { return; } catch (Throwable t) {
+                    com.sunclient.SunClient.LOG.warn("Afterglow frame failed: {}", t.toString());
+                }
+            }
+        }, "Afterglow encoder");
+        worker.setDaemon(true);
+        worker.start();
+    }
+}

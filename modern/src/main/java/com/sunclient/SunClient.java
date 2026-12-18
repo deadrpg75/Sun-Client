@@ -36,7 +36,7 @@ public final class SunClient implements ClientModInitializer {
     public static final String VERSION = "0.5.0";
 
     public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sunclient", "main"));
-    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT, WAYPOINT, SOL_AI, SUNDIAL;
+    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT, WAYPOINT, SOL_AI, SUNDIAL, AFTERGLOW_RECORD, AFTERGLOW_SAVE;
 
     @Override
     public void onInitializeClient() {
@@ -51,6 +51,8 @@ public final class SunClient implements ClientModInitializer {
         INVITE_ACCEPT = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.invite_accept", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY));
         INVITE_REJECT = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.invite_reject", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
         WAYPOINT = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.waypoint", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY));
+        AFTERGLOW_RECORD = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.afterglow_record", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F9, CATEGORY));
+        AFTERGLOW_SAVE = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.afterglow_save", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F10, CATEGORY));
         SUNDIAL = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.sundial", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY));
         SOL_AI = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.sol_ai", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY));
         com.sunclient.hooks.SunNetGame.start();
@@ -64,6 +66,7 @@ public final class SunClient implements ClientModInitializer {
         HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, Identifier.fromNamespaceAndPath("sunclient", "waypoints"), (g, delta) -> {
             if (Modules.WAYPOINTS.on() && !(Minecraft.getInstance().screen instanceof HudEditorScreen)) Modules.WAYPOINTS.draw(g);
             Modules.TEAM_VIEW.draw(g);
+            com.sunclient.hooks.AfterglowToast.draw(g);
         });
         HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, vanilla -> (g, delta) -> {
             com.sunclient.module.mods.Extras.BossBar b = Modules.BOSS_BAR;
@@ -138,6 +141,9 @@ public final class SunClient implements ClientModInitializer {
         Theme.pollAuto();
         while (MENU.consumeClick()) if (mc.screen == null) mc.setScreen(com.sunclient.ui.SolarMenu.start());   // the sun first; it opens Solar Mods
         while (SOL_AI.consumeClick()) if (mc.screen == null && Modules.SOL_AI.on()) mc.setScreen(new com.sunclient.ui.SolAIScreen(null));
+        com.sunclient.util.Afterglow.testTick();
+        while (AFTERGLOW_RECORD.consumeClick()) com.sunclient.util.Afterglow.toggleRecording();
+        while (AFTERGLOW_SAVE.consumeClick()) com.sunclient.util.Afterglow.saveShadow();
         while (SUNDIAL.consumeClick()) Modules.SUNDIAL.sort();
         while (WAYPOINT.consumeClick()) if (mc.screen == null && Modules.WAYPOINTS.on()) Modules.WAYPOINTS.addHere();
         while (HUD_EDITOR.consumeClick()) if (mc.screen == null) mc.setScreen(new HudEditorScreen(null));
