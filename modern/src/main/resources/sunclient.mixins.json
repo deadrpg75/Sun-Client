@@ -16,6 +16,8 @@
     "MinecraftMixin",
     "MouseHandlerMixin",
     "PlayerTabOverlayMixin",
+    "ChatScreenAccess",
+    "TitlesMixin",
     "WindowMixin",
     "gui.AbstractButtonMixin",
     "gui.AbstractSliderButtonMixin",

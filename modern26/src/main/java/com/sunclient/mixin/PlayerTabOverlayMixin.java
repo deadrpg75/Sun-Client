@@ -17,6 +17,7 @@ public abstract class PlayerTabOverlayMixin {
     private void sun$name(PlayerInfo info, CallbackInfoReturnable<Component> cir) {
         Component c = Modules.NICK_HIDER.tab(cir.getReturnValue());
         c = Cosmetics.nameTag(info.getProfile().name(), c);
+        c = Modules.TIER_TAGGER.decorate(info.getProfile().id(), c, true);
         if (c != cir.getReturnValue()) cir.setReturnValue(c);
     }
 }

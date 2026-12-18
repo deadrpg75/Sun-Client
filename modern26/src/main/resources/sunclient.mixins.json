@@ -45,6 +45,8 @@
     "render.TntRendererMixin",
     "ContainerScreenAccess",
     "PlayerTabOverlayMixin",
+    "ChatScreenAccess",
+    "TitlesMixin",
     "render.EntityRendererMixin",
     "render.GameRendererPostMixin"
   ],

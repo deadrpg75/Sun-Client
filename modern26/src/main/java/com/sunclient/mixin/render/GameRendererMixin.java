@@ -14,6 +14,10 @@ public abstract class GameRendererMixin {
     @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
     private void sun$zoom(float partial, CallbackInfoReturnable<Float> cir) {
         if (SunClient.ZOOM == null) return;
+        if (Modules.FOV_CHANGER.on()) {
+            float base = net.minecraft.client.Minecraft.getInstance().options.fov().get();
+            cir.setReturnValue(Modules.FOV_CHANGER.apply(cir.getReturnValue(), base));
+        }
         boolean down = SunClient.ZOOM.isDown();
         if (Modules.ZOOM.toggle.on()) down = com.sunclient.util.ZoomToggle.state(down);
         double k = Modules.ZOOM.fovMultiplier(down);

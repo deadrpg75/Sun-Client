@@ -83,6 +83,16 @@ public final class Modules {
     public static final com.sunclient.module.mods.NickHider NICK_HIDER = add(new com.sunclient.module.mods.NickHider());
     public static final com.sunclient.module.mods.SkinLayers3D SKIN_LAYERS_3D = add(new com.sunclient.module.mods.SkinLayers3D());
 
+    // ---- from 1.8.9
+    public static final com.sunclient.module.mods.Extras.DamageTint DAMAGE_TINT = add(new com.sunclient.module.mods.Extras.DamageTint());
+    public static final com.sunclient.module.mods.Extras.TierTagger TIER_TAGGER = add(new com.sunclient.module.mods.Extras.TierTagger());
+    public static final com.sunclient.module.mods.Extras.ChatChannels CHAT_CHANNELS = add(new com.sunclient.module.mods.Extras.ChatChannels());
+    public static final com.sunclient.module.mods.Extras.EmojiPicker EMOJI_PICKER = add(new com.sunclient.module.mods.Extras.EmojiPicker());
+    public static final com.sunclient.module.mods.Extras.MenuBlur MENU_BLUR = add(new com.sunclient.module.mods.Extras.MenuBlur());
+    public static final com.sunclient.module.mods.Extras.Titles TITLES = add(new com.sunclient.module.mods.Extras.Titles());
+    public static final com.sunclient.module.mods.Extras.ChunkBorders CHUNK_BORDERS = add(new com.sunclient.module.mods.Extras.ChunkBorders());
+    public static final com.sunclient.module.mods.Extras.FovChanger FOV_CHANGER = add(new com.sunclient.module.mods.Extras.FovChanger());
+
     private static <M extends Module> M add(M m) { ALL.add(m); return m; }
 
     public static List<Module> all() { return Collections.unmodifiableList(ALL); }

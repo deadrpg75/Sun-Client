@@ -19,6 +19,7 @@ public abstract class EntityRendererMixin {
         Component c = cir.getReturnValue();
         if (p == net.minecraft.client.Minecraft.getInstance().player) c = com.sunclient.module.Modules.NICK_HIDER.tag(c);
         c = Cosmetics.nameTag(p.getGameProfile().name(), c);
+        c = com.sunclient.module.Modules.TIER_TAGGER.decorate(p.getUUID(), c, false);
         if (c != cir.getReturnValue()) cir.setReturnValue(c);
     }
 }

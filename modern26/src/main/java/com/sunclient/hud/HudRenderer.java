@@ -24,6 +24,7 @@ public final class HudRenderer {
         if (mc.debugEntries.isOverlayVisible()) return;
         if (huds == null) huds = Modules.huds();
         com.sunclient.ui.RenderUtil.G = g;
+        Modules.DAMAGE_TINT.draw(g, g.deltaTracker().getGameTimeDeltaPartialTick(true));
         int sw = g.guiWidth(), sh = g.guiHeight();
         for (int i = 0, n = huds.size(); i < n; i++) {
             HudModule m = huds.get(i);

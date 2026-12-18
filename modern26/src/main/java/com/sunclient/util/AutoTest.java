@@ -180,7 +180,7 @@ public final class AutoTest {
             case 63:
                 if (after(30)) { shot(mc, "07e_settings"); step = 69; }
                 break;
-            case 69: step = 12; mc.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30;  break;
+            case 69: if (mc.player == null) { SunClient.LOG.warn("[autotest] world was left before the pause step"); step = 13; kitIndex = 0; break; } mc.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); step = 30;  break;
             case 30:
                 if (after(20)) { shot(mc, "08_pause"); mc.gui.setScreen(null); step = 13; kitIndex = 0; }
                 break;

@@ -72,9 +72,10 @@ public final class SunClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(SunClient::tick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Config.save());
         ClientLifecycleEvents.CLIENT_STARTED.register(AutoTest::started);
+        ClientLifecycleEvents.CLIENT_STARTED.register(mc -> Modules.MENU_BLUR.apply());
         ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> { Stats.reset(); Stats.joinedAt = System.currentTimeMillis(); });
-        ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) { Modules.AUTO_GG.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); } });
-        ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> { Modules.AUTO_GG.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); });
+        ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) { Modules.AUTO_GG.onMessage(msg.getString()); Modules.CHAT_CHANNELS.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); } });
+        ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> { Modules.AUTO_GG.onMessage(msg.getString()); Modules.CHAT_CHANNELS.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); });
         // Sol AI: /sol and /coach open its window; your attacks go to its match recorder
         net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(cmd -> !com.sunclient.module.mods.SunCoach.onCommand(cmd) && !com.sunclient.hooks.PartyCommand.onCommand(cmd));
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
@@ -86,6 +87,10 @@ public final class SunClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             ScreenEvents.afterExtract(screen).register((s, g) -> com.sunclient.ui.InvitePopup.INSTANCE.draw(g, s.width, s.height, g.mouseX(), g.mouseY()));
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(com.sunclient.ui.Mouse.button(e.button()) == 0 && com.sunclient.ui.InvitePopup.INSTANCE.click()));
+            if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) {
+                ScreenEvents.afterExtract(screen).register((s, g) -> com.sunclient.ui.ChatExtras.draw(s, g, g.mouseX(), g.mouseY()));
+                net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(com.sunclient.ui.Mouse.button(e.button()) == 0 && com.sunclient.ui.ChatExtras.click(s, e.x(), e.y())));
+            }
             // the sun by your inventory
             if (com.sunclient.ui.InventoryButton.applies(screen) || screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
                     || screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen) {

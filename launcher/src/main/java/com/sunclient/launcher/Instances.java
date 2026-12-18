@@ -196,7 +196,12 @@ final class Instances {
             }
             if (in.has(m[0])) continue;
             log.line("Installing " + m[2] + " into " + in.name + "…");
-            Modrinth.install(Modrinth.project(m[1] != null ? m[1] : m[0]), in, log);
+            try {
+                Modrinth.install(Modrinth.project(m[1] != null ? m[1] : m[0]), in, log);
+            } catch (IOException e) {
+                // a mod without a build for this version yet must not stop the rest of the setup
+                log.line("Skipped " + m[2] + ": " + e.getMessage());
+            }
         }
         if (shaders && in.modern()) pickShaderPack(in);
         in.setupPending = false;
