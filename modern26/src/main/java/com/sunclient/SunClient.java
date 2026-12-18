@@ -35,7 +35,7 @@ public final class SunClient implements ClientModInitializer {
     public static final String VERSION = "0.5.0";
 
     public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sunclient", "main"));
-    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT, WAYPOINT, SOL_AI;
+    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT, WAYPOINT, SOL_AI, SUNDIAL;
 
     @Override
     public void onInitializeClient() {
@@ -50,6 +50,7 @@ public final class SunClient implements ClientModInitializer {
         INVITE_ACCEPT = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.invite_accept", InputConstants.Type.KEYBOARD, InputConstants.KEY_Y, CATEGORY));
         INVITE_REJECT = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.invite_reject", InputConstants.Type.KEYBOARD, InputConstants.KEY_N, CATEGORY));
         WAYPOINT = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.waypoint", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, CATEGORY));
+        SUNDIAL = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.sundial", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY));
         SOL_AI = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.sunclient.sol_ai", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, CATEGORY));
         com.sunclient.hooks.SunNetGame.start();
 
@@ -61,6 +62,18 @@ public final class SunClient implements ClientModInitializer {
         });
         HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, Identifier.fromNamespaceAndPath("sunclient", "waypoints"), g -> {
             if (Modules.WAYPOINTS.on() && !(Minecraft.getInstance().gui.screen() instanceof HudEditorScreen)) Modules.WAYPOINTS.draw(g);
+            Modules.TEAM_VIEW.draw(g);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, vanilla -> g -> {
+            com.sunclient.module.mods.Extras.BossBar b = Modules.BOSS_BAR;
+            if (!b.on()) { vanilla.extractRenderState(g); return; }
+            if (b.hide.on()) return;
+            float s = b.size.get().floatValue() / 100f;
+            g.pose().pushMatrix();
+            g.pose().translate(g.guiWidth() / 2f * (1 - s), b.offset.get().floatValue());
+            g.pose().scale(s, s);
+            vanilla.extractRenderState(g);
+            g.pose().popMatrix();
         });
         HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, vanilla -> g -> {
             if (!Modules.SCOREBOARD.replacesVanilla()) vanilla.extractRenderState(g);
@@ -71,8 +84,10 @@ public final class SunClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(SunClient::tick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Config.save());
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, sw, sh) ->
+                net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, h, v) -> !Modules.SCROLL_TOOLTIPS.scroll(v)));
         ClientLifecycleEvents.CLIENT_STARTED.register(AutoTest::started);
-        ClientLifecycleEvents.CLIENT_STARTED.register(mc -> Modules.MENU_BLUR.apply());
+        ClientLifecycleEvents.CLIENT_STARTED.register(mc -> { Modules.MENU_BLUR.apply(); if (Modules.GLINT.on()) com.sunclient.hooks.GlintTint.apply(); });
         ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> { Stats.reset(); Stats.joinedAt = System.currentTimeMillis(); });
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) { Modules.AUTO_GG.onMessage(msg.getString()); Modules.CHAT_CHANNELS.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); } });
         ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> { Modules.AUTO_GG.onMessage(msg.getString()); Modules.CHAT_CHANNELS.onMessage(msg.getString()); com.sunclient.module.mods.SunCoach.onChat(msg.getString()); });
@@ -122,6 +137,7 @@ public final class SunClient implements ClientModInitializer {
         Theme.pollAuto();
         while (MENU.consumeClick()) if (mc.gui.screen() == null) mc.gui.setScreen(com.sunclient.ui.SolarMenu.start());   // the sun first; it opens Solar Mods
         while (SOL_AI.consumeClick()) if (mc.gui.screen() == null && Modules.SOL_AI.on()) mc.gui.setScreen(new com.sunclient.ui.SolAIScreen(null));
+        while (SUNDIAL.consumeClick()) Modules.SUNDIAL.sort();
         while (WAYPOINT.consumeClick()) if (mc.gui.screen() == null && Modules.WAYPOINTS.on()) Modules.WAYPOINTS.addHere();
         while (HUD_EDITOR.consumeClick()) if (mc.gui.screen() == null) mc.gui.setScreen(new HudEditorScreen(null));
         if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();

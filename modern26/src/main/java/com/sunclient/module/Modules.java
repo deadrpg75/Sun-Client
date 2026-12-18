@@ -91,6 +91,21 @@ public final class Modules {
     public static final com.sunclient.module.mods.Extras.MenuBlur MENU_BLUR = add(new com.sunclient.module.mods.Extras.MenuBlur());
     public static final com.sunclient.module.mods.Extras.Titles TITLES = add(new com.sunclient.module.mods.Extras.Titles());
     public static final com.sunclient.module.mods.Extras.ChunkBorders CHUNK_BORDERS = add(new com.sunclient.module.mods.Extras.ChunkBorders());
+    public static final com.sunclient.module.mods.Extras.Hitboxes HITBOXES = add(new com.sunclient.module.mods.Extras.Hitboxes());
+    public static final com.sunclient.module.mods.Extras.ViewBobbing VIEW_BOBBING = add(new com.sunclient.module.mods.Extras.ViewBobbing());
+    public static final com.sunclient.module.mods.Extras.ShinyPots SHINY_POTS = add(new com.sunclient.module.mods.Extras.ShinyPots());
+    public static final com.sunclient.module.mods.Extras.BossBar BOSS_BAR = add(new com.sunclient.module.mods.Extras.BossBar());
+    public static final com.sunclient.module.mods.Extras.Gravity GRAVITY = add(new com.sunclient.module.mods.Extras.Gravity());
+    public static final com.sunclient.module.mods.Extras.GlintColorizer GLINT = add(new com.sunclient.module.mods.Extras.GlintColorizer());
+    public static final com.sunclient.module.mods.Extras.BetterSounds BETTER_SOUNDS = add(new com.sunclient.module.mods.Extras.BetterSounds());
+    public static final com.sunclient.module.mods.Extras.Momentum MOMENTUM = add(new com.sunclient.module.mods.Extras.Momentum());
+    public static final com.sunclient.module.mods.Extras.TabEditor TAB_EDITOR = add(new com.sunclient.module.mods.Extras.TabEditor());
+    public static final com.sunclient.module.mods.Extras.TeamView TEAM_VIEW = add(new com.sunclient.module.mods.Extras.TeamView());
+    public static final com.sunclient.module.mods.Extras.ScreenshotUploader SCREENSHOTS = add(new com.sunclient.module.mods.Extras.ScreenshotUploader());
+    public static final com.sunclient.module.mods.Extras.Sundial SUNDIAL = add(new com.sunclient.module.mods.Extras.Sundial());
+    public static final com.sunclient.module.mods.Extras.Fog FOG = add(new com.sunclient.module.mods.Extras.Fog());
+    public static final com.sunclient.module.mods.Extras.Items2D ITEMS_2D = add(new com.sunclient.module.mods.Extras.Items2D());
+    public static final com.sunclient.module.mods.Extras.ScrollTooltips SCROLL_TOOLTIPS = add(new com.sunclient.module.mods.Extras.ScrollTooltips());
     public static final com.sunclient.module.mods.Extras.FovChanger FOV_CHANGER = add(new com.sunclient.module.mods.Extras.FovChanger());
 
     private static <M extends Module> M add(M m) { ALL.add(m); return m; }

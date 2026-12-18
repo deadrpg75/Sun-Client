@@ -249,6 +249,260 @@ public final class Extras {
         @Override protected void onDisable() { set(false); }
     }
 
+    /** Minecraft's entity hitboxes (F3 + B), switched on while this mod is on. */
+    public static final class Hitboxes extends Module {
+        public Hitboxes() { super("hitboxes", "Halo", "Shows entity hitboxes", Category.VISUAL, false); }
+        private void set(boolean want) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc == null || mc.debugEntries == null) return;
+            if (mc.debugEntries.isCurrentlyEnabled(net.minecraft.client.gui.components.debug.DebugScreenEntries.ENTITY_HITBOXES) != want)
+                mc.debugEntries.toggleStatus(net.minecraft.client.gui.components.debug.DebugScreenEntries.ENTITY_HITBOXES);
+        }
+        @Override protected void onEnable() { set(true); }
+        @Override protected void onDisable() { set(false); }
+    }
+
+    /** Turns the camera bob off while walking (the hand still moves). */
+    public static final class ViewBobbing extends Module {
+        public ViewBobbing() { super("view_bobbing", "View Bobbing", "Steady camera while walking", Category.VISUAL, false); }
+    }
+
+    /** Potions always shine like enchanted items. */
+    public static final class ShinyPots extends Module {
+        public ShinyPots() { super("shiny_pots", "Shiny Pots", "Glowing potions", Category.VISUAL, false); }
+        public boolean shiny(net.minecraft.world.item.ItemStack s) {
+            return on() && s.has(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
+        }
+    }
+
+    /** Boss bar size and position, or no boss bar. */
+    public static final class BossBar extends Module {
+        public final Setting.Num size = add(new Setting.Num("Size", 100, 50, 150, 5).suffix("%"));
+        public final Setting.Num offset = add(new Setting.Num("Move down", 0, 0, 100, 2));
+        public final Setting.Bool hide = add(new Setting.Bool("Hide boss bar", false));
+        public BossBar() { super("boss_bar", "Boss Bar", "Resize or hide boss bars", Category.VISUAL, false); }
+    }
+
+    /** Dropped items lie flat on the ground and stop bobbing. */
+    public static final class Gravity extends Module {
+        public Gravity() { super("item_physics", "Gravity", "Items lie on the ground", Category.VISUAL, false); }
+    }
+
+    /** Recolours the enchantment glint on items and armour. */
+    public static final class GlintColorizer extends Module {
+        public final Setting.Color color = add(new Setting.Color("Glint colour", 0xFFFF55FF));
+        public GlintColorizer() {
+            super("glint_colorizer", "Glint Colorizer", "Custom enchantment glint colour", Category.VISUAL, false);
+            color.onChange = () -> com.sunclient.hooks.GlintTint.apply();
+        }
+        @Override protected void onEnable() { com.sunclient.hooks.GlintTint.apply(); }
+        @Override protected void onDisable() { com.sunclient.hooks.GlintTint.apply(); }
+    }
+
+    /** Volume per kind of sound, on top of Minecraft's own sliders. */
+    public static final class BetterSounds extends Module {
+        public final Setting.Num hits = add(new Setting.Num("Hits and hurt", 100, 0, 200, 5).suffix("%"));
+        public final Setting.Num steps = add(new Setting.Num("Footsteps", 100, 0, 200, 5).suffix("%"));
+        public final Setting.Num explosions = add(new Setting.Num("Explosions", 100, 0, 200, 5).suffix("%"));
+        public final Setting.Num bows = add(new Setting.Num("Bows and arrows", 100, 0, 200, 5).suffix("%"));
+        public final Setting.Num xp = add(new Setting.Num("XP and level up", 100, 0, 200, 5).suffix("%"));
+        public final Setting.Num eating = add(new Setting.Num("Eating and drinking", 100, 0, 200, 5).suffix("%"));
+        public BetterSounds() { super("better_sounds", "Better Sounds", "Volume per sound kind", Category.UTILITY, false); }
+        public float factor(String path) {
+            if (!on() || path == null) return 1f;
+            Setting.Num n = path.contains("attack") || path.contains("hurt") || path.contains("shield") ? hits
+                    : path.contains(".step") ? steps
+                    : path.contains("explode") || path.contains("explosion") ? explosions
+                    : path.contains("arrow") || path.contains("bow") || path.contains("crossbow") ? bows
+                    : path.contains("experience") || path.contains("levelup") ? xp
+                    : path.contains("eat") || path.contains("drink") || path.contains("burp") ? eating : null;
+            return n == null ? 1f : n.get().floatValue() / 100f;
+        }
+    }
+
+    /** The camera leans into strafes (looks only). */
+    public static final class Momentum extends Module {
+        public final Setting.Num lean = add(new Setting.Num("Lean", 3, 0, 10, 0.5).suffix("°"));
+        public final Setting.Num speed = add(new Setting.Num("Smoothness", 60, 0, 95, 5).suffix("%"));
+        public float current;
+        public Momentum() { super("momentum", "Momentum", "Camera leans when strafing", Category.VISUAL, false); }
+        public float roll() {
+            if (!on()) return 0;
+            LocalPlayer p = Minecraft.getInstance().player;
+            float want = 0;
+            if (p != null) {
+                net.minecraft.client.KeyMapping l = Minecraft.getInstance().options.keyLeft, r = Minecraft.getInstance().options.keyRight;
+                want = ((l.isDown() ? 1 : 0) - (r.isDown() ? 1 : 0)) * -lean.get().floatValue();
+            }
+            float k = 1f - speed.get().floatValue() / 100f;
+            current += (want - current) * Math.max(0.02f, k * 0.5f);
+            return current;
+        }
+    }
+
+    /** Tab list: ping as a number instead of bars. */
+    public static final class TabEditor extends Module {
+        public final Setting.Choice ping = add(new Setting.Choice("Ping", "Number", "Number", "Coloured number", "Bars", "Hidden"));
+        public TabEditor() { super("tab_editor", "Tab Editor", "Customise the tab list", Category.UTILITY, false); }
+        /** True when vanilla's bars should not be drawn. */
+        public boolean replaces() { return on() && !ping.is("Bars"); }
+        public String text(int ms) {
+            if (ping.is("Hidden")) return null;
+            String c = !ping.is("Coloured number") ? "§f" : ms < 80 ? "§a" : ms < 150 ? "§e" : ms < 250 ? "§6" : "§c";
+            return c + ms;
+        }
+    }
+
+    /** A marker over teammates (same scoreboard team) so you find them in a crowd. */
+    public static final class TeamView extends Module {
+        public final Setting.Color color = add(new Setting.Color("Marker colour", 0xFF5CE65C));
+        public final Setting.Num range = add(new Setting.Num("Range", 64, 8, 128, 8).suffix(" blocks"));
+        public TeamView() { super("team_view", "Team View", "Markers over teammates", Category.PVP, false); }
+
+        public void draw(GuiGraphicsExtractor g) {
+            Minecraft mc = Minecraft.getInstance();
+            if (!on() || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
+            net.minecraft.world.scores.PlayerTeam mine = mc.player.getTeam();
+            if (mine == null) return;
+            RenderUtil.G = g;
+            net.minecraft.client.Camera cam = mc.gameRenderer.mainCamera();
+            net.minecraft.world.phys.Vec3 cp = cam.position();
+            org.joml.Vector3fc fwd = cam.forwardVector();
+            float W = g.guiWidth(), H = g.guiHeight();
+            for (net.minecraft.world.entity.player.Player p : mc.level.players()) {
+                if (p == mc.player || p.getTeam() != mine) continue;
+                net.minecraft.world.phys.Vec3 at = p.position().add(0, p.getBbHeight() + 0.9, 0);
+                double dist = at.distanceTo(cp);
+                if (dist > range.get()) continue;
+                net.minecraft.world.phys.Vec3 d = at.subtract(cp);
+                if (d.x * fwd.x() + d.y * fwd.y() + d.z * fwd.z() < 0.05) continue;
+                net.minecraft.world.phys.Vec3 ndc = mc.gameRenderer.projectPointToScreen(at);
+                float sx = (float) (ndc.x + 1) / 2f * W, sy = (float) (1 - ndc.y) / 2f * H;
+                int c = color.get();
+                RenderUtil.triangle(sx - 5, sy - 6, sx + 5, sy - 6, sx, sy + 1, c);
+            }
+        }
+    }
+
+    /** After F2: copy the screenshot, and chat buttons to open it or its folder. */
+    public static final class ScreenshotUploader extends Module {
+        public final Setting.Bool copy = add(new Setting.Bool("Copy to clipboard", true));
+        private long lastSeen = System.currentTimeMillis();
+        private int tickCount;
+        public ScreenshotUploader() { super("screenshot_uploader", "Screenshot Uploader", "Copy and share screenshots", Category.UTILITY, false); }
+
+        @Override public void tick() {
+            if (++tickCount % 10 != 0) return;
+            Minecraft mc = Minecraft.getInstance();
+            java.io.File dir = new java.io.File(mc.gameDirectory, "screenshots");
+            java.io.File[] files = dir.listFiles((f, n) -> n.endsWith(".png") && !n.startsWith("sunclient-") && !n.startsWith("sweep-"));
+            if (files == null) return;
+            java.io.File newest = null;
+            for (java.io.File f : files) if (f.lastModified() > lastSeen && (newest == null || f.lastModified() > newest.lastModified())) newest = f;
+            if (newest == null) return;
+            lastSeen = newest.lastModified();
+            final java.io.File shot = newest;
+            if (copy.on()) new Thread(() -> copyImage(shot), "sun-shot-copy").start();
+            net.minecraft.network.chat.MutableComponent msg = net.minecraft.network.chat.Component.literal("☀ Screenshot " + (copy.on() ? "copied  " : "saved  "))
+                    .withStyle(net.minecraft.ChatFormatting.GOLD)
+                    .append(net.minecraft.network.chat.Component.literal("[Open]").withStyle(s -> s.withColor(net.minecraft.ChatFormatting.AQUA)
+                            .withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenFile(shot.getAbsolutePath()))))
+                    .append(net.minecraft.network.chat.Component.literal("  "))
+                    .append(net.minecraft.network.chat.Component.literal("[Folder]").withStyle(s -> s.withColor(net.minecraft.ChatFormatting.AQUA)
+                            .withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenFile(dir.getAbsolutePath()))));
+            mc.gui.hud.getChat().addClientSystemMessage(msg);
+        }
+
+        private static void copyImage(java.io.File f) {
+            try {
+                String os = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT);
+                if (os.contains("mac")) new ProcessBuilder("osascript", "-e", "set the clipboard to (read (POSIX file \"" + f.getAbsolutePath() + "\") as «class PNGf»)").start();
+                else if (os.contains("win")) new ProcessBuilder("powershell", "-NoProfile", "-Command",
+                        "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::SetImage([System.Drawing.Image]::FromFile('" + f.getAbsolutePath().replace("'", "''") + "'))").start();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    /** Sorts your hotbar with one key: weapons, tools, bow, golden apples, food, blocks. */
+    public static final class Sundial extends Module {
+        public final Setting.Key key = add(new Setting.Key("Sort key", () -> com.sunclient.SunClient.SUNDIAL));
+        public Sundial() { super("hotbar_sorter", "Sundial", "Sort your hotbar", Category.UTILITY, false); }
+
+        private static int rank(net.minecraft.world.item.ItemStack s) {
+            if (s.isEmpty()) return 99;
+            if (s.is(net.minecraft.tags.ItemTags.SWORDS)) return 0;
+            if (s.is(net.minecraft.tags.ItemTags.AXES)) return 1;
+            if (s.is(net.minecraft.world.item.Items.MACE) || s.is(net.minecraft.world.item.Items.TRIDENT)) return 2;
+            if (s.is(net.minecraft.tags.ItemTags.PICKAXES)) return 3;
+            if (s.is(net.minecraft.world.item.Items.BOW) || s.is(net.minecraft.world.item.Items.CROSSBOW)) return 4;
+            if (s.is(net.minecraft.world.item.Items.ENCHANTED_GOLDEN_APPLE) || s.is(net.minecraft.world.item.Items.GOLDEN_APPLE)) return 5;
+            if (s.is(net.minecraft.world.item.Items.ENDER_PEARL)) return 6;
+            if (s.has(net.minecraft.core.component.DataComponents.FOOD)) return 7;
+            if (s.getItem() instanceof net.minecraft.world.item.BlockItem) return 8;
+            return 50;
+        }
+
+        public void sort() {
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer p = mc.player;
+            if (!on() || p == null || mc.gameMode == null || p.isCreative()) return;
+            net.minecraft.world.entity.player.Inventory inv = p.getInventory();
+            int id = p.inventoryMenu.containerId;
+            for (int h = 0; h < 9; h++) {
+                int best = -1, bestRank = rank(inv.getItem(h));
+                for (int i = h + 1; i < 36; i++) {
+                    int r = rank(inv.getItem(i));
+                    if (r < bestRank) { bestRank = r; best = i; }
+                }
+                if (best < 0) continue;
+                // swap via the inventory menu: main slots 9..35 keep their index, hotbar slot n is menu slot 36 + n
+                int menuSlot = best < 9 ? 36 + best : best;
+                mc.gameMode.handleContainerInput(id, menuSlot, h, net.minecraft.world.inventory.ContainerInput.SWAP, p);
+            }
+        }
+    }
+
+    /** Fog distance, or no fog at all. */
+    public static final class Fog extends Module {
+        public final Setting.Bool none = add(new Setting.Bool("No fog", false));
+        public final Setting.Num distance = add(new Setting.Num("Fog distance", 100, 25, 300, 5).suffix("%"));
+        public final Setting.Bool liquids = add(new Setting.Bool("Also in water and lava", false));
+        public Fog() { super("fog", "Fog Customizer", "Change or remove fog", Category.VISUAL, false); }
+        /** Changes the fog in place; inLiquid = the camera is in water, lava or snow. */
+        public void apply(net.minecraft.client.renderer.fog.FogData f, boolean inLiquid) {
+            if (!on() || (inLiquid && !liquids.on())) return;
+            float k = none.on() ? 1000f : distance.get().floatValue() / 100f;
+            f.renderDistanceStart *= k; f.renderDistanceEnd *= k;
+            f.environmentalStart *= k; f.environmentalEnd *= k;
+            if (none.on()) { f.skyEnd *= k; f.cloudEnd *= k; }
+        }
+    }
+
+    /** Dropped items always face you, like flat sprites. */
+    public static final class Items2D extends Module {
+        public Items2D() { super("items_2d", "2D Items", "Dropped items face you", Category.VISUAL, false); }
+    }
+
+    /** Scroll long tooltips with the mouse wheel (Shift = sideways). */
+    public static final class ScrollTooltips extends Module {
+        public int dx, dy;
+        public long lastDrawn;
+        public ScrollTooltips() { super("scroll_tooltips", "Scrollable Tooltips", "Scroll long tooltips", Category.UTILITY, false); }
+        public org.joml.Vector2ic shift(org.joml.Vector2ic p) {
+            if (!on()) return p;
+            long now = System.currentTimeMillis();
+            if (now - lastDrawn > 250) { dx = 0; dy = 0; }
+            lastDrawn = now;
+            return new org.joml.Vector2i(p.x() + dx, p.y() + dy);
+        }
+        public boolean scroll(double amount) {
+            if (!on() || System.currentTimeMillis() - lastDrawn > 250) return false;
+            int step = (int) Math.signum(amount) * 12;
+            if (net.minecraft.client.Minecraft.getInstance().hasShiftDown()) dx += step; else dy += step;
+            return true;
+        }
+    }
+
     /** FOV without the in-game slider's limits, and how much sprinting / speed widens it. */
     public static final class FovChanger extends Module {
         public final Setting.Num fov = add(new Setting.Num("FOV", 90, 30, 140, 1));

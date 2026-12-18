@@ -12,6 +12,13 @@ DST = os.path.join(ROOT, 'modern26/src/main/java/com/sunclient')
 
 # files that were ported by hand for 26.x (mixins on changed classes, SDL input, window): never overwritten
 KEEP = {
+    "mixin/render/FogMixin.java",
+    "mixin/ScrollTooltipsMixin.java",
+    "mixin/render/ItemPhysicsMixin.java",
+    "mixin/MomentumMixin.java",
+    "mixin/TabPingMixin.java",
+    "hooks/GlintTint.java",
+    "mixin/ViewBobbingMixin.java",
     "mixin/TitlesMixin.java",
     'ui/Keyboard.java', 'ui/Mouse.java', 'hooks/RetinaSwitch.java', 'mixin/WindowMixin.java', 'mixin/MinecraftMixin.java',
     'mixin/ChatComponentMixin.java', 'mixin/ClientLevelDataMixin.java', 'mixin/MouseHandlerMixin.java',
@@ -29,6 +36,8 @@ KEEP = {
 }
 
 SUBS = [
+    (r"handleInventoryMouseClick\(", "handleContainerInput("),
+    (r"net\.minecraft\.world\.inventory\.ClickType\.", "net.minecraft.world.inventory.ContainerInput."),
     (r'import net\.minecraft\.client\.gui\.GuiGraphics;', 'import net.minecraft.client.gui.GuiGraphicsExtractor;'),
     (r'\bnet\.minecraft\.client\.gui\.GuiGraphics\b(?!Extractor)', 'net.minecraft.client.gui.GuiGraphicsExtractor'),
     (r'\bGuiGraphics\b(?!Extractor)', 'GuiGraphicsExtractor'),
