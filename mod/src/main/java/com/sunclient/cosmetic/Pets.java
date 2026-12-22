@@ -44,6 +44,7 @@ public final class Pets {
         int emote = -1;
         float emoteT;
         int seed;
+        final PetPath path = new PetPath();
     }
 
     private static final Map<Integer, State> STATES = new HashMap<Integer, State>();
@@ -135,9 +136,54 @@ public final class Pets {
         return Minecraft.getMinecraft().theWorld.getCollisionBoxes(box(x, y, z)).isEmpty();
     }
 
+    private static final PetPath.World WORLD = new PetPath.World() {
+        public boolean floor(double x, double y, double z) {
+            return !Minecraft.getMinecraft().theWorld.getCollisionBoxes(new AxisAlignedBB(x - 0.15, y - 0.2, z - 0.15, x + 0.15, y - 0.01, z + 0.15)).isEmpty();
+        }
+        public boolean free(double x, double y, double z) { return Pets.free(x, y, z); }
+    };
+
+    /** Emotes: stand still while one plays (the owner walking off ends it). */
+    private static void playEmote(State s, double toOwner) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (s.emote >= 0) {
+            s.emoteT += 0.05f;
+            if (s.emoteT > PetModel.emoteLength(s.emote) || toOwner > 6) s.emote = -1;
+            else if (s.emote == 4 && ((int) (s.emoteT * 20)) % 6 == 0)
+                mc.theWorld.spawnParticle(EnumParticleTypes.HEART, s.x + (Math.random() - 0.5) * 0.6, s.y + 0.6, s.z + (Math.random() - 0.5) * 0.6, 0, 0.05, 0);
+            else if (s.emote == 3 && ((int) (s.emoteT * 20)) % 30 == 0)
+                mc.theWorld.spawnParticle(EnumParticleTypes.NOTE, s.x, s.y + 0.5, s.z, 0.6, 0, 0);
+        }
+    }
+
+    /** Every pet but the dragon: walks the blocks its owner walked (PetPath), one behind. */
+    private static void follow(State s, EntityPlayer owner) {
+        PetPath p = s.path;
+        p.x = s.x; p.y = s.y; p.z = s.z;
+        double toOwner = Math.sqrt(sq(owner.posX - s.x) + sq(owner.posY - s.y) + sq(owner.posZ - s.z));
+        playEmote(s, toOwner);
+        p.tick(WORLD, owner.posX, owner.posY, owner.posZ, owner.onGround, owner.isInWater(), s.emote >= 0);
+        s.x = p.x; s.y = p.y; s.z = p.z;
+        s.inWater = false; s.onGround = !p.hopping; s.stuck = 0;
+        s.hop = p.hopping ? Math.max(0.01f, p.hopT) : 0;
+        if (p.snapped) { s.px = s.x; s.py = s.y; s.pz = s.z; if (toOwner > 14) s.emote = -1; }
+        if (p.moving) { s.idle = 0; s.yaw = approach(s.yaw, (float) (Math.toDegrees(Math.atan2(p.dirZ, p.dirX)) - 90), 25); }
+        else if (++s.idle > 10 && s.emote < 0 && sq(owner.posX - s.x) + sq(owner.posZ - s.z) > 0.2)
+            s.yaw = approach(s.yaw, (float) (Math.toDegrees(Math.atan2(owner.posZ - s.z, owner.posX - s.x)) - 90), 6);
+        gait(s);
+    }
+
+    /** Walk-cycle phase and strength from how far the pet moved this tick. */
+    private static void gait(State s) {
+        double moved = Math.sqrt(sq(s.x - s.px) + sq(s.z - s.pz));
+        s.walk += (float) moved * (s.pet.style == Catalog.PET_PENGUIN ? 14 : 11);
+        s.walkAmt += ((moved > 0.02 ? Math.min(1, (float) moved * 6) : 0) - s.walkAmt) * 0.3f;
+    }
+
     private static void step(State s, EntityPlayer owner) {
         Minecraft mc = Minecraft.getMinecraft();
         s.px = s.x; s.py = s.y; s.pz = s.z; s.prevYaw = s.yaw; s.prevWalk = s.walk;
+        if (!flies(s)) { follow(s, owner); return; }
 
         double[] t = spot(owner, s.seed);
         double dx = t[0] - s.x, dz = t[2] - s.z, dy = t[1] - s.y;
@@ -147,15 +193,7 @@ public final class Pets {
         // too far, a different height for long, or stuck behind something: hop back next to the owner
         if (toOwner > 14 || Math.abs(dy) > 6 || s.stuck > 60) { place(s, owner); s.px = s.x; s.py = s.y; s.pz = s.z; s.stuck = 0; s.emote = -1; return; }
 
-        // emotes: stand still while it plays (the owner walking off ends it)
-        if (s.emote >= 0) {
-            s.emoteT += 0.05f;
-            if (s.emoteT > PetModel.emoteLength(s.emote) || toOwner > 6) s.emote = -1;
-            else if (s.emote == 4 && ((int) (s.emoteT * 20)) % 6 == 0)
-                mc.theWorld.spawnParticle(EnumParticleTypes.HEART, s.x + (Math.random() - 0.5) * 0.6, s.y + 0.6, s.z + (Math.random() - 0.5) * 0.6, 0, 0.05, 0);
-            else if (s.emote == 3 && ((int) (s.emoteT * 20)) % 30 == 0)
-                mc.theWorld.spawnParticle(EnumParticleTypes.NOTE, s.x, s.y + 0.5, s.z, 0.6, 0, 0);
-        }
+        playEmote(s, toOwner);
 
         boolean moving = s.emote < 0 && flat > (owner.motionX * owner.motionX + owner.motionZ * owner.motionZ > 0.001 ? 0.35 : 0.9);
         double speed = 0;
@@ -218,9 +256,7 @@ public final class Pets {
         }
         if (s.hop > 0) { s.hop += 0.12f; if (s.hop >= 1 || (s.onGround && s.hop > 0.3f)) s.hop = 0; }
 
-        double moved = Math.sqrt(sq(s.x - s.px) + sq(s.z - s.pz));
-        s.walk += (float) moved * (s.pet.style == Catalog.PET_PENGUIN ? 14 : 11);
-        s.walkAmt += ((moved > 0.02 ? Math.min(1, (float) moved * 6) : 0) - s.walkAmt) * 0.3f;
+        gait(s);
         if (oy != s.y && flies(s)) s.walkAmt *= 0.9f;
     }
 

@@ -17,11 +17,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ScreenThemeMixin {
     @Shadow public int width;
     @Shadow public int height;
+    @Shadow protected abstract void extractBlurredBackground(GuiGraphicsExtractor g);      // the game's own way to ask for blur, which other mods listen to
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"))
     private void sun$begin(GuiGraphicsExtractor g, CallbackInfo ci) {
         MenuTheme.active = MenuTheme.themed((Screen) (Object) this);
         MenuTheme.keep = 0;
+        sun$scene = false;
+    }
+
+    /** After the first new layer, so the world and the HUD are both behind the blur. */
+    @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;nextStratum()V", ordinal = 0, shift = At.Shift.AFTER))
+    private void sun$blur(GuiGraphicsExtractor g, CallbackInfo ci) {
+        if (com.sunclient.module.Modules.MENU_BLUR.wants((Screen) (Object) this)) {
+            try { extractBlurredBackground(g); } catch (IllegalStateException already) { }      // once per frame at most
+        }
     }
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("RETURN"))
@@ -36,4 +46,22 @@ public abstract class ScreenThemeMixin {
         Theme.backdrop(width, height);                 // in a world too: menus cover the screen like the title menus
         ci.cancel();
     }
+
+    /** Loading and "Connecting…" screens draw the panorama, a blur and a dark sheet themselves: the scene replaces all three. */
+    @org.spongepowered.asm.mixin.Unique private boolean sun$scene;
+
+    @Inject(method = "extractPanorama", at = @At("HEAD"), cancellable = true)
+    private void sun$panorama(GuiGraphicsExtractor g, CallbackInfo ci) {
+        if (!MenuTheme.themed((Screen) (Object) this)) return;
+        RenderUtil.G = g;
+        Theme.backdrop(width, height);
+        sun$scene = true;
+        ci.cancel();
+    }
+
+    @Inject(method = "extractBlurredBackground", at = @At("HEAD"), cancellable = true)
+    private void sun$noBlur(GuiGraphicsExtractor g, CallbackInfo ci) { if (sun$scene) ci.cancel(); }
+
+    @Inject(method = "extractMenuBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("HEAD"), cancellable = true)
+    private void sun$noSheet(GuiGraphicsExtractor g, CallbackInfo ci) { if (sun$scene) ci.cancel(); }
 }

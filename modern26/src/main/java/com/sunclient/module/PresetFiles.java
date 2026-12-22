@@ -117,6 +117,11 @@ public final class PresetFiles {
     public static int apply(String name) throws Exception { return apply(read(dir().resolve(clean(name) + "." + EXT).toFile())); }
 
     public static int apply(JsonObject preset) {
+        ProfileTracker.begin();
+        try { return applyQuiet(preset); } finally { ProfileTracker.end(); }
+    }
+
+    private static int applyQuiet(JsonObject preset) {
         JsonObject mods = preset.getAsJsonObject("modules");
         // 1.8.9 places HUD elements differently: from there, take switches and settings but not positions
         boolean otherFamily = preset.has("game") && preset.get("game").getAsString().startsWith("1.8");

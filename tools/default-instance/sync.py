@@ -28,7 +28,9 @@ def copy(rel, transform=None):
     with open(os.path.join(out, rel), "w", encoding="utf-8") as f: f.write(data)
 
 def options(text):
-    lines = [l for l in text.splitlines() if not re.match(r"^(lastServer|lang):", l)]
+    # key binds, mouse and packs are the owner's own: without these lines the game uses its defaults
+    lines = [l for l in text.splitlines()
+             if not re.match(r"^(lastServer|lang|key_.*|mouseSensitivity|invertYMouse|resourcePacks|incompatibleResourcePacks):", l)]
     return "\n".join(lines) + "\n"
 
 copy("options.txt", options)
@@ -42,7 +44,13 @@ def client_settings(text):
     d.update(PERSONAL)
     return json.dumps(d, indent=2) + "\n"
 
-for c in ("sun.json", "entityculling.json", "phosphor.json"):
+def solar_mods(text):
+    d = json.loads(text)
+    d.pop("crosshair", None)        # the owner's crosshair and saved crosshair library
+    return json.dumps(d, indent=2) + "\n"
+
+copy(os.path.join("config", "sun.json"), solar_mods)
+for c in ("entityculling.json", "phosphor.json"):
     copy(os.path.join("config", c))
 copy(os.path.join("config", "sun-client.json"), client_settings)
 

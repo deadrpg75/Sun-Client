@@ -40,6 +40,14 @@ public abstract class Module {
 
     public String getDescription() { return description; }
 
+    /** Why this mod can't do anything right now, shown in place of its description; null when nothing is wrong. */
+    public String problem() { return null; }
+
+    /** For mods that repaint the finished picture: Fast Render and "FBOs off" take that away. */
+    protected static String needsFramebuffer() {
+        return net.minecraft.client.renderer.OpenGlHelper.isFramebufferEnabled() ? null : "Needs Fast Render off (Video Settings)";
+    }
+
     public Category getCategory() { return category; }
 
     /** Key used in config/sun.json. */

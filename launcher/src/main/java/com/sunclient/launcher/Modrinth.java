@@ -11,7 +11,7 @@ import java.util.zip.ZipFile;
  * Forge mods for 1.8.9 (OptiFine shaders), Fabric mods for 1.21.11 (Iris shaders, data packs), and resource packs.
  */
 final class Modrinth {
-    private static final String API = "https://api.modrinth.com/v2";
+    private static final String API = System.getProperty("sun.modrinth.api", "https://api.modrinth.com/v2");   // property: tests
     static final String GAME_VERSION = GameVersion.LEGACY.id;
 
     enum Kind {
@@ -92,7 +92,7 @@ final class Modrinth {
      * from whichever source the project came from. Cached for a few minutes so reopening the picker is instant.
      */
     static List<Version> versions(Project p, GameVersion v) throws IOException {
-        String key = p.id + "|" + v.id + "|" + p.kind.id;
+        String key = p.id + "|" + v.id + "|" + v.loaderKey + "|" + p.kind.id;
         synchronized (VERSION_CACHE) {
             Object[] hit = VERSION_CACHE.get(key);
             if (hit != null && System.currentTimeMillis() - (Long) hit[0] < 5 * 60_000L) {
@@ -231,7 +231,7 @@ final class Modrinth {
     private static void install(Project p, Instance instance, Installer.Log log, Set<String> seen, String versionId) throws IOException {
         if (!seen.add(p.id)) return;
         log.line("Looking up " + p.title + " on Modrinth…");
-        Map<String, Object> version = versionId != null ? version(versionId) : latestVersion(p.id, p.kind, instance.game());
+        Map<String, Object> version = versionId != null ? version(versionId) : latestVersion(p.id, p.kind, instance.browse());
         Map<String, Object> file = primaryFile(version);
         String filename = new File(Json.str(file.get("filename"))).getName();
         File dir = new File(instance.dir, p.kind.folder);
@@ -244,7 +244,7 @@ final class Modrinth {
             Instance.Content old = instance.content.get(p.id);
             String rel = p.kind.folder + "/" + filename;
             if (old != null && !old.file.equals(rel)) {
-                new File(instance.dir, old.file).delete();
+                remove(new File(instance.dir, old.file));
                 new File(instance.dir, old.file + ".disabled").delete();
             }
             Instance.Content c = new Instance.Content();
@@ -287,6 +287,21 @@ final class Modrinth {
         }
     }
 
+    /** Deletes a replaced file; Windows keeps a running game's jars locked, so those go before the next start (removeLeftovers). */
+    static void remove(File f) {
+        if (!f.isFile() || f.delete()) return;
+        try { new File(f.getPath() + ".remove").createNewFile(); } catch (IOException ignored) {}
+    }
+
+    static void removeLeftovers(File dir) {
+        File[] fs = dir.listFiles();
+        if (fs != null) for (File m : fs) {
+            if (!m.getName().endsWith(".remove")) continue;
+            File old = new File(m.getPath().substring(0, m.getPath().length() - 7));
+            if (!old.exists() || old.delete()) m.delete();
+        }
+    }
+
     /** Removes a Modrinth-installed file and its record. */
     static void uninstall(Instance instance, String projectId) {
         synchronized (instance) {
@@ -325,7 +340,7 @@ final class Modrinth {
             Map<String, Object> deps = Json.obj(index.get("dependencies"));
             if (deps != null) {
                 boolean fabric = deps.containsKey("fabric-loader");
-                if (deps.containsKey("quilt-loader") || deps.containsKey("neoforge") || (fabric != v.modern()) || (deps.containsKey("forge") && v.modern())) {
+                if (deps.containsKey("quilt-loader") || deps.containsKey("neoforge") || (fabric != (v.modern() || v == GameVersion.LEGACY_FABRIC)) || (deps.containsKey("forge") && v.modern())) {
                     throw new IOException(p.title + " needs a different mod loader; Sun Client runs " + v.label() + ".");
                 }
                 Object mc = deps.get("minecraft");
@@ -336,6 +351,7 @@ final class Modrinth {
             Instance instance = instances.create(name);
             instance.version = v.id;
             if (v.plainFabric) instance.loader = Instance.LOADER_FABRIC;
+            else if (!v.modern()) instance.loader = v == GameVersion.LEGACY_FABRIC ? Instance.LOADER_LEGACY_FABRIC : Instance.LOADER_FORGE;   // the pack's, not the one you last played
             instance.iconUrl = p.iconUrl == null ? "" : p.iconUrl;
             instance.packProjectId = p.id;
             instance.packVersion = Json.str(version.get("version_number"));

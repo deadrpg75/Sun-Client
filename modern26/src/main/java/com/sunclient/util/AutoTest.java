@@ -64,6 +64,7 @@ public final class AutoTest {
     }
 
     public static void started(Minecraft mc) {
+        HiddenWindow.stayInBackground();
         if (!ON) return;
         mc.options.pauseOnLostFocus = false;
         mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);   // no AFK frame cap while nobody touches it
@@ -73,7 +74,7 @@ public final class AutoTest {
 
     private static int savedFov = 70;
 
-    private static void shot(Minecraft mc, String name) {
+    static void shot(Minecraft mc, String name) {
         File dir = new File(mc.gameDirectory, "screenshots");
         dir.mkdirs();
         Screenshot.grab(mc.gameDirectory, "sunclient-" + name + ".png", mc.gameRenderer.mainRenderTarget(), 1, c -> {});
@@ -90,6 +91,9 @@ public final class AutoTest {
 
     public static void tick(Minecraft mc) {
         if (!ON) return;
+        if (ModSweep.ON && step == 9) { ModSweep.tick(mc); return; }
+        if (BrowseTest.ON && step == 1) { BrowseTest.tick(mc); return; }
+        if (ModSweep.ON && step == 1) step = 5;
         switch (step) {
             case 0: { // the lobby (first starts show the accessibility screen before it)
                 boolean lobby = mc.gui.screen() instanceof SunLobby || mc.gui.screen() instanceof TitleScreen;

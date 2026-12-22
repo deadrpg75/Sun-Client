@@ -16,7 +16,7 @@ public final class MotionBlur extends Module {
     private static final Identifier[] IDS = new Identifier[5];
     static { for (int i = 0; i < 5; i++) IDS[i] = Identifier.fromNamespaceAndPath("sunclient", "motion_blur_" + (i + 1)); }
 
-    public MotionBlur() { super("motion_blur", "Motion Blur", "Smooth trails when you turn (costs a little FPS).", Category.VISUAL, false); }
+    public MotionBlur() { super("motion_blur", "Motion Blur", "Smooth trails when turning", Category.VISUAL, false); }
 
     /** Adds this frame's motion blur to the requested post effects (first, before the game's own). */
     public void request(List<Identifier> effects) {

@@ -173,6 +173,11 @@ public final class Presets {
 
     /** Applies a HUD preset: all HUD elements off, then the preset's on, in place. */
     public static boolean applyHud(String name) {
+        ProfileTracker.begin();
+        try { return applyHudQuiet(name); } finally { ProfileTracker.end(); ProfileTracker.select(""); }
+    }
+
+    private static boolean applyHudQuiet(String name) {
         Kit k = null;
         for (Kit h : HUD) if (h.name.equalsIgnoreCase(name)) k = h;
         if (k == null) return false;
@@ -190,6 +195,11 @@ public final class Presets {
 
     /** Applies a kit. Returns false if there's no kit by that name. */
     public static boolean apply(String name) {
+        ProfileTracker.begin();
+        try { return applyQuiet(name); } finally { ProfileTracker.end(); }
+    }
+
+    private static boolean applyQuiet(String name) {
         Kit k = byName(name);
         if (k == null) return false;
         for (String id : OPTIONAL) {

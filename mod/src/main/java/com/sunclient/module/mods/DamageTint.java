@@ -73,6 +73,8 @@ public class DamageTint extends Module {
         int rgb = color.argb() & 0xFFFFFF;
         float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, b = (rgb & 255) / 255f;
         GlStateManager.disableTexture2D();
+        GlStateManager.depthMask(false);               // or the hotbar, drawn further back, is hidden
+        GlStateManager.disableDepth();
         GlStateManager.enableBlend();
         GlStateManager.disableAlpha();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
@@ -93,6 +95,8 @@ public class DamageTint extends Module {
         }
         t.draw();
         GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
         GlStateManager.enableAlpha();
         GlStateManager.enableTexture2D();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);

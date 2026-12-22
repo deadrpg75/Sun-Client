@@ -1,5 +1,6 @@
 {
   "providers": [
-    { "type": "bitmap", "file": "sunclient:font/sun.png", "ascent": 7, "height": 8, "chars": [""] }
+    { "type": "bitmap", "file": "sunclient:font/sun.png", "ascent": 7, "height": 8, "chars": [""] },
+    { "type": "space", "advances": { "\ue001": 8 } }
   ]
 }

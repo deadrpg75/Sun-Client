@@ -54,6 +54,8 @@ final class Instance {
         GameVersion g = GameVersion.of(version);
         return LOADER_FABRIC.equals(loader) && g.plain() ? GameVersion.fabricOf(g.id) : g;
     }
+    /** game(), with 1.8.9's loader told apart: which files to look for on Modrinth and CurseForge. */
+    GameVersion browse() { return legacyFabric() ? GameVersion.LEGACY_FABRIC : game(); }
     boolean modern() { return game().modern(); }
     /** A 1.8.9 instance that runs on Legacy Fabric instead of Forge. */
     boolean legacyFabric() { return !modern() && LOADER_LEGACY_FABRIC.equals(loader); }
@@ -70,6 +72,7 @@ final class Instance {
         if (meta.isFile()) {
             try {
                 Map<String, Object> m = Json.obj(Json.parse(Installer.readFile(meta)));
+                in.seen = meta.lastModified();
                 if (m.get("name") != null) in.name = Json.str(m.get("name"));
                 if (m.get("version") != null) in.version = Json.str(m.get("version"));
                 if (LOADER_LEGACY_FABRIC.equals(m.get("loader"))) in.loader = LOADER_LEGACY_FABRIC;
@@ -107,7 +110,27 @@ final class Instance {
         return in;
     }
 
+    /** instance.json as this process last read or wrote it: the game installs mods too (GameBrowser). */
+    private long seen;
+
+    /** Takes over what another process installed since then. Returns true if there was anything. */
+    synchronized boolean syncContent() {
+        long now = meta().lastModified();
+        if (now == 0 || now == seen) return false;
+        seen = now;
+        boolean changed = false;
+        for (Content c : load(dir).content.values()) {
+            Content have = content.get(c.projectId);
+            if (have != null && have.file.equals(c.file)) continue;
+            if (!new File(dir, c.file).exists() && !new File(dir, c.file + ".disabled").exists()) continue;
+            content.put(c.projectId, c);
+            changed = true;
+        }
+        return changed;
+    }
+
     synchronized void save() {
+        syncContent();
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("name", name);
         m.put("version", version);
@@ -143,6 +166,7 @@ final class Instance {
             dir.mkdirs();
             Writer w = new OutputStreamWriter(new FileOutputStream(meta()), Charset.forName("UTF-8"));
             try { w.write(Json.write(m)); } finally { w.close(); }
+            seen = meta().lastModified();
         } catch (IOException ignored) {}
     }
 

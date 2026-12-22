@@ -147,7 +147,7 @@ public final class SunClient implements ClientModInitializer {
         while (SUNDIAL.consumeClick()) Modules.SUNDIAL.sort();
         while (WAYPOINT.consumeClick()) if (mc.screen == null && Modules.WAYPOINTS.on()) Modules.WAYPOINTS.addHere();
         while (HUD_EDITOR.consumeClick()) if (mc.screen == null) mc.setScreen(new HudEditorScreen(null));
-        if (mc.player != null) for (Module m : Modules.all()) if (m.on()) m.tick();
+        if (mc.player != null) for (Module m : Modules.all()) if (m.on()) { try { m.tick(); } catch (RuntimeException | LinkageError x) { Modules.failed(m, x); } }
         com.sunclient.hooks.RetinaSwitch.tick(mc);
         com.sunclient.hooks.SunNetGame.tick(mc);
         com.sunclient.cosmetic.Pets.tick();

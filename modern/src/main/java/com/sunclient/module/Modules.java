@@ -125,5 +125,15 @@ public final class Modules {
         return null;
     }
 
+    /**
+     * A mod threw while ticking or drawing: switch it off until the next start instead of letting it crash the game
+     * (the saved setting stays on).
+     */
+    public static void failed(Module m, Throwable t) {
+        com.sunclient.SunClient.LOG.error("Solar mod " + m.id + " failed and is off until you restart", t);
+        com.sunclient.util.ModSweep.error(m, t);
+        m.broken = true;
+    }
+
     public static void init() {}
 }

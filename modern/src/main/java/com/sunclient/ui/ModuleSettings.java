@@ -20,8 +20,28 @@ final class ModuleSettings {
     /** Height the rows for {@code m} need. */
     static float height(Module m) {
         float h = 0;
-        for (Setting<?> s : m.getSettings()) h += rowHeight(s);
+        boolean style = false;
+        for (Setting<?> s : ordered(m)) {
+            float rh = rowHeight(s);
+            if (rh > 0 && !style && isStyle(m, s)) { h += HEADING; style = true; }
+            h += rh;
+        }
         return h;
+    }
+
+    /** Height of the "STYLE" heading above the rows every HUD element shares. */
+    static final float HEADING = 22;
+    private static final java.util.Set<String> STYLE = new java.util.HashSet<>(java.util.Arrays.asList(
+            "scale", "opacity", "style", "text_colour", "background", "text_shadow"));
+
+    private static boolean isStyle(Module m, Setting<?> s) { return m instanceof HudModule && STYLE.contains(s.key); }
+
+    /** The same order for every mod: the text, what the mod does, its keys, then the look. */
+    private static java.util.List<Setting<?>> ordered(Module m) {
+        java.util.List<Setting<?>> out = new java.util.ArrayList<>(m.getSettings());
+        out.sort(java.util.Comparator.comparingInt(s -> isStyle(m, s) ? 3 : s instanceof Setting.Key ? 2
+                : m instanceof com.sunclient.module.TextHud && s == ((com.sunclient.module.TextHud) m).wording ? 0 : 1));
+        return out;
     }
 
     private static float rowHeight(Setting<?> s) {
@@ -36,9 +56,16 @@ final class ModuleSettings {
             if (!sc.mouseDown) dragging = null;
             else dragging.setFraction(Math.max(0, Math.min(1, (sc.mx - dragX) / dragW)));
         }
-        for (final Setting<?> s : m.getSettings()) {
+        boolean style = false;
+        for (final Setting<?> s : ordered(m)) {
             float rh = rowHeight(s);
             if (rh == 0) continue;
+            if (!style && isStyle(m, s)) {
+                style = true;
+                Text.draw("STYLE", x + 9, y + 9, 6.5f, Text.SEMIBOLD, Theme.INK_FAINT);
+                RenderUtil.rect(x, y + HEADING - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
+                y += HEADING;
+            }
             RenderUtil.rect(x, y + rh - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
             if (Impact.rated(s)) {
                 int ic = Impact.color(Impact.setting(m, s, ModMenuScreen.quality()));
@@ -91,6 +118,10 @@ final class ModuleSettings {
                 final Setting.Text t = (Setting.Text) s;
                 float fw = Math.min(160, w * 0.6f), fx = right - fw;
                 final boolean focused = sc.editing == t;
+                if (!t.get().equals(t.def)) {
+                    float rw = Text.width("Reset", 7, Text.SEMIBOLD) + 14;
+                    sc.button("treset" + m.getId() + t.key, "Reset", fx - rw - 5, y + 3, rw, 15, false, new Runnable() { public void run() { t.reset(); } });
+                }
                 sc.hit(fx, y + 3, fw, 15, new Runnable() { public void run() { sc.editing = t; } });
                 RenderUtil.roundedRect(fx, y + 3, fw, 15, 7.5f, focused ? Theme.SURFACE_HI : Theme.SURFACE_LO);
                 String shown = Text.trim(t.get(), fw - 14, 7, Text.MEDIUM);

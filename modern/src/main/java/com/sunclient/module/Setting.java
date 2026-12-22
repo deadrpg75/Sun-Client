@@ -31,6 +31,7 @@ public abstract class Setting<T> {
         value = v;
         if (onChange != null) onChange.run();
         com.sunclient.config.Config.dirty();
+        ProfileTracker.changed();
     }
 
     public void reset() { set(def); }

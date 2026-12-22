@@ -85,6 +85,14 @@ public final class Cosmetics {
         return Component.empty().append(icon).append(Component.literal(" ")).append(tag);
     }
 
+    /** Tab list: names without the sun move over by its width, so every name starts at the same place. */
+    public static Component tabName(String mcName, Component name) {
+        Component c = nameTag(mcName, name);
+        ClientSettings s = ClientSettings.get();
+        if (c != name || name == null || !(s.othersIcons || s.nametagIcon)) return c;
+        return Component.empty().append(Component.literal("\ue001").withStyle(Style.EMPTY.withFont(ICON_FONT))).append(Component.literal(" ")).append(name);
+    }
+
     // ------------------------------------------------------------------ capes
 
 

@@ -23,29 +23,29 @@ public final class BasicHuds {
     private static Minecraft mc() { return Minecraft.getInstance(); }
 
     public static final class Fps extends TextHud {
-        public Fps() { super("fps", "FPS", "Frames per second.", true, 0.006, 0.01, 0, 0); }
+        public Fps() { super("fps", "FPS", "Frames per second.", "[fps] FPS", true, 0.006, 0.01, 0, 0); }
         @Override protected long refreshMs() { return 250; }
-        @Override protected String value(boolean preview) { return mc().getFps() + " FPS"; }
+        @Override protected String value(boolean preview) { return String.valueOf(mc().getFps()); }
     }
 
     public static final class Ping extends TextHud {
         final Setting.Bool hideSingleplayer = add(new Setting.Bool("Hide in singleplayer", false));
-        public Ping() { super("ping", "Ping", "Your latency to the server.", true, 0.006, 0.045, 0, 0); }
+        public Ping() { super("ping", "Ping", "Your latency to the server.", "[ping] ms", true, 0.006, 0.045, 0, 0); }
         @Override protected long refreshMs() { return 500; }
         @Override protected String value(boolean preview) {
             Minecraft mc = mc();
-            if (mc.player == null || mc.getConnection() == null) return preview ? "24 ms" : "";
+            if (mc.player == null || mc.getConnection() == null) return preview ? "24" : "";
             if (mc.hasSingleplayerServer() && hideSingleplayer.on() && !preview) return "";
             PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-            return (info == null ? 0 : info.getLatency()) + " ms";
+            return String.valueOf(info == null ? 0 : info.getLatency());
         }
     }
 
     public static final class Cps extends TextHud {
         final Setting.Bool right = add(new Setting.Bool("Show right click", true));
-        public Cps() { super("cps", "CPS", "Clicks per second", false, 0.006, 0.08, 0, 0); }
+        public Cps() { super("cps", "CPS", "Clicks per second", "[cps] CPS", false, 0.006, 0.08, 0, 0); }
         @Override protected String value(boolean preview) {
-            return right.on() ? Stats.cps(0) + " | " + Stats.cps(1) + " CPS" : Stats.cps(0) + " CPS";
+            return right.on() ? Stats.cps(0) + " | " + Stats.cps(1) : String.valueOf(Stats.cps(0));
         }
     }
 
@@ -61,19 +61,19 @@ public final class BasicHuds {
     }
 
     public static final class Combo extends TextHud {
-        public Combo() { super("combo", "Combo", "Hits in a row", false, 0.5, 0.62, 0.5, 0); }
+        public Combo() { super("combo", "Combo", "Hits in a row", "[combo] Combo", false, 0.5, 0.62, 0.5, 0); }
         @Override protected String value(boolean preview) {
             int c = Stats.combo();
-            if (c == 0) return preview ? "3 Combo" : "No combo";
-            return c + (c == 1 ? " Hit" : " Combo");
+            if (c == 0) return preview ? "3" : WHOLE + "No combo";
+            return String.valueOf(c);
         }
     }
 
     public static final class Reach extends TextHud {
-        public Reach() { super("reach", "Reach", "Distance of your last hit", false, 0.5, 0.66, 0.5, 0); }
+        public Reach() { super("reach", "Reach", "Distance of your last hit", "[reach] blocks", false, 0.5, 0.66, 0.5, 0); }
         @Override protected String value(boolean preview) {
-            if (Stats.reach < 0 || System.currentTimeMillis() - Stats.reachAt > 4000) return preview ? "2.84 blocks" : "Hasn't attacked";
-            return String.format(Locale.ROOT, "%.2f blocks", Stats.reach);
+            if (Stats.reach < 0 || System.currentTimeMillis() - Stats.reachAt > 4000) return preview ? "2.84" : WHOLE + "Hasn't attacked";
+            return String.format(Locale.ROOT, "%.2f", Stats.reach);
         }
     }
 
@@ -102,7 +102,7 @@ public final class BasicHuds {
         final Setting.Bool vertical = add(new Setting.Bool("Vertical", false).help("Fall / rise speed instead of ground speed (mace)"));
         private double lastX, lastY, lastZ, speed;
         private long lastTick = -1;
-        public Speed() { super("speed", "Speed", "Blocks per second.", false, 0.006, 0.12, 0, 0); }
+        public Speed() { super("speed", "Speed", "Blocks per second.", "[speed] m/s", false, 0.006, 0.12, 0, 0); }
         @Override public void tick() {
             Player p = mc().player;
             if (p == null) return;
@@ -115,18 +115,18 @@ public final class BasicHuds {
         }
         @Override protected long refreshMs() { return 100; }
         @Override protected String value(boolean preview) {
-            if (vertical.on()) return String.format(Locale.ROOT, "%+.1f m/s", speed);
-            return String.format(Locale.ROOT, "%.2f m/s", Math.abs(speed));
+            if (vertical.on()) return String.format(Locale.ROOT, "%+.1f", speed);
+            return String.format(Locale.ROOT, "%.2f", Math.abs(speed));
         }
     }
 
     public static final class Memory extends TextHud {
-        public Memory() { super("memory", "Memory", "Java memory in use.", false, 0.994, 0.08, 1, 0); }
+        public Memory() { super("memory", "Memory", "Java memory in use.", "[memory] MB", false, 0.994, 0.08, 1, 0); }
         @Override protected long refreshMs() { return 1000; }
         @Override protected String value(boolean preview) {
             Runtime r = Runtime.getRuntime();
             long used = (r.totalMemory() - r.freeMemory()) >> 20, max = r.maxMemory() >> 20;
-            return used + " / " + max + " MB";
+            return used + " / " + max;
         }
     }
 
@@ -142,11 +142,11 @@ public final class BasicHuds {
     }
 
     public static final class Day extends TextHud {
-        public Day() { super("day", "Day counter", "Which in-game day it is.", false, 0.994, 0.045, 1, 0); }
+        public Day() { super("day", "Day counter", "Which in-game day it is.", "Day [day]", false, 0.994, 0.045, 1, 0); }
         @Override protected long refreshMs() { return 1000; }
         @Override protected String value(boolean preview) {
-            if (mc().level == null) return "Day 12";
-            return "Day " + (mc().level.getDayTime() / 24000L + 1);
+            if (mc().level == null) return "12";
+            return String.valueOf(mc().level.getDayTime() / 24000L + 1);
         }
     }
 
@@ -202,28 +202,28 @@ public final class BasicHuds {
         final Setting.Bool onlyNear = add(new Setting.Bool("Only when close", false));
         final Setting.Color warnColor = add(new Setting.Color("Warning colour", 0xFFFF5555));
         private boolean close;
-        public HeightLimit() { super("height_limit", "Height limit", "Blocks left to build limit", false, 0.5, 0.18, 0.5, 0); }
+        public HeightLimit() { super("height_limit", "Height limit", "Blocks left to build limit", "Height limit: [blocks] blocks", false, 0.5, 0.18, 0.5, 0); }
         @Override protected long refreshMs() { return 100; }
         @Override protected int textColor() { return close ? warnColor.argb() : super.textColor(); }
         @Override protected String value(boolean preview) {
             Player p = mc().player;
-            if (p == null || mc().level == null) { close = false; return "Height limit: 12 blocks"; }
+            if (p == null || mc().level == null) { close = false; return "12"; }
             int top = custom.get() > 0 ? (int) Math.round(custom.get()) : mc().level.getMaxY();
             int left = top - p.blockPosition().getY();
             close = left <= warn.get();
-            if (onlyNear.on() && !close) return preview ? "Height limit: " + left + " blocks" : "";
-            return left <= 0 ? "At the height limit" : "Height limit: " + left + (left == 1 ? " block" : " blocks");
+            if (onlyNear.on() && !close) return preview ? String.valueOf(left) : "";
+            return left <= 0 ? WHOLE + "At the height limit" : String.valueOf(left);
         }
     }
 
     /** Splash healing potions you carry (Pot PvP). */
     public static final class PotionCounter extends TextHud {
         final Setting.Choice count = add(new Setting.Choice("Count", "Healing", "Healing", "All splash", "All potions"));
-        public PotionCounter() { super("potion_counter", "Potion counter", "Healing potions left", false, 0.994, 0.23, 1, 0); }
+        public PotionCounter() { super("potion_counter", "Potion counter", "Healing potions left", "[pots] pots", false, 0.994, 0.23, 1, 0); }
         @Override protected long refreshMs() { return 200; }
         @Override protected String value(boolean preview) {
             Player p = mc().player;
-            if (p == null) return "14 pots";
+            if (p == null) return "14";
             int n = 0;
             net.minecraft.world.entity.player.Inventory inv = p.getInventory();
             for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -242,7 +242,7 @@ public final class BasicHuds {
                     if (e.getEffect().is(net.minecraft.world.effect.MobEffects.INSTANT_HEALTH)) heal = true;
                 if (heal) n += st.getCount();
             }
-            return n + (n == 1 ? " pot" : " pots");
+            return String.valueOf(n);
         }
     }
 

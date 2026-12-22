@@ -223,6 +223,13 @@ public final class Extras {
         }
         @Override protected void onEnable() { apply(); }
         @Override protected void onDisable() { apply(); }
+        /** Menus that show the world behind them: inventories, chests, the pause wheel and Sun Client's own (not chat, not the HUD editor). */
+        public boolean wants(net.minecraft.client.gui.screens.Screen s) {
+            if (!on() || strength.get() < 1 || Minecraft.getInstance().level == null) return false;
+            if (s instanceof com.sunclient.ui.HudEditorScreen) return false;
+            return s instanceof com.sunclient.ui.SunScreen || s instanceof com.sunclient.ui.PauseRadial
+                    || s instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+        }
     }
 
     /** Title and subtitle size, or no titles at all. */
@@ -325,6 +332,7 @@ public final class Extras {
         public final Setting.Num lean = add(new Setting.Num("Lean", 3, 0, 10, 0.5).suffix("°"));
         public final Setting.Num speed = add(new Setting.Num("Smoothness", 60, 0, 95, 5).suffix("%"));
         public float current;
+        private long last;
         public Momentum() { super("momentum", "Momentum", "Camera leans when strafing", Category.VISUAL, false); }
         public float roll() {
             if (!on()) return 0;
@@ -335,7 +343,11 @@ public final class Extras {
                 want = ((l.isDown() ? 1 : 0) - (r.isDown() ? 1 : 0)) * -lean.get().floatValue();
             }
             float k = 1f - speed.get().floatValue() / 100f;
-            current += (want - current) * Math.max(0.02f, k * 0.5f);
+            long now = System.nanoTime();                       // by time, so it feels the same at any frame rate
+            float dt = Math.min(0.1f, (now - last) / 1e9f);
+            last = now;
+            current += (want - current) * (1f - (float) Math.exp(-dt * (2f + k * 28f)));
+            if (want == 0 && Math.abs(current) < 0.01f) current = 0;
             return current;
         }
     }

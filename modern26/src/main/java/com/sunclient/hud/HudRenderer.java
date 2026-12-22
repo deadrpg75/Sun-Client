@@ -28,7 +28,7 @@ public final class HudRenderer {
         int sw = g.guiWidth(), sh = g.guiHeight();
         for (int i = 0, n = huds.size(); i < n; i++) {
             HudModule m = huds.get(i);
-            if (m.on()) m.draw(g, sw, sh, false);
+            if (m.on()) { try { m.draw(g, sw, sh, false); } catch (RuntimeException | LinkageError x) { Modules.failed(m, x); } }
         }
     }
 

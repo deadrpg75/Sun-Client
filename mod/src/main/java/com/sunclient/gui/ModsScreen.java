@@ -45,6 +45,7 @@ public class ModsScreen extends SunScreen {
     protected void render(float pt) {
         float top = header(Platform.get().name() + " Mods", all.size() + " loaded");
         float pad = pad();
+        if (com.sunclient.net.Browse.available()) button("addmods", "+  Add mods", width - pad - 74, pad, 74, 16, true, () -> mc.displayGuiScreen(new BrowseScreen(this)));
         float listW = Math.min(190, width * 0.4f);
         float x = pad, y = top + 2, h = height - y - pad;
 

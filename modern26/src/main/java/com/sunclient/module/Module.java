@@ -35,7 +35,10 @@ public abstract class Module {
 
     protected <S extends Setting<?>> S add(S s) { settings.add(s); return s; }
 
-    public boolean on() { return enabled; }
+    /** Threw an error this session (Modules.failed): stays off until the next start. */
+    public boolean broken;
+
+    public boolean on() { return enabled && !broken; }
 
     /** Sets the name and description shown in Solar Mods (1.8.9's wording). */
     @SuppressWarnings("unchecked")
@@ -57,6 +60,7 @@ public abstract class Module {
         enabled = on;
         if (on) onEnable(); else onDisable();
         com.sunclient.config.Config.dirty();
+        ProfileTracker.changed();
     }
 
     public void toggle() { setEnabled(!enabled); }

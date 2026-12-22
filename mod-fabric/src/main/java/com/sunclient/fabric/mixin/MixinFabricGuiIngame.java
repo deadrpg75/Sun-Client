@@ -21,7 +21,8 @@ public abstract class MixinFabricGuiIngame {
 
     @org.spongepowered.asm.mixin.Unique private float sun$pt;
 
-    @Inject(method = "renderGameOverlay", at = @At("HEAD"))
+    /** After the switch to 2D drawing (as on Forge), or whatever a mod draws here lands off screen. */
+    @Inject(method = "renderGameOverlay", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/EntityRenderer;setupOverlayRendering()V", shift = At.Shift.AFTER))
     private void sun$begin(float pt, CallbackInfo ci) {
         sun$pt = pt;
         EventBus.post(new RenderGameOverlayEvent.Pre(pt, new ScaledResolution(mc), RenderGameOverlayEvent.ElementType.ALL));

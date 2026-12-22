@@ -53,6 +53,7 @@ final class GameLauncher {
         }
         cmd.add("-Dminecraft.launcher.brand=sun");
         cmd.add("-Dsun.data=" + paths.base.getAbsolutePath());          // SunNet session + config for the game
+        browser(cmd, instance);
         if (s.findFps) cmd.add("-Dsun.fpsfind=true");                    // "Find my best settings"
         if (s.modSweep) cmd.add("-Dsun.modsweep=true");                  // "Test all mods"
         if (s.skinName != null && GameLauncher.VALID_NAME.matcher(s.skinName).matches()) cmd.add("-Dsun.skin=" + s.skinName);
@@ -144,6 +145,7 @@ final class GameLauncher {
             cmd.add("-Dstderr.encoding=UTF-8");
         }
         cmd.add("-Dsun.data=" + paths.base.getAbsolutePath());
+        browser(cmd, instance);
         if (s.skinName != null && VALID_NAME.matcher(s.skinName).matches()) cmd.add("-Dsun.skin=" + s.skinName);
         for (String a : r.jvmArgs) cmd.add(fill(a, vars));
         // no Mojang log config here: it only makes the log XML for Mojang's launcher; 1.21's own log4j is patched
@@ -192,6 +194,7 @@ final class GameLauncher {
     static int launch(Paths paths, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
         s.session = s.accounts.session(s, log);
         GameVersion v = instance.game();
+        Modrinth.removeLeftovers(instance.mods());
         Addons.installBundledMod(paths, instance, log);
         if (v.plain()) return start(paths, modernCommand(paths, vanillaInstall(paths, v.id, log, v.plainFabric), lastJava, s, instance), s, instance, log, onStarted);
         if (!v.modern()) {
@@ -210,6 +213,18 @@ final class GameLauncher {
         log.line("Using " + info);
         ModernInstaller.Result r = new ModernInstaller(paths, v, log).install(info.isArm64());
         return runModern(paths, r, java, s, instance, log, onStarted);
+    }
+
+    /** Lets the game open Modrinth / CurseForge itself: it loads GameBrowser from this jar. */
+    private static void browser(List<String> cmd, Instance instance) {
+        try {
+            File jar = new File(GameLauncher.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (!jar.isFile()) return;                         // running from classes
+            cmd.add("-Dsun.launcherJar=" + jar.getAbsolutePath());
+            cmd.add("-Dsun.instance=" + instance.id);
+            String api = System.getProperty("sun.modrinth.api");
+            if (api != null) cmd.add("-Dsun.modrinth.api=" + api);
+        } catch (Exception ignored) {}                         // no Browse page then
     }
 
     private static String lastJava;

@@ -50,7 +50,7 @@ public class PackOrganizer extends Module {
         hidden.clear();
         applied = appliedSort = null;
         String keep = box == null ? "" : box.getText();
-        box = new GuiTextField(9182, mc.fontRendererObj, e.gui.width / 2 - 4 - 200 + 10, 18, 160, 14);
+        box = new GuiTextField(9182, mc.fontRendererObj, e.gui.width / 2 - 4 - 200, 1, 160, 13);
         box.setText(keep);
     }
 
@@ -86,11 +86,11 @@ public class PackOrganizer extends Module {
             if (box.getText().isEmpty() && !box.isFocused()) mc.fontRendererObj.drawStringWithShadow("§7Search packs...", box.xPosition + 4, box.yPosition + 3, 0xFFFFFF);
         }
         sx = (box != null ? box.xPosition + box.getWidth() : e.gui.width / 2 - 200) + 4;
-        sy = 18;
+        sy = 1;
         boolean over = e.mouseX >= sx && e.mouseX < sx + sw && e.mouseY >= sy && e.mouseY < sy + 14;
-        Gui.drawRect(sx, sy, sx + sw, sy + 14, over ? 0xC0505050 : 0xA0202020);
+        Gui.drawRect(sx, sy, sx + sw, sy + 13, over ? 0xC0505050 : 0xA0202020);
         String label = "⇅ " + sort.get();
-        mc.fontRendererObj.drawStringWithShadow(label, sx + (sw - mc.fontRendererObj.getStringWidth(label)) / 2f, sy + 3, 0xFFFFFF);
+        mc.fontRendererObj.drawStringWithShadow(label, sx + (sw - mc.fontRendererObj.getStringWidth(label)) / 2f, sy + 2, 0xFFFFFF);
     }
 
     private String key(ResourcePackListEntry e) {
@@ -106,7 +106,7 @@ public class PackOrganizer extends Module {
         int mx = com.sunclient.util.Retina.px(Mouse.getEventX()) * e.gui.width / mc.displayWidth;
         int my = e.gui.height - com.sunclient.util.Retina.px(Mouse.getEventY()) * e.gui.height / mc.displayHeight - 1;
         if (box != null && search.get()) box.mouseClicked(mx, my, 0);
-        if (mx >= sx && mx < sx + sw && my >= sy && my < sy + 14) {
+        if (mx >= sx && mx < sx + sw && my >= sy && my < sy + 13) {
             sort.cycle(1);
             com.sunclient.SunClient.config.save(com.sunclient.SunClient.modules);
             com.sunclient.util.UiSound.click();

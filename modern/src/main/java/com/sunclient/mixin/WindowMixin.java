@@ -34,6 +34,8 @@ public abstract class WindowMixin implements com.sunclient.hooks.RetinaSwitch.Du
 
     @Inject(method = "<init>", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
     private void sun$retina(CallbackInfo ci) {
+        if (Boolean.getBoolean("sun.hidden")) GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);   // unattended test
+        com.sunclient.util.HiddenWindow.stayInBackground();
         if (!MAC) return;
         boolean retina = ClientSettings.peekRetina();
         GLFW.glfwWindowHint(GLFW.GLFW_COCOA_RETINA_FRAMEBUFFER, retina ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
@@ -62,5 +64,17 @@ public abstract class WindowMixin implements com.sunclient.hooks.RetinaSwitch.Du
         int[] w = new int[1], h = new int[1];
         GLFW.glfwGetWindowSize(handle(), w, h);
         return h[0] > 0 ? Math.min(height, h[0]) : height;
+    }
+
+    /** A hidden test can't be closed by a Cmd+Q meant for another app; it ends by itself. */
+    @Inject(method = "shouldClose", at = @At("HEAD"), cancellable = true)
+    private void sun$ignoreClose(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if (!Boolean.getBoolean("sun.hidden")) return;
+        long w = ((com.mojang.blaze3d.platform.Window) (Object) this).handle();
+        if (GLFW.glfwWindowShouldClose(w)) {
+            com.sunclient.SunClient.LOG.warn("[modsweep] ignored a request to close the window");
+            GLFW.glfwSetWindowShouldClose(w, false);
+        }
+        cir.setReturnValue(false);
     }
 }

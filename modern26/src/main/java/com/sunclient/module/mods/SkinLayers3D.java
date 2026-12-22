@@ -37,7 +37,7 @@ public final class SkinLayers3D extends Module {
     public final Setting.Num distance = add(new Setting.Num("Detail distance", 24, 4, 64, 4).suffix(" blocks"));
 
     public SkinLayers3D() {
-        super("skin_layers_3d", "3D Skins", "Your skin's outer layer as real 3D pixels", Category.VISUAL, false);
+        super("skin_layers_3d", "3D Skins", "3D outer skin layer", Category.VISUAL, false);
         INSTANCE = this;
     }
 

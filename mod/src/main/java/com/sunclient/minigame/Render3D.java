@@ -147,7 +147,7 @@ final class Render3D {
         if (bodyPitch > 30) {                          // gliding: arms back along the body, legs together
             m.bipedRightArm.rotateAngleZ = 0.35f; m.bipedLeftArm.rotateAngleZ = -0.35f;
             m.bipedRightArm.rotateAngleX = 0.2f; m.bipedLeftArm.rotateAngleX = 0.2f;
-            m.bipedHead.rotateAngleX = -1.1f;          // look ahead while flying face down
+            m.bipedHead.rotateAngleX = (float) -Math.toRadians(Math.min(85, bodyPitch));   // eyes on where you fly, however steep
         }
         if (slide > 0) {                                // sliding under bars: sitting back, legs forward
             m.bipedRightLeg.rotateAngleX = -1.4f * slide; m.bipedLeftLeg.rotateAngleX = -1.3f * slide;
@@ -167,7 +167,7 @@ final class Render3D {
         if (slide > 0) GlStateManager.translate(0, -0.55f * slide, 0);
         if (bodyPitch != 0) {
             GlStateManager.translate(0, 0.9f, 0);
-            GlStateManager.rotate(bodyPitch, 1, 0, 0);
+            GlStateManager.rotate(-bodyPitch, 1, 0, 0);   // the model faces -z here, so forward is a negative turn
             GlStateManager.translate(0, -0.9f, 0);
         }
         GlStateManager.enableRescaleNormal();

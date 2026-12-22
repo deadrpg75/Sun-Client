@@ -19,6 +19,10 @@ final class GameVersion {
     static final GameVersion LATEST = new GameVersion("26.4", "Fabric", "fabric", 25, "sun-client-26.jar", "maxfps-26.4",
             "Latest PvP", "26.4, the newest Minecraft. Sodium, Iris shaders, every kit.", "0.20.1");
 
+    /** What a 1.8.9 instance on Legacy Fabric can load, for Modrinth and CurseForge only (Instance.browse). */
+    static final GameVersion LEGACY_FABRIC = new GameVersion("1.8.9", "Legacy Fabric", "legacy-fabric", 8, "sun-client-legacyfabric.jar", "maxfps",
+            "Legacy PvP", "", "");
+
     /** Newest first, the way the version picker shows them. */
     static final GameVersion[] ALL = {LATEST, MODERN, LEGACY};
 
@@ -91,7 +95,7 @@ final class GameVersion {
     boolean vanilla() { return modResource == null && !plainFabric; }
 
     /** Fabric or vanilla on the modern code path (true for every version but Forge 1.8.9). */
-    boolean modern() { return this != LEGACY; }
+    boolean modern() { return this != LEGACY && this != LEGACY_FABRIC; }
 
     /** Fabric with Solar (1.21.11 / 26.4). */
     boolean fabric() { return this == MODERN || this == LATEST; }

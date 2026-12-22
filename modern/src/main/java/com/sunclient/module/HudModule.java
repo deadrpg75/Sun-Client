@@ -88,6 +88,7 @@ public abstract class HudModule extends Module {
         y = (py + ay * h) / sh;
         ox = oy = 0;
         com.sunclient.config.Config.dirty();
+        ProfileTracker.changed();
     }
 
     @Override public JsonObject save() {

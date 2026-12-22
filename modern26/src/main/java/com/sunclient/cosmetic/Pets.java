@@ -41,6 +41,7 @@ public final class Pets {
         int emote = -1;
         float emoteT;
         int seed;
+        final PetPath path = new PetPath();
     }
 
     private static final Map<Integer, State> STATES = new HashMap<>();
@@ -125,16 +126,17 @@ public final class Pets {
         return false;
     }
 
-    private static void step(Level w, State s, Player owner) {
-        s.px = s.x; s.py = s.y; s.pz = s.z; s.prevYaw = s.yaw; s.prevWalk = s.walk;
+    private static PetPath.World world(Level w) {
+        return new PetPath.World() {
+            public boolean floor(double x, double y, double z) {
+                return w.getBlockCollisions(null, new AABB(x - 0.15, y - 0.2, z - 0.15, x + 0.15, y - 0.01, z + 0.15)).iterator().hasNext();
+            }
+            public boolean free(double x, double y, double z) { return Pets.free(w, x, y, z); }
+        };
+    }
 
-        double[] t = spot(owner, s.seed);
-        double dx = t[0] - s.x, dz = t[2] - s.z, dy = t[1] - s.y;
-        double flat = Math.sqrt(dx * dx + dz * dz);
-        double toOwner = Math.sqrt(sq(owner.getX() - s.x) + sq(owner.getY() - s.y) + sq(owner.getZ() - s.z));
-
-        if (toOwner > 14 || Math.abs(dy) > 6 || s.stuck > 60) { place(w, s, owner); s.px = s.x; s.py = s.y; s.pz = s.z; s.stuck = 0; s.emote = -1; return; }
-
+    /** Emotes: stand still while one plays (the owner walking off ends it). */
+    private static void playEmote(Level w, State s, double toOwner) {
         if (s.emote >= 0) {
             s.emoteT += 0.05f;
             if (s.emoteT > PetModel.emoteLength(s.emote) || toOwner > 6) s.emote = -1;
@@ -143,6 +145,44 @@ public final class Pets {
             else if (s.emote == 3 && ((int) (s.emoteT * 20)) % 30 == 0)
                 w.addParticle(ParticleTypes.NOTE, s.x, s.y + 0.5, s.z, 0.6, 0, 0);
         }
+    }
+
+    /** Every pet but the dragon: walks the blocks its owner walked (PetPath), one behind. */
+    private static void follow(Level w, State s, Player owner) {
+        PetPath p = s.path;
+        p.x = s.x; p.y = s.y; p.z = s.z;
+        double toOwner = Math.sqrt(sq(owner.getX() - s.x) + sq(owner.getY() - s.y) + sq(owner.getZ() - s.z));
+        playEmote(w, s, toOwner);
+        p.tick(world(w), owner.getX(), owner.getY(), owner.getZ(), owner.onGround(), owner.isInWater(), s.emote >= 0);
+        s.x = p.x; s.y = p.y; s.z = p.z;
+        s.inWater = false; s.onGround = !p.hopping; s.stuck = 0;
+        s.hop = p.hopping ? Math.max(0.01f, p.hopT) : 0;
+        if (p.snapped) { s.px = s.x; s.py = s.y; s.pz = s.z; if (toOwner > 14) s.emote = -1; }
+        if (p.moving) { s.idle = 0; s.yaw = approach(s.yaw, (float) (Math.toDegrees(Math.atan2(p.dirZ, p.dirX)) - 90), 25); }
+        else if (++s.idle > 10 && s.emote < 0 && sq(owner.getX() - s.x) + sq(owner.getZ() - s.z) > 0.2)
+            s.yaw = approach(s.yaw, (float) (Math.toDegrees(Math.atan2(owner.getZ() - s.z, owner.getX() - s.x)) - 90), 6);
+        gait(s);
+    }
+
+    /** Walk-cycle phase and strength from how far the pet moved this tick. */
+    private static void gait(State s) {
+        double moved = Math.sqrt(sq(s.x - s.px) + sq(s.z - s.pz));
+        s.walk += (float) moved * (s.pet.style == Catalog.PET_PENGUIN ? 14 : 11);
+        s.walkAmt += ((moved > 0.02 ? Math.min(1, (float) moved * 6) : 0) - s.walkAmt) * 0.3f;
+    }
+
+    private static void step(Level w, State s, Player owner) {
+        s.px = s.x; s.py = s.y; s.pz = s.z; s.prevYaw = s.yaw; s.prevWalk = s.walk;
+        if (!flies(s)) { follow(w, s, owner); return; }
+
+        double[] t = spot(owner, s.seed);
+        double dx = t[0] - s.x, dz = t[2] - s.z, dy = t[1] - s.y;
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        double toOwner = Math.sqrt(sq(owner.getX() - s.x) + sq(owner.getY() - s.y) + sq(owner.getZ() - s.z));
+
+        if (toOwner > 14 || Math.abs(dy) > 6 || s.stuck > 60) { place(w, s, owner); s.px = s.x; s.py = s.y; s.pz = s.z; s.stuck = 0; s.emote = -1; return; }
+
+        playEmote(w, s, toOwner);
 
         var mv = owner.getDeltaMovement();
         boolean moving = s.emote < 0 && flat > (mv.x * mv.x + mv.z * mv.z > 0.001 ? 0.35 : 0.9);
@@ -199,9 +239,7 @@ public final class Pets {
         }
         if (s.hop > 0) { s.hop += 0.12f; if (s.hop >= 1 || (s.onGround && s.hop > 0.3f)) s.hop = 0; }
 
-        double moved = Math.sqrt(sq(s.x - s.px) + sq(s.z - s.pz));
-        s.walk += (float) moved * (s.pet.style == Catalog.PET_PENGUIN ? 14 : 11);
-        s.walkAmt += ((moved > 0.02 ? Math.min(1, (float) moved * 6) : 0) - s.walkAmt) * 0.3f;
+        gait(s);
         if (oy != s.y && flies(s)) s.walkAmt *= 0.9f;
     }
 

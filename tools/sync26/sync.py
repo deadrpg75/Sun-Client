@@ -12,6 +12,7 @@ DST = os.path.join(ROOT, 'modern26/src/main/java/com/sunclient')
 
 # files that were ported by hand for 26.x (mixins on changed classes, SDL input, window): never overwritten
 KEEP = {
+    'ui/WebImage.java', 'mixin/gui/TextBoxMixin.java', 'util/BrowseTest.java',
     "hooks/AfterglowGrab.java",
     "hooks/AfterglowToast.java",
     "mixin/AfterglowMixin.java",
@@ -88,6 +89,7 @@ SUBS = [
     (r'\.displayClientMessage\(([^;]*?), false\);', r'.sendSystemMessage(\1);'),
     (r'\.displayClientMessage\(([^;]*?), true\);', r'.sendOverlayMessage(\1);'),
     (r'\.getMainCamera\(\)', '.mainCamera()'),
+    (r'\bmc\.getMainRenderTarget\(\)', 'mc.gameRenderer.mainRenderTarget()'),
     (r'getChat\(\)\.addMessage\(', 'getChat().addClientSystemMessage('),
     (r'parent\.render\(g, -1, -1, pt\)', 'parent.extractRenderState(g)'),
     # mouse buttons: 26.x reports SDL numbers

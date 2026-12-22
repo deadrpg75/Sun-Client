@@ -276,7 +276,27 @@ final class LauncherWindow {
             new javax.swing.Timer(700, e -> { ((javax.swing.Timer) e.getSource()).stop(); play(); }).start();
         }
         if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(updatesRequired() || dryRun() ? 600 : 4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
+        if (settings.tourDone && !settings.keysAsked) new javax.swing.Timer(1500, e -> { ((javax.swing.Timer) e.getSource()).stop(); askKeys(); }).start();
         if (!settings.tourDone) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
+    }
+
+    /** Once: keys that came with an early version instead of being chosen here. */
+    private void askKeys() {
+        if (running || launching || updating) return;               // next start then
+        java.util.List<File> files = KeyReset.affected(paths, instances);
+        if (!files.isEmpty()) {
+            int pick = Dialogs.choose(frame, "Did you pick these 1.8.9 keys?",
+                    "Earlier versions of Sun Client came with someone else's controls: hotbar slots 5 to 9 on F, G, Z, X and Mouse 4, "
+                    + "drop on 5 and perspective on R.\n\nIf you didn't choose them, reset your 1.8.9 keys to Minecraft's defaults. A copy of your old settings is kept.",
+                    "Reset to defaults", "Keep my keys");
+            if (pick < 0) return;                                    // closed: ask again next time
+            if (pick == 0) {
+                try { KeyReset.reset(files); setStatus("1.8.9 keys are back to Minecraft's defaults.", Ui.ACCENT); }
+                catch (java.io.IOException ex) { setStatus("Couldn't reset the keys: " + ex.getMessage(), Ui.RED); return; }
+            }
+        }
+        settings.keysAsked = true;
+        settings.save();
     }
 
     private volatile boolean updating;
@@ -845,6 +865,7 @@ final class LauncherWindow {
                     settings.findFps = false;
                     settings.modSweep = false;
                 }
+                instances.pickUp();
                 final int exit = code;
                 final String findReport = find ? readFindReport(instance) : sweep ? readReport(instance, "modsweep.txt") : null;
                 SwingUtilities.invokeLater(new Runnable() {

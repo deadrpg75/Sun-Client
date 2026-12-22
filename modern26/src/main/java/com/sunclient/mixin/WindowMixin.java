@@ -28,6 +28,7 @@ public abstract class WindowMixin implements RetinaSwitch.Duck {
     @ModifyArg(method = "createWindow", at = @At(value = "INVOKE",
             target = "Lcom/mojang/renderpearl/api/device/GpuBackend;createWindow(Ljava/lang/String;IIJ)J"), index = 3)
     private long sun$density(long flags) {
+        if (Boolean.getBoolean("sun.hidden")) flags |= 0x8L;   // SDL_WINDOW_HIDDEN: unattended test
         if (!RetinaSwitch.mac()) return flags;
         boolean retina = ClientSettings.peekRetina() && !Boolean.getBoolean("sunclient.oneX");
         RetinaSwitch.hiDpiWindow = retina;

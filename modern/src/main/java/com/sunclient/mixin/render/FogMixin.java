@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.llamalad7.mixinextras.sugar.Local;
 
-/** Fog Customizer. */
-@Mixin(FogRenderer.class)
+/** Fog Customizer. Applied before other mods' hooks at the same place, so renderers that copy the fog values get ours. */
+@Mixin(value = FogRenderer.class, priority = 500)
 public abstract class FogMixin {
     @Inject(method = "setupFog", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/fog/FogRenderer;updateBuffer(Ljava/nio/ByteBuffer;ILorg/joml/Vector4f;FFFFFF)V"), require = 0)
     private void sun$fog(Camera camera, int rd, DeltaTracker dt, float dark, ClientLevel level, CallbackInfoReturnable<org.joml.Vector4f> cir, @Local FogData fog) {

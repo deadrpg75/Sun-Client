@@ -87,7 +87,10 @@ public class ModMenuScreen extends SunScreen {
         for (int i = 0; i < names.length; i++) {
             final String p = names[i];
             if (row("pf" + i, p, x, y, w, rh, views[i].equals(com.sunclient.config.ClientSettings.get().impactView), dots[i], new Runnable() { public void run() {
-                String n = Setups.apply(p);
+                com.sunclient.module.ProfileTracker.begin();
+                String n;
+                try { n = Setups.apply(p); } finally { com.sunclient.module.ProfileTracker.end(); }
+                com.sunclient.module.ProfileTracker.select("");
                 toast(p + " applied" + (n != null ? ". " + n : ""));
             } })) hint = subs[i] + ". Changes video and Solar settings.";
             y += rh;
@@ -95,7 +98,7 @@ public class ModMenuScreen extends SunScreen {
         y = sideTitle("HUD PRESETS", x, y + 8);
         for (final com.sunclient.module.Presets.Kit p : com.sunclient.module.Presets.HUD) {
             if (row("hp" + p.name, p.name, x, y, w, rh, p.name.equals(com.sunclient.config.Config.hudPreset), p.a, new Runnable() { public void run() {
-                com.sunclient.module.Presets.applyHud(p.name); userPreset = ""; } })) hint = p.about;
+                com.sunclient.module.Presets.applyHud(p.name); } })) hint = p.about;
             y += rh;
         }
         y = sideTitle("YOUR PRESETS", x, y + 8);
@@ -105,17 +108,17 @@ public class ModMenuScreen extends SunScreen {
             y += 12;
         }
         for (final String name : mine) {
-            boolean over = row("my" + name, Text.trim(name, w - 36, 7.5f, Text.MEDIUM), x, y, w, rh, name.equals(userPreset), Theme.ACCENT, new Runnable() { public void run() {
+            boolean over = row("my" + name, Text.trim(name, w - 36, 7.5f, Text.MEDIUM), x, y, w, rh, name.equals(com.sunclient.module.ProfileTracker.current()), Theme.ACCENT, new Runnable() { public void run() {
                 try {
                     int n = PresetFiles.apply(name);
-                    userPreset = name;
+                    com.sunclient.module.ProfileTracker.select(name);
                     toast(name + " applied (" + n + " mods)");
                 } catch (Exception e) { toast("Couldn't read " + name); }
             } });
             if (over) {
                 boolean dx = hit(x + w - 16, y + 2, 14, rh - 4, new Runnable() { public void run() {
                     PresetFiles.delete(name);
-                    if (name.equals(userPreset)) userPreset = "";
+                    if (name.equals(com.sunclient.module.ProfileTracker.current())) com.sunclient.module.ProfileTracker.select("");
                     toast(name + " deleted");
                 } });
                 Icons.close(x + w - 9, y + rh / 2f, dx ? Theme.DANGER : Theme.INK_SOFT);
@@ -154,7 +157,6 @@ public class ModMenuScreen extends SunScreen {
 
     /** Typing a preset name: null when not naming. */
     private String naming;
-    private static String userPreset = "";
     private float sideScroll, sideMax;
     private boolean overSidebar;
 
@@ -172,11 +174,11 @@ public class ModMenuScreen extends SunScreen {
     }
 
     private void saveClicked() {
-        if (naming == null) { naming = userPreset.isEmpty() ? PresetFiles.freeName("My preset") : userPreset; return; }
+        if (naming == null) { naming = com.sunclient.module.ProfileTracker.current().isEmpty() ? PresetFiles.freeName("My preset") : com.sunclient.module.ProfileTracker.current(); return; }
         if (naming.trim().isEmpty()) return;
         try {
-            userPreset = PresetFiles.save(naming);
-            toast("Saved \"" + userPreset + "\"");
+            com.sunclient.module.ProfileTracker.select(PresetFiles.save(naming));
+            toast("Saved \"" + com.sunclient.module.ProfileTracker.current() + "\"");
         } catch (Exception e) { toast("Couldn't save: " + e.getMessage()); }
         naming = null;
     }
@@ -188,8 +190,8 @@ public class ModMenuScreen extends SunScreen {
             mc.execute(() -> {
                 if (f == null) { toast("Import cancelled"); return; }
                 try {
-                    userPreset = PresetFiles.importFile(f);
-                    toast("Imported and applied \"" + userPreset + "\"");
+                    com.sunclient.module.ProfileTracker.select(PresetFiles.importFile(f));
+                    toast("Imported and applied \"" + com.sunclient.module.ProfileTracker.current() + "\"");
                 } catch (Exception e) { toast("That file isn't a Sun Client preset"); }
             });
         }, "Sun Client preset import");
@@ -199,7 +201,7 @@ public class ModMenuScreen extends SunScreen {
 
     private void exportClicked() {
         try {
-            File f = PresetFiles.export(userPreset.isEmpty() ? "My Sun Client setup" : userPreset);
+            File f = PresetFiles.export(com.sunclient.module.ProfileTracker.current().isEmpty() ? "My Sun Client setup" : com.sunclient.module.ProfileTracker.current());
             com.sunclient.util.FilePick.reveal(f);
             toast("Exported to Downloads: " + f.getName());
         } catch (Exception e) { toast("Couldn't export: " + e.getMessage()); }

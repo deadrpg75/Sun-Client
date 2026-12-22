@@ -19,6 +19,8 @@ public class MotionBlur extends Module {
     public final NumberSetting strength = add(new NumberSetting("Strength", 3, 1, 5, 1, ""));
     private int loaded = -1;
 
+    @Override public String problem() { return needsFramebuffer(); }
+
     public MotionBlur() {
         super("Motion Blur", "Smooth trails when turning", Category.MODS, false);
         INSTANCE = this;

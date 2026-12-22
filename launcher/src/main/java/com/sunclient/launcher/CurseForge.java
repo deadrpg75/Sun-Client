@@ -50,7 +50,7 @@ final class CurseForge {
 
     private static String cfId(String id) { return id.startsWith("cf:") ? id.substring(3) : id; }
 
-    private static int loaderType(GameVersion v) { return v.modern() ? LOADER_FABRIC : LOADER_FORGE; }
+    private static int loaderType(GameVersion v) { return v.modern() || v == GameVersion.LEGACY_FABRIC ? LOADER_FABRIC : LOADER_FORGE; }
 
     static Modrinth.Page search(String query, Modrinth.Kind kind, String sortField, int offset, int limit, GameVersion v) throws IOException {
         if (kind.unavailable(true, v) != null) throw new IOException(kind.unavailable(true, v));
@@ -158,7 +158,7 @@ final class CurseForge {
     private static void install(Modrinth.Project p, Instance instance, Installer.Log log, Set<String> seen, String fileId) throws IOException {
         if (!seen.add(p.id)) return;
         log.line("Looking up " + p.title + " on CurseForge…");
-        Map<String, Object> file = fileId != null ? file(p.id, fileId) : latestFile(p.id, p.kind, instance.game());
+        Map<String, Object> file = fileId != null ? file(p.id, fileId) : latestFile(p.id, p.kind, instance.browse());
         String filename = new File(Json.str(file.get("fileName"))).getName();
         File dest = new File(new File(instance.dir, p.kind.folder), filename);
         log.line("Downloading " + filename + " into " + instance.name + "…");
@@ -172,7 +172,7 @@ final class CurseForge {
         synchronized (instance) {
             Instance.Content old = instance.content.get(p.id);
             String rel = p.kind.folder + "/" + filename;
-            if (old != null && !old.file.equals(rel)) new File(instance.dir, old.file).delete();
+            if (old != null && !old.file.equals(rel)) Modrinth.remove(new File(instance.dir, old.file));
             Instance.Content c = new Instance.Content();
             c.projectId = p.id;
             c.slug = p.slug;
@@ -235,6 +235,7 @@ final class CurseForge {
                 String lid = Json.str(Json.obj(lo).get("id"));
                 if (lid != null && lid.startsWith("fabric")) fab = true;
             }
+            if (!target.modern()) instance.loader = fab ? Instance.LOADER_LEGACY_FABRIC : Instance.LOADER_FORGE;
             if (fab && target.plain()) { instance.loader = Instance.LOADER_FABRIC; instance.setupPending = true; }
             if (p != null) { instance.iconUrl = p.iconUrl == null ? "" : p.iconUrl; instance.packProjectId = p.id; }
             instance.packVersion = manifest.get("version") == null ? "" : Json.str(manifest.get("version"));

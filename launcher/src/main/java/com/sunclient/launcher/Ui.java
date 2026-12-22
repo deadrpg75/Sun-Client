@@ -1273,7 +1273,7 @@ final class Ui {
             return null;
         }
 
-        private static BufferedImage load(String url) throws Exception {
+        static BufferedImage load(String url) throws Exception {
             File dir = new File(cacheDir, "icons");
             dir.mkdirs();
             String name = Integer.toHexString(url.hashCode()) + "-" + Integer.toHexString(url.length());

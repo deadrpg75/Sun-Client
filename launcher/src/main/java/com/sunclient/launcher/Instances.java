@@ -47,6 +47,18 @@ final class Instances {
         });
     }
 
+    /** Picks up what the game installed while it ran: new modpack instances and new mods. */
+    synchronized void pickUp() {
+        File[] dirs = paths.instances.listFiles();
+        if (dirs == null) return;
+        for (File d : dirs) {
+            Instance have = null;
+            for (Instance i : list) if (i.id.equals(d.getName())) have = i;
+            if (have != null) have.syncContent();
+            else if (new File(d, "instance.json").isFile()) list.add(Instance.load(d));
+        }
+    }
+
     synchronized List<Instance> all() { return new ArrayList<Instance>(list); }
 
     synchronized Instance get(String id) {

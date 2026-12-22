@@ -12,6 +12,20 @@ final class Paths {
     final File base, libraries, versions, assets, natives, nativesArm64, instances, cache, runtimes;
     private final File legacyBase;
 
+    /** A known data folder (the running game tells us its own). */
+    Paths(File data) {
+        base = data;
+        legacyBase = new File(data, ".none");
+        libraries = new File(base, "libraries");
+        versions = new File(base, "versions");
+        assets = new File(base, "assets");
+        natives = new File(base, "natives");
+        nativesArm64 = new File(base, "natives-arm64");
+        instances = new File(base, "instances");
+        cache = new File(base, "cache");
+        runtimes = new File(base, "runtimes");
+    }
+
     Paths() {
         String home = System.getProperty("user.home");
         File sun, old;

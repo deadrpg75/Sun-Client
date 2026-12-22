@@ -27,6 +27,8 @@ public class MenuBlur extends Module {
     private long openedAt;
     private boolean active;
 
+    @Override public String problem() { return needsFramebuffer(); }
+
     public MenuBlur() {
         super("Menu Blur", "Blur the world behind menus", Category.MODS, false);
         withId("menu_blur");

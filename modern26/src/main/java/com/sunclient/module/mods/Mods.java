@@ -140,7 +140,29 @@ public final class Mods {
     public static final class Highlight extends Module {
         public final Setting.Color color = add(new Setting.Color("Outline colour", 0xCCFFB347));
         public final Setting.Num width = add(new Setting.Num("Thickness", 2.5, 1, 8, 0.5));
-        public Highlight() { super("block_outline", "Highlight", "Custom block outline", Category.VISUAL, false); }
+        public final Setting.Bool fill = add(new Setting.Bool("Block overlay", true));
+        public final Setting.Color fillColor = add(new Setting.Color("Overlay colour", 0xFFFFFFFF));
+        public final Setting.Num fillOpacity = add(new Setting.Num("Overlay opacity", 25, 5, 80, 5).suffix("%"));
+        public Highlight() {
+            super("block_outline", "Highlight", "Outline and overlay on blocks", Category.VISUAL, false);
+            fillColor.when(fill::on);
+            fillOpacity.when(fill::on);
+        }
+        public boolean overlay() { return on() && fill.on(); }
+
+        /** Every box of the block's shape as six see-through faces, a hair larger than the block. */
+        public void draw(com.mojang.blaze3d.vertex.PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer vc,
+                         net.minecraft.world.phys.shapes.VoxelShape shape, double ox, double oy, double oz) {
+            int c = ((int) Math.round(fillOpacity.get() * 2.55) << 24) | (fillColor.argb() & 0xFFFFFF);
+            shape.forAllBoxes((x1, y1, z1, x2, y2, z2) -> {
+                float e = 0.002f;
+                float a = (float) (x1 + ox) - e, b = (float) (y1 + oy) - e, d = (float) (z1 + oz) - e;
+                float A = (float) (x2 + ox) + e, B = (float) (y2 + oy) + e, D = (float) (z2 + oz) + e;
+                float[][] q = {{a, b, d, A, b, d, A, b, D, a, b, D}, {a, B, d, a, B, D, A, B, D, A, B, d}, {a, b, d, a, B, d, A, B, d, A, b, d},
+                        {a, b, D, A, b, D, A, B, D, a, B, D}, {a, b, d, a, b, D, a, B, D, a, B, d}, {A, b, d, A, B, d, A, B, D, A, b, D}};
+                for (float[] f : q) for (int i = 0; i < 12; i += 3) vc.addVertex(pose, f[i], f[i + 1], f[i + 2]).setColor(c);
+            });
+        }
     }
 
     /** Sends a message when a game ends. */

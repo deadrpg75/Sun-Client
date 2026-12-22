@@ -24,6 +24,7 @@ import java.util.Map;
  * flat test world with mobs, armour, items and effects. For each mod: FPS with it on (vs. all mods off),
  * listener errors, a screenshot of the world and of its options page. Then all mods together. Writes
  * modsweep.txt and screenshots/sweep-*.png into the instance, then quits.
+ * -Dsun.modsweep.pics=true gives every mod a scene that shows what it does and saves off/on pictures instead of FPS.
  * -Dsun.modsweep.only=id,id limits it to those mods; -Dsun.modsweep.ms=N sets the FPS window (default 2500).
  */
 public final class ModSweep {
@@ -71,6 +72,77 @@ public final class ModSweep {
         return true;
     }
 
+    private static final boolean PICS = Boolean.getBoolean("sun.modsweep.pics");
+    private boolean offShot;
+
+    private void cmd(String... c) { for (String x : c) mc.thePlayer.sendChatMessage("/" + x); }
+    private void key(net.minecraft.client.settings.KeyBinding k, boolean down) {
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(k.getKeyCode(), down);
+    }
+    private static boolean in(String id, String... list) { for (String x : list) if (x.equals(id)) return true; return false; }
+
+    /** Sets up what a mod reacts to. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void scene(Module m) {
+        String id = m.getId();
+        for (com.sunclient.module.setting.Setting<?> x : m.getSettings()) {
+            String k = id + "." + x.getId();
+            if (k.equals("fog_customizer.fog_distance") || k.equals("fog_customizer.fog_end")) ((com.sunclient.module.setting.Setting) x).set(25.0);
+            if (k.startsWith("chat_channels.") && x.get() instanceof Boolean) ((com.sunclient.module.setting.Setting) x).set(true);
+        }
+        mc.thePlayer.inventory.currentItem = id.equals("shiny_pots") ? 4 : 0;
+        if (in(id, "fullbright")) cmd("time set 18000");
+        if (in(id, "low_fire")) cmd("setblock ~ ~-1 ~ netherrack", "setblock ~ ~ ~ fire", "gamemode 0");
+        if (in(id, "titles")) cmd("title @p times 0 200 0", "title @p subtitle {\"text\":\"Subtitle\"}", "title @p title {\"text\":\"Title\"}");
+        if (in(id, "scoreboard")) cmd("scoreboard objectives add side dummy Side", "scoreboard objectives setdisplay sidebar side", "scoreboard players set Alpha side 3", "scoreboard players set Beta side 1");
+        if (in(id, "tab_editor", "nick_hider", "tier_tagger")) cmd("scoreboard objectives add tab dummy", "scoreboard objectives setdisplay list tab");
+        if (in(id, "glint_colorizer")) cmd("enchant @p 16 5");
+        if (in(id, "tnt_countdown")) cmd("summon PrimedTnt ~ ~ ~5 {Fuse:200}");
+        if (in(id, "target_crosshair", "waila", "pvp_info", "hitboxes")) cmd("summon Pig ~ ~ ~2 {NoAI:1,CustomName:\"near\"}");
+        if (in(id, "chat_timestamps", "chat_tweaks", "nick_hider")) mc.thePlayer.sendChatMessage("hello from the sweep");
+        if (in(id, "skin_layers_3d", "wavy_capes")) mc.gameSettings.thirdPersonView = 1;
+        if (in(id, "menu_blur", "hotbar_sorter", "scrollable_tooltips")) mc.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc.thePlayer));
+        if (in(id, "emoji_picker", "chat_channels")) mc.displayGuiScreen(new net.minecraft.client.gui.GuiChat());
+        if (in(id, "pack_organizer")) mc.displayGuiScreen(new net.minecraft.client.gui.GuiScreenResourcePacks(null));
+    }
+
+    /** What has to be held or repeated every frame for the scene. */
+    private void hold() {
+        String id = current;
+        if (in(id, "damage_tint")) { mc.thePlayer.setHealth(2); mc.thePlayer.capabilities.isCreativeMode = false; }
+        if (in(id, "hit_color")) for (Object o : mc.theWorld.loadedEntityList)
+            if (o instanceof net.minecraft.entity.EntityLivingBase && o != mc.thePlayer) ((net.minecraft.entity.EntityLivingBase) o).hurtTime = 10;
+        if (in(id, "no_hurt_cam")) { mc.thePlayer.hurtTime = 8; mc.thePlayer.maxHurtTime = 10; mc.thePlayer.attackedAtYaw = 0; }
+        if (in(id, "boss_bar")) { net.minecraft.entity.boss.BossStatus.bossName = "Test Boss"; net.minecraft.entity.boss.BossStatus.healthScale = 0.6f; net.minecraft.entity.boss.BossStatus.statusBarTime = 100; }
+        if (in(id, "momentum", "view_bobbing")) key(mc.gameSettings.keyBindLeft, true);
+        if (in(id, "toggle_sprint")) mc.thePlayer.setSprinting(true);
+        if (in(id, "tab_editor", "nick_hider", "tier_tagger")) key(mc.gameSettings.keyBindPlayerList, true);
+        if (in(id, "zoom")) for (net.minecraft.client.settings.KeyBinding k : mc.gameSettings.keyBindings) {
+            String d = k.getKeyDescription().toLowerCase(java.util.Locale.ROOT);
+            if ((d.contains("zoom") || d.contains("telescope")) && !d.contains("of.key")) key(k, true);
+        }
+        if (in(id, "motion_blur")) { float y = (System.nanoTime() / 1000000L) % 3600 / 5f; mc.thePlayer.rotationYaw = y; mc.thePlayer.prevRotationYaw = y; }
+        if (in(id, "block_outline")) { mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = -45; mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = 25; }
+        if (in(id, "target_crosshair", "waila", "pvp_info")) mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = 32;
+    }
+
+    private void endScene(String id) {
+        mc.displayGuiScreen(null);
+        mc.gameSettings.thirdPersonView = 0;
+        for (net.minecraft.client.settings.KeyBinding k : mc.gameSettings.keyBindings) key(k, false);
+        if (in(id, "fullbright")) cmd("time set 6000");
+        if (in(id, "low_fire")) cmd("setblock ~ ~ ~ air", "gamemode 1");
+        if (in(id, "titles")) cmd("title @p clear");
+        if (in(id, "scoreboard")) cmd("scoreboard objectives remove side");
+        if (in(id, "tab_editor", "nick_hider", "tier_tagger")) cmd("scoreboard objectives remove tab");
+        if (in(id, "tnt_countdown")) cmd("kill @e[type=PrimedTnt]");
+        if (in(id, "target_crosshair", "waila", "pvp_info", "hitboxes")) cmd("kill @e[type=Pig,name=near]");
+        if (in(id, "momentum", "view_bobbing")) cmd("tp @p " + homeX + " " + homeY + " " + homeZ);
+        if (in(id, "damage_tint")) { mc.thePlayer.setHealth(20); mc.thePlayer.capabilities.isCreativeMode = true; }
+        net.minecraft.entity.boss.BossStatus.statusBarTime = 0;
+    }
+    private double homeX, homeY, homeZ;
+
     private void look() {
         if (mc.thePlayer == null) return;
         boolean sky = current.equals("skybeat") || current.equals("time_changer") || current.equals("clear_weather");
@@ -79,6 +151,7 @@ public final class ModSweep {
         mc.thePlayer.rotationPitch = pitch;
         mc.thePlayer.prevRotationYaw = 0;
         mc.thePlayer.prevRotationPitch = pitch;
+        if (PICS && phase == 3) hold();
     }
 
     private void addError(String e) {
@@ -106,6 +179,7 @@ public final class ModSweep {
     private boolean inside;
     private int rebased = -1;
     private boolean optOpen;
+    private boolean sceneUp, said;
     private int reentered;
 
     private void step() {
@@ -150,7 +224,8 @@ public final class ModSweep {
             }
             case 2: {                                   // settle (chunks, mobs), then the baseline (all mods off)
                 look();
-                if (ms() < 8000) return;
+                if (ms() < (PICS ? 4000 : 8000)) return;
+                homeX = mc.thePlayer.posX; homeY = mc.thePlayer.posY; homeZ = mc.thePlayer.posZ;
                 if (frames++ == 0) { mc.ingameGUI.getChatGUI().clearChatMessages(); counted = 0; }
                 if (!measure()) return;
                 baseline = lastFps;
@@ -164,7 +239,7 @@ public final class ModSweep {
                 if (index >= mods.size()) { phase = 4; restart(); return; }
                 Module m = mods.get(index);
                 look();
-                if (index > 0 && index % 8 == 0 && rebased != index && !optOpen) {      // FPS drifts (heat, other apps): fresh baseline
+                if (!PICS && index > 0 && index % 8 == 0 && rebased != index && !optOpen) {      // FPS drifts (heat, other apps): fresh baseline
                     current = "(baseline)";
                     if (frames++ == 0) counted = 0;
                     if (ms() < 3000 || !measure()) return;
@@ -176,6 +251,12 @@ public final class ModSweep {
                 if (frames == 0) {
                     current = m.getId();
                     counted = 0;
+                    if (PICS && !offShot) {                    // first the scene without the mod
+                        if (!sceneUp) { sceneUp = true; scene(m); since = System.nanoTime(); }
+                        if (ms() < 700) return;
+                        shot("off-" + m.getId());
+                        offShot = true; since = System.nanoTime();
+                    }
                     if (m instanceof com.sunclient.module.mods.Performance)    // the test window is never focused
                         ((com.sunclient.module.mods.Performance) m).unfocusedFps.set(0.0);
                     if (m instanceof com.sunclient.module.mods.Skybeat) {      // no music in a test run: a fixed palette
@@ -187,9 +268,12 @@ public final class ModSweep {
                 }
                 frames++;
                 if (!optOpen) {
-                    if (ms() < 3000) return;              // warm up (textures, caches; Forge renders a burst of empty frames after a menu closes)
-                    if (!measure()) return;
+                    if (ms() < (PICS ? 900 : 3000)) return;              // warm up (textures, caches; Forge renders a burst of empty frames after a menu closes)
+                    if (!PICS && !measure()) return;
+                    if (PICS && !said && in(m.getId(), "chat_timestamps", "chat_tweaks")) { said = true; mc.thePlayer.sendChatMessage("sent with the mod on"); since = System.nanoTime(); return; }
+                    said = false;
                     shot("mod-" + m.getId());
+                    if (PICS) endScene(m.getId());
                     double fps = lastFps;
                     List<String> errs = errors.get(m.getId());
                     line(String.format("%s\t%s\t%.0f\t%+.1f%%\t%s", m.getId(), m.getName(), fps, (fps / baseline - 1) * 100,
@@ -199,11 +283,11 @@ public final class ModSweep {
                     optOpen = true; since = System.nanoTime();
                     return;
                 }
-                if (ms() < 1500) return;                 // options page fades in
+                if (ms() < (PICS ? 700 : 1500)) return;                 // options page fades in
                 shot("opt-" + m.getId());
                 mc.displayGuiScreen(null);
                 try { m.setEnabled(false); } catch (RuntimeException x) { SunClient.LOG.error("ModSweep: disabling " + current, x); }
-                optOpen = false;
+                optOpen = offShot = sceneUp = false;
                 index++; restart();
                 return;
             }

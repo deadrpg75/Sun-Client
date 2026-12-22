@@ -95,6 +95,8 @@ public class GhostGlide extends PartyGame {
             {Blocks.wool.getDefaultState().withProperty(BlockColored.COLOR, EnumDyeColor.LIGHT_BLUE), Blocks.planks.getDefaultState()},
     };
 
+    private float tilt;
+
     /** Where a ghost is drawn: their last distance, carried on at course speed while we wait for the next update. */
     private final java.util.HashMap<String, float[]> shown = new java.util.HashMap<String, float[]>();
 
@@ -133,9 +135,10 @@ public class GhostGlide extends PartyGame {
         float t = System.currentTimeMillis() / 1000f;
         // you (solid) and the ghosts (see-through, a little behind you in depth so they never hide you)
         if (!crashed) {
-            float tilt = phase == PLAYING ? Math.max(-35, Math.min(40, -vy * 4)) : 0;
+            float want = phase == PLAYING ? Math.max(-30, Math.min(35, -vy * 3.5f)) : 0;
+            tilt += (want - tilt) * Math.min(1, dt * 9);      // smooth, so a flap doesn't snap the body up
             float bob = phase == LOBBY || phase == COUNTDOWN ? (float) Math.sin(t * 3) * 0.2f : 0;
-            Render3D.player(dist - viewDist, y + bob, 0, -90, 75 + tilt, -1, 0, 0.85f, flapAnim);
+            Render3D.player(dist - viewDist, y + FlappyBlocks.LIE + bob, 0, -90, 75 + tilt, -1, 0, 0.85f, flapAnim);
         }
         for (Ghost g : ghosts.values()) {
             float gx, gy;
@@ -145,8 +148,8 @@ public class GhostGlide extends PartyGame {
                 gy = shownY(g, dt);
             } else { gx = -1.5f - ghosts.size(); gy = 6 + (float) Math.sin(t * 3 + g.uid.hashCode()) * 0.2f; }
             if (gx < -14 || gx > 26) continue;
-            float tilt = Math.max(-35, Math.min(40, -vy(g) * 4));
-            Render3D.player(gx, gy, -0.6f, -90, 75 + tilt, -1, 0, -1, 0, skin(g.name).texture, skin(g.name).slim, 0.45f);
+            float lean = Math.max(-30, Math.min(35, -vy(g) * 3.5f));
+            Render3D.player(gx, gy + FlappyBlocks.LIE, -0.6f, -90, 75 + lean, -1, 0, -1, 0, skin(g.name).texture, skin(g.name).slim, 0.45f);
         }
         Render3D.end();
 

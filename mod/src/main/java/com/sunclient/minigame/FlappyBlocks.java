@@ -22,13 +22,15 @@ public class FlappyBlocks extends GuiScreen {
     public static final String[] LEVELS = {"Easy", "Normal", "Hard", "Insane"};
     static final int WIN_SCORE = 25;
     private static final float[] SPEED = {4.2f, 5.2f, 6.3f, 7.4f}, GAP = {4.6f, 3.9f, 3.3f, 2.85f}, SPACING = {8.5f, 7.8f, 7.2f, 6.6f};
+    /** Lying flat, the body's middle sits 0.9 above the feet; this brings it down onto the hitbox. */
+    static final float LIE = -0.55f;
     private static final float CEIL = 12, FLAP = 8.4f, GRAVITY = 24f;
 
     private final GuiScreen parent;
     private final int level;
     private final Random rnd = new Random();
     private final List<float[]> pillars = new ArrayList<float[]>();   // x, gapCentre, passed(0/1), style
-    private float y = 6, vy, travelled, flapAnim, deadAt = -1;
+    private float y = 6, vy, tilt, travelled, flapAnim, deadAt = -1;
     private int score, state;                  // 0 ready, 1 flying, 2 crashed
     private long last = System.currentTimeMillis();
     private boolean won;
@@ -38,7 +40,7 @@ public class FlappyBlocks extends GuiScreen {
     private void reset() {
         pillars.clear();
         for (int i = 0; i < 6; i++) pillars.add(newPillar(10 + i * SPACING[level]));
-        y = 6; vy = 0; travelled = 0; score = 0; state = 0; deadAt = -1; won = false;
+        y = 6; vy = 0; tilt = 0; travelled = 0; score = 0; state = 0; deadAt = -1; won = false;
     }
 
     private float[] newPillar(float x) {
@@ -68,6 +70,9 @@ public class FlappyBlocks extends GuiScreen {
 
     private void step(float dt) {
         flapAnim = Math.max(0, flapAnim - dt * 4);
+        // the nose follows your speed smoothly instead of snapping up on every flap
+        float want = state == 1 ? Math.max(-30, Math.min(35, -vy * 3.5f)) : state == 2 ? tilt : 0;
+        tilt += (want - tilt) * Math.min(1, dt * 9);
         if (state != 1) return;
         vy -= GRAVITY * dt;
         y += vy * dt;
@@ -142,9 +147,8 @@ public class FlappyBlocks extends GuiScreen {
             }
         }
         // you, gliding on elytra wings: tilted with your speed
-        float tilt = state == 1 ? Math.max(-35, Math.min(40, -vy * 4)) : 0;
         float t = now / 1000f;
-        Render3D.player(0, y + (state == 0 ? (float) Math.sin(t * 3) * 0.2f : 0), 0, -90, 75 + tilt, -1, 0, state == 2 ? 0.2f : 0.85f, flapAnim);
+        Render3D.player(0, y + LIE + (state == 0 ? (float) Math.sin(t * 3) * 0.2f : 0), 0, -90, 75 + tilt, -1, 0, state == 2 ? 0.2f : 0.85f, flapAnim);
         Render3D.end();
 
         // HUD in Minecraft's own font

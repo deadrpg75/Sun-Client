@@ -292,7 +292,7 @@ public class ModMenuScreen extends SunScreen {
         if (a > 0.02f) Shape.glow(x + w / 2f, y + 20, 7, 9, Theme.alpha(Look.lo(), Math.round(0x50 * a)));
         ModIcons.draw(m, x + w / 2f, y + 20, 9.5f, RenderUtil.lerpColor(ink, Look.soft(), a * 0.6f));
         Text.centered(Text.trim(m.getName(), w - 12, 8.5f, Text.SEMIBOLD), x + w / 2f, y + 35.5f, 8.5f, Text.SEMIBOLD, ink);
-        if (over) hint = m.getDescription() + "  ·  " + com.sunclient.module.Impact.label(lvl, quality());
+        if (over) hint = (m.problem() != null ? m.problem() : m.getDescription()) + "  ·  " + com.sunclient.module.Impact.label(lvl, quality());
 
         // bottom row: Options pill on the left, an on/off switch on the right
         float rowY = y + h - 21, bx = x + 6;
@@ -342,7 +342,8 @@ public class ModMenuScreen extends SunScreen {
         ModIcons.draw(m, x + 22, y + 20, 9, 0xFFFFFFFF);
         float bw = 74, bx = x + w - bw - 10;
         Text.draw(m.getName(), x + 42, y + 9, 10.5f, Text.SEMIBOLD, Theme.INK_STRONG);
-        Text.draw(Text.trim(m.getDescription(), bx - x - 50, 7, Text.REGULAR), x + 42, y + 24, 7, Text.REGULAR, Theme.INK_SOFT);
+        String wrong = m.problem();
+        Text.draw(Text.trim(wrong != null ? wrong : m.getDescription(), bx - x - 50, 7, Text.REGULAR), x + 42, y + 24, 7, Text.REGULAR, wrong != null ? Theme.ACCENT : Theme.INK_SOFT);
         boolean on = m.isEnabled();
         boolean so = hit(bx, y + 11, bw, 18, new Runnable() { public void run() { m.toggle(); save(); } });
         RenderUtil.roundedRect(bx, y + 11, bw, 18, 4, on ? (so ? MenuStyle.ON_HI : MenuStyle.ON) : (so ? MenuStyle.OFF_HI : MenuStyle.OFF));

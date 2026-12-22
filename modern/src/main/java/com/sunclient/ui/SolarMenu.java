@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 public final class SolarMenu {
     private SolarMenu() {}
 
-    public static final String[] TABS = {"Mods", "Appearance", "Settings", "Cosmetics", "Waypoints", "Minigames"};
+    public static final String[] TABS = {"Mods", "Browse", "Appearance", "Settings", "Cosmetics", "Waypoints", "Minigames"};
 
     public static String icon(String tab) {
         switch (tab) {
@@ -22,6 +22,7 @@ public final class SolarMenu {
     public static Screen screen(String tab, Screen root) {
         switch (tab) {
             case "Appearance": return new ModMenuScreen(root).show(1);
+            case "Browse": return new BrowseScreen(root);
             case "Settings": return new SunSettingsScreen(root, true);
             case "Cosmetics": return new CosmeticsScreen(root);
             case "Waypoints": return new WaypointsScreen(root);

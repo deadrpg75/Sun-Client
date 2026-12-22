@@ -38,6 +38,7 @@
     "gui.GuiRenderStateMixin",
     "gui.GuiRendererMixin",
     "gui.GuiTextRenderStateMixin",
+    "gui.TextBoxMixin",
     "gui.ScreenThemeMixin",
     "render.EntityRendererMixin",
     "render.GameRendererMixin",

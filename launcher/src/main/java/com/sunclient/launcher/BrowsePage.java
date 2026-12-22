@@ -167,7 +167,7 @@ final class BrowsePage extends JPanel {
         if (app == null) return GameVersion.LEGACY;
         if (kind == Modrinth.Kind.MODPACK) return packGame != null ? packGame : app.version();
         Instance in = targetInstance();
-        return in != null ? in.game() : app.version();
+        return in != null ? in.browse() : app.version();
     }
 
     /** The target instance's loader: 1.8.9 instances can be Forge or Legacy Fabric. */

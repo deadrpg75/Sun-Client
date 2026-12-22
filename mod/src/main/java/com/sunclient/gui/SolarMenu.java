@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiScreen;
 public final class SolarMenu {
     private SolarMenu() {}
 
-    public static final String[] TABS = {"Mods", "Appearance", "Settings", "Cosmetics", "Waypoints", "Minigames"};
+    public static final String[] TABS = {"Mods", "Browse", "Appearance", "Settings", "Cosmetics", "Waypoints", "Minigames"};
 
     public static String icon(String tab) {
         if (tab.equals("Settings")) return "settings";
@@ -19,6 +19,7 @@ public final class SolarMenu {
 
     public static GuiScreen screen(String tab, GuiScreen root) {
         if (tab.equals("Appearance")) return new ModMenuScreen(root).show(1);
+        if (tab.equals("Browse")) return new BrowseScreen(root);
         if (tab.equals("Settings")) return new SunSettingsScreen(root, true);
         if (tab.equals("Cosmetics")) return new CosmeticsScreen(root);
         if (tab.equals("Waypoints")) return new WaypointsScreen(root);
