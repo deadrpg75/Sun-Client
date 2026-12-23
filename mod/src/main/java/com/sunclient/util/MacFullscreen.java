@@ -4,6 +4,10 @@ import com.sun.jna.Function;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
 import com.sunclient.SunClient;
+import org.lwjgl.opengl.EXTFramebufferObject;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL21;
 
 /**
  * macOS fullscreen that doesn't freeze or crash.
@@ -106,11 +110,13 @@ public final class MacFullscreen {
     // AppKit resizes the view crashed Apple's GL driver in glDrawArrays). Gives up after 5 s.
     private static Boolean switchTarget;
     private static int switchFromW, switchFromH;
-    private static long switchDeadline, lastSizeChange;
+    private static long switchDeadline, lastSizeChange, lastPoints;
+    private static int seenW, seenH;            // the view itself, asked while a switch is going on
 
     private static void beginSwitch(boolean target) {
         long now = System.currentTimeMillis();
         switchTarget = target;
+        seenW = seenH = 0;
         switchFromW = org.lwjgl.opengl.Display.getWidth();
         switchFromH = org.lwjgl.opengl.Display.getHeight();
         switchDeadline = now + 5000;
@@ -124,7 +130,7 @@ public final class MacFullscreen {
      * carries on.
      */
     private static long lastMeasure;
-    private static boolean drawable2x;
+    private static boolean drawable2x, settled;
     private static int measuredFor;
 
     public static void frameStart() {
@@ -135,12 +141,14 @@ public final class MacFullscreen {
         // game is always sized to the drawable it really has (see Retina.scale and MixinMinecraft)
         // Retina "Menus only": 2x while no world is loaded (title screen, server list, settings), 1x in a world,
         // because presenting a 2x surface every frame costs ~2.5 ms on Apple GPUs (624 -> 228 FPS)
-        boolean want = Retina.wanted();
+        boolean want = forced != null ? forced : Retina.wanted();
         boolean switched = false;
-        if (frames == 5 || frames == 60 || (frames > 60 && want != drawable2x && !inTransition())) {
+        if (frames == 5 || (frames >= 60 && (!settled || want != drawable2x) && switchTarget == null && !inTransition())) {
             if (MacNative.refreshDrawable(want)) {
                 drawable2x = want;
+                if (frames >= 60) settled = true;
                 switched = true;
+                checkSoon(300);
                 if (frames > 60) quietUntil = Math.max(quietUntil, System.currentTimeMillis() + 250);
             }
         }
@@ -173,16 +181,107 @@ public final class MacFullscreen {
         if ((w != lastW || h != lastH) && lastW != 0) {
             quietUntil = Math.max(quietUntil, now + 400);
             lastSizeChange = now;
+            checkSoon(600);
         }
         if (switchTarget != null) {
+            if (now - lastPoints >= 50) {
+                lastPoints = now;
+                long p = MacNative.points();
+                if (p != 0) {
+                    int pw = (int) (p >>> 32), ph = (int) p;
+                    if (seenW != 0 && (pw != seenW || ph != seenH)) lastSizeChange = now;
+                    seenW = pw;
+                    seenH = ph;
+                }
+            }
+            int sw = seenW != 0 ? seenW : w, sh = seenH != 0 ? seenH : h;
             boolean done = lastFullscreen != null && lastFullscreen.booleanValue() == switchTarget.booleanValue()
-                    && (w != switchFromW || h != switchFromH) && now - lastSizeChange >= 400;
+                    && (sw != switchFromW || sh != switchFromH) && now - lastSizeChange >= 400;
             if (done || now > switchDeadline) switchTarget = null;
             else quietUntil = Math.max(quietUntil, now + 50);
         }
         lastW = w;
         lastH = h;
         quiet = now < quietUntil;
+        if (LOG) {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+            String line = "window " + w + "x" + h + ", game " + mc.displayWidth + "x" + mc.displayHeight + ", scale " + Retina.scale()
+                    + (quiet ? ", quiet" : "") + (switchTarget != null ? ", switching" : "") + ", world " + (mc.theWorld != null);
+            if (!line.equals(said)) SunClient.LOG.info("[size] {} {}", now % 1000000, said = line);
+        }
+        if (checkAt != 0 && now >= checkAt && !inTransition() && switchTarget == null && frames >= 60) {
+            checkAt = 0;
+            checkSurface(w, h);
+        }
+    }
+
+    // ------------------------------------------------------------------ is the surface what we asked for?
+
+    private static final boolean LOG = Boolean.getBoolean("sun.retina.log");
+    private static String said;
+
+    /** When to look at the surface next (0 = not planned), how often it was wrong, and the size that has to do. */
+    private static long checkAt;
+    private static int wrong;
+    private static Boolean forced;
+    private static boolean again;
+
+    private static void checkSoon(long ms) { checkAt = System.currentTimeMillis() + ms; again = true; }
+
+    /**
+     * On some Macs the surface stays 2x after it was told to be 1x (or the other way round) while AppKit reports the new
+     * size. The game then played in the bottom-left quarter of the window with the old picture frozen around it. So the
+     * pixels decide: first the surface is made anew, and if that doesn't help the game takes the size the surface has.
+     */
+    private static void checkSurface(int w, int h) {
+        if (!MacNative.ok() || w < 32 || h < 32) return;
+        boolean big = Retina.scale() > 1.5f, real;
+        try { real = drawsAt(w + w / 2, h + h / 2); } catch (RuntimeException e) { return; }
+        if (LOG) SunClient.LOG.info("GL surface check: expected {}, is {}", big ? "2x" : "1x", real ? "2x" : "1x");
+        if (real == big) {
+            if (again) { checkAt = System.currentTimeMillis() + 1500; again = false; }      // macOS can change it a little later
+            return;
+        }
+        if (++wrong <= 2) {
+            SunClient.LOG.warn("The GL surface is {} but should be {}: making a new one", real ? "2x" : "1x", big ? "2x" : "1x");
+            MacNative.newSurface(drawable2x);
+        } else if (forced == null) {
+            SunClient.LOG.warn("The GL surface stays {}: the game uses that size from now on", real ? "2x" : "1x");
+            forced = real;
+            MacNative.refreshDrawable(real);
+            drawable2x = real;
+        } else return;
+        lastMeasure = 0;
+        checkSoon(300);
+    }
+
+    /** Whether the window's back buffer has a pixel at (x, y): writes two colours there and reads them back. */
+    private static boolean drawsAt(int x, int y) {
+        int fb = GL11.glGetInteger(EXTFramebufferObject.GL_FRAMEBUFFER_BINDING_EXT), pack = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
+        if (fb != 0) EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, 0);
+        if (pack != 0) GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
+        GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_SCISSOR_BIT | GL11.GL_PIXEL_MODE_BIT);
+        try {
+            GL11.glReadBuffer(GL11.GL_BACK);
+            GL11.glColorMask(true, true, true, true);
+            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            GL11.glScissor(x, y, 2, 2);
+            return holds(x, y, 1, 0) && holds(x, y, 0, 1);
+        } finally {
+            GL11.glPopAttrib();
+            if (pack != 0) GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pack);
+            if (fb != 0) EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, fb);
+        }
+    }
+
+    private static final java.nio.ByteBuffer PIXEL = org.lwjgl.BufferUtils.createByteBuffer(16);
+
+    private static boolean holds(int x, int y, int red, int green) {
+        GL11.glClearColor(red, green, 0, 1);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+        PIXEL.clear();
+        GL11.glReadPixels(x, y, 1, 1, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, PIXEL);
+        return (PIXEL.get(0) & 255) == red * 255 && (PIXEL.get(1) & 255) == green * 255;
     }
 
     /** True while frames shouldn't touch the window (see {@link #frameStart()}). */

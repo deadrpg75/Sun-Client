@@ -1,9 +1,11 @@
 // Small macOS helper for Sun Client (fullscreen + App Nap), for both Intel and Apple Silicon.
 // Build: see build.sh. Loaded by com.sunclient.util.MacNative.
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #include <jni.h>
 #include <pthread.h>
 #import <OpenGL/OpenGL.h>
+#import <OpenGL/gl.h>
 
 #import <objc/runtime.h>
 
@@ -75,6 +77,11 @@ JNIEXPORT jboolean JNICALL Java_com_sunclient_util_MacNative_beginActivity(JNIEn
     return token != nil;
 }
 
+// Test only: the environment variable SUN_TEST_SURFACE plays a Mac whose surface stays 2x although it was told to be 1x;
+// "1" lets reattach repair it, "2" nothing does.
+static int badSurface(void) { static int v = -1; if (v < 0) { const char *e = getenv("SUN_TEST_SURFACE"); v = e ? atoi(e) : 0; } return v; }
+static BOOL ignored = NO;
+
 // Retina: LWJGL's OpenGL view doesn't reliably get wantsBestResolutionOpenGLSurface, so its drawable could be
 // 1x while the game rendered 2x (or, with Retina off, 2x in fullscreen while the game rendered 1x). Set it to
 // what Sun wants for the game thread's current context's view and refresh the context, on the main thread
@@ -86,13 +93,16 @@ JNIEXPORT jstring JNICALL Java_com_sunclient_util_MacNative_refreshContext(JNIEn
     __block NSString *info = nil;
     void (^work)(void) = ^{
         NSView *v = [ctx view];
-        if (v && [v wantsBestResolutionOpenGLSurface] != want) [v setWantsBestResolutionOpenGLSurface:want];
+        ignored = !want && badSurface();
+        if (v && !ignored && [v wantsBestResolutionOpenGLSurface] != want) [v setWantsBestResolutionOpenGLSurface:want];
         [ctx update];
         if (v) {
             NSRect b = [v bounds], px = [v convertRectToBacking:b];
-            info = [[NSString stringWithFormat:@"view %.0fx%.0f backing %.0fx%.0f best=%d scale=%.1f",
+            info = [[NSString stringWithFormat:@"view %.0fx%.0f backing %.0fx%.0f best=%d scale=%.1f layer=%@ x%.1f %@",
                      b.size.width, b.size.height, px.size.width, px.size.height, (int)[v wantsBestResolutionOpenGLSurface],
-                     [v window] ? [[v window] backingScaleFactor] : 0.0] retain];
+                     [v window] ? [[v window] backingScaleFactor] : 0.0,
+                     [v layer] ? NSStringFromClass([[v layer] class]) : @"none", [v layer] ? [[v layer] contentsScale] : 0.0,
+                     [v layer] ? [[v layer] contentsGravity] : @""] retain];
         } else info = [@"context has no view" retain];
     };
     mainSync(work);
@@ -101,7 +111,37 @@ JNIEXPORT jstring JNICALL Java_com_sunclient_util_MacNative_refreshContext(JNIEn
     return r;
 }
 
-// The real size of the game's drawable in pixels, as (width << 32) | height, or 0 if unknown.
+// Takes the context off its view and puts it back, which makes a new surface: for when macOS keeps the old size.
+JNIEXPORT void JNICALL Java_com_sunclient_util_MacNative_reattach(JNIEnv *env, jclass cls, jboolean best) {
+    NSOpenGLContext *ctx = [NSOpenGLContext currentContext];
+    if (!ctx) return;
+    BOOL want = best ? YES : NO;
+    glFinish();
+    mainSync(^{
+        NSView *v = [ctx view];
+        if (!v || (!want && badSurface() == 2)) return;
+        ignored = NO;
+        [ctx clearDrawable];
+        [v setWantsBestResolutionOpenGLSurface:want];
+        if ([v layer] && [v window]) [[v layer] setContentsScale:want ? [[v window] backingScaleFactor] : 1.0];
+        [ctx setView:v];
+        [ctx update];
+    });
+}
+
+// The game view's size in points, as (width << 32) | height, or 0 if unknown.
+JNIEXPORT jlong JNICALL Java_com_sunclient_util_MacNative_viewSize(JNIEnv *env, jclass cls) {
+    NSOpenGLContext *ctx = [NSOpenGLContext currentContext];
+    if (!ctx) return 0;
+    __block jlong r = 0;
+    mainSync(^{
+        NSView *v = [ctx view];
+        if (v) r = ((jlong) (long) [v bounds].size.width << 32) | ((jlong) (long) [v bounds].size.height & 0xFFFFFFFFL);
+    });
+    return r;
+}
+
+// The size the game's drawable should have in pixels, as (width << 32) | height, or 0 if unknown.
 JNIEXPORT jlong JNICALL Java_com_sunclient_util_MacNative_backingSize(JNIEnv *env, jclass cls) {
     NSOpenGLContext *ctx = [NSOpenGLContext currentContext];
     if (!ctx) return 0;
@@ -109,7 +149,7 @@ JNIEXPORT jlong JNICALL Java_com_sunclient_util_MacNative_backingSize(JNIEnv *en
     void (^work)(void) = ^{
         NSView *v = [ctx view];
         if (!v) return;
-        NSRect px = [v wantsBestResolutionOpenGLSurface] ? [v convertRectToBacking:[v bounds]] : [v bounds];
+        NSRect px = [v wantsBestResolutionOpenGLSurface] && !ignored ? [v convertRectToBacking:[v bounds]] : [v bounds];
         r = ((jlong) (long) px.size.width << 32) | ((jlong) (long) px.size.height & 0xFFFFFFFFL);
     };
     mainSync(work);

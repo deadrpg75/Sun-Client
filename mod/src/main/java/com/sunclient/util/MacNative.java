@@ -77,7 +77,23 @@ public final class MacNative {
         }
     }
 
-    /** The drawable's real size in pixels {w, h}, or null if unknown. */
+    private static native void reattach(boolean best);
+
+    /** Gives the GL view a new surface, 2x or 1x. */
+    public static void newSurface(boolean retina) {
+        if (!ok()) return;
+        try { reattach(retina); } catch (UnsatisfiedLinkError ignored) {}
+    }
+
+    private static native long viewSize();
+
+    /** The game view's size in points as (w << 32 | h), 0 if unknown. LWJGL's own size stands still while frames are paused. */
+    public static long points() {
+        if (!ok()) return 0;
+        try { return viewSize(); } catch (UnsatisfiedLinkError e) { return 0; }
+    }
+
+    /** The drawable's size in pixels as AppKit has it {w, h}, or null if unknown. */
     public static int[] drawableSize() {
         if (!ok()) return null;
         try {
