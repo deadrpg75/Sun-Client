@@ -62,6 +62,7 @@ public final class GameBrowser {
             if (l.others < 0) {
                 if (l.total < 0 || l.off < l.total) {
                     Modrinth.Page page = page(k, curseforge, query, sort, l.off, limit, instance.browse());
+                    if (l.off == 0 && page.hits.isEmpty()) page = byWords(k, curseforge, query, sort);
                     l.total = page.hits.isEmpty() ? 0 : page.total;
                     l.off += limit;
                     boolean[] fits = fits(page.hits, k);
@@ -88,6 +89,22 @@ public final class GameBrowser {
 
     private static Modrinth.Page page(Modrinth.Kind k, boolean curseforge, String query, int sort, int offset, int limit, GameVersion v) throws IOException {
         return curseforge ? CurseForge.search(query, k, CurseForge.SORTS[sort], offset, limit, v) : Modrinth.search(query, k, Modrinth.SORTS[sort], offset, limit, v);
+    }
+
+    /** The sites want whole words ("xaero minimap" misses "Xaero's Minimap"): asks for the last word and keeps what has the others too. */
+    private static Modrinth.Page byWords(Modrinth.Kind k, boolean curseforge, String query, int sort) throws IOException {
+        Modrinth.Page out = new Modrinth.Page();
+        String[] words = query == null ? new String[0] : query.trim().toLowerCase(Locale.ROOT).split("\\s+");
+        if (words.length < 2) return out;
+        for (int w = words.length - 1; w >= 0 && out.hits.isEmpty(); w--)
+            for (Modrinth.Project p : page(k, curseforge, words[w], sort, 0, 50, instance.browse()).hits) {
+                String name = (p.title + " " + p.slug).toLowerCase(Locale.ROOT);
+                boolean all = true;
+                for (String o : words) all &= name.contains(o);
+                if (all) out.hits.add(p);
+            }
+        out.total = out.hits.size();
+        return out;
     }
 
     /**

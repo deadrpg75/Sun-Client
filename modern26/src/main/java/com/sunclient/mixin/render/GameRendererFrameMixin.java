@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererFrameMixin {
     @Inject(method = "render()V", at = @At("HEAD"))
     private void sunclient$cosmeticTextures(CallbackInfo ci) {
+        com.sunclient.util.ShaderBench.frame();
         com.sunclient.cosmetic.HiTex.frame();
     }
 }

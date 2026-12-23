@@ -17,6 +17,7 @@ public abstract class GameRendererMixin {
     /** Cosmetic textures: uploads a slice of the 4K art each frame. */
     @Inject(method = "render", at = @At("HEAD"))
     private void sunclient$cosmeticTextures(net.minecraft.client.DeltaTracker delta, boolean render, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        com.sunclient.util.ShaderBench.frame();
         com.sunclient.cosmetic.HiTex.frame();
     }
 

@@ -15,6 +15,7 @@
     "MinecraftMixin",
     "MouseHandlerMixin",
     "WindowMixin",
+    "SurfaceMixin",
     "gui.AbstractButtonMixin",
     "gui.AbstractSliderButtonMixin",
     "gui.EditBoxMixin",

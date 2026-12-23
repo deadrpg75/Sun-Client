@@ -136,7 +136,18 @@ public final class SunClient implements ClientModInitializer {
         LOG.info("Sun Client {} loaded with {} Solar mods", VERSION, Modules.all().size());
     }
 
+    private static net.minecraft.client.gui.screens.Screen typingIn;
+
+    /** 26.x sends typed letters only while something asks for them (its own text boxes do): our screens with a search or text field must too. */
+    private static void textInput(Minecraft mc) {
+        net.minecraft.client.gui.screens.Screen now = mc.gui.screen() instanceof com.sunclient.ui.SunScreen s ? s : null;
+        if (now == typingIn) return;
+        if (now != null) mc.textInputManager().startTextInput(SunClient.class); else mc.textInputManager().stopTextInput(SunClient.class);
+        typingIn = now;
+    }
+
     private static void tick(Minecraft mc) {
+        textInput(mc);
         Theme.pollAuto();
         while (MENU.consumeClick()) if (mc.gui.screen() == null) mc.gui.setScreen(com.sunclient.ui.SolarMenu.start());   // the sun first; it opens Solar Mods
         while (SOL_AI.consumeClick()) if (mc.gui.screen() == null && Modules.SOL_AI.on()) mc.gui.setScreen(new com.sunclient.ui.SolAIScreen(null));

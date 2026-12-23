@@ -94,6 +94,8 @@ public final class AutoTest {
         if (ModSweep.ON && step == 9) { ModSweep.tick(mc); return; }
         if (BrowseTest.ON && (step == 1 || com.sunclient.net.BrowseFlow.on())) { BrowseTest.tick(mc); return; }
         if (ModSweep.ON && step == 1) step = 5;
+        if (ShaderBench.ON && step == 1) step = 5;
+        if (ShaderBench.ON && step == 9) { ShaderBench.tick(mc); return; }
         switch (step) {
             case 0: { // the lobby (first starts show the accessibility screen before it)
                 boolean lobby = mc.gui.screen() instanceof SunLobby || mc.gui.screen() instanceof TitleScreen;
