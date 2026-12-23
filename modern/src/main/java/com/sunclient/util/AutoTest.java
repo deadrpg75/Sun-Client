@@ -83,6 +83,13 @@ public final class AutoTest {
 
     private static int savedFov = 70;
 
+    private static void NowPlaying_test() {
+        com.sunclient.util.NowPlaying.Track t = new com.sunclient.util.NowPlaying.Track();
+        t.app = "Spotify"; t.state = "playing"; t.title = "Golden Hour Drive"; t.artist = "Sun Client"; t.album = "Skybeat Sessions";
+        t.id = "test"; t.duration = 214; t.position = 63;
+        com.sunclient.util.NowPlaying.testTrack(t);
+    }
+
     static void shot(Minecraft mc, String name) {
         File dir = new File(mc.gameDirectory, "screenshots");
         dir.mkdirs();
@@ -157,6 +164,7 @@ public final class AutoTest {
                 } else wait = 0;
                 break;
             case 9:
+                if (Boolean.getBoolean("sunclient.autotest.skybeat")) { step = 75; break; }
                 if (Boolean.getBoolean("sunclient.autotest.skins3d")) { step = 70; break; }
                 if (Boolean.getBoolean("sunclient.autotest.orbit")) { step = 90; break; }
                 mc.player.setYRot(135);
@@ -323,6 +331,23 @@ public final class AutoTest {
                 break;
             case 85:
                 if (after(90)) { shot(mc, "34_sprint_after"); mc.stop(); }
+                break;
+            case 75: // Skybeat: the dome and the player in the sky, looking up
+                if (wait == 0) {
+                    NowPlaying_test();
+                    com.sunclient.module.Modules.SKYBEAT.theme.set("Sunset");
+                    com.sunclient.module.Modules.SKYBEAT.setEnabled(true);
+                }
+                mc.player.setYRot(180); mc.player.setXRot(-60);
+                if (after(80)) { shot(mc, "17_skybeat_up"); step = 76; }
+                break;
+            case 76:
+                mc.player.setYRot(180); mc.player.setXRot(-90);
+                if (after(40)) { shot(mc, "17_skybeat_card"); com.sunclient.module.Modules.SKYBEAT.style.set("Nebula"); step = 77; }
+                break;
+            case 77:
+                mc.player.setYRot(90); mc.player.setXRot(-25);
+                if (after(60)) { shot(mc, "17_skybeat_nebula"); mc.stop(); }
                 break;
             case 70: // 3D Skins: you from the front with the voxel layer, the same without, then first person
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);

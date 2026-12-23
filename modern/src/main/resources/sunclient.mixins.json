@@ -22,7 +22,7 @@
     "ScrollTooltipsMixin",
     "render.FogMixin",
     "render.RewindHideMixin", "render.RewindMouseMixin",
-    "render.SkybeatSkyMixin",
+    "render.SkybeatSkyMixin", "render.SkybeatDrawMixin", "render.SkybeatUseMixin",
     "render.SkybeatSkyMixin$Fog",
     "render.RewindWalkMixin",
     "render.RewindLivingMixin",

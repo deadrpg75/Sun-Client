@@ -89,7 +89,11 @@ public final class NowPlaying {
     }
 
     /** Current track, or null. */
-    public static Track track() { return track; }
+    public static Track track() { return fake != null ? fake : track; }
+
+    private static volatile Track fake;
+    /** Test hook: pretend this is playing. */
+    public static void testTrack(Track t) { fake = t; }
 
     /** Playback position now, counting forward from the last poll while playing. */
     public static double position() {
@@ -117,7 +121,7 @@ public final class NowPlaying {
             if (best == null || (t.playing() && !best.playing()) || (t.playing() == best.playing() && t.app.equals(lastApp))) best = t;
         }
         polledAt = System.currentTimeMillis();
-        track = best;
+        track = fake != null ? fake : best;
         if (best != null) {
             if (best.playing()) lastApp = best.app;
             String key = best.app + ":" + best.id;

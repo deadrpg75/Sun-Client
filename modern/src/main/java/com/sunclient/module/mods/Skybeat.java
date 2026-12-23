@@ -1,38 +1,37 @@
 package com.sunclient.module.mods;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import com.sunclient.module.Module;
 import com.sunclient.module.Module.Category;
 import com.sunclient.module.Setting;
-import com.sunclient.ui.RenderUtil;
-import com.sunclient.ui.Text;
 import com.sunclient.util.NowPlaying;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 
 /**
  * Skybeat: whatever Spotify or Apple Music is playing paints the sky and fog with the album cover's colours (or a
- * preset), fading between songs, and the song floats in the sky (cover, title, artist, progress).
+ * preset) in one of several patterns ({@link SkybeatDome}), fading between songs, and the song floats in the sky
+ * with its controls ({@link SkybeatCard}): right-click a button to use it, right-click and hold the card to move it.
  */
 public class Skybeat extends Module {
     public final Setting.Choice theme = add(new Setting.Choice("Sky colours", "Album cover",
             "Album cover", "Custom", "Sunset", "Ocean", "Neon", "Sakura", "Midnight", "Vanilla"));
     public final Setting.Num hue = add(new Setting.Num("Custom hue", 265, 0, 360, 5).suffix("°"));
     public final Setting.Num saturation = add(new Setting.Num("Custom saturation", 65, 0, 100, 5).suffix("%"));
+    public final Setting.Choice style = add(new Setting.Choice("Sky style", "Aurora", "Aurora", "Nebula", "Rays", "Waves", "Swirl", "Gradient", "Plain"));
+    public final Setting.Bool motion = add(new Setting.Bool("Sky motion", true));
     public final Setting.Num strength = add(new Setting.Num("Sky tint", 85, 0, 100, 5).suffix("%"));
     public final Setting.Num transition = add(new Setting.Num("Transition", 4, 1, 10, 0.5).suffix(" s"));
     public final Setting.Bool fog = add(new Setting.Bool("Tint fog", true));
     public final Setting.Bool player = add(new Setting.Bool("Sky player", true));
     public final Setting.Choice position = add(new Setting.Choice("Position", "Overhead", "Overhead", "Fixed"));
     public final Setting.Num azimuth = add(new Setting.Num("Direction", 0, 0, 359, 1).suffix("°"));
-    public final Setting.Num height = add(new Setting.Num("Elevation", 60, 10, 90, 1).suffix("°"));
+    public final Setting.Num height = add(new Setting.Num("Elevation", 90, 10, 90, 1).suffix("°"));
     public final Setting.Num size = add(new Setting.Num("Size", 100, 50, 160, 5).suffix("%"));
+    public final Setting.Choice arrows = add(new Setting.Choice("Arrow buttons", "Skip track", "Skip track", "Seek 10 s"));
+    public final Setting.Bool vinyl = add(new Setting.Bool("Vinyl disc", false));
 
     private static final String[] PRESET_NAMES = {"Sunset", "Ocean", "Neon", "Sakura", "Midnight"};
     private static final float[][][] PRESETS = {
@@ -42,20 +41,23 @@ public class Skybeat extends Module {
             {{0.94f, 0.60f, 0.76f}, {1.00f, 0.86f, 0.90f}, {0.80f, 0.50f, 0.86f}, {1.00f, 0.72f, 0.62f}},
             {{0.06f, 0.07f, 0.22f}, {0.30f, 0.22f, 0.55f}, {0.12f, 0.28f, 0.52f}, {0.50f, 0.32f, 0.62f}},
     };
-    private static final Identifier ART = Identifier.fromNamespaceAndPath("sunclient", "skybeat_art");
 
-    private final float[][] colors = new float[4][3];
-    private final float[] horizon = new float[3], accent = {1, 1, 1};
+    final float[][] colors = new float[4][3];
+    final float[] horizon = new float[3], accent = {1, 1, 1};
+    /** How bright vanilla's sky is right now (day / night / rain), for the dome. */
+    volatile float lastLight = 1f;
+    private final SkybeatDome dome = new SkybeatDome(this);
+    private final SkybeatCard card = new SkybeatCard(this);
+    private com.sunclient.hooks.SkyGpu domeGpu, cardGpu;
     private float amount;
     private long lastFrame;
     private float[][] album;
-    private int artVersion = -1, texVersion = -1;
-    private boolean hasArt;
+    private int artVersion = -1;
 
     public Skybeat() { super("skybeat", "Skybeat", "Album cover paints the sky", Category.VISUAL, false); }
 
     @Override protected void onEnable() { NowPlaying.start(); }
-    @Override protected void onDisable() { NowPlaying.stop(); amount = 0; }
+    @Override protected void onDisable() { NowPlaying.stop(); amount = 0; card.reset(); }
 
     // ------------------------------------------------------------------ colours
 
@@ -79,6 +81,8 @@ public class Skybeat extends Module {
         for (int c = 0; c < 3; c++) horizon[c] = (colors[0][c] * 0.55f + colors[1][c] * 0.45f) * 0.82f + 0.18f;
         float[] a = accentOf(target != null ? target[1] : new float[]{1, 1, 1});
         for (int c = 0; c < 3; c++) accent[c] += (a[c] - accent[c]) * k;
+        dome.frame(dt);
+        card.frame(dt);
     }
 
     private float[][] target() {
@@ -129,11 +133,12 @@ public class Skybeat extends Module {
         return pal;
     }
 
-    private float tint() { return on() ? amount * strength.get().floatValue() / 100f : 0f; }
+    float tint() { return on() ? amount * strength.get().floatValue() / 100f : 0f; }
 
     /** Sky colour (0..1 RGB, changed in place): the dome and what fog mixes in. */
     public void sky(float[] rgb) {
         if (!on()) return;
+        lastLight = clamp(Math.max(rgb[0], Math.max(rgb[1], rgb[2])) * 1.15f, 0f, 1f);
         frame();
         float k = tint();
         if (k > 0.001f) blend(rgb, colors[0], k, 0.08f);
@@ -155,58 +160,82 @@ public class Skybeat extends Module {
 
     // ------------------------------------------------------------------ the song in the sky
 
-    /** Drawn with the HUD at the projected sky direction. */
-    public void draw(GuiGraphics g) {
+    /** The old flat HUD card is gone: the player now floats in the sky itself (see {@link #drawSky}). */
+    public void draw(GuiGraphics g) {}
+
+    private boolean domeWanted, cardWanted;
+
+    /**
+     * Before the sky pass: makes the GPU textures and uploads new pixels (26.x won't take uploads while a render
+     * pass is open; 1.21.11 calls it from the draw itself).
+     */
+    public void prepareSky() {
         Minecraft mc = Minecraft.getInstance();
-        if (!on() || !player.on() || mc.level == null || mc.options.hideGui) return;
-        NowPlaying.Track t = NowPlaying.track();
-        if (t == null || t.title.isEmpty()) return;
-        RenderUtil.G = g;
-        net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
-        net.minecraft.world.phys.Vec3 cp = cam.position();
-        double az = Math.toRadians(position.is("Fixed") ? azimuth.get() : 0), el = Math.toRadians(position.is("Fixed") ? height.get() : 90);
-        double dx = -Math.sin(az) * Math.cos(el), dy = Math.sin(el), dz = Math.cos(az) * Math.cos(el);
-        org.joml.Vector3fc fwd = cam.forwardVector();
-        float facing = (float) (dx * fwd.x() + dy * fwd.y() + dz * fwd.z());
-        if (facing < 0.35f) return;
-        net.minecraft.world.phys.Vec3 at = cp.add(dx * 100, dy * 100, dz * 100);
-        net.minecraft.world.phys.Vec3 ndc = mc.gameRenderer.projectPointToScreen(at);
-        float W = g.guiWidth(), H = g.guiHeight();
-        float sx = (float) (ndc.x + 1) / 2f * W, sy = (float) (1 - ndc.y) / 2f * H;
-        float alpha = clamp((facing - 0.35f) / 0.25f, 0, 1);
-        float sc = size.get().floatValue() / 100f;
-        float w = 170 * sc, h = 54 * sc, x = sx - w / 2, y = sy - h / 2;
-        int a8 = Math.round(alpha * 255);
-        RenderUtil.roundedRect(x, y, w, h, 10 * sc, (Math.round(alpha * 0xA0) << 24) | 0x0E1020);
-        float art = h - 12 * sc;
-        drawArt(g, x + 6 * sc, y + 6 * sc, art, a8);
-        float tx = x + 12 * sc + art, maxW = x + w - 8 * sc - tx;
-        int ink = (a8 << 24) | 0xFFFFFF, soft = (Math.round(alpha * 0xC0) << 24) | 0xFFFFFF;
-        Text.draw(Text.trim(t.title, maxW, 8 * sc, Text.BOLD), tx, y + 8 * sc, 8 * sc, Text.BOLD, ink);
-        Text.draw(Text.trim(t.artist, maxW, 7 * sc, Text.MEDIUM), tx, y + 20 * sc, 7 * sc, Text.MEDIUM, soft);
-        double pos = NowPlaying.position();
-        float frac = t.duration > 0 ? (float) Math.min(1, pos / t.duration) : 0;
-        float by = y + h - 12 * sc;
-        RenderUtil.roundedRect(tx, by, maxW, 2 * sc, sc, (Math.round(alpha * 0x40) << 24) | 0xFFFFFF);
-        RenderUtil.roundedRect(tx, by, maxW * frac, 2 * sc, sc, (a8 << 24) | (argb(accent) & 0xFFFFFF));
-        Text.draw(t.playing() ? "Playing" : "Paused", tx, by - 9 * sc, 6 * sc, Text.REGULAR, soft);
+        domeWanted = on() && !style.is("Plain") && tint() > 0.003f && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
+        cardWanted = on() && player.on() && mc.level != null && card.alpha() >= 0.004f;
+        if (domeWanted) {
+            dome.wanted();
+            if (domeGpu == null) domeGpu = new com.sunclient.hooks.SkyGpu("Sun Skybeat sky", SkybeatDome.TW, SkybeatDome.TH, true, dome.mesh, dome.quads);
+            if (dome.fresh) synchronized (dome.pixels) { domeGpu.upload(dome.pixels); dome.fresh = false; }
+        }
+        if (cardWanted) {
+            card.wanted();
+            if (cardGpu == null) {
+                float m = SkybeatCard.M, w = SkybeatCard.W, h = SkybeatCard.H;
+                cardGpu = new com.sunclient.hooks.SkyGpu("Sun Skybeat card", SkybeatCard.TW, SkybeatCard.TH, false,
+                        new float[]{-m, -m, 0, 0, 0, -m, h + m, 0, 0, 1, w + m, h + m, 0, 1, 1, w + m, -m, 0, 1, 0}, 1);
+            }
+            if (card.fresh) synchronized (card.pixels) { cardGpu.upload(card.pixels); card.fresh = false; }
+        }
     }
 
-    private void drawArt(GuiGraphics g, float x, float y, float s, int a8) {
-        if (NowPlaying.artVersion() != texVersion) {
-            texVersion = NowPlaying.artVersion();
-            BufferedImage b = NowPlaying.art();
-            hasArt = false;
-            if (b != null) {
-                NativeImage img = new NativeImage(b.getWidth(), b.getHeight(), false);
-                for (int py = 0; py < b.getHeight(); py++) for (int px = 0; px < b.getWidth(); px++) img.setPixel(px, py, b.getRGB(px, py) | 0xFF000000);
-                Minecraft.getInstance().getTextureManager().register(ART, new DynamicTexture(() -> "Sun Client sky art", img));
-                hasArt = true;
-            }
+    /** In the sky pass, before the sun, moon and stars: the dome. {@code pass} is the version's render pass (or null). */
+    public void drawDome(Object pass, org.joml.Matrix4f view) {
+        if (pass == null) prepareSky();
+        if (domeWanted && domeGpu != null) domeGpu.draw(pass, new org.joml.Matrix4f(view).rotateY((float) Math.toRadians(90)), 1f);
+    }
+
+    /** In the sky pass, after the stars: the player card. */
+    public void drawSky(Object pass, org.joml.Matrix4f view) {
+        if (pass == null) prepareSky();
+        if (cardWanted && cardGpu != null) cardGpu.draw(pass, card.transform(new org.joml.Matrix4f(view)), 1f);
+    }
+
+    void savePosition(float az, float el) {
+        position.set("Fixed");
+        azimuth.set((double) Math.round(((az % 360) + 360) % 360));
+        height.set((double) Math.round(el));
+        com.sunclient.config.Config.save();
+    }
+
+    /** Right mouse in game (Minecraft.startUseItem): a control in the sky uses it, the card itself starts a drag. True = handled. */
+    public boolean onRightMouse() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!on() || !player.on() || mc.screen != null || mc.level == null) return false;
+        net.minecraft.world.entity.Entity view = mc.getCameraEntity();
+        if (view == null || !card.visible() || card.blocked(view)) return false;
+        float[] p = card.toPanel(view.getViewVector(1f));
+        int id = card.hit(p);
+        NowPlaying.Track t = NowPlaying.track();
+        boolean seek = arrows.is("Seek 10 s");
+        switch (id) {
+            case SkybeatCard.BODY: card.beginDrag(); return true;
+            case SkybeatCard.PREV:
+                if (t == null) return true;
+                if (seek) NowPlaying.seek(Math.max(0, NowPlaying.position() - 10)); else NowPlaying.previous();
+                break;
+            case SkybeatCard.PLAY: NowPlaying.togglePlay(); break;
+            case SkybeatCard.NEXT:
+                if (t == null) return true;
+                if (seek) NowPlaying.seek(Math.min(t.duration - 1, NowPlaying.position() + 10)); else NowPlaying.next();
+                break;
+            case SkybeatCard.BAR:
+                if (t != null) NowPlaying.seek(card.barFraction(p) * t.duration);
+                break;
+            default: return false;
         }
-        if (!hasArt) { RenderUtil.roundedRect(x, y, s, s, 4, (a8 / 5 << 24) | 0xFFFFFF); return; }
-        int is = Math.round(s);
-        g.blit(RenderPipelines.GUI_TEXTURED, ART, Math.round(x), Math.round(y), 0, 0, is, is, is, is, (a8 << 24) | 0xFFFFFF);
+        card.pulse(id);
+        return true;
     }
 
     // ------------------------------------------------------------------ helpers
@@ -226,6 +255,12 @@ public class Skybeat extends Module {
     }
 
     static float clamp(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+    static float[] mix(float[] a, float[] b, float t) {
+        return new float[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
+    }
+
+    static int argb(float[] rgb, float alpha) { return (Math.round(clamp(alpha, 0, 1) * 255) << 24) | (argb(rgb) & 0xFFFFFF); }
 
     static int argb(float[] rgb) {
         return 0xFF000000 | (Math.round(clamp(rgb[0], 0, 1) * 255) << 16) | (Math.round(clamp(rgb[1], 0, 1) * 255) << 8) | Math.round(clamp(rgb[2], 0, 1) * 255);
