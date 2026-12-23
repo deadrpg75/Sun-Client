@@ -252,5 +252,6 @@ OptiFine does, and Apple GL caps it), an SDL3 window layer (rejected earlier: co
 
 - 26.4 rebuilt its Vulkan swapchain every frame: at 1x in a Retina window macOS reports each image as suboptimal, and the rebuild waits for the GPU to go idle (mixin/SurfaceMixin).
 - Solar Flare → Shader resolution (hooks/WorldScale decides, hooks/WorldTarget draws): the world is drawn smaller and scaled up with sharpening; HUD and menus stay at full size. Auto keeps the slowest 5% of frames above "Auto holds" (60 FPS).
+- Every size change makes the pack rebuild its buffers and lighting (looks like a reload), so Auto changes rarely: it goes down only after four slow seconds in a row, with room to spare, goes up only on entering a world or opening a menu, and remembers the width per pack and FPS (ClientSettings.shaderWidth). Bliss, 1470x956, 50 s: 100% → 65% → 50%, then steady.
 - Pack options tried one at a time (flat field) gave little: volumetric clouds off +28%, shadows 1024 / 80 blocks +7%, everything else within noise. The packs are left as they are.
 - Measure: `-Dsunclient.autotest=true -Dsun.shaderbench=true` with shaderbench.txt in the instance (util/ShaderBench).

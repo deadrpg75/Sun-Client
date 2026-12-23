@@ -53,6 +53,9 @@ public final class ClientSettings {
     /** Solar Mods colour view: "fps" or "quality". */
     public String impactView = "fps";
     public String preset = "";
+    /** Solar Flare's Auto shader resolution: the width in pixels it settled on (0 = no limit) and the pack + FPS that was for. */
+    public int shaderWidth = 0;
+    public String shaderWidthFor = "";
     /** Sun Client lobby instead of the vanilla title screen. */
     public boolean titleScreen = true;
     /** HUD text: "Minecraft" (pixel font) or "Inter". */

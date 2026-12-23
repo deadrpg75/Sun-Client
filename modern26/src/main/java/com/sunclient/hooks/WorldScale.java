@@ -1,6 +1,7 @@
 package com.sunclient.hooks;
 
 import com.sunclient.SunClient;
+import com.sunclient.config.ClientSettings;
 import com.sunclient.module.Modules;
 import net.minecraft.client.Minecraft;
 
@@ -17,16 +18,23 @@ public final class WorldScale {
     /** The share of a frame's time that shrinks with the number of pixels (measured with Bliss: about 0.6). */
     private static final double PIXELS = 0.6;
 
+    /** The size in use, as a share of {@link #base}. */
     private static float auto = 1f;
+    /** The window's width while playing, and the last one seen (a menu can be drawn at twice the pixels). */
+    private static int base, lastWidth;
     private static final double[] TIMES = new double[1024];
-    private static int n, lastWidth;
-    private static double before;
-    private static long last, windowStart, changed, raisedAt, wait = 10_000;
+    private static int n, slowSeconds, easySeconds;
+    private static double slowest, easiest;      // the best second of a slow stretch, the worst of an easy one
+    private static long last, windowStart, quietUntil, screenAt;
+    private static boolean screenWas;
     private static float failed = 2f;
+    private static Object world;
+    private static String key = "";
 
     private static Method packOn;
     private static Object irisApi;
     private static boolean looked, shaders;
+    private static Method packName;
     private static long shadersAt;
 
     private WorldScale() {}
@@ -37,73 +45,113 @@ public final class WorldScale {
         long now = System.nanoTime(), ms = now / 1_000_000;
         double t = (now - last) / 1e6;
         last = now;
-        if (Boolean.getBoolean("sun.shaderbench") && ms - changed < 400 && t > 40) SunClient.LOG.info("Shader resolution: the change took {} ms", Math.round(t));
-        if (!Modules.FPS_BOOST.on() || !shaders(ms)) { restart(ms); return 1f; }
+        if (!Modules.FPS_BOOST.on() || !shaders(ms)) { restart(ms); world = null; return 1f; }
         if (!Modules.FPS_BOOST.shaderResolution.is("Auto")) {
             restart(ms);
+            world = null;
             try { return Integer.parseInt(Modules.FPS_BOOST.shaderResolution.get().replace("%", "")) / 100f; } catch (NumberFormatException e) { return 1f; }
         }
+        // Every change makes the shader pack build its buffers and its light again, which can be seen. So the size is
+        // remembered between sessions, goes down once and far enough, and only goes up where nobody is looking.
+        String k = pack() + "|" + Math.round(Modules.FPS_BOOST.shaderFps.get());
+        boolean screen = mc.gui.screen() != null;
+        if (screen) screenAt = ms;
         // our menus are drawn at 2x on a Retina screen: the world keeps the pixels it had, only the menu gets sharper
-        if (width != lastWidth) {
-            if (lastWidth > 0) auto = Math.max(MIN / 2, Math.min(1f, auto * lastWidth / width));
-            lastWidth = width;
-            restart(ms);
+        boolean menu2x = base > 0 && width == base * 2 && ms - screenAt < 1000;
+        if (!k.equals(key) || (!menu2x && width != base)) {
+            key = k;
+            if (!menu2x) base = width;
+            ClientSettings c = ClientSettings.get();
+            auto = k.equals(c.shaderWidthFor) && c.shaderWidth > 0 ? size(c.shaderWidth / (float) base) : 1f;
+            failed = 2f;
+            SunClient.LOG.info("Shader resolution: starts at {}% of {} pixels", Math.round(auto * 100), base);
+            quiet(ms, 5000);
         }
-        if (mc.gui.screen() != null) { restart(ms); return auto; }
-        // a world that is loading, a window in the background or a frame after a pause says nothing about the GPU
-        if (!mc.isWindowActive() || t > 250) { restart(ms); return auto; }
+        if (mc.level != world) {
+            world = mc.level;
+            raise(ms);
+            quiet(ms, 8000);              // chunks are still arriving
+        } else if (screen && !screenWas) raise(ms);
+        screenWas = screen;
+        float s = menu2x ? auto / 2 : auto;
+        if (width != lastWidth) { lastWidth = width; restart(ms); }
+        // a menu, a window in the background or a frame after a pause says nothing about the GPU
+        if (screen || t > 250 || !(mc.isWindowActive() || Boolean.getBoolean("sun.hidden"))) { restart(ms); return s; }
+        if (ms < quietUntil) { n = 0; windowStart = ms; return s; }
         if (n < TIMES.length) TIMES[n++] = t;
-        if (ms - windowStart < 1000 || n < 8) return auto;
+        if (ms - windowStart < 1000 || n < 8) return s;
         // the slow frames decide (one in twenty is slower), so the FPS asked for is a minimum and not an average;
         // the few beyond that are chunks loading or saving, not the shaders
         Arrays.sort(TIMES, 0, n);
-        double slow = TIMES[(int) (n * 0.95)];
-        // one slow second can be chunks arriving: the better of two in a row counts
-        if (before > 0) decide(Math.min(slow, before), slow, ms, mc);
-        before = slow;
+        second(TIMES[(int) (n * 0.95)], ms);
         n = 0;
         windowStart = ms;
-        return auto;
+        return menu2x ? auto / 2 : auto;
     }
 
-    private static void decide(double frame, double newest, long ms, Minecraft mc) {
-        float min = lastWidth > 2000 ? MIN / 2 : MIN;
-        double fps = Modules.FPS_BOOST.shaderFps.get();
-        // a frame limit below that can't be beaten by drawing less
+    /** The slowest frame time that still holds the chosen FPS; a frame limit below that can't be beaten by drawing less. */
+    private static double goal() { return 1000 / Math.min(Modules.FPS_BOOST.shaderFps.get(), limit() * 0.88); }
+
+    private static double limit() {
+        Minecraft mc = Minecraft.getInstance();
         double limit = mc.options.framerateLimit().get() >= 260 ? 1000 : mc.options.framerateLimit().get();
-        if (mc.options.enableVsync().get()) limit = Math.min(limit, 60);
-        boolean limited = fps > limit * 0.88 && 1000 / frame > limit * 0.88;
-        double goal = 1000 / Math.min(fps, limit * 0.88);
-        if (ms - changed < 2500) return;
-        if (frame > goal * 1.02) {
+        return mc.options.enableVsync().get() ? Math.min(limit, 60) : limit;
+    }
+
+    private static void second(double frame, long ms) {
+        double goal = goal();
+        if (frame > goal * 1.05) {
+            easySeconds = 0;
+            slowest = slowSeconds++ == 0 ? frame : Math.min(slowest, frame);
+            // a few slow seconds can be chunks arriving: four in a row are the shaders
+            if (slowSeconds < 4 || auto <= MIN + 0.01f) return;
             float s = auto;
-            while (s > min + 0.01f && predict(frame, s) > goal * 0.98) s -= STEP;
-            if (s == auto) return;
-            // a size that was tried and was too slow is left alone for longer each time
-            if (ms - raisedAt < 15_000) { failed = auto; wait = Math.min(120_000, wait * 2); }
-            set(s, frame, ms);
-        } else if (auto < 1f && ms - changed > (auto + STEP >= failed - 0.01f ? wait : 8000)) {
-            double now = Math.max(frame, newest);
-            float s = Math.min(1f, auto + STEP);
-            if (!limited && predict(now, s) > goal * 0.94) return;
-            // far too small (it was measured while chunks were loading): go most of the way back at once
-            while (!limited && s < 0.99f && s + STEP < failed - 0.01f && predict(now, s + STEP) < goal * 0.9) s += STEP;
-            raisedAt = ms;
-            set(s, frame, ms);
+            while (s > MIN + 0.01f && predict(slowest, s) > goal * 0.88) s -= STEP;
+            failed = auto;
+            set(s, slowest, ms);
+        } else {
+            slowSeconds = 0;
+            easiest = easySeconds++ == 0 ? frame : Math.max(easiest, frame);
         }
+    }
+
+    /** A bigger size, if there was room for it for half a minute: on entering a world or opening a menu. */
+    private static void raise(long ms) {
+        if (easySeconds < 30 || auto >= 0.99f) return;
+        double goal = goal();
+        // at the frame limit the time says nothing about the room left: a small step
+        boolean limited = 1000 / easiest > limit() * 0.88;
+        float s = auto;
+        if (limited) s = auto + 2 * STEP;
+        else while (s < 0.99f && predict(easiest, s + STEP) < goal * 0.88) s += STEP;
+        s = size(Math.min(s, failed - STEP));
+        easySeconds = 0;
+        if (s > auto + 0.01f) set(s, easiest, ms);
     }
 
     private static double predict(double frame, float s) { return frame * (1 - PIXELS + PIXELS * (s * s) / (auto * auto)); }
 
+    private static float size(float s) { return Math.round(Math.max(MIN, Math.min(1f, s)) / STEP) * STEP; }
+
     private static void set(float s, double frame, long ms) {
-        float to = Math.round(Math.max(MIN / 2, Math.min(1f, s)) / STEP) * STEP;
+        float to = size(s);
         SunClient.LOG.info("Shader resolution: {}% -> {}% (slow frames: {} ms)", Math.round(auto * 100), Math.round(to * 100), Math.round(frame * 10) / 10.0);
         auto = to;
-        changed = ms;
-        before = 0;
+        ClientSettings c = ClientSettings.get();
+        c.shaderWidth = to >= 0.99f ? 0 : Math.round(to * base);
+        c.shaderWidthFor = key;
+        c.persist();
+        quiet(ms, 5000);
     }
 
-    private static void restart(long ms) { n = 0; before = 0; windowStart = ms; changed = Math.max(changed, ms - 1500); }
+    /** Leaves the next moments out: a change, a new world and a new pack are slow at first. */
+    private static void quiet(long ms, long millis) { restart(ms); easySeconds = 0; quietUntil = Math.max(quietUntil, ms + millis); }
+
+    private static void restart(long ms) { n = 0; slowSeconds = 0; windowStart = ms; }
+
+    private static String pack() {
+        try { return packName == null ? "" : String.valueOf(packName.invoke(null)); } catch (ReflectiveOperationException e) { return ""; }
+    }
 
     /** Iris by name: it is another mod and may not be there. */
     private static boolean shaders(long ms) {
@@ -113,14 +161,13 @@ public final class WorldScale {
                 Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
                 irisApi = api.getMethod("getInstance").invoke(null);
                 packOn = api.getMethod("isShaderPackInUse");
+                try { packName = Class.forName("net.irisshaders.iris.Iris").getMethod("getCurrentPackName"); } catch (ReflectiveOperationException e) { packName = null; }
             } catch (ReflectiveOperationException e) { packOn = null; }
         }
         if (packOn == null) return false;
         if (ms - shadersAt > 250) {
             shadersAt = ms;
-            boolean was = shaders;
             try { shaders = (Boolean) packOn.invoke(irisApi); } catch (ReflectiveOperationException e) { shaders = false; }
-            if (shaders && !was) changed = ms + 2000; // a pack that has just been loaded is slow at first
         }
         return shaders;
     }
