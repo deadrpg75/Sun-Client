@@ -11,6 +11,8 @@ import java.util.Map;
  * shaders, maps and data packs into the instance you are playing.
  */
 public class BrowseScreen extends SunScreen {
+    static { Browse.game = new com.sunclient.hooks.BrowseGame(); }
+
     private String query = Browse.query;
     private long searchAt;
 
@@ -58,7 +60,7 @@ public class BrowseScreen extends SunScreen {
 
         // results
         String status = Browse.status;
-        float bottom = height - (status.isEmpty() ? 10 : 26), lh = bottom - y;
+        float bottom = height - (status.isEmpty() && Browse.restart == null ? 10 : 26), lh = bottom - y;
         List<Map<String, Object>> list = Browse.results;
         String error = Browse.error;
         if (list.isEmpty()) {
@@ -82,7 +84,16 @@ public class BrowseScreen extends SunScreen {
             scrollMax = Math.max(0, full - lh);
             if (scroll > scrollMax - ch * 2) Browse.more();
         }
-        if (!status.isEmpty()) Text.draw(Text.trim(status, w, 7.5f, Text.MEDIUM), x, height - 18, 7.5f, Text.MEDIUM, status.startsWith("Couldn't") ? Theme.DANGER : Theme.INK);
+        String again = Browse.restart;
+        float rw = 0;
+        if (again != null) {
+            String[] at = Browse.game.place();
+            String label = !again.isEmpty() ? "Play it now" : at[0] != null || at[1] != null ? "Restart and rejoin" : "Restart now";
+            rw = Text.width(label, 7.5f, Text.SEMIBOLD) + 24;
+            button("brestart", label, x + w - rw, height - 22, rw, 16, true, () -> Browse.restartNow());
+            rw += 8;
+        }
+        if (!status.isEmpty()) Text.draw(Text.trim(status, w - rw, 7.5f, Text.MEDIUM), x, height - 18, 7.5f, Text.MEDIUM, status.startsWith("Couldn't") ? Theme.DANGER : Theme.INK);
     }
 
     private void card(final Map<String, Object> p, float x, float y, float w, float h) {
@@ -108,8 +119,10 @@ public class BrowseScreen extends SunScreen {
         }
         String s = Browse.state(p);
         String label = s.equals("done") ? "Installed" : s.equals("installing") ? "Installing…" : s.equals("waiting") ? "Waiting…" : s.equals("failed") ? "Try again" : "Install";
-        boolean open = s.isEmpty() || s.equals("failed");
-        if (open) button("bi" + p.get("id"), label, x + w - bw - 8, y + 7, bw, 16, true, () -> Browse.install(p));
+        boolean open = s.isEmpty() || s.equals("failed"), fits = !Boolean.FALSE.equals(p.get("fits"));
+        if (!fits) label = "Other version";
+        if (s.equals("done") && Browse.usable(p)) button("bu" + p.get("id"), "datapack".equals(p.get("kind")) ? "Add to world" : "Use", x + w - bw - 8, y + 7, bw, 16, false, () -> Browse.use(p));
+        else if (open && fits) button("bi" + p.get("id"), label, x + w - bw - 8, y + 7, bw, 16, true, () -> Browse.install(p));
         else {
             RenderUtil.roundedRect(x + w - bw - 8, y + 7, bw, 16, 8, Theme.alpha(s.equals("done") ? Theme.OK : Theme.INK, 0x28));
             Text.centered(label, x + w - bw / 2f - 8, y + 7 + (16 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, s.equals("done") ? Theme.OK : Theme.INK_SOFT);

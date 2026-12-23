@@ -32,7 +32,7 @@ public final class Browse {
     public static volatile boolean curseforge;
     public static volatile String query = "";
     public static volatile List<Map<String, Object>> results = Collections.emptyList();
-    public static volatile int total;
+    public static volatile boolean hasMore;
     public static volatile boolean loading;
     /** Why there are no results, or null. */
     public static volatile String error;
@@ -41,6 +41,20 @@ public final class Browse {
     public static volatile String target = "";
     /** Project id → "waiting", "installing", "done" or "failed" for installs of this session. */
     public static final Map<String, String> STATE = new ConcurrentHashMap<String, String>();
+
+    /** What the running game can do with something that was just installed. */
+    public interface Game {
+        /** Switches it on now. Returns what to tell the player, or {@link #RESTART} when only a new start can load it. */
+        String use(String kind, File file, String title) throws Exception;
+        /** Where you are: {server address or null, world folder or null}. */
+        String[] place();
+        /** Closes the game like Quit Game does. */
+        void quit();
+    }
+    public static final String RESTART = "restart";
+    public static volatile Game game;
+    /** Set when something waits for a new start: the instance to start, "" for the one you're playing. */
+    public static volatile String restart;
 
     private static final ExecutorService SEARCH = pool("search", 1), INSTALL = pool("install", 1), ICONS = pool("icons", 3);
     private static final Map<String, int[]> PIXELS = new ConcurrentHashMap<String, int[]>();
@@ -87,13 +101,13 @@ public final class Browse {
     public static void search() { load(true); }
 
     /** The next page, when the list is scrolled to its end. */
-    public static void more() { if (!loading && error == null && !results.isEmpty() && results.size() < total) load(false); }
+    public static void more() { if (!loading && error == null && !results.isEmpty() && hasMore) load(false); }
 
     private static void load(final boolean fresh) {
         final int mine = ++ticket;
         loading = true;
         error = null;
-        if (fresh) { results = Collections.emptyList(); total = 0; }
+        if (fresh) { results = Collections.emptyList(); hasMore = false; }
         final String k = KINDS[kind], q = query;
         final boolean cf = curseforge;
         final int s = sort;
@@ -104,11 +118,11 @@ public final class Browse {
                 if (why != null) { if (mine == ticket) { error = why; loading = false; } return; }
                 List<Map<String, Object>> had = results;
                 @SuppressWarnings("unchecked")
-                List<Map<String, Object>> page = (List<Map<String, Object>>) run("search", k, cf, q, s, fresh ? 0 : had.size(), PAGE);
+                List<Map<String, Object>> page = (List<Map<String, Object>>) run("search", k, cf, q, s, fresh, PAGE);
                 if (mine != ticket) return;
                 List<Map<String, Object>> all = new ArrayList<Map<String, Object>>(fresh ? Collections.<Map<String, Object>>emptyList() : had);
                 all.addAll(page.subList(1, page.size()));
-                total = page.size() == 1 ? all.size() : (Integer) page.get(0).get("total");
+                hasMore = Boolean.TRUE.equals(page.get(0).get("more"));
                 results = all;
             } catch (Throwable t) {
                 if (mine == ticket) error = explain(t, cf);
@@ -139,12 +153,51 @@ public final class Browse {
             status = "Installing " + p.get("title") + "…";
             Consumer<String> progress = line -> status = line;
             try {
-                status = (String) run("install", p, progress);
+                String said = (String) run("install", p, progress);
+                if (p.get("instance") != null) restart = (String) p.get("instance");
+                else if (Boolean.TRUE.equals(p.get("restart"))) restart = "";
+                else if (usable(p)) said = use(p, said);
+                status = said;
                 STATE.put(id, "done");
             } catch (Throwable t) {
                 status = "Couldn't install " + p.get("title") + ": " + explain(t, "curseforge".equals(p.get("source")));
                 STATE.put(id, "failed");
             }
+        });
+    }
+
+    /** True for what can be switched on (again) from its card. */
+    public static boolean usable(Map<String, Object> p) {
+        Object k = p.get("kind");
+        return p.get("file") != null && ("shader".equals(k) || "resourcepack".equals(k) || "datapack".equals(k));
+    }
+
+    private static String use(Map<String, Object> p, String installed) throws Exception {
+        String said = game == null ? RESTART : game.use((String) p.get("kind"), new File((String) p.get("file")), (String) p.get("title"));
+        if (!RESTART.equals(said)) return said;
+        if (installed.contains("need OptiFine")) return installed;
+        restart = "";
+        return installed + " It turns on when the game restarts.";
+    }
+
+    /** "Use" on an installed card. */
+    public static void use(final Map<String, Object> p) {
+        INSTALL.submit(() -> {
+            try { status = use(p, p.get("title") + " is ready."); }
+            catch (Throwable t) { status = "Couldn't turn on " + p.get("title") + ": " + t.getMessage(); }
+        });
+    }
+
+    /** Closes the game; the launcher starts it again with everything installed and brings you back to your world or server. */
+    public static void restartNow() {
+        final String into = restart;
+        final Game g = game;
+        if (into == null || g == null) return;
+        final String[] at = into.isEmpty() ? g.place() : new String[2];             // another instance has other worlds
+        status = "Restarting…";
+        INSTALL.submit(() -> {
+            try { run("restart", into.isEmpty() ? null : into, at[0], at[1]); g.quit(); }
+            catch (Throwable t) { status = "Couldn't restart: " + t.getMessage(); }
         });
     }
 

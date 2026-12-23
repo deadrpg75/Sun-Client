@@ -53,9 +53,9 @@ final class CurseForge {
     private static int loaderType(GameVersion v) { return v.modern() || v == GameVersion.LEGACY_FABRIC ? LOADER_FABRIC : LOADER_FORGE; }
 
     static Modrinth.Page search(String query, Modrinth.Kind kind, String sortField, int offset, int limit, GameVersion v) throws IOException {
-        if (kind.unavailable(true, v) != null) throw new IOException(kind.unavailable(true, v));
-        String path = "/mods/search?gameId=" + GAME + "&classId=" + classId(kind) + "&gameVersion=" + v.id
-                + (kind.forgeOnly() ? "&modLoaderType=" + loaderType(v) : "")
+        if (v != null && kind.unavailable(true, v) != null) throw new IOException(kind.unavailable(true, v));
+        String path = "/mods/search?gameId=" + GAME + "&classId=" + classId(kind) + (v == null ? "" : "&gameVersion=" + v.id)
+                + (v != null && kind.forgeOnly() ? "&modLoaderType=" + loaderType(v) : "")
                 + "&sortField=" + sortField + "&sortOrder=desc&index=" + offset + "&pageSize=" + Math.min(50, limit)
                 + (query == null || query.trim().isEmpty() ? "" : "&searchFilter=" + Modrinth.enc(query.trim()));
         Map<String, Object> res = Json.obj(get(path));
@@ -159,10 +159,25 @@ final class CurseForge {
         if (!seen.add(p.id)) return;
         log.line("Looking up " + p.title + " on CurseForge…");
         Map<String, Object> file = fileId != null ? file(p.id, fileId) : latestFile(p.id, p.kind, instance.browse());
+        // what it needs comes first: a download cut short never leaves a mod that stops the game from starting
+        if (p.kind == Modrinth.Kind.MOD) for (Object o : Json.arr(file.get("dependencies"))) {
+            Map<String, Object> d = Json.obj(o);
+            if (Json.num(d.get("relationType")) != 3) continue;          // 3 = required
+            String depId = "cf:" + (long) Json.num(d.get("modId"));
+            if (instance.has(depId) || seen.contains(depId)) continue;
+            try {
+                Modrinth.Project dep = project(Json.obj(Json.obj(get("/mods/" + cfId(depId))).get("data")), Modrinth.Kind.MOD);
+                log.line(p.title + " needs " + dep.title + ".");
+                install(dep, instance, log, seen, null);
+            } catch (IOException e) {
+                log.line("Could not install dependency " + depId + ": " + e.getMessage());
+            }
+        }
         String filename = new File(Json.str(file.get("fileName"))).getName();
         File dest = new File(new File(instance.dir, p.kind.folder), filename);
         log.line("Downloading " + filename + " into " + instance.name + "…");
         Http.download(downloadUrl(file, p.title), dest, sha1(file));
+        if (p.kind == Modrinth.Kind.MOD) Modrinth.checkJava(p.title, dest, instance);
         if (p.kind == Modrinth.Kind.WORLD) {                  // a map: unpack the .zip into saves/<map>/
             File world = Worlds.unpack(dest, new File(instance.dir, "saves"), p.title);
             dest.delete();
@@ -186,20 +201,6 @@ final class CurseForge {
             instance.save();
         }
         log.line(p.title + " installed into " + instance.name + " (from CurseForge).");
-        if (p.kind != Modrinth.Kind.MOD) return;
-        for (Object o : Json.arr(file.get("dependencies"))) {
-            Map<String, Object> d = Json.obj(o);
-            if (Json.num(d.get("relationType")) != 3) continue;          // 3 = required
-            String depId = "cf:" + (long) Json.num(d.get("modId"));
-            if (instance.has(depId) || seen.contains(depId)) continue;
-            try {
-                Modrinth.Project dep = project(Json.obj(Json.obj(get("/mods/" + cfId(depId))).get("data")), Modrinth.Kind.MOD);
-                log.line(p.title + " needs " + dep.title + ".");
-                install(dep, instance, log, seen, null);
-            } catch (IOException e) {
-                log.line("Could not install dependency " + depId + ": " + e.getMessage());
-            }
-        }
     }
 
     /** Downloads a CurseForge modpack (.zip with manifest.json) into a new instance. */

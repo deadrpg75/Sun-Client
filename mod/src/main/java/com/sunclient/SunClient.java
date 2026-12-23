@@ -90,6 +90,7 @@ public class SunClient {
         com.sunclient.util.Hardware.capture();       // GL renderer, CPU, RAM -> log + hardware.properties for the launcher
         if (com.sunclient.util.Bench.enabled()) EventBus.register(new com.sunclient.util.Bench());
         if (com.sunclient.util.FpsFinder.enabled()) EventBus.register(new com.sunclient.util.FpsFinder());
+        if (System.getProperty("sun.openWorld") != null) EventBus.register(new com.sunclient.util.BrowseGame.OpenWorld());
         if (com.sunclient.util.BrowseTest.ON) EventBus.register(new com.sunclient.util.BrowseTest());
         if (com.sunclient.util.ModSweep.enabled()) EventBus.register(new com.sunclient.util.ModSweep());
         if (com.sunclient.util.AutoShot.enabled()) {

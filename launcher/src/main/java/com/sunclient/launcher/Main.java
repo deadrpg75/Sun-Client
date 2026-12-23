@@ -60,6 +60,7 @@ public final class Main {
             else if (a.equals("--java") && i + 1 < args.length) settings.javaPath = args[++i];
             else if (a.equals("--memory") && i + 1 < args.length) settings.memoryMb = Integer.parseInt(args[++i]);
             else if (a.equals("--instance") && i + 1 < args.length) settings.selectedInstance = args[++i];
+            else if (a.equals("--world") && i + 1 < args.length) settings.openWorld = args[++i];      // a world folder to open
             else if (a.equals("--rosetta")) settings.nativeArm64 = false;
             else if (a.equals("--native")) settings.nativeArm64 = true;
             else if (a.equals("--preview") && i + 1 < args.length) previewDir = new File(args[++i]);
@@ -120,7 +121,16 @@ public final class Main {
             if (problem != null) { log.line(problem); return 1; }
             settings.save();
             if (instance.setupPending) Instances.setup(paths, instance, log);
-            return GameLauncher.launch(paths, settings, instance, log, null);
+            int code = GameLauncher.launch(paths, settings, instance, log, null);
+            instances.pickUp();
+            for (Restart r; (r = Restart.take(paths)) != null && instances.get(r.instance) != null; instances.pickUp()) {     // "Restart" in the game
+                instance = instances.get(r.instance);
+                if (instance.setupPending) Instances.setup(paths, instance, log);
+                settings.joinServer = r.server;
+                settings.openWorld = r.world;
+                code = GameLauncher.launch(paths, settings, instance, log, null);
+            }
+            return code;
         } catch (Exception e) {
             log.line("Error: " + e.getMessage());
             e.printStackTrace();

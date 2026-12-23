@@ -826,6 +826,8 @@ final class LauncherWindow {
         final Instance instance = selected();
         final String join = pendingJoin;
         pendingJoin = null;
+        final String world = pendingWorld;
+        pendingWorld = null;
         final boolean find = pendingFindFps;
         pendingFindFps = false;
         final boolean sweep = pendingSweep;
@@ -851,6 +853,7 @@ final class LauncherWindow {
             public void run() {
                 int code = -1;
                 settings.joinServer = join;
+                settings.openWorld = world;
                 settings.findFps = find;
                 settings.modSweep = sweep;
                 try {
@@ -877,11 +880,13 @@ final class LauncherWindow {
                     log.line("ERROR: " + ex.getMessage());
                 } finally {
                     settings.joinServer = null;
+                    settings.openWorld = null;
                     settings.findFps = false;
                     settings.modSweep = false;
                 }
                 instances.pickUp();
                 final int exit = code;
+                final Restart again = Restart.take(paths);
                 final String findReport = find ? readFindReport(instance) : sweep ? readReport(instance, "modsweep.txt") : null;
                 SwingUtilities.invokeLater(new Runnable() {
                     public void run() {
@@ -889,6 +894,13 @@ final class LauncherWindow {
                         running = false;
                         if (net != null) { net.quietHeartbeat(false); net.setInGame(false, ""); net.beatNow(); }
                         refreshPlayButtons();
+                        if (again != null && !find && !sweep && instances.get(again.instance) != null) {      // "Restart" in the game
+                            if (!again.instance.equals(settings.selectedInstance)) select(instances.get(again.instance)); else refresh();
+                            pendingJoin = again.server;
+                            pendingWorld = again.world;
+                            play();
+                            if (launching) return;                        // the window stays as it was
+                        }
                         if (frame != null) { frame.setVisible(true); frame.toFront(); }
                         playingTray();
                         if (sweep) {
@@ -1017,6 +1029,8 @@ final class LauncherWindow {
 
     /** Quick Play: a server to join on the next Play (kept while Play waits for the update check). */
     private String pendingJoin;
+    /** The singleplayer world (folder) the next Play opens. */
+    private String pendingWorld;
 
     /** Runs a Quick Play tile: picks its version / instance and plays, joining the tile's server if it has one. */
     void quickPlay(QuickPlay.Tile t) {

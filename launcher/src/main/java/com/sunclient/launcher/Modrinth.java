@@ -130,10 +130,10 @@ final class Modrinth {
     // ------------------------------------------------------------------ search
 
     static Page search(String query, Kind kind, String sort, int offset, int limit, GameVersion v) throws IOException {
-        if (kind.unavailable(false, v) != null) throw new IOException(kind.unavailable(false, v));
-        String facets = "[[\"project_type:" + kind.id + "\"],[\"versions:" + v.id + "\"]"
-                + (kind.forgeOnly() ? ",[\"categories:" + v.loaderKey + "\"]" : "")
-                + (kind == Kind.MOD && v.modern() ? ",[\"client_side:required\",\"client_side:optional\"]" : "") + "]";
+        if (v != null && kind.unavailable(false, v) != null) throw new IOException(kind.unavailable(false, v));
+        String facets = "[[\"project_type:" + kind.id + "\"]" + (v == null ? "" : ",[\"versions:" + v.id + "\"]")
+                + (v != null && kind.forgeOnly() ? ",[\"categories:" + v.loaderKey + "\"]" : "")
+                + (kind == Kind.MOD && (v == null || v.modern()) ? ",[\"client_side:required\",\"client_side:optional\"]" : "") + "]";
         String url = API + "/search?limit=" + limit + "&offset=" + offset
                 + "&index=" + enc(sort) + "&facets=" + enc(facets)
                 + (query == null || query.trim().isEmpty() ? "" : "&query=" + enc(query.trim()));
@@ -179,10 +179,39 @@ final class Modrinth {
     }
 
     /** All versions of a project that support the version (and its loader, for mods and modpacks), newest first. */
+    /**
+     * Some mods are listed for a version but built for a newer Java than it runs on (1.8.9 uses Java 8), and one of them
+     * stops the whole game from starting. Such a file is taken out again.
+     */
+    static void checkJava(String title, File jar, Instance instance) throws IOException {
+        int most = GameVersion.of(instance.version).java + 44, needs = 0;               // class file version: Java 8 = 52
+        java.util.zip.ZipFile z;
+        try { z = new java.util.zip.ZipFile(jar); } catch (IOException e) { return; }   // not a jar we can judge
+        try {
+            for (Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements() && needs == 0; ) {
+                java.util.zip.ZipEntry f = en.nextElement();
+                if (!f.getName().endsWith(".class") || f.getName().startsWith("META-INF/") || f.getName().endsWith("module-info.class")) continue;
+                DataInputStream in = new DataInputStream(z.getInputStream(f));
+                try { if (in.readInt() == 0xCAFEBABE) { in.readUnsignedShort(); needs = in.readUnsignedShort(); } } finally { in.close(); }
+            }
+        } finally { z.close(); }
+        if (needs <= most) return;
+        jar.delete();
+        throw new IOException(title + " needs Java " + (needs - 44) + ", and Minecraft " + instance.version + " runs on Java " + (most - 44));
+    }
+
+    /** Mods made for several loaders list every loader's libraries: one with no file at all for this loader isn't missing. */
+    private static boolean otherLoader(String projectId, IOException e, GameVersion v) {
+        if (e.getMessage() == null || !e.getMessage().startsWith("No ")) return false;
+        try {
+            return Json.arr(Json.parse(Http.getString(API + "/project/" + enc(projectId) + "/version?loaders=" + enc("[\"" + Kind.MOD.loader(v) + "\"]")))).isEmpty();
+        } catch (IOException x) { return false; }
+    }
     private static List<Object> listVersions(String projectId, Kind kind, GameVersion v) throws IOException {
         String url = API + "/project/" + enc(projectId) + "/version?game_versions=" + enc("[\"" + v.id + "\"]");
         String base = url;
         if (kind.forgeOnly() || kind == Kind.SHADER) url += "&loaders=" + enc("[\"" + kind.loader(v) + "\"]");
+        if (kind == Kind.DATAPACK) url += "&loaders=" + enc("[\"datapack\"]");          // many also have a mod version, which isn't a data pack
         List<Object> versions = Json.arr(Json.parse(Http.getString(url)));
         if (versions.isEmpty() && kind == Kind.SHADER) versions = Json.arr(Json.parse(Http.getString(base)));   // Iris-format packs often work in OptiFine too
         return versions;
@@ -232,6 +261,31 @@ final class Modrinth {
         if (!seen.add(p.id)) return;
         log.line("Looking up " + p.title + " on Modrinth…");
         Map<String, Object> version = versionId != null ? version(versionId) : latestVersion(p.id, p.kind, instance.browse());
+        // what it needs comes first: a download cut short never leaves a mod that stops the game from starting
+        if (p.kind == Kind.MOD) for (Object o : Json.arr(version.get("dependencies"))) {
+            Map<String, Object> d = Json.obj(o);
+            if (!"required".equals(d.get("dependency_type")) || d.get("project_id") == null) continue;
+            String depId = Json.str(d.get("project_id"));
+            // the author can pin the exact version it needs (Iris → a matching Sodium): use it rather than the newest
+            String pinned = d.get("version_id") == null ? null : Json.str(d.get("version_id"));
+            if (seen.contains(depId)) continue;
+            if (instance.has(depId)) {
+                Instance.Content have = instance.content.get(depId);
+                if (pinned != null && have != null && have.versionId != null && !pinned.equals(have.versionId))
+                    log.line("Note: " + p.title + " asks for a specific version of " + have.title + " (you have " + have.versionName
+                            + "). If the game doesn't start, pick another version of " + have.title + " in Browse.");
+                continue;
+            }
+            try {
+                Project dep = project(depId);
+                if (dep.kind != Kind.MOD) continue;
+                log.line(p.title + " needs " + dep.title + ".");
+                install(dep, instance, log, seen, pinned);
+            } catch (IOException e) {
+                if (otherLoader(depId, e, instance.browse())) continue;
+                log.line("Could not install dependency " + depId + ": " + e.getMessage());
+            }
+        }
         Map<String, Object> file = primaryFile(version);
         String filename = new File(Json.str(file.get("filename"))).getName();
         File dir = new File(instance.dir, p.kind.folder);
@@ -239,6 +293,7 @@ final class Modrinth {
         Map<String, Object> hashes = Json.obj(file.get("hashes"));
         log.line("Downloading " + filename + " into " + instance.name + "…");
         Http.download(Json.str(file.get("url")), dest, hashes == null ? null : Json.str(hashes.get("sha1")));
+        if (p.kind == Kind.MOD) checkJava(p.title, dest, instance);
 
         synchronized (instance) {
             Instance.Content old = instance.content.get(p.id);
@@ -260,31 +315,6 @@ final class Modrinth {
             instance.save();
         }
         log.line(p.title + " " + Json.str(version.get("version_number")) + " installed into " + instance.name + ".");
-
-        if (p.kind != Kind.MOD) return;
-        for (Object o : Json.arr(version.get("dependencies"))) {
-            Map<String, Object> d = Json.obj(o);
-            if (!"required".equals(d.get("dependency_type")) || d.get("project_id") == null) continue;
-            String depId = Json.str(d.get("project_id"));
-            // the author can pin the exact version it needs (Iris → a matching Sodium): use it rather than the newest
-            String pinned = d.get("version_id") == null ? null : Json.str(d.get("version_id"));
-            if (seen.contains(depId)) continue;
-            if (instance.has(depId)) {
-                Instance.Content have = instance.content.get(depId);
-                if (pinned != null && have != null && have.versionId != null && !pinned.equals(have.versionId))
-                    log.line("Note: " + p.title + " asks for a specific version of " + have.title + " (you have " + have.versionName
-                            + "). If the game doesn't start, pick another version of " + have.title + " in Browse.");
-                continue;
-            }
-            try {
-                Project dep = project(depId);
-                if (dep.kind != Kind.MOD) continue;
-                log.line(p.title + " needs " + dep.title + ".");
-                install(dep, instance, log, seen, pinned);
-            } catch (IOException e) {
-                log.line("Could not install dependency " + depId + ": " + e.getMessage());
-            }
-        }
     }
 
     /** Deletes a replaced file; Windows keeps a running game's jars locked, so those go before the next start (removeLeftovers). */

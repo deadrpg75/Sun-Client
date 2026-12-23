@@ -92,7 +92,7 @@ public final class AutoTest {
     public static void tick(Minecraft mc) {
         if (!ON) return;
         if (ModSweep.ON && step == 9) { ModSweep.tick(mc); return; }
-        if (BrowseTest.ON && step == 1) { BrowseTest.tick(mc); return; }
+        if (BrowseTest.ON && (step == 1 || com.sunclient.net.BrowseFlow.on())) { BrowseTest.tick(mc); return; }
         if (ModSweep.ON && step == 1) step = 5;
         switch (step) {
             case 0: { // the lobby (first starts show the accessibility screen before it)

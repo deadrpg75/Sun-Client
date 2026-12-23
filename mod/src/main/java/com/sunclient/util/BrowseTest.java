@@ -13,7 +13,8 @@ public final class BrowseTest {
 
     @com.sunclient.event.SubscribeEvent
     public void onTick(com.sunclient.event.TickEvent.ClientTickEvent e) {
-        Minecraft mc = Minecraft.getMinecraft();
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (com.sunclient.net.BrowseFlow.on()) { if (e.phase == com.sunclient.event.TickEvent.Phase.END) com.sunclient.net.BrowseFlow.tick(new Flow(mc)); return; }
         if (e.phase != com.sunclient.event.TickEvent.Phase.END || (t == 0 && (!(mc.currentScreen instanceof com.sunclient.gui.SunMainMenu) || wait++ < 60))) return;
         tick(mc);
     }
@@ -31,6 +32,27 @@ public final class BrowseTest {
             case 372: shot(mc, "fly_down"); break;
             case 380: mc.shutdown(); break;
             default:
+        }
+    }
+
+    private static final class Flow implements com.sunclient.net.BrowseFlow.Host {
+        private final Minecraft mc;
+        Flow(Minecraft mc) { this.mc = mc; }
+        public boolean inWorld() { return mc.theWorld != null && mc.thePlayer != null; }
+        public void open() { mc.displayGuiScreen(new com.sunclient.gui.BrowseScreen(null)); }
+        public void shot(String name) { BrowseTest.shot(mc, name); }
+        public void quit() { mc.shutdown(); }
+        public void log(String line) { com.sunclient.SunClient.LOG.info("[browsetest] {}", line); }
+        public String report() {
+            String shader = "OptiFine not loaded";
+            try {
+                Class<?> s = Class.forName("net.optifine.shaders.Shaders");
+                shader = s.getMethod("getShaderPackName").invoke(null) + (s.getField("shaderPackLoaded").getBoolean(null) ? " loaded" : " not loaded");
+            } catch (ReflectiveOperationException ignored) {}
+            java.util.List<String> mods = new java.util.ArrayList<String>();
+            java.io.File[] fs = new java.io.File(mc.mcDataDir, "mods").listFiles();
+            if (fs != null) for (java.io.File f : fs) mods.add(f.getName());
+            return "world " + new BrowseGame().place()[1] + ", shader " + shader + ", packs " + mc.gameSettings.resourcePacks + ", mod files " + mods;
         }
     }
 

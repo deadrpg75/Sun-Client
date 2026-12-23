@@ -3,6 +3,7 @@ package com.sunclient.launcher;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 /**
@@ -39,25 +40,81 @@ public final class GameBrowser {
         return why;
     }
 
-    /** One page of results; the first entry holds only "total". */
-    public static List<Map<String, Object>> search(String kind, boolean curseforge, String query, int sort, int offset, int limit) throws IOException {
+    /** The list being scrolled: what fits this version and loader first, then (for a typed search) everything else. */
+    private static final class Listing {
+        int off, others = -1, total = -1, othersTotal = -1;
+        final Set<String> seen = new HashSet<String>();
+        /** Listed for this version, but only with another loader: shown after everything that fits. */
+        final List<Modrinth.Project> late = new ArrayList<Modrinth.Project>();
+        boolean end;
+    }
+    private static Listing listing = new Listing();
+    private static final ExecutorService CHECKS = Executors.newFixedThreadPool(8, r -> { Thread t = new Thread(r, "Sun Client browse check"); t.setDaemon(true); return t; });
+
+    /** One page of results; the first entry holds only "more". {@code fresh} starts the list again. */
+    public static synchronized List<Map<String, Object>> search(String kind, boolean curseforge, String query, int sort, boolean fresh, int limit) throws Exception {
         Modrinth.Kind k = Modrinth.Kind.of(kind);
-        GameVersion v = instance.browse();
-        Modrinth.Page page = curseforge ? CurseForge.search(query, k, CurseForge.SORTS[sort], offset, limit, v)
-                : Modrinth.search(query, k, Modrinth.SORTS[sort], offset, limit, v);
+        if (fresh) { listing = new Listing(); instance.syncContent(); }
+        Listing l = listing;
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
-        Map<String, Object> head = new HashMap<String, Object>();
-        head.put("total", page.total);
-        out.add(head);
-        for (Modrinth.Project p : page.hits) {
-            Map<String, Object> m = new HashMap<String, Object>();
-            m.put("id", p.id); m.put("slug", p.slug); m.put("title", p.title); m.put("description", p.description);
-            m.put("author", p.author); m.put("icon", p.iconUrl); m.put("kind", k.id); m.put("source", p.source);
-            m.put("downloads", Modrinth.compact(p.downloads)); m.put("url", p.url());
-            m.put("installed", k != Modrinth.Kind.MODPACK && installed(p));
-            out.add(m);
+        out.add(new HashMap<String, Object>());
+        while (out.size() < limit / 2 && !l.end) {
+            if (l.others < 0) {
+                if (l.total < 0 || l.off < l.total) {
+                    Modrinth.Page page = page(k, curseforge, query, sort, l.off, limit, instance.browse());
+                    l.total = page.hits.isEmpty() ? 0 : page.total;
+                    l.off += limit;
+                    boolean[] fits = fits(page.hits, k);
+                    for (int i = 0; i < fits.length; i++) {
+                        Modrinth.Project p = page.hits.get(i);
+                        if (!l.seen.add(p.id)) continue;
+                        if (fits[i]) out.add(entry(p, k, true)); else l.late.add(p);
+                    }
+                    continue;
+                }
+                for (Modrinth.Project p : l.late) out.add(entry(p, k, false));
+                l.others = 0;
+                if (query == null || query.trim().isEmpty()) l.end = true;
+            } else if (l.others < 60 && (l.othersTotal < 0 || l.others < l.othersTotal)) {
+                Modrinth.Page page = page(k, curseforge, query, sort, l.others, limit, null);
+                l.othersTotal = page.hits.isEmpty() ? 0 : page.total;
+                l.others += limit;
+                for (Modrinth.Project p : page.hits) if (l.seen.add(p.id)) out.add(entry(p, k, false));
+            } else l.end = true;
         }
+        out.get(0).put("more", !l.end);
         return out;
+    }
+
+    private static Modrinth.Page page(Modrinth.Kind k, boolean curseforge, String query, int sort, int offset, int limit, GameVersion v) throws IOException {
+        return curseforge ? CurseForge.search(query, k, CurseForge.SORTS[sort], offset, limit, v) : Modrinth.search(query, k, Modrinth.SORTS[sort], offset, limit, v);
+    }
+
+    /**
+     * The sites match version and loader separately (a mod with a Forge 1.12 file and a Fabric 1.8.9 file is "Forge" and
+     * "1.8.9"), so each mod is asked for a file that is both. Unknown (offline, busy) counts as fitting.
+     */
+    private static boolean[] fits(List<Modrinth.Project> hits, final Modrinth.Kind k) throws InterruptedException {
+        boolean[] out = new boolean[hits.size()];
+        Arrays.fill(out, true);
+        if (!k.forgeOnly()) return out;
+        List<Callable<Boolean>> asks = new ArrayList<Callable<Boolean>>();
+        for (final Modrinth.Project p : hits) asks.add(() -> !Modrinth.versions(p, instance.browse()).isEmpty());
+        List<Future<Boolean>> got = CHECKS.invokeAll(asks, 8, TimeUnit.SECONDS);
+        for (int i = 0; i < out.length; i++) try { out[i] = got.get(i).get(); } catch (ExecutionException e) { out[i] = true; } catch (CancellationException e) { out[i] = true; }
+        return out;
+    }
+
+    private static Map<String, Object> entry(Modrinth.Project p, Modrinth.Kind k, boolean fits) {
+        Map<String, Object> m = new HashMap<String, Object>();
+        m.put("id", p.id); m.put("slug", p.slug); m.put("title", p.title); m.put("description", p.description);
+        m.put("author", p.author); m.put("icon", p.iconUrl); m.put("kind", k.id); m.put("source", p.source);
+        m.put("downloads", Modrinth.compact(p.downloads)); m.put("url", p.url());
+        m.put("fits", fits);
+        boolean have = k != Modrinth.Kind.MODPACK && installed(p);
+        m.put("installed", have);
+        if (have) m.put("file", new File(instance.dir, instance.content.get(p.id).file).getPath());
+        return m;
     }
 
     /** Maps are folders, everything else is a file. */
@@ -66,27 +123,76 @@ public final class GameBrowser {
         return c != null && (instance.has(p.id) || new File(instance.dir, c.file).exists());
     }
 
-    /** Downloads a project (with its required mods) into this instance; a modpack becomes a new instance. Returns what to tell the player. */
-    public static String install(Map<String, Object> m, final Consumer<String> progress) throws Exception {
+    /**
+     * Downloads a project (with its required mods) into this instance; a modpack becomes a new instance. Fills in
+     * "file" (what was installed), "restart" (true when only a new start loads it) and "instance" (a modpack's id).
+     * Returns what to tell the player.
+     */
+    public static synchronized String install(Map<String, Object> m, final Consumer<String> progress) throws Exception {
         Modrinth.Project p = new Modrinth.Project();
         p.id = (String) m.get("id"); p.slug = (String) m.get("slug"); p.title = (String) m.get("title");
         p.iconUrl = (String) m.get("icon"); p.kind = Modrinth.Kind.of((String) m.get("kind")); p.source = (String) m.get("source");
-        Installer.Log log = new Installer.Log() { public void line(String s) { progress.accept(s.trim()); } };
+        final StringBuilder missing = new StringBuilder();
+        Installer.Log log = new Installer.Log() { public void line(String s) {
+            if (s.startsWith("Could not install dependency")) missing.append(s);
+            progress.accept(s.trim());
+        } };
         if (p.kind == Modrinth.Kind.MODPACK) {
             Instances all = new Instances(paths);
             Instance made = p.curseforge() ? CurseForge.installModpack(p, all, paths, log, instance.browse())
                     : Modrinth.installModpack(p, all, paths, log, instance.browse());
-            return made.name + " is ready as a new instance in the launcher.";
+            m.put("instance", made.id);
+            return made.name + " is ready as a new instance.";
         }
         instance.syncContent();
         if (p.curseforge()) CurseForge.install(p, instance, log); else Modrinth.install(p, instance, log);
+        Instance.Content c = instance.content.get(p.id);
+        if (c != null) m.put("file", new File(instance.dir, c.file).getPath());
         switch (p.kind) {
-            case MOD: return p.title + " installed. Restart the game to use it.";
-            case RESOURCEPACK: return p.title + " installed. Turn it on in Options, Resource Packs.";
-            case SHADER: return p.title + " installed. Pick it in Video Settings, Shaders.";
-            case WORLD: return p.title + " installed. It's in your singleplayer worlds.";
-            default: return p.title + " saved. Add it to a world from the instance's datapacks folder.";
+            case MOD: m.put("restart", true); return p.title + " is installed. Mods load when the game starts."
+                    + (missing.length() == 0 ? "" : " Something it needs couldn't be downloaded, so the game may not start with it.");
+            case SHADER: return shader(p.title, new File(instance.dir, c.file), log);
+            default: return p.title + " is installed.";
         }
+    }
+
+    /** A shader pack needs Iris (OptiFine on 1.8.9). Gets it when it's missing and picks the pack for the next start. */
+    private static String shader(String title, File pack, Installer.Log log) throws IOException {
+        if (instance.modern()) {
+            if (!hasMod("iris")) { log.line("Shaders need Iris, installing it too\u2026"); Modrinth.install(Modrinth.project("iris"), instance, log); }
+            set(new File(instance.dir, "config/iris.properties"), '=', "enableShaders", "true", "shaderPack", pack.getName());
+        } else {
+            if (!hasMod("optifine")) {
+                File jar = Addons.downloadedOptifine();
+                if (jar == null) return title + " is saved, but shaders on 1.8.9 need OptiFine. Press Install OptiFine in the launcher, then play again.";
+                Addons.installOptifine(instance, jar);
+            }
+            set(new File(instance.dir, "optionsshaders.txt"), '=', "shaderPack", pack.getName());
+            set(new File(instance.dir, "optionsof.txt"), ':', "ofFastRender", "false", "ofAaLevel", "0", "ofAfLevel", "1");   // OptiFine refuses shaders with any of them on
+        }
+        return title + " is installed.";
+    }
+
+    private static boolean hasMod(String name) {
+        for (File f : instance.modFiles()) if (!Instance.isDisabled(f) && f.getName().toLowerCase(Locale.ROOT).startsWith(name)) return true;
+        return false;
+    }
+
+    /** Changes these keys in a settings file and leaves every other line alone. */
+    private static void set(File f, char sep, String... pairs) throws IOException {
+        List<String> lines = f.isFile() ? new ArrayList<String>(java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8)) : new ArrayList<String>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            String key = pairs[i] + sep;
+            for (Iterator<String> it = lines.iterator(); it.hasNext(); ) if (it.next().replace(" ", "").startsWith(key)) it.remove();
+            lines.add(key + pairs[i + 1]);
+        }
+        f.getParentFile().mkdirs();
+        java.nio.file.Files.write(f.toPath(), lines, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** Leaves a note for the launcher: once this game has closed, start this instance (null = the one playing) again. */
+    public static void restart(String instanceId, String server, String world) throws IOException {
+        Restart.ask(paths, instanceId != null ? instanceId : instance.id, server, world);
     }
 
     /** The icon as {width, height, ARGB...} with rounded corners, or null. */

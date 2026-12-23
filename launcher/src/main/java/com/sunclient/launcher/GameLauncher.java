@@ -82,6 +82,7 @@ final class GameLauncher {
         for (String a : game) cmd.add(a);
         if (!install.legacyFabric) { cmd.add("--tweakClass"); cmd.add("net.minecraftforge.fml.common.launcher.FMLTweaker"); }
         String[] join = server(s.joinServer);
+        if (join == null && s.openWorld != null) cmd.add(cmd.indexOf("-cp"), "-Dsun.openWorld=" + s.openWorld);   // the mod opens it
         if (join != null) { cmd.add("--server"); cmd.add(join[0]); cmd.add("--port"); cmd.add(join[1]); }   // 1.8.9 joins after loading
         // test hook: extra game arguments for 1.8.9 (e.g. "--width|1470|--height|923" to bench at a real window size)
         for (String a : System.getProperty("sun.gameArgs", "").split("\\|")) if (!a.trim().isEmpty()) cmd.add(a.trim());
@@ -153,7 +154,8 @@ final class GameLauncher {
         cmd.add(r.mainClass);
         for (String a : r.gameArgs) cmd.add(fill(a, vars));
         String[] join = server(s.joinServer);
-        if (join != null) { cmd.add("--quickPlayMultiplayer"); cmd.add(join[0] + ":" + join[1]); }   // 1.20+ Quick Play
+        if (join != null) { cmd.add("--quickPlayMultiplayer"); cmd.add(join[0] + ":" + join[1]); }
+        else if (s.openWorld != null) { cmd.add("--quickPlaySingleplayer"); cmd.add(s.openWorld); }   // 1.20+ Quick Play
         return cmd;
     }
 
@@ -194,6 +196,7 @@ final class GameLauncher {
     static int launch(Paths paths, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
         s.session = s.accounts.session(s, log);
         GameVersion v = instance.game();
+        Restart.take(paths);                                         // an old note must not restart this game
         Modrinth.removeLeftovers(instance.mods());
         Addons.installBundledMod(paths, instance, log);
         if (v.plain()) return start(paths, modernCommand(paths, vanillaInstall(paths, v.id, log, v.plainFabric), lastJava, s, instance), s, instance, log, onStarted);

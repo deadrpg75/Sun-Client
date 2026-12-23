@@ -2,7 +2,7 @@ package com.sunclient.cosmetic;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.texture.ITextureObject;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.BufferUtils;
@@ -275,12 +275,22 @@ public final class HiTex {
     private static int[] filled(int n) { int[] a = new int[n]; java.util.Arrays.fill(a, 0xFFFFFFFF); return a; }
 
     /** Hands Minecraft's texture manager whichever copy is best at the moment. */
-    private static final class Obj implements ITextureObject {
+    private static final class Obj extends AbstractTexture {
+        /** OptiFine adds this field for shaders and remembers the first id it saw; null without OptiFine. */
+        private static final java.lang.reflect.Field SHADER_IDS = shaderIds();
         private final Tex t;
+        private int last = -1;
         Obj(Tex t) { this.t = t; }
+        private static java.lang.reflect.Field shaderIds() {
+            try { return AbstractTexture.class.getField("multiTex"); } catch (Exception e) { return null; }
+        }
         public void setBlurMipmap(boolean blur, boolean mip) {}
         public void restoreLastBlurMipmap() {}
         public void loadTexture(IResourceManager m) {}
-        public int getGlTextureId() { return id(t.key, t.w, t.h, t.painter); }
+        public int getGlTextureId() {
+            int id = id(t.key, t.w, t.h, t.painter);
+            if (id != last && SHADER_IDS != null) try { SHADER_IDS.set(this, null); } catch (IllegalAccessException ignored) {}
+            return last = id;
+        }
     }
 }

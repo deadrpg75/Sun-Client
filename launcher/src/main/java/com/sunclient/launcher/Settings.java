@@ -46,6 +46,8 @@ final class Settings {
     String gameVersion = "";
     /** For the next launch only (Quick Play): a server to join straight away, "host" or "host:port". Not saved. */
     transient volatile String joinServer;
+    /** For the next launch only (Restart): a singleplayer world's folder to open straight away. Not saved. */
+    transient volatile String openWorld;
     /** Set only for one launch: the game runs the FPS finder (1.8.9) and quits. */
     transient volatile boolean findFps;
     /** Set for one launch by "Test all mods": the game runs the mod sweep, the instance's settings are put back after. */

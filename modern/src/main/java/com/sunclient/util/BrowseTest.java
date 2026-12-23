@@ -11,6 +11,11 @@ public final class BrowseTest {
     private static int t;
 
     public static void tick(Minecraft mc) {
+        if (com.sunclient.net.BrowseFlow.on() && mc.level == null && mc.screen != null && mc.screen != lastScreen) {
+            lastScreen = mc.screen;
+            com.sunclient.SunClient.LOG.info("[browsetest] screen {}: {}", lastScreen.getClass().getName(), lastScreen.getTitle().getString());
+        }
+        if (com.sunclient.net.BrowseFlow.on()) { com.sunclient.net.BrowseFlow.tick(new Flow(mc)); return; }
         switch (t++) {
             case 0: mc.setScreen(new com.sunclient.ui.BrowseScreen(new com.sunclient.ui.SunLobby())); break;
             case 80: shot(mc, "list"); install(0); break;
@@ -27,6 +32,26 @@ public final class BrowseTest {
             case 375: shot(mc, "loading"); break;
             case 395: mc.stop(); break;
             default:
+        }
+    }
+
+    private static net.minecraft.client.gui.screens.Screen lastScreen;
+
+    private record Flow(Minecraft mc) implements com.sunclient.net.BrowseFlow.Host {
+        public boolean inWorld() { return mc.level != null && mc.player != null; }
+        public void open() { mc.setScreen(new com.sunclient.ui.BrowseScreen(null)); }
+        public void shot(String name) { AutoTest.shot(mc, "browse_" + name); }
+        public void quit() { mc.stop(); }
+        public void log(String line) { com.sunclient.SunClient.LOG.info("[browsetest] {}", line); }
+        public String report() {
+            String shader = "Iris not loaded";
+            try {
+                Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+                shader = iris.getMethod("getCurrentPackName").invoke(null) + (((java.util.Optional<?>) iris.getMethod("getCurrentPack").invoke(null)).isPresent() ? " loaded" : " not loaded");
+            } catch (ReflectiveOperationException ignored) {}
+            return "world " + new com.sunclient.hooks.BrowseGame().place()[1] + ", shader " + shader + ", packs " + mc.options.resourcePacks
+                    + ", mods " + net.fabricmc.loader.api.FabricLoader.getInstance().getAllMods().stream().filter(m -> m.getContainingMod().isEmpty()).map(m -> m.getMetadata().getId()).toList()
+                    + (mc.getSingleplayerServer() == null ? "" : ", data packs " + mc.getSingleplayerServer().getPackRepository().getSelectedIds().stream().filter(p -> p.startsWith("file/")).toList());
         }
     }
 
