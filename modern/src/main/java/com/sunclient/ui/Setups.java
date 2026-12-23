@@ -24,6 +24,7 @@ public final class Setups {
                 o.ambientOcclusion().set(true); o.cloudStatus().set(CloudStatus.FAST); o.particles().set(ParticleStatus.ALL);
                 o.mipmapLevels().set(2); o.entityShadows().set(true); o.biomeBlendRadius().set(1);
                 s.impactView = "balanced";
+                s.retina = true;
                 break;
             case "Max quality":
                 o.graphicsPreset().set(GraphicsPreset.FANCY);
@@ -37,6 +38,7 @@ public final class Setups {
                 o.mipmapLevels().set(0); o.entityShadows().set(false); o.biomeBlendRadius().set(0);
                 o.enableVsync().set(false); o.framerateLimit().set(260);
                 s.impactView = "fps";
+                if (com.sunclient.hooks.RetinaSwitch.mac()) s.retina = false;
         }
         o.save();
         s.preset = name;

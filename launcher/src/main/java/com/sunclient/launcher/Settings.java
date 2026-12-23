@@ -30,6 +30,8 @@ final class Settings {
     boolean tourDone;
     /** The question about the keys early versions shipped with was answered (KeyReset). */
     boolean keysAsked;
+    /** Instances from before "Max FPS" meant Retina off were changed (MaxFps). */
+    boolean maxFpsRetina;
     /** Updates: also offer pre-releases (every Sun Client release is one for now). */
     boolean betaUpdates = true;
     /** Windows: run the game on the dedicated GPU (per-program Windows graphics preference for its Java). */
@@ -126,6 +128,7 @@ final class Settings {
             if ("26.3".equals(gameVersion)) gameVersion = GameVersion.LATEST.id;
             quickPlay = quickPlay.replace("v:26.3;", "v:26.4;").replaceAll("v:26\\.3$", "v:26.4");
             notificationsAsked = Boolean.parseBoolean(p.getProperty("notificationsAsked", "false"));
+            maxFpsRetina = Boolean.parseBoolean(p.getProperty("maxFpsRetina", "false"));
             keysAsked = Boolean.parseBoolean(p.getProperty("keysAsked", "false"));
             tourDone = Boolean.parseBoolean(p.getProperty("tourDone", String.valueOf(tourDone)));
             dedicatedGpu = Boolean.parseBoolean(p.getProperty("dedicatedGpu", String.valueOf(dedicatedGpu)));
@@ -151,6 +154,7 @@ final class Settings {
         p.setProperty("theme", theme);
         p.setProperty("themeSwitch", String.valueOf(themeSwitch));
         p.setProperty("appIconMode", appIcon);
+        p.setProperty("maxFpsRetina", String.valueOf(maxFpsRetina));
         p.setProperty("keysAsked", String.valueOf(keysAsked));
         p.setProperty("tourDone", String.valueOf(tourDone));
         p.setProperty("dedicatedGpu", String.valueOf(dedicatedGpu));

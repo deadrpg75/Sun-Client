@@ -207,6 +207,7 @@ public final class Presets {
             if (m != null) m.setEnabled(false);
         }
         run(k);
+        if (k.name.equals("Max FPS") && com.sunclient.hooks.RetinaSwitch.mac()) com.sunclient.config.ClientSettings.get().retina = false;
         Config.preset = k.name;
         Config.dirty();
         return true;

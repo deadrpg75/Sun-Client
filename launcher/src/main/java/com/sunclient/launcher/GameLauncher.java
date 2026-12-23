@@ -199,6 +199,7 @@ final class GameLauncher {
         Restart.take(paths);                                         // an old note must not restart this game
         Modrinth.removeLeftovers(instance.mods());
         Removal.finish(instance, log);
+        MaxFps.updateOld(paths, new Instances(paths), s);
         Addons.installBundledMod(paths, instance, log);
         if (v.plain()) return start(paths, modernCommand(paths, vanillaInstall(paths, v.id, log, v.plainFabric), lastJava, s, instance), s, instance, log, onStarted);
         if (!v.modern()) {

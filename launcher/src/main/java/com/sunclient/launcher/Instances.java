@@ -135,6 +135,7 @@ final class Instances {
             SolarPresets.patchOptions(new File(in.dir, "optionsof.txt"), hw.optifineOptions());
             in.hardwareProfile = hw.id;
         }
+        if (Platform.isMac() && (preset == null || preset.name.equals(MaxFps.NAME))) MaxFps.retina(in.dir, v.modern(), false);
         if (preset != null) {
             preset.apply(in.dir);
             in.preset = preset.name;

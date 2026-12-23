@@ -214,7 +214,7 @@ final class SolarPresets {
     // ------------------------------------------------------------------ file patching
 
     /** Merges values into a JSON object file: key "" means the root object, others a child object. */
-    private static void patchJson(File f, Map<String, Map<String, Object>> changes) {
+    static void patchJson(File f, Map<String, Map<String, Object>> changes) {
         if (changes.isEmpty()) return;
         try {
             Map<String, Object> root = f.isFile() ? Json.obj(Json.parse(read(f))) : null;
@@ -253,7 +253,7 @@ final class SolarPresets {
         } catch (IOException ignored) {}
     }
 
-    private static String read(File f) throws IOException {
+    static String read(File f) throws IOException {
         InputStream in = new FileInputStream(f);
         try { return Modrinth.readAll(in); } finally { in.close(); }
     }

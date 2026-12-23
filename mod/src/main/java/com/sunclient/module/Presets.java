@@ -99,10 +99,10 @@ public final class Presets {
             if (mc.renderGlobal != null) mc.renderGlobal.loadRenderers();
         } catch (Throwable t) { failed.append(" saving"); SunClient.LOG.warn("Preset: saving failed", t); }
 
-        // ---- Retina: Menus only is the recommended mode (sharp menus, in-game FPS the same as Off)
+        // ---- Retina: off for Max FPS, else Menus only (on Windows this is "High resolution", which stays on)
         ClientSettings cs = ClientSettings.get();
         boolean wasOn = cs.retina;
-        cs.retina = true;
+        cs.retina = !(fps && com.sunclient.util.OS.isMac());
         cs.lowResWorld = !quality;
         cs.save();
         cs.preset = preset;
@@ -111,7 +111,7 @@ public final class Presets {
         SunClient.config.save(SunClient.modules);
         SunClient.LOG.info("Preset {}: render distance {}, fancy {}, mipmaps {}", preset, gs.renderDistanceChunks, gs.fancyGraphics, gs.mipmapLevels);
         if (failed.length() > 0) return "Some settings couldn't change:" + failed + ".";
-        return !wasOn ? "Retina turns on next time you start the game." : null;
+        return cs.retina == wasOn ? null : cs.retina ? "Retina turns on next time you start the game." : "Retina turns off next time you start the game.";
     }
 
     private static void module(String id, boolean on) {
