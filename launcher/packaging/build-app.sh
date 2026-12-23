@@ -28,7 +28,7 @@ iconutil -c icns "$WORK/Sun.iconset" -o "$WORK/Sun.icns"
   --main-jar sun-client-launcher.jar \
   --main-class com.sunclient.launcher.Main \
   --icon "$WORK/Sun.icns" \
-  --add-modules java.base,java.desktop,jdk.crypto.ec,jdk.localedata,jdk.zipfs \
+  --add-modules java.base,java.desktop,jdk.management,jdk.crypto.ec,jdk.localedata,jdk.zipfs \
   --jlink-options "--strip-debug --no-man-pages --no-header-files" \
   --mac-package-identifier com.sunclient.launcher \
   --mac-package-name "Sun Client" \

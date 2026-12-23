@@ -13,6 +13,7 @@ import java.io.IOException;
  */
 public final class Main {
     public static void main(String[] args) throws Exception {
+        AnyAddress.install();
         // Must be set before AWT starts: dark native chrome, crisp text, app name in the menu bar.
         System.setProperty("apple.awt.application.name", "Sun Client");
         System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua");

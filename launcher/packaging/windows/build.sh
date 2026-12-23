@@ -75,7 +75,7 @@ cp "$JAR" "$STAGE/app/sun-client-launcher.jar"
 # jdeps: the launcher only needs java.base + java.desktop (Swing). jdk.crypto.ec = TLS with EC keys (Mojang, Modrinth),
 # jdk.crypto.mscapi = Windows certificate store, jdk.charsets = legacy code pages, jdk.accessibility = screen readers
 "$JLINK" --module-path "$WINJDK/jmods" \
-  --add-modules java.base,java.desktop,jdk.crypto.ec,jdk.crypto.mscapi,jdk.charsets,jdk.accessibility \
+  --add-modules java.base,java.desktop,jdk.management,jdk.crypto.ec,jdk.crypto.mscapi,jdk.charsets,jdk.accessibility \
   --strip-debug --no-header-files --no-man-pages --compress=zip-6 \
   --output "$STAGE/runtime"
 

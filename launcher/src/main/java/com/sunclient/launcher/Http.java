@@ -21,9 +21,17 @@ final class Http {
 
     /** Downloads unless {@code dest} already exists with a matching SHA-1 (or exists and sha1 is null). */
     static void download(String url, File dest, String sha1) throws IOException {
+        // several setups run at once and share libraries and assets: one download per file, the others wait for it
+        synchronized (LOCKS[(dest.getPath().hashCode() & 0x7FFFFFFF) % LOCKS.length]) { fetch(url, dest, sha1); }
+    }
+
+    private static final Object[] LOCKS = new Object[1024];
+    static { for (int i = 0; i < LOCKS.length; i++) LOCKS[i] = new Object(); }
+
+    private static void fetch(String url, File dest, String sha1) throws IOException {
         if (dest.isFile() && (sha1 == null || sha1.equalsIgnoreCase(sha1(dest)))) return;
         dest.getParentFile().mkdirs();
-        File tmp = new File(dest.getPath() + ".part");
+        File tmp = new File(dest.getPath() + "." + Thread.currentThread().getId() + ".part");
         IOException last = null;
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
@@ -37,6 +45,7 @@ final class Http {
             } catch (IOException e) {
                 last = e;
                 tmp.delete();
+                if (attempt < 2) try { Thread.sleep(1000 + attempt * 2000); } catch (InterruptedException stop) { throw e; }   // a dropped connection
             }
         }
         throw last;
@@ -54,13 +63,20 @@ final class Http {
 
     static InputStream open(String url) throws IOException {
         String current = url;
-        for (int redirects = 0; redirects < 5; redirects++) {
+        for (int redirects = 0; redirects < 8; redirects++) {
             HttpURLConnection c = (HttpURLConnection) new URL(current).openConnection();
             c.setRequestProperty("User-Agent", UA);
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
             c.setInstanceFollowRedirects(false);
-            int code = c.getResponseCode();
+            if (c instanceof javax.net.ssl.HttpsURLConnection) ((javax.net.ssl.HttpsURLConnection) c).setSSLSocketFactory(AnyAddress.FACTORY);
+            int code;
+            try { code = c.getResponseCode(); }
+            catch (java.net.ConnectException e) {
+                c.disconnect();
+                if (redirects < 7 && AnyAddress.another(c.getURL().getHost())) continue;      // the server's next address
+                throw e;
+            }
             if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
                 current = new URL(new URL(current), c.getHeaderField("Location")).toString();
                 c.disconnect();

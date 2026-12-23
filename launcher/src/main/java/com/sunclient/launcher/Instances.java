@@ -178,7 +178,9 @@ final class Instances {
      * A new instance's downloads, shown as progress in the launcher: the Solar mod for its version (GitHub release,
      * SHA-256 checked) and, for Fabric and vanilla versions, the game files and Java. Then the template's mods.
      */
-    static void setup(Paths paths, Instance in, Installer.Log log) throws Exception {
+    /** One at a time: instances share Java, libraries and assets. Does nothing when a setup that was running finished the job. */
+    static synchronized void setup(Paths paths, Instance in, Installer.Log log) throws Exception {
+        if (!in.setupPending) return;
         GameVersion v = in.game();
         if (v.solar() && in.includeSun) Addons.installBundledMod(paths, in, log);
         if (v.plain()) {

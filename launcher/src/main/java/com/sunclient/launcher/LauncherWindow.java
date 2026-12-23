@@ -477,23 +477,34 @@ final class LauncherWindow {
 
     /** Installs the mods of the default "Max FPS" instance (first start), in the background. */
     void finishDefaultSetup() {
-        for (final Instance in : instances.all()) {
-            if (!in.setupPending) continue;
-            setStatus(in.game().vanilla() ? "Downloading Minecraft " + in.version + " for " + in.name + "…"
-                    : "Setting up " + in.name + "…", Ui.MUTED);
-            job(new Job() {
-                public void run() throws Exception {
-                    Instances.setup(paths, in, log);
-                }
-            }, new java.util.function.Consumer<Exception>() {
-                public void accept(Exception e) {
-                    // offline: try again next start
-                    if (e != null) log.line("Setting up " + in.name + " failed: " + e.getMessage());
-                    setStatus(e == null ? in.name + " is ready" : "Couldn't set up " + in.name + ": " + e.getMessage() + " Will retry next start.", e == null ? Ui.ACCENT : Ui.RED);
-                    refresh();
-                }
-            });
-        }
+        for (final Instance in : instances.all()) if (in.setupPending && settingUp.add(in.id)) finishSetup(in, 0);
+    }
+
+    /** Instances being set up or waiting for another try. */
+    private final java.util.Set<String> settingUp = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    /** Downloads what the instance needs; after a failure (usually the connection) it tries again by itself, less and less often. */
+    private void finishSetup(final Instance in, final int tries) {
+        setStatus(in.game().vanilla() ? "Downloading Minecraft " + in.version + " for " + in.name + "…"
+                : "Setting up " + in.name + "…", Ui.MUTED);
+        job(() -> Instances.setup(paths, in, log), e -> {
+            if (e == null) {
+                settingUp.remove(in.id);
+                setStatus(in.name + " is ready", Ui.ACCENT);
+            } else {
+                int wait = Math.min(300, 15 << Math.min(tries, 5));
+                log.line("Setting up " + in.name + " failed: " + e + ". Trying again in " + wait + " s.");
+                System.err.println("Setting up " + in.id + " failed (try " + (tries + 1) + ")");
+                e.printStackTrace();
+                setStatus("Couldn't finish " + in.name + " (" + e.getMessage() + "). Trying again soon.", Ui.RED);
+                javax.swing.Timer again = new javax.swing.Timer(wait * 1000, x -> {
+                    if (in.setupPending && in.dir.isDirectory()) finishSetup(in, tries + 1); else settingUp.remove(in.id);
+                });
+                again.setRepeats(false);
+                again.start();
+            }
+            refresh();
+        });
     }
 
     /** True where the window content runs under a transparent title bar (macOS, Java 12+). */
@@ -843,6 +854,10 @@ final class LauncherWindow {
                 settings.findFps = find;
                 settings.modSweep = sweep;
                 try {
+                    if (instance.setupPending) {                      // still downloading, or it failed earlier (offline): finish it first
+                        SwingUtilities.invokeLater(() -> setStatus("Setting up " + instance.name + "…", Ui.MUTED));
+                        Instances.setup(paths, instance, log);
+                    }
                     code = GameLauncher.launch(paths, settings, instance, log, new Runnable() {
                         public void run() {
                             SwingUtilities.invokeLater(new Runnable() {
