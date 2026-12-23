@@ -287,7 +287,7 @@ public final class Pets {
 
     public static void render(float partial) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (STATES.isEmpty() || mc.theWorld == null) return;
+        if (STATES.isEmpty() || mc.theWorld == null || com.sunclient.rewind.ReplayScreen.hiding()) return;
         Entity view = mc.getRenderViewEntity();
         if (view == null) return;
         double vx = view.lastTickPosX + (view.posX - view.lastTickPosX) * partial;

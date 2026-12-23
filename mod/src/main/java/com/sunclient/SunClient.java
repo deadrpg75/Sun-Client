@@ -33,6 +33,7 @@ public class SunClient {
     public static final KeyBinding MUSIC_PREV = new KeyBinding("Music: previous song", Keyboard.KEY_NONE, NAME);
     public static final KeyBinding AFTERGLOW_RECORD = new KeyBinding("Afterglow: start / stop recording", Keyboard.KEY_F9, NAME);
     public static final KeyBinding AFTERGLOW_SAVE = new KeyBinding("Afterglow: save the last seconds", Keyboard.KEY_F10, NAME);
+    public static final KeyBinding REWIND = new KeyBinding("Rewind: open replay", Keyboard.KEY_R, NAME);
     public static final KeyBinding MINIGAMES = new KeyBinding("Minigames", Keyboard.KEY_G, NAME);
     public static final KeyBinding EMOTES = new KeyBinding("Emote wheel (hold)", Keyboard.KEY_B, NAME);
     public static final KeyBinding INVENTORY_HUD = new KeyBinding("Inventory HUD: show / hide", Keyboard.KEY_I, NAME);
@@ -56,6 +57,7 @@ public class SunClient {
         platform.registerKey(MINIGAMES);
         platform.registerKey(AFTERGLOW_RECORD);
         platform.registerKey(AFTERGLOW_SAVE);
+        platform.registerKey(REWIND);
         platform.registerKey(MUSIC_NEXT);
         platform.registerKey(MUSIC_PREV);
         platform.registerKey(INVITE_ACCEPT);

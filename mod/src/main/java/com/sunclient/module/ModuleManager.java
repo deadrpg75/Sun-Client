@@ -54,6 +54,7 @@ public class ModuleManager {
         add(new com.sunclient.module.mods.SkinLayers3D());
         add(new com.sunclient.module.mods.HotbarSorter());
         add(new com.sunclient.module.mods.AfterglowMod());
+        add(new com.sunclient.module.mods.Rewind());
         add(new com.sunclient.module.mods.SolarFont());
         add(new com.sunclient.module.mods.BlockOutline());
         add(new com.sunclient.module.mods.WavyCapes());

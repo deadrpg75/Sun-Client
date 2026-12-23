@@ -124,6 +124,10 @@ public class ClientEvents {
             mc.displayGuiScreen(com.sunclient.gui.SolarMenu.start());   // the sun first; it opens Solar Mods
         }
         if (key == Keyboard.KEY_NONE) return;
+        if (key == SunClient.REWIND.getKeyCode() && !Keyboard.isRepeatEvent() && com.sunclient.module.mods.Rewind.INSTANCE != null) {
+            com.sunclient.module.mods.Rewind.INSTANCE.openReplay();
+            return;
+        }
         if (key == SunClient.MINIGAMES.getKeyCode() && !Keyboard.isRepeatEvent()) {
             mc.displayGuiScreen(new com.sunclient.minigame.MinigamesScreen(null));
             return;

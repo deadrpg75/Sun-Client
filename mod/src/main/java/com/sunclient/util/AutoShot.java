@@ -258,6 +258,30 @@ public final class AutoShot {
                     "/scoreboard players set Wins duels 12", "/scoreboard players set Losses duels 5", "/scoreboard players set Streak duels 6",
                     "/scoreboard players set www.example.org duels 0"}) mc.thePlayer.sendChatMessage(c);
         }
+        if (Boolean.getBoolean("sun.autoshot.rewind") && worldPhase == 0) {
+            // Rewind: a zombie and an armour stand in front, you turn around for 4 s, then the replay in each camera
+            com.sunclient.module.mods.Rewind rw = com.sunclient.module.mods.Rewind.INSTANCE;
+            if (worldFrames == 40) {
+                savedStates.put(rw, rw.isEnabled()); rw.setEnabled(true);
+                mc.thePlayer.sendChatMessage("/summon Zombie ~ ~ ~3 {NoAI:1}");
+                mc.thePlayer.sendChatMessage("/summon ArmorStand ~2 ~ ~3");
+            }
+            if (worldFrames > 40 && worldFrames < 100) {
+                mc.thePlayer.rotationYaw = rw.tape.size() * 4.5f; mc.thePlayer.rotationPitch = 10;
+                mc.thePlayer.swingItem();
+                if (worldFrames == 99 && rw.tape.size() < 80) worldFrames--;          // wait for 4 s of tape
+            }
+            if (worldFrames == 100) { rw.openReplay(); com.sunclient.SunClient.LOG.info("Rewind test: tape {} frames, screen {}", rw.tape.size(), mc.currentScreen); }
+            net.minecraft.client.gui.GuiScreen rs = mc.currentScreen;
+            if (rs instanceof com.sunclient.rewind.ReplayScreen) {
+                if (worldFrames == 130) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "sun-rewind-follow.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+                if (worldFrames == 131) ((com.sunclient.rewind.ReplayScreen) rs).keyTyped(' ', org.lwjgl.input.Keyboard.KEY_F);
+                if (worldFrames == 150) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "sun-rewind-eyes.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+                if (worldFrames == 151) ((com.sunclient.rewind.ReplayScreen) rs).keyTyped(' ', org.lwjgl.input.Keyboard.KEY_F);
+                if (worldFrames == 170) ScreenShotHelper.saveScreenshot(mc.mcDataDir, "sun-rewind-free.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+                if (worldFrames == 180) mc.displayGuiScreen(null);
+            }
+        }
         if (Boolean.getBoolean("sun.autoshot.waypoints") && worldPhase == 0) {
             // Waypoints in front, to the side and behind; then the Waypoints tab and the inventory's Sun Client button
             if (worldFrames == 60) {

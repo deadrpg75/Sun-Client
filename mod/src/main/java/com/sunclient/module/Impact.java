@@ -37,6 +37,7 @@ public final class Impact {
         mod("clear_weather", Level.GOOD, Level.MID);
         mod("vortex_font", Level.GOOD, Level.GOOD);
         mod("music", Level.GOOD, Level.GOOD);
+        mod("rewind", Level.GOOD, Level.GOOD);           // a few KB of positions per tick
         mod("recorder", Level.MID, Level.GOOD);         // Afterglow reads frames back (60 a second while on)
         mod("hitboxes", Level.GOOD, Level.GOOD);
         mod("item_physics", Level.GOOD, Level.GOOD);

@@ -18,6 +18,8 @@ public abstract class MixinRenderManager {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private void sun$cullDistant(Entity entity, ICamera camera, double camX, double camY, double camZ,
                                     CallbackInfoReturnable<Boolean> cir) {
+        // Rewind replays draw stand-ins; the live entities hide (paintings and item frames stay)
+        if (com.sunclient.rewind.ReplayScreen.hiding() && !(entity instanceof net.minecraft.entity.EntityHanging)) { cir.setReturnValue(false); return; }
         Performance p = Performance.INSTANCE;
         if (p == null || !p.isEnabled()) return;
         int distance = p.entityCull.getInt();

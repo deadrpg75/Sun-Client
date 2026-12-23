@@ -68,6 +68,7 @@ public class Hitboxes extends Module {
 
     @SubscribeEvent
     public void onWorldLast(RenderWorldLastEvent event) {
+        if (com.sunclient.rewind.ReplayScreen.hiding()) return;
         if (!isEnabled() || mc.theWorld == null || mc.getRenderViewEntity() == null) return;
         Entity view = mc.getRenderViewEntity();
         float pt = event.partialTicks;

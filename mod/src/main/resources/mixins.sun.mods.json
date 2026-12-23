@@ -9,6 +9,7 @@
     "MixinCoachPackets",
     "AccessorEntityPlayerSP",
     "MixinEntityRendererMods",
+    "MixinReplayOverlay",
     "MixinItemRendererMods",
     "MixinGuiIngameScoreboard",
     "MixinRenderGlobalSky",
