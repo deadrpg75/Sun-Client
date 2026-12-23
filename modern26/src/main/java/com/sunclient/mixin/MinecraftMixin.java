@@ -15,6 +15,7 @@ public abstract class MinecraftMixin {
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
     private Screen sun$title(Screen screen) {
         if (screen instanceof TitleScreen && ClientSettings.get().titleScreen) return new SunLobby();
+        if (com.sunclient.ui.VideoScreen.replaces(screen)) return new com.sunclient.ui.VideoScreen(net.minecraft.client.Minecraft.getInstance().gui.screen(), screen);
         if (screen != null && screen.getClass() == net.minecraft.client.gui.screens.PauseScreen.class && ClientSettings.get().radialPause
                 && ((net.minecraft.client.gui.screens.PauseScreen) screen).showsPauseMenu()) return new com.sunclient.ui.PauseRadial();
         return screen;

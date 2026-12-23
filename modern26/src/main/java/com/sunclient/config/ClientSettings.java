@@ -58,6 +58,10 @@ public final class ClientSettings {
     public String shaderWidthFor = "";
     /** Sun Client lobby instead of the vanilla title screen. */
     public boolean titleScreen = true;
+    /** Sun Client's own video settings page instead of Minecraft's / Sodium's (ui/VideoScreen). */
+    public boolean sunVideo = true;
+    /** The quality preset picked last in Video Settings ("" = your own settings). */
+    public String videoPreset = "";
     /** HUD text: "Minecraft" (pixel font) or "Inter". */
     public String hudFont = "Minecraft";
     public int hudRadius = 0;

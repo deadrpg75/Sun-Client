@@ -111,6 +111,17 @@ public class SunSettingsScreen extends SunScreen {
         }
         }
 
+        y = row(x, y, colW, "Sun Client video settings", "Video Settings opens Sun Client's tidy page with quality presets. Off: Minecraft's (or Sodium's) page.",
+                toggleControl("sunvideo", s.sunVideo, new Runnable() { public void run() { s.sunVideo = !s.sunVideo; } }));
+        y = row(x, y, colW, "Video settings", "Quality presets, resolution, render distance and more.", new Control() {
+            public void draw(float rx, float ry, float rw) {
+                boolean over = hit(rx, ry, rw, 16, new Runnable() { public void run() { mc.gui.setScreen(new VideoScreen(SunSettingsScreen.this, null)); } });
+                RenderUtil.roundedRect(rx, ry, rw, 16, 8, RenderUtil.lerpColor(Theme.SURFACE_LO, Theme.SURFACE_HI, fade("openvideo", over)));
+                Text.centered("Open", rx + rw / 2f, ry + (16 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, Theme.INK);
+            }
+            public float width() { return 48; }
+        });
+
         y = section("SunNet", null, x, y);
         y = row(x, y, colW, "Party invites", "Where invites pop up in game. Accept and reject keys are under Keybinds below.", new Control() {
             public void draw(float rx, float ry, float rw) { chips("invite", ClientSettings.CORNERS, s.invitePopup, rx, ry, new Pick() {
