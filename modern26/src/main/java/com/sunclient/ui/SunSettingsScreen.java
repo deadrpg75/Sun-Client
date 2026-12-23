@@ -34,7 +34,9 @@ public class SunSettingsScreen extends SunScreen {
         float pad = pad();
         float colW = Math.min(420, width - pad * 2);
         float x = (width - colW) / 2f;
+        top = categoryBar(x, top, colW);
         float viewTop = top + 4, viewH = height - viewTop - 6;
+        contentTop(viewTop);
 
         if (draggingVolume) {
             if (!mouseDown) draggingVolume = false;
@@ -47,17 +49,13 @@ public class SunSettingsScreen extends SunScreen {
         float y = viewTop - scroll;
 
         y = section("Theme", "Sunrise is light and energetic, Sunset calm. Auto follows " + (MAC ? "your Mac's" : "your system's") + " light or dark mode.", x, y);
-        y = themes(x, y, colW) + 14;
-        y = row(x, y, colW, "Sunrise style", "A colour style for Sunrise (also in the lobby's Solarium).", new Control() {
-            public void draw(float rx, float ry, float rw) { chips("srs", Theme.SUNRISE_STYLES, s.sunriseStyle, rx, ry, new Pick() {
-                public void pick(String v) { s.sunriseStyle = v; Theme.applySaved(); } }); }
-            public float width() { return chipsWidth(Theme.SUNRISE_STYLES); }
+        y = row(x, y, colW, "Mode", "Which theme is on. Pick a style below for each.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("mode", ClientSettings.THEMES, s.theme, rx, ry, new Pick() {
+                public void pick(String v) { s.theme = v; Theme.apply(v); MenuStyle.refresh(); } }); }
+            public float width() { return chipsWidth(ClientSettings.THEMES); }
         });
-        y = row(x, y, colW, "Sunset style", "A colour style for Sunset.", new Control() {
-            public void draw(float rx, float ry, float rw) { chips("sss", Theme.SUNSET_STYLES, s.sunsetStyle, rx, ry, new Pick() {
-                public void pick(String v) { s.sunsetStyle = v; Theme.applySaved(); } }); }
-            public float width() { return chipsWidth(Theme.SUNSET_STYLES); }
-        });
+        y = styleGrid("Sunrise", "Light", Theme.SUNRISE_STYLES, x, y, colW) + 8;
+        y = styleGrid("Sunset", "Dark", Theme.SUNSET_STYLES, x, y, colW) + 14;
 
         y = section("Title screen", null, x, y);
         y = row(x, y, colW, "Photo", "\"Custom file\" uses title.png in config/sun.", new Control() {
@@ -166,7 +164,37 @@ public class SunSettingsScreen extends SunScreen {
     protected interface Control { void draw(float x, float y, float w); float width(); }
     protected interface Pick { void pick(String value); }
 
+    /** Sections drawn last frame and where they start (content coordinates, without scroll): the category bar. */
+    private final java.util.LinkedHashMap<String, Float> sections = new java.util.LinkedHashMap<>(), drawing = new java.util.LinkedHashMap<>();
+    private float barContentTop;
+
+    /** The category bar under the header: one chip per section, the one you're reading lit; click jumps there. */
+    protected float categoryBar(float x, float top, float w) {
+        sections.clear(); sections.putAll(drawing); drawing.clear();
+        if (sections.size() < 3) return top;
+        float y = top + 2, cx = x;
+        String current = null;
+        for (java.util.Map.Entry<String, Float> e : sections.entrySet()) if (e.getValue() - scroll <= barContentTop + 24) current = e.getKey();
+        if (current == null) current = sections.keySet().iterator().next();
+        for (final java.util.Map.Entry<String, Float> e : sections.entrySet()) {
+            String n = e.getKey();
+            float cw = Text.width(n, 7, Text.SEMIBOLD) + 14;
+            if (cx + cw > x + w) break;
+            boolean sel = n.equals(current);
+            boolean over = hit(cx, y, cw, 16, new Runnable() { public void run() { scrollTarget = Math.max(0, Math.min(scrollMax, e.getValue() - barContentTop - 2)); } });
+            float f = fade("cat" + n, over);
+            RenderUtil.roundedRect(cx, y, cw, 16, 8, sel ? Theme.ACCENT : RenderUtil.lerpColor(Theme.SURFACE_LO, Theme.SURFACE_HI, f));
+            Text.centered(n, cx + cw / 2f, y + (16 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
+            cx += cw + 4;
+        }
+        return y + 20;
+    }
+
+    /** Call with the content top after the bar, before drawing sections. */
+    protected void contentTop(float y) { barContentTop = y; }
+
     protected float section(String title, String note, float x, float y) {
+        drawing.put(title, y + scroll);
         Text.draw(title.toUpperCase(), x, y, 7, Text.BOLD, Theme.ACCENT);
         y += Text.height(7) + 3;
         if (note != null) {
@@ -233,6 +261,40 @@ public class SunSettingsScreen extends SunScreen {
         RenderUtil.circle(x + w * f, y + 8, 4, Theme.SURFACE_HI);
         RenderUtil.circle(x + w * f, y + 8, 3, Theme.ACCENT);
         Text.right(s.uiVolume + "%", x + w + 30, y + (16 - Text.height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, Theme.INK);
+    }
+
+    /** One theme's styles as preview cards: sky gradient, rising sun, accent; tap to use (switches to that theme). */
+    private float styleGrid(final String theme, String kind, String[] styles, float x, float y, float w) {
+        boolean active = theme.equals(Theme.name);
+        Text.draw(theme, x, y, 8.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+        Text.draw(kind + (active ? " · in use now" : ""), x + Text.width(theme, 8.5f, Text.SEMIBOLD) + 6, y + 1.5f, 7, Text.REGULAR, active ? Theme.ACCENT : Theme.INK_SOFT);
+        y += Text.height(8.5f) + 5;
+        float gap = 6, cw = (w - gap * (styles.length - 1)) / styles.length, ch = 58;
+        String cur = "Sunrise".equals(theme) ? s.sunriseStyle : s.sunsetStyle;
+        for (int i = 0; i < styles.length; i++) {
+            final String st = styles[i];
+            float cx = x + i * (cw + gap);
+            boolean sel = st.equals(cur);
+            boolean over = hit(cx, y, cw, ch, new Runnable() { public void run() {
+                if ("Sunrise".equals(theme)) s.sunriseStyle = st; else s.sunsetStyle = st;
+                if (!"Auto".equals(s.theme)) s.theme = theme;
+                Theme.apply(s.theme); Theme.applySaved(); MenuStyle.refresh(); UiSound.click();
+            } });
+            float f = fade("st" + theme + st, over);
+            int[] p = Theme.preview(theme, st);       // accent, sunA, sunB, bgTop, bgBottom
+            float py = y - f;
+            Theme.card(cx, py, cw, ch, 8, sel ? p[0] : Theme.SURFACE);
+            float ax = cx + 3, ay = py + 3, aw = cw - 6, ah = ch - 20;
+            RenderUtil.roundedRect(ax, ay, aw, ah, 6, p[4]);
+            RenderUtil.gradient(ax, ay + 4, aw, ah - 8, p[3], p[4]);
+            RenderUtil.roundedRect(ax, ay, aw, 6, 6, p[3]);
+            RenderUtil.circle(ax + aw / 2f, ay + ah - 6, 9, p[1]);
+            RenderUtil.circle(ax + aw / 2f, ay + ah - 6, 6.5f, p[2]);
+            RenderUtil.rect(ax, ay + ah - 6, aw, 6, p[4]);
+            RenderUtil.roundedRect(ax + 6, ay + 6, aw * 0.35f, 3, 1.5f, p[0]);
+            Text.centered(st, cx + cw / 2f, py + ch - 14, 7.5f, Text.SEMIBOLD, sel ? 0xFFFFFFFF : Theme.INK);
+        }
+        return y + ch;
     }
 
     private float themes(float x, float y, float w) {

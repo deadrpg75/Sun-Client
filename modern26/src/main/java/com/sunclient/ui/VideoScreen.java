@@ -91,7 +91,9 @@ public class VideoScreen extends SunSettingsScreen {
         float pad = pad();
         float colW = Math.min(460, width - pad * 2);
         float x = (width - colW) / 2f;
+        top = categoryBar(x, top, colW);
         float viewTop = top + 4, viewH = height - viewTop - 6;
+        contentTop(viewTop);
         if (!mouseDown) dragging = null;
         Options o = mc.options;
 
