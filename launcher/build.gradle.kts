@@ -30,15 +30,6 @@ tasks.withType(JavaCompile::class) {
 // Pack the built Sun mod inside the launcher jar; the launcher copies it into mods/ on every Play.
 val modJar = project(":mod").tasks.named("remapJar")
 
-// The default "Max FPS" instance new users get mirrors the owner's "Final" instance: copy its settings in on
-// every build (does nothing on machines without that instance). See tools/default-instance/sync.py.
-val syncDefaultInstance = tasks.register<Exec>("syncDefaultInstance") {
-    commandLine(if (isWindows) "python" else "python3", rootProject.file("tools/default-instance/sync.py").absolutePath)
-    isIgnoreExitValue = true
-    outputs.upToDateWhen { false }
-}
-
-
 // The 1.21.11 Fabric mod is its own Gradle build (modern/, Fabric Loom needs Gradle on Java 25; the mod targets
 // Java 21). Build it with that JDK and pack its jar as /sun-client-modern.jar.
 val modernDir = rootProject.file("modern")
@@ -82,7 +73,7 @@ val buildLegacyFabric = tasks.register<Exec>("buildLegacyFabric") {
 val bundleSolar = !project.hasProperty("noBundledSolar")
 
 tasks.processResources {
-    dependsOn(modJar, syncDefaultInstance, buildModern, buildModern26, buildLegacyFabric)
+    dependsOn(modJar, buildModern, buildModern26, buildLegacyFabric)
     if (!bundleSolar) exclude("sun-client.jar", "sun-client-legacyfabric.jar", "sun-client-modern.jar", "sun-client-26.jar")
     from(modJar) {
         rename { "sun-client.jar" }

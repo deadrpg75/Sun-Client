@@ -203,6 +203,11 @@ public final class MacFullscreen {
         lastW = w;
         lastH = h;
         quiet = now < quietUntil;
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
+        if (tell && game.thePlayer != null) {
+            tell = false;
+            game.thePlayer.addChatMessage(new net.minecraft.util.ChatComponentText("\u00a76\u2600 Sun Client \u00a7fThis Mac keeps the game at Retina size, which costs FPS. Retina is now off: restart the game once for full FPS."));
+        }
         if (LOG) {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
             String line = "window " + w + "x" + h + ", game " + mc.displayWidth + "x" + mc.displayHeight + ", scale " + Retina.scale()
@@ -224,7 +229,7 @@ public final class MacFullscreen {
     private static long checkAt;
     private static int wrong;
     private static Boolean forced;
-    private static boolean again;
+    private static boolean again, tell;
 
     private static void checkSoon(long ms) { checkAt = System.currentTimeMillis() + ms; again = true; }
 
@@ -248,6 +253,11 @@ public final class MacFullscreen {
         } else if (forced == null) {
             SunClient.LOG.warn("The GL surface stays {}: the game uses that size from now on", real ? "2x" : "1x");
             forced = real;
+            if (real && Retina.enabled()) {          // 2x costs more than half the FPS: make the next window plain 1x
+                com.sunclient.config.ClientSettings.get().retina = false;
+                com.sunclient.config.ClientSettings.get().save();
+                tell = true;
+            }
             MacNative.refreshDrawable(real);
             drawable2x = real;
         } else return;

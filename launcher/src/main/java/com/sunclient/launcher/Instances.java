@@ -87,7 +87,7 @@ final class Instances {
         return in;
     }
 
-    /** Files of the default instance template (launcher resources /defaults/maxfps/, made by tools/default-instance/sync.py). */
+    /** Files of the default instance template (launcher resources /defaults/maxfps/: neutral, nobody's own settings). */
     private static final String[] TEMPLATE = {"options.txt", "optionsof.txt", "config/sun.json", "config/sun-client.json",
             "config/entityculling.json", "config/phosphor.json"};
     /** 1.21.11's Max FPS template (/defaults/maxfps-1.21.11/): vanilla options, Sun Client and the performance mods' configs. */
@@ -99,7 +99,7 @@ final class Instances {
     static String[] template(GameVersion v) { return v.modern() ? MODERN_TEMPLATE : TEMPLATE; }
 
     /**
-     * First start: one "Max FPS" instance with the owner's tuned settings (OptiFine, Entity Culling, Phosphor,
+     * First start: one "Max FPS" instance with tuned settings (OptiFine, Entity Culling, Phosphor,
      * competitive video settings). Its mods are installed in the background by LauncherWindow.finishDefaultSetup.
      */
     synchronized Instance createDefault() { return createDefault(GameVersion.LEGACY); }

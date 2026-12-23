@@ -8,7 +8,7 @@ import net.minecraft.client.settings.GameSettings;
 import org.lwjgl.opengl.Display;
 
 /**
- * One-click setups for Sun Mods: "Max FPS" (the owner's tuned Final instance: competitive video settings,
+ * One-click setups for Sun Mods: "Max FPS" (competitive video settings,
  * OptiFine Fast Render / Fast Math, no animations, Skybeat off), "Balanced" and "Max quality". Each one sets
  * Sun mods, Minecraft's video options, OptiFine's options and the Retina mode. HUD layout and mods with no
  * FPS or quality effect are left alone.

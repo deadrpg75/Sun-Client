@@ -10,7 +10,7 @@ ID="${1:-max-fps-1-21-11}"; shift || true
 DATA="$HOME/Library/Application Support/SunClient/instances/$ID"
 LOG="${TEST_LOG:-/tmp/sunclient-test.log}"
 export JAVA_HOME=$(/usr/libexec/java_home -v 17)
-if [ -z "${NO_BUILD:-}" ]; then ./gradlew :launcher:jar -q -x syncDefaultInstance || exit 1; fi
+if [ -z "${NO_BUILD:-}" ]; then ./gradlew :launcher:jar -q || exit 1; fi
 DF="$DATA/config/dynamic_fps.json"
 # never back up the paused stub itself (an interrupted run used to leave it behind for good)
 [ -f "$DF" ] && ! grep -q "^{\"enabled\": false}$" "$DF" && cp "$DF" "$DF.testbak"
