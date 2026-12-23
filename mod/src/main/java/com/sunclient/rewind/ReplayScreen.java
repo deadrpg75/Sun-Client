@@ -46,7 +46,7 @@ public class ReplayScreen extends GuiScreen {
     private int savedThird;
 
     private double t;                      // playhead in ticks
-    private boolean playing = true, uiHidden, scrubbing, looking, exporting;
+    private boolean playing = true, uiHidden, scrubbing, looking, exporting, mouseLocked, gameHud = true;
     private int speed = 3;
     private Mode mode = Mode.FOLLOW;
     private int target;                    // actor id followed
@@ -104,6 +104,8 @@ public class ReplayScreen extends GuiScreen {
         mc.gameSettings.thirdPersonView = savedThird;
         mc.setRenderViewEntity(savedView != null && savedView.worldObj == mc.theWorld ? savedView : mc.thePlayer);
         Keyboard.enableRepeatEvents(false);
+        if (mouseLocked) Mouse.setGrabbed(false);
+        if (mc.renderGlobal != null) mc.renderGlobal.loadRenderers();     // chunks around you again, freshly built
     }
 
     private void say(String s) { note = s; noteUntil = System.currentTimeMillis() + 2500; }
@@ -134,7 +136,12 @@ public class ReplayScreen extends GuiScreen {
             if (Keyboard.isKeyDown(Keyboard.KEY_SPACE)) cy += move;
             if (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT)) cy -= move;
         }
-        if (looking && Mouse.isButtonDown(0)) {
+        if (mouseLocked) {
+            float s = mc.gameSettings.mouseSensitivity * 0.6f + 0.2f, k = s * s * s * 8f * 0.15f;
+            float dx = Mouse.getDX() * k, dy = Mouse.getDY() * k * (mc.gameSettings.invertMouse ? -1 : 1);
+            if (mode == Mode.FOLLOW) { orbitYaw += dx; orbitPitch = MathHelper.clamp_float(orbitPitch - dy, -80, 85); }
+            else if (mode == Mode.FREE) { yaw += dx; pitch = MathHelper.clamp_float(pitch - dy, -90, 90); }
+        } else if (looking && Mouse.isButtonDown(0)) {
             int mx = Mouse.getX(), my = Mouse.getY();
             float dx = (mx - lastMx) * 0.18f, dy = (my - lastMy) * 0.18f;
             lastMx = mx; lastMy = my;
@@ -167,6 +174,10 @@ public class ReplayScreen extends GuiScreen {
             lastCx = cx; lastCy = cy; lastCz = cz; lastYaw = yaw; lastPitch = pitch;
         }
         double feet = cy - cam.getEyeHeight();
+        // the camera isn't in the world, so its chunk would stay at 0, 0 and the world would load around there
+        cam.chunkCoordX = MathHelper.floor_double(cx) >> 4;
+        cam.chunkCoordY = MathHelper.floor_double(feet) >> 4;
+        cam.chunkCoordZ = MathHelper.floor_double(cz) >> 4;
         cam.posX = cam.prevPosX = cam.lastTickPosX = cx;
         cam.posY = cam.prevPosY = cam.lastTickPosY = feet;
         cam.posZ = cam.prevPosZ = cam.lastTickPosZ = cz;
@@ -247,6 +258,7 @@ public class ReplayScreen extends GuiScreen {
     @Override
     public void drawScreen(int mx, int my, float partial) {
         step();
+        if (gameHud) drawGameHud(partial);
         if (exporting || uiHidden) {
             if (!exporting && System.currentTimeMillis() < noteUntil) Text.centered(note, width / 2f, 12, 9, Text.MEDIUM, 0xFFFFFFFF);
             return;
@@ -289,7 +301,95 @@ public class ReplayScreen extends GuiScreen {
             String l = Text.trim(labels[k], r[2] - 8, 7, Text.MEDIUM);
             Text.centered(l, r[0] + r[2] / 2f, r[1] + 4.5f, 7, Text.MEDIUM, k == 3 ? 0xFF1A1206 : ink);
         }
-        Text.draw("K play · Left / Right 1 s · , . frame · H hide · Esc close", 14, y - 10, 6.5f, Text.REGULAR, 0x90FFFFFF);
+        Text.draw("K play · Left / Right 1 s · , . frame · M / right click lock mouse · G game HUD · H hide · Esc close", 14, y - 10, 6.5f, Text.REGULAR, 0x90FFFFFF);
+    }
+
+    // ------------------------------------------------------------------ your HUD as it was
+
+    private static final net.minecraft.util.ResourceLocation WIDGETS = new net.minecraft.util.ResourceLocation("textures/gui/widgets.png");
+    private static final net.minecraft.util.ResourceLocation ICONS = new net.minecraft.util.ResourceLocation("textures/gui/icons.png");
+
+    /**
+     * Your hotbar, health, food, armour and XP from the tape (when following you or seeing through your eyes, or in
+     * Free), plus the Solar HUD mods. Drawn like the game draws them, above the replay bar.
+     */
+    private void drawGameHud(float partial) {
+        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc);
+        Tape.Actor ta = reel.actors.get(target);
+        boolean yours = mode == Mode.FREE || ta == null || ta.you;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, exporting || uiHidden ? 0 : -40, 0);       // above the bar
+        Tape.Hud h = yours ? reel.hud((int) t) : null;
+        if (h != null) drawVanillaHud(h, sr.getScaledWidth(), sr.getScaledHeight());
+        GlStateManager.popMatrix();
+        try {
+            for (com.sunclient.module.HudModule m : com.sunclient.SunClient.modules.hud()) if (m.isEnabled()) m.draw(sr, false);
+        } catch (Throwable ignored) {}
+        com.sunclient.util.HudState.clean();
+        GlStateManager.color(1, 1, 1, 1);
+    }
+
+    private void drawVanillaHud(Tape.Hud h, int w, int hgt) {
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.color(1, 1, 1, 1);
+        int cx = w / 2;
+        mc.getTextureManager().bindTexture(WIDGETS);
+        drawTexturedModalRect(cx - 91, hgt - 22, 0, 0, 182, 22);
+        drawTexturedModalRect(cx - 91 - 1 + h.slot * 20, hgt - 22 - 1, 0, 22, 24, 22);
+        mc.getTextureManager().bindTexture(ICONS);
+        // XP bar
+        int xpTop = hgt - 29;
+        drawTexturedModalRect(cx - 91, xpTop, 0, 64, 182, 5);
+        int fill = (int) (h.xp * 183);
+        if (fill > 0) drawTexturedModalRect(cx - 91, xpTop, 0, 69, fill, 5);
+        // hearts (with absorption after them), armour above, food on the right
+        int hearts = MathHelper.ceiling_float_int((h.maxHealth + h.absorption) / 2f), rows = MathHelper.ceiling_float_int(hearts / 10f);
+        int rowH = Math.max(10 - (rows - 2), 3), top = hgt - 39;
+        int hp = MathHelper.ceiling_float_int(h.health), abs = MathHelper.ceiling_float_int(h.absorption);
+        for (int i = hearts - 1; i >= 0; i--) {
+            int x = cx - 91 + (i % 10) * 8, y = top - (i / 10) * rowH;
+            drawTexturedModalRect(x, y, 16, 0, 9, 9);
+            if (i * 2 + 1 < hp) drawTexturedModalRect(x, y, 52, 0, 9, 9);
+            else if (i * 2 + 1 == hp) drawTexturedModalRect(x, y, 61, 0, 9, 9);
+            else if (i * 2 >= MathHelper.ceiling_float_int(h.maxHealth) && (i * 2 - MathHelper.ceiling_float_int(h.maxHealth)) < abs) {
+                int k = i * 2 - MathHelper.ceiling_float_int(h.maxHealth);
+                drawTexturedModalRect(x, y, k + 1 < abs ? 160 : 169, 0, 9, 9);
+            }
+        }
+        int armorTop = top - (rows - 1) * rowH - 10;
+        if (h.armor > 0) for (int i = 0; i < 10; i++) {
+            int x = cx - 91 + i * 8;
+            drawTexturedModalRect(x, armorTop, i * 2 + 1 < h.armor ? 34 : i * 2 + 1 == h.armor ? 25 : 16, 9, 9, 9);
+        }
+        for (int i = 0; i < 10; i++) {
+            int x = cx + 91 - i * 8 - 9;
+            drawTexturedModalRect(x, top, 16, 27, 9, 9);
+            if (i * 2 + 1 < h.food) drawTexturedModalRect(x, top, 52, 27, 9, 9);
+            else if (i * 2 + 1 == h.food) drawTexturedModalRect(x, top, 61, 27, 9, 9);
+        }
+        if (h.level > 0) {
+            String lv = String.valueOf(h.level);
+            int lx = cx - mc.fontRendererObj.getStringWidth(lv) / 2, ly = hgt - 35;
+            mc.fontRendererObj.drawString(lv, lx + 1, ly, 0); mc.fontRendererObj.drawString(lv, lx - 1, ly, 0);
+            mc.fontRendererObj.drawString(lv, lx, ly + 1, 0); mc.fontRendererObj.drawString(lv, lx, ly - 1, 0);
+            mc.fontRendererObj.drawString(lv, lx, ly, 8453920);
+        }
+        // hotbar items
+        if (h.hotbar != null) {
+            RenderHelper.enableGUIStandardItemLighting();
+            GlStateManager.enableRescaleNormal();
+            for (int i = 0; i < 9; i++) {
+                net.minecraft.item.ItemStack st = h.hotbar[i];
+                if (st == null) continue;
+                int x = cx - 90 + i * 20 + 2, y = hgt - 19;
+                mc.getRenderItem().renderItemAndEffectIntoGUI(st, x, y);
+                mc.getRenderItem().renderItemOverlays(mc.fontRendererObj, st, x, y);
+            }
+            GlStateManager.disableRescaleNormal();
+            RenderHelper.disableStandardItemLighting();
+        }
+        GlStateManager.color(1, 1, 1, 1);
     }
 
     // ------------------------------------------------------------------ input
@@ -315,9 +415,19 @@ public class ReplayScreen extends GuiScreen {
         if (mode != Mode.FREE && reel.snap((int) t, target) == null) nextTarget();
     }
 
+    private void lockMouse(boolean on) {
+        mouseLocked = on;
+        Mouse.setGrabbed(on);
+        if (on) { Mouse.getDX(); Mouse.getDY(); }
+        else Mouse.setCursorPosition(mc.displayWidth / 2, mc.displayHeight / 2);
+        say(on ? "Mouse locked: move to look · M or Esc to unlock" : "Mouse unlocked");
+    }
+
     @Override
     public void mouseClicked(int mx, int my, int button) {
         if (exporting) return;
+        if (button == 1) { lockMouse(!mouseLocked); return; }
+        if (mouseLocked) return;
         if (!uiHidden && button == 0) {
             float y = barY();
             if (RenderUtil.inside(mx, my, 14, y + 4, 22, 20)) { togglePlay(); return; }
@@ -366,6 +476,7 @@ public class ReplayScreen extends GuiScreen {
 
     @Override
     public void keyTyped(char c, int key) {
+        if (key == Keyboard.KEY_ESCAPE && mouseLocked) { lockMouse(false); return; }
         if (key == Keyboard.KEY_ESCAPE) {
             if (exporting) { stopExport(false); playing = false; return; }
             mc.displayGuiScreen(null);
@@ -381,6 +492,8 @@ public class ReplayScreen extends GuiScreen {
             case Keyboard.KEY_TAB: nextTarget(); break;
             case Keyboard.KEY_F: nextMode(); break;
             case Keyboard.KEY_H: uiHidden = !uiHidden; break;
+            case Keyboard.KEY_M: lockMouse(!mouseLocked); break;
+            case Keyboard.KEY_G: gameHud = !gameHud; break;
             case Keyboard.KEY_LBRACKET: speed = Math.max(0, speed - 1); break;
             case Keyboard.KEY_RBRACKET: speed = Math.min(SPEEDS.length - 1, speed + 1); break;
             default: break;
