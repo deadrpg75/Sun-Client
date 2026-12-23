@@ -16,6 +16,15 @@ public final class BrowseTest {
             com.sunclient.SunClient.LOG.info("[browsetest] screen {}: {}", lastScreen.getClass().getName(), lastScreen.getTitle().getString());
         }
         if (com.sunclient.net.BrowseFlow.on()) { com.sunclient.net.BrowseFlow.tick(new Flow(mc)); return; }
+        if (Boolean.getBoolean("sun.typetest")) {          // typed letters through the game's own event queue; says what was searched for
+            if (t++ == 0) { Browse.kind = 0; mc.setScreen(new com.sunclient.ui.BrowseScreen(new com.sunclient.ui.SunLobby())); }
+            if (t % 40 == 0) com.sunclient.SunClient.LOG.info("[browsetest] typed '{}', {} results: {}", Browse.query, Browse.results.size(),
+                    Browse.results.stream().limit(4).map(r -> String.valueOf(r.get("title"))).toList());
+            if (t == 60) type(mc, "xaero minimap");
+            if (t == 220) shot(mc, "typed");
+            if (t == 235) mc.stop();
+            return;
+        }
         switch (t++) {
             case 0: mc.setScreen(new com.sunclient.ui.BrowseScreen(new com.sunclient.ui.SunLobby())); break;
             case 80: shot(mc, "list"); install(0); break;
@@ -53,6 +62,10 @@ public final class BrowseTest {
                     + ", mods " + net.fabricmc.loader.api.FabricLoader.getInstance().getAllMods().stream().filter(m -> m.getContainingMod().isEmpty()).map(m -> m.getMetadata().getId()).toList()
                     + (mc.getSingleplayerServer() == null ? "" : ", data packs " + mc.getSingleplayerServer().getPackRepository().getSelectedIds().stream().filter(p -> p.startsWith("file/")).toList());
         }
+    }
+
+    private static void type(Minecraft mc, String word) {
+        for (char c : word.toCharArray()) mc.screen.charTyped(new net.minecraft.client.input.CharacterEvent(c, 0));
     }
 
     private static void install(int i) {

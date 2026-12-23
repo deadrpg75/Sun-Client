@@ -16,6 +16,15 @@ public final class BrowseTest {
             com.sunclient.SunClient.LOG.info("[browsetest] screen {}: {}", lastScreen.getClass().getName(), lastScreen.getTitle().getString());
         }
         if (com.sunclient.net.BrowseFlow.on()) { com.sunclient.net.BrowseFlow.tick(new Flow(mc)); return; }
+        if (Boolean.getBoolean("sun.typetest")) {          // typed letters through the game's own event queue; says what was searched for
+            if (t++ == 0) { Browse.kind = 0; mc.gui.setScreen(new com.sunclient.ui.BrowseScreen(new com.sunclient.ui.SunLobby())); }
+            if (t % 40 == 0) com.sunclient.SunClient.LOG.info("[browsetest] typed '{}', {} results: {}", Browse.query, Browse.results.size(),
+                    Browse.results.stream().limit(4).map(r -> String.valueOf(r.get("title"))).toList());
+            if (t == 60) type(mc, "xaero minimap");
+            if (t == 220) shot(mc, "typed");
+            if (t == 235) mc.stop();
+            return;
+        }
         switch (t++) {
             case 0: mc.gui.setScreen(new com.sunclient.ui.BrowseScreen(new com.sunclient.ui.SunLobby())); break;
             case 80: shot(mc, "list"); install(0); break;
@@ -52,6 +61,18 @@ public final class BrowseTest {
             return "world " + new com.sunclient.hooks.BrowseGame().place()[1] + ", shader " + shader + ", packs " + mc.options.resourcePacks
                     + ", mods " + net.fabricmc.loader.api.FabricLoader.getInstance().getAllMods().stream().filter(m -> m.getContainingMod().isEmpty()).map(m -> m.getMetadata().getId()).toList()
                     + (mc.getSingleplayerServer() == null ? "" : ", data packs " + mc.getSingleplayerServer().getPackRepository().getSelectedIds().stream().filter(p -> p.startsWith("file/")).toList());
+        }
+    }
+
+    /** Letters as SDL sends them; a window that isn't taking text never gets any, so that is checked too. */
+    private static void type(Minecraft mc, String word) {
+        long window = mc.getWindow().handle();
+        com.sunclient.SunClient.LOG.info("[browsetest] window takes text: {}", org.lwjgl.sdl.SDLKeyboard.SDL_TextInputActive(window));
+        for (char c : word.toCharArray()) {
+            org.lwjgl.sdl.SDL_Event e = org.lwjgl.sdl.SDL_Event.calloc();
+            e.text().type(org.lwjgl.sdl.SDLEvents.SDL_EVENT_TEXT_INPUT).windowID(org.lwjgl.sdl.SDLVideo.SDL_GetWindowID(window)).text(org.lwjgl.system.MemoryUtil.memUTF8(String.valueOf(c)));
+            org.lwjgl.sdl.SDLEvents.SDL_PushEvent(e);
+            e.free();
         }
     }
 

@@ -239,3 +239,18 @@ moves FPS here; it shows as fewer allocations (fewer GC pauses) and matters more
 
 Not copied: a full terrain/entity renderer replacement with instancing (a multi-week project that replaces what
 OptiFine does, and Apple GL caps it), an SDL3 window layer (rejected earlier: conflicts with our arm64 LWJGL work).
+
+## Shaders on 1.21.11 and 26.4 (2026-12-23, MacBook Air M4 on battery, fullscreen, render distance 8, Bliss at its defaults, a forest while turning)
+
+| | before | swapchain fix | + Shader resolution: Auto |
+|---|---|---|---|
+| 26.4 (Vulkan, 1470x956), flat field | 50 avg / 43 low | 57-61 / 50-54 | |
+| 26.4, forest | not measured | 49 / 41 | 71-75 / 59-60 |
+| 1.21.11 (OpenGL, 1920x1200), forest | 45 / 40 | not needed | 85 / 66 |
+
+"low" is the 1% low. Auto settles at 65-75% of the window's size here.
+
+- 26.4 rebuilt its Vulkan swapchain every frame: at 1x in a Retina window macOS reports each image as suboptimal, and the rebuild waits for the GPU to go idle (mixin/SurfaceMixin).
+- Solar Flare → Shader resolution (hooks/WorldScale decides, hooks/WorldTarget draws): the world is drawn smaller and scaled up with sharpening; HUD and menus stay at full size. Auto keeps the slowest 5% of frames above "Auto holds" (60 FPS).
+- Pack options tried one at a time (flat field) gave little: volumetric clouds off +28%, shadows 1024 / 80 blocks +7%, everything else within noise. The packs are left as they are.
+- Measure: `-Dsunclient.autotest=true -Dsun.shaderbench=true` with shaderbench.txt in the instance (util/ShaderBench).

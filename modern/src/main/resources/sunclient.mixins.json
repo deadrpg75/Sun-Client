@@ -29,6 +29,8 @@
     "ViewBobbingMixin",
     "ShinyPotsMixin",
     "WindowMixin",
+    "MainTargetAccess",
+    "render.WorldScaleMixin",
     "gui.AbstractButtonMixin",
     "gui.AbstractSliderButtonMixin",
     "gui.EditBoxMixin",

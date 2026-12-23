@@ -62,7 +62,12 @@ public final class GameBrowser {
             if (l.others < 0) {
                 if (l.total < 0 || l.off < l.total) {
                     Modrinth.Page page = page(k, curseforge, query, sort, l.off, limit, instance.browse());
-                    if (l.off == 0 && page.hits.isEmpty()) page = byWords(k, curseforge, query, sort);
+                    if (l.off == 0 && page.hits.size() < 6) {        // a search that finds little usually missed the obvious one
+                        Modrinth.Page words = byWords(k, curseforge, query, sort);
+                        words.hits.addAll(page.hits);
+                        words.total = Math.max(words.hits.size(), page.total);
+                        page = words;
+                    }
                     l.total = page.hits.isEmpty() ? 0 : page.total;
                     l.off += limit;
                     boolean[] fits = fits(page.hits, k);

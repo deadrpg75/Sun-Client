@@ -148,7 +148,7 @@ public final class AutoTest {
             case 8: // wait for the world and its chunks (an unfocused test window would pause itself)
                 if (mc.level != null && mc.player != null && mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) mc.setScreen(null);
                 if (mc.level != null && mc.player != null && mc.screen == null) {
-                    if (after(20 * 12)) { step = 9; }
+                    if (after(ShaderBench.ON ? 40 : 20 * 12)) { step = 9; }
                 } else wait = 0;
                 break;
             case 9:

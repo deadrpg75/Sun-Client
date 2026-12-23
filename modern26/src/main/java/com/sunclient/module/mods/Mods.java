@@ -252,6 +252,9 @@ public final class Mods {
     public static final class SolarFlare extends Module {
         public final Setting.Num background = add(new Setting.Num("FPS when tabbed out", 30, 5, 120, 5).suffix(" FPS"));
         public final Setting.Bool fewerParticles = add(new Setting.Bool("Fewer particles", false));
+        /** The world's resolution while a shader pack is on (WorldScale); the HUD always stays sharp. */
+        public final Setting.Choice shaderResolution = add(new Setting.Choice("Shader resolution", "Auto", "Auto", "100%", "90%", "80%", "70%", "60%", "50%"));
+        public final Setting.Num shaderFps = add(new Setting.Num("Auto holds", 60, 30, 120, 5).suffix(" FPS"));
         private Integer limitBefore;
         public SolarFlare() { super("fps_boost", "Solar Flare", "Extra FPS savings", Category.UTILITY, true); }
         @Override public void tick() {
