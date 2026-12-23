@@ -293,6 +293,7 @@ final class Modrinth {
         Map<String, Object> hashes = Json.obj(file.get("hashes"));
         log.line("Downloading " + filename + " into " + instance.name + "…");
         Http.download(Json.str(file.get("url")), dest, hashes == null ? null : Json.str(hashes.get("sha1")));
+        Removal.keep(dest);
         if (p.kind == Kind.MOD) checkJava(p.title, dest, instance);
 
         synchronized (instance) {

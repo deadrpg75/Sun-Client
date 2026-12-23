@@ -52,6 +52,34 @@ public final class BrowseGame implements Browse.Game {
         return said;
     }
 
+    @Override
+    public void stop(final String kind, final File file) throws Exception {
+        final Minecraft mc = Minecraft.getMinecraft();
+        mc.addScheduledTask(new Callable<Object>() {
+            public Object call() throws Exception {
+                if (kind.equals("resourcepack")) {
+                    ResourcePackRepository packs = mc.getResourcePackRepository();
+                    List<ResourcePackRepository.Entry> on = new ArrayList<ResourcePackRepository.Entry>(packs.getRepositoryEntries());
+                    ResourcePackRepository.Entry gone = null;
+                    for (ResourcePackRepository.Entry e : on) if (e.getResourcePackName().equals(file.getName())) gone = e;
+                    if (gone == null) return null;
+                    on.remove(gone);
+                    packs.setRepositories(on);
+                    mc.gameSettings.resourcePacks.remove(file.getName());
+                    mc.gameSettings.incompatibleResourcePacks.remove(file.getName());
+                    mc.gameSettings.saveOptions();
+                    mc.refreshResources();
+                    gone.closeResourcePack();
+                } else if (kind.equals("shader")) {
+                    Class<?> s;
+                    try { s = Class.forName("net.optifine.shaders.Shaders"); } catch (ClassNotFoundException none) { return null; }
+                    if (file.getName().equals(s.getMethod("getShaderPackName").invoke(null))) pick(mc, s, "OFF");
+                }
+                return null;
+            }
+        }).get(2, TimeUnit.MINUTES);
+    }
+
     /** OptiFine loads no shaders with any of these on. */
     private static final String[] OPTIONS = {"ofFastRender", "ofAaLevel", "ofAfLevel"};
 

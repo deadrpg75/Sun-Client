@@ -177,6 +177,7 @@ final class CurseForge {
         File dest = new File(new File(instance.dir, p.kind.folder), filename);
         log.line("Downloading " + filename + " into " + instance.name + "…");
         Http.download(downloadUrl(file, p.title), dest, sha1(file));
+        Removal.keep(dest);
         if (p.kind == Modrinth.Kind.MOD) Modrinth.checkJava(p.title, dest, instance);
         if (p.kind == Modrinth.Kind.WORLD) {                  // a map: unpack the .zip into saves/<map>/
             File world = Worlds.unpack(dest, new File(instance.dir, "saves"), p.title);

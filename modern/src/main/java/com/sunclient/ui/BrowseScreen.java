@@ -18,7 +18,7 @@ public class BrowseScreen extends SunScreen {
 
     public BrowseScreen(Screen parent) {
         super(parent);
-        if (Browse.available() && Browse.results.isEmpty() && !Browse.loading) Browse.search();
+        if (Browse.available() && (Browse.results.isEmpty() || Browse.mine) && !Browse.loading) Browse.search();
     }
 
     @Override protected boolean panel() { return true; }
@@ -43,19 +43,21 @@ public class BrowseScreen extends SunScreen {
             cx += cw + 4;
         }
         float sw = Text.width("CurseForge", 7, Text.SEMIBOLD) + 16, mw = Text.width("Modrinth", 7, Text.SEMIBOLD) + 16;
-        chip("bsm", "Modrinth", x + w - sw - mw - 4, y, mw, 16, !Browse.curseforge, Theme.OK, () -> source(false));
-        chip("bsc", "CurseForge", x + w - sw, y, sw, 16, Browse.curseforge, Theme.OK, () -> source(true));
+        float iw = Text.width("Installed", 7, Text.SEMIBOLD) + 16;
+        chip("bsm", "Modrinth", x + w - iw - sw - mw - 8, y, mw, 16, !Browse.mine && !Browse.curseforge, Theme.OK, () -> source(false, false));
+        chip("bsc", "CurseForge", x + w - iw - sw - 4, y, sw, 16, !Browse.mine && Browse.curseforge, Theme.OK, () -> source(true, false));
+        chip("bsi", "Installed", x + w - iw, y, iw, 16, Browse.mine, Theme.OK, () -> source(Browse.curseforge, true));
         y += 22;
 
         // search and order
-        float ow = 104, fw = w - ow - 6;
+        float ow = 104, fw = Browse.mine ? w : w - ow - 6;
         RenderUtil.roundedRect(x, y, fw, 18, 5, Theme.SURFACE_LO);
         Icons.search(x + 11, y + 9, Theme.INK_SOFT);
         float ty = y + (18 - Text.height(8)) / 2f;
-        if (query.isEmpty()) Text.draw("Search " + Browse.LABELS[Browse.kind].toLowerCase() + (Browse.target.isEmpty() ? "" : " for " + Browse.target), x + 22, ty, 8, Text.REGULAR, Theme.INK_FAINT);
+        if (query.isEmpty()) Text.draw((Browse.mine ? "Search your " : "Search ") + Browse.LABELS[Browse.kind].toLowerCase() + (Browse.mine || Browse.target.isEmpty() ? "" : " for " + Browse.target), x + 22, ty, 8, Text.REGULAR, Theme.INK_FAINT);
         float qw = query.isEmpty() ? 0 : Text.draw(query, x + 22, ty, 8, Text.MEDIUM, Theme.INK_STRONG);
         if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(x + 23 + qw, y + 4, 0.8f, 10, Theme.ACCENT);
-        chip("bsort", "Sort: " + Browse.SORTS[Browse.sort], x + w - ow, y, ow, 18, false, Theme.ACCENT, () -> { Browse.sort = (Browse.sort + 1) % Browse.SORTS.length; fresh(); });
+        if (!Browse.mine) chip("bsort", "Sort: " + Browse.SORTS[Browse.sort], x + w - ow, y, ow, 18, false, Theme.ACCENT, () -> { Browse.sort = (Browse.sort + 1) % Browse.SORTS.length; fresh(); });
         y += 24;
 
         // results
@@ -69,7 +71,7 @@ public class BrowseScreen extends SunScreen {
             if (error != null) {
                 float ey = y + lh / 2f + 4;
                 for (String line : Text.wrap(error, w * 0.7f, 7.5f, Text.REGULAR)) { Text.centered(line, x + w / 2f, ey, 7.5f, Text.REGULAR, Theme.INK_SOFT); ey += Text.height(7.5f) + 2; }
-                button("bretry", "Try again", x + w / 2f - 32, ey + 6, 64, 16, false, () -> Browse.search());
+                if (!Browse.mine) button("bretry", "Try again", x + w / 2f - 32, ey + 6, 64, 16, false, () -> Browse.search());
             }
             scrollMax = 0;
         } else {
@@ -107,21 +109,27 @@ public class BrowseScreen extends SunScreen {
             Text.centered(title.isEmpty() ? "?" : title.substring(0, 1).toUpperCase(), x + 25, y + 8 + (34 - Text.height(14)) / 2f, 14, Text.BOLD, Theme.INK_STRONG);
         }
         float bw = 58, tx = x + 50, tw = w - 50 - bw - 16;
+        String s = Browse.state(p);
+        boolean removing = Boolean.TRUE.equals(p.get("removing")), removable = s.equals("done") && p.get("file") != null && !removing;
         Text.draw(Text.trim(title, tw, 8.5f, Text.SEMIBOLD), tx, y + 7, 8.5f, Text.SEMIBOLD, Theme.INK_STRONG);
         String by = str(p, "author");
-        Text.draw(Text.trim((by.isEmpty() ? "" : by + "  ·  ") + str(p, "downloads") + " downloads", tw, 6.5f, Text.REGULAR), tx, y + 18, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+        Text.draw(Text.trim(p.get("about") != null ? str(p, "about") : (by.isEmpty() ? "" : by + "  ·  ") + str(p, "downloads") + " downloads", tw, 6.5f, Text.REGULAR), tx, y + 18, 6.5f, Text.REGULAR, Theme.INK_SOFT);
         float dy = y + 29;
         int n = 0;
-        for (String line : Text.wrap(str(p, "description").replace('\n', ' '), w - 58, 7, Text.REGULAR)) {
+        for (String line : Text.wrap(str(p, "description").replace('\n', ' '), removable ? tw : w - 58, 7, Text.REGULAR)) {
             if (n++ == 2) break;
             Text.draw(line, tx, dy, 7, Text.REGULAR, Theme.INK);
             dy += Text.height(7) + 1.5f;
         }
-        String s = Browse.state(p);
-        String label = s.equals("done") ? "Installed" : s.equals("installing") ? "Installing…" : s.equals("waiting") ? "Waiting…" : s.equals("failed") ? "Try again" : "Install";
+        String label = removing ? "Removing" : s.equals("done") ? "Installed" : s.equals("installing") ? "Installing…" : s.equals("waiting") ? "Waiting…" : s.equals("failed") ? "Try again" : "Install";
         boolean open = s.isEmpty() || s.equals("failed"), fits = !Boolean.FALSE.equals(p.get("fits"));
         if (!fits) label = "Other version";
-        if (s.equals("done") && Browse.usable(p)) button("bu" + p.get("id"), "datapack".equals(p.get("kind")) ? "Add to world" : "Use", x + w - bw - 8, y + 7, bw, 16, false, () -> Browse.use(p));
+        if (removable) {
+            boolean sure = p.get("id").equals(Browse.sure);
+            button("br" + p.get("id"), sure ? "Really?" : "Remove", x + w - bw - 8, y + 27, bw, 16, sure, () -> Browse.remove(p));
+        }
+        if (removing && Browse.mine) button("bk" + p.get("id"), "Keep", x + w - bw - 8, y + 7, bw, 16, true, () -> Browse.keep(p));
+        else if (s.equals("done") && Browse.usable(p)) button("bu" + p.get("id"), "datapack".equals(p.get("kind")) ? "Add to world" : "Use", x + w - bw - 8, y + 7, bw, 16, false, () -> Browse.use(p));
         else if (open && fits) button("bi" + p.get("id"), label, x + w - bw - 8, y + 7, bw, 16, true, () -> Browse.install(p));
         else {
             RenderUtil.roundedRect(x + w - bw - 8, y + 7, bw, 16, 8, Theme.alpha(s.equals("done") ? Theme.OK : Theme.INK, 0x28));
@@ -131,7 +139,12 @@ public class BrowseScreen extends SunScreen {
 
     private static String str(Map<String, Object> p, String k) { Object o = p.get(k); return o == null ? "" : o.toString(); }
 
-    private void source(boolean curseforge) { if (Browse.curseforge != curseforge) { Browse.curseforge = curseforge; fresh(); } }
+    private void source(boolean curseforge, boolean mine) {
+        if (Browse.curseforge == curseforge && Browse.mine == mine) return;
+        Browse.curseforge = curseforge;
+        Browse.mine = mine;
+        fresh();
+    }
 
     private void fresh() { scrollTarget = 0; Browse.search(); }
 

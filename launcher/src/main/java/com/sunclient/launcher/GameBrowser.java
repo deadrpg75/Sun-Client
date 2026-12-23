@@ -142,7 +142,7 @@ public final class GameBrowser {
     /** Maps are folders, everything else is a file. */
     private static boolean installed(Modrinth.Project p) {
         Instance.Content c = instance.content.get(p.id);
-        return c != null && (instance.has(p.id) || new File(instance.dir, c.file).exists());
+        return c != null && (instance.has(p.id) || new File(instance.dir, c.file).exists()) && !Removal.noted(new File(instance.dir, c.file));
     }
 
     /**
@@ -178,6 +178,115 @@ public final class GameBrowser {
         }
     }
 
+    /** Everything of this kind in the instance, installed from here or not. {@code world} = the open world's folder or null. */
+    public static synchronized List<Map<String, Object>> installed(String kind, String world) {
+        instance.syncContent();
+        List<File> files = new ArrayList<File>();
+        Modrinth.Kind k = Modrinth.Kind.of(kind);
+        switch (k) {
+            case MOD: files = instance.modFiles(); break;
+            case RESOURCEPACK: files = instance.resourcePackFiles(); break;
+            case SHADER: files = instance.shaderFiles(); break;
+            case WORLD: files = instance.worlds(); break;
+            case DATAPACK:
+                Set<String> names = new HashSet<String>();
+                for (File dir : new File[]{new File(instance.dir, "datapacks"), worldPacks(world)}) {
+                    File[] fs = dir == null ? null : dir.listFiles();
+                    if (fs != null) for (File f : fs) if (!f.getName().startsWith(".") && (f.isDirectory() || f.getName().endsWith(".zip")) && names.add(f.getName())) files.add(f);
+                }
+                break;
+            default:
+        }
+        List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        for (File f : files) {
+            Instance.Content c = instance.byFile(instance.relative(f));
+            Removal.Mod mod = k == Modrinth.Kind.MOD ? Removal.read(f) : new Removal.Mod();
+            Map<String, Object> m = new HashMap<String, Object>();
+            m.put("id", c != null ? c.projectId : "file:" + f.getName());
+            m.put("title", c != null && c.title != null ? c.title : mod.name != null ? mod.name : f.getName().replaceAll("\\.(jar|zip)(\\.disabled)?$", ""));
+            m.put("description", mod.description != null ? mod.description : f.getName());
+            m.put("about", (Instance.isDisabled(f) ? "Off  \u00b7  " : "") + (c != null && c.versionName != null ? c.versionName : mod.version != null ? mod.version : "Added by you"));
+            m.put("icon", c == null ? null : c.iconUrl);
+            m.put("kind", k.id);
+            m.put("installed", true);
+            m.put("removing", Removal.noted(f));
+            m.put("file", f.getPath());
+            out.add(m);
+        }
+        Collections.sort(out, (a, b) -> ((String) a.get("title")).compareToIgnoreCase((String) b.get("title")));
+        return out;
+    }
+
+    private static File worldPacks(String world) { return world == null ? null : new File(instance.saves(), world + "/datapacks"); }
+
+    /** What to ask before removing it. Throws when it has to stay. */
+    public static synchronized String removal(Map<String, Object> m, String world) throws IOException {
+        File f = inside(m);
+        String kind = (String) m.get("kind"), ask = "Remove " + m.get("title") + "?";
+        if (kind.equals("world") && f.getName().equals(world)) throw new IOException("you're playing in it. Leave the world first.");
+        if (kind.equals("world")) return ask + " The whole world goes to the " + Platform.trashName() + ".";
+        if (!kind.equals("mod")) return ask;
+        List<File> more = Removal.dependents(instance, f);
+        if (more.isEmpty()) return ask;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < more.size(); i++) b.append(i == 0 ? "" : i == more.size() - 1 ? " and " : ", ").append(name(more.get(i)));
+        return ask + " " + b + (more.size() == 1 ? " needs it and goes too." : " need it and go too.");
+    }
+
+    private static String name(File f) {
+        Instance.Content c = instance.byFile(instance.relative(f));
+        String n = c != null ? c.title : Removal.read(f).name;
+        return n != null ? n : f.getName();
+    }
+
+    /** The card's file, which has to be one of this instance's own. */
+    private static File inside(Map<String, Object> m) throws IOException {
+        File f = new File((String) m.get("file")).getCanonicalFile(), dir = instance.dir.getCanonicalFile();
+        File in = f.getParentFile();
+        boolean ok = in != null && (in.getParentFile().equals(dir) && Arrays.asList("mods", "resourcepacks", "shaderpacks", "datapacks", "saves").contains(in.getName())
+                || in.getName().equals("datapacks") && in.getParentFile().getParentFile().equals(new File(dir, "saves")));
+        if (!ok) throw new IOException("it isn't part of this instance");
+        if (!f.exists()) throw new IOException("it is already gone");
+        return new File(instance.dir, dir.toPath().relativize(f.toPath()).toString());
+    }
+
+    /** Removes it (and the mods that need it). Fills in "restart" when only a new start finishes the job. */
+    public static synchronized String remove(Map<String, Object> m, String world) throws IOException {
+        File f = inside(m);
+        removal(m, world);
+        instance.syncContent();
+        String title = (String) m.get("title");
+        if ("mod".equals(m.get("kind"))) {
+            List<File> all = Removal.dependents(instance, f);
+            all.add(0, f);
+            for (File x : all) Removal.later(x);
+            m.put("restart", true);
+            m.put("removing", true);
+            return title + (all.size() == 1 ? " goes" : " and " + (all.size() - 1) + " more go") + " to the " + Platform.trashName() + " when the game restarts.";
+        }
+        List<File> all = new ArrayList<File>(Collections.singletonList(f));
+        if ("datapack".equals(m.get("kind"))) {              // the saved copy and the open world's
+            File a = new File(instance.dir, "datapacks/" + f.getName()), b = world == null ? null : new File(worldPacks(world), f.getName());
+            if (!a.equals(f) && a.exists()) all.add(a);
+            if (b != null && !b.equals(f) && b.exists()) all.add(b);
+        }
+        for (File x : all) { Removal.now(instance, x); Removal.forget(instance, x); }
+        instance.save();
+        return title + " is removed.";
+    }
+
+    /** Takes back a mod's removal before the restart, with the mods it needs that were leaving too. */
+    public static synchronized String keep(Map<String, Object> m) throws IOException {
+        File f = inside(m);
+        List<File> back = new ArrayList<File>(Collections.singletonList(f));
+        for (int i = 0; i < back.size(); i++) {
+            Removal.keep(back.get(i));
+            Set<String> needs = Removal.read(back.get(i)).needs;
+            for (File o : instance.modFiles()) if (Removal.noted(o) && !Collections.disjoint(needs, Removal.read(o).gives)) back.add(o);
+        }
+        return back.size() == 1 ? m.get("title") + " stays." : m.get("title") + " stays, with " + (back.size() - 1) + " it needs.";
+    }
+
     /** A shader pack needs Iris (OptiFine on 1.8.9). Gets it when it's missing and picks the pack for the next start. */
     private static String shader(String title, File pack, Installer.Log log) throws IOException {
         if (instance.modern()) {
@@ -196,7 +305,7 @@ public final class GameBrowser {
     }
 
     private static boolean hasMod(String name) {
-        for (File f : instance.modFiles()) if (!Instance.isDisabled(f) && f.getName().toLowerCase(Locale.ROOT).startsWith(name)) return true;
+        for (File f : instance.modFiles()) if (!Instance.isDisabled(f) && !Removal.noted(f) && f.getName().toLowerCase(Locale.ROOT).startsWith(name)) return true;
         return false;
     }
 

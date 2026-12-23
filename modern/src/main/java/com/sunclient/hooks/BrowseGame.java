@@ -27,6 +27,39 @@ public final class BrowseGame implements Browse.Game {
         }).get(2, TimeUnit.MINUTES);
     }
 
+    @Override
+    public void stop(String kind, File file) throws Exception {
+        Minecraft mc = Minecraft.getInstance();
+        if (kind.equals("datapack")) {
+            IntegratedServer server = mc.getSingleplayerServer();
+            if (server == null) return;
+            server.submit(() -> {
+                List<String> ids = new ArrayList<>(server.getPackRepository().getSelectedIds());
+                return ids.remove("file/" + file.getName()) ? server.reloadResources(ids) : java.util.concurrent.CompletableFuture.<Void>completedFuture(null);
+            }).thenCompose(done -> done).get(2, TimeUnit.MINUTES);
+            return;
+        }
+        mc.submit(() -> {
+            if (kind.equals("resourcepack")) {
+                PackRepository packs = mc.getResourcePackRepository();
+                if (packs.removePack("file/" + file.getName())) mc.options.updateResourcePacks(packs);
+                return null;
+            }
+            try {
+                Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+                Object config = iris.getMethod("getIrisConfig").invoke(null);
+                Object now = ((java.util.Optional<?>) config.getClass().getMethod("getShaderPackName").invoke(config)).orElse(null);
+                if (!file.getName().equals(now)) return null;
+                config.getClass().getMethod("setShaderPackName", String.class).invoke(config, (Object) null);
+                config.getClass().getMethod("setShadersEnabled", boolean.class).invoke(config, false);
+                config.getClass().getMethod("save").invoke(config);
+                iris.getMethod("reload").invoke(null);
+            } catch (ClassNotFoundException none) {            // no Iris: nothing is using it
+            } catch (Exception e) { throw new RuntimeException("Iris couldn't switch it off", e); }
+            return null;
+        }).get(2, TimeUnit.MINUTES);
+    }
+
     /** Iris by name: it is another mod and may not be there. */
     private static String shader(File file, String title) throws Exception {
         Class<?> iris;

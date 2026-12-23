@@ -30,6 +30,10 @@ public final class Browse {
     // what the page shows
     public static volatile int kind, sort;
     public static volatile boolean curseforge;
+    /** Shows what this instance has instead of what the sites offer. */
+    public static volatile boolean mine;
+    /** The card whose Remove was pressed once. */
+    public static volatile String sure;
     public static volatile String query = "";
     public static volatile List<Map<String, Object>> results = Collections.emptyList();
     public static volatile boolean hasMore;
@@ -46,6 +50,8 @@ public final class Browse {
     public interface Game {
         /** Switches it on now. Returns what to tell the player, or {@link #RESTART} when only a new start can load it. */
         String use(String kind, File file, String title) throws Exception;
+        /** Stops using it before its file goes: takes the pack or shader off. */
+        void stop(String kind, File file) throws Exception;
         /** Where you are: {server address or null, world folder or null}. */
         String[] place();
         /** Closes the game like Quit Game does. */
@@ -97,6 +103,15 @@ public final class Browse {
         throw new NoSuchMethodException(name);
     }
 
+    /** Goes to the page with what this instance has, or to the sites. */
+    public static void show(boolean installed) {
+        if (mine == installed && !installed) return;
+        mine = installed;
+        query = "";
+        if (installed) kind = 0;
+        if (available()) search();
+    }
+
     /** Starts a new search with the current kind, source, sort and query. */
     public static void search() { load(true); }
 
@@ -104,30 +119,78 @@ public final class Browse {
     public static void more() { if (!loading && error == null && !results.isEmpty() && hasMore) load(false); }
 
     private static void load(final boolean fresh) {
-        final int mine = ++ticket;
+        final int turn = ++ticket;
         loading = true;
         error = null;
         if (fresh) { results = Collections.emptyList(); hasMore = false; }
         final String k = KINDS[kind], q = query;
         final boolean cf = curseforge;
         final int s = sort;
+        final boolean have = mine;
+        sure = null;
         SEARCH.submit(() -> {
-            if (mine != ticket) return;                                    // typed on: a newer search is waiting
+            if (turn != ticket) return;                                    // typed on: a newer search is waiting
             try {
+                if (have) {
+                    List<Map<String, Object>> got = own(k, q);
+                    if (turn != ticket) return;
+                    results = got;
+                    if (got.isEmpty()) error = k.equals("modpack") ? "A modpack is an instance of its own. You can delete it in the launcher."
+                            : q.isEmpty() ? "This instance has none yet." : null;
+                    loading = false;
+                    return;
+                }
                 String why = (String) run("unavailable", k, cf);
-                if (why != null) { if (mine == ticket) { error = why; loading = false; } return; }
+                if (why != null) { if (turn == ticket) { error = why; loading = false; } return; }
                 List<Map<String, Object>> had = results;
                 @SuppressWarnings("unchecked")
                 List<Map<String, Object>> page = (List<Map<String, Object>>) run("search", k, cf, q, s, fresh, PAGE);
-                if (mine != ticket) return;
+                if (turn != ticket) return;
                 List<Map<String, Object>> all = new ArrayList<Map<String, Object>>(fresh ? Collections.<Map<String, Object>>emptyList() : had);
                 all.addAll(page.subList(1, page.size()));
                 hasMore = Boolean.TRUE.equals(page.get(0).get("more"));
                 results = all;
             } catch (Throwable t) {
-                if (mine == ticket) error = explain(t, cf);
+                if (turn == ticket) error = explain(t, cf);
             }
-            if (mine == ticket) loading = false;
+            if (turn == ticket) loading = false;
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> own(String kind, String q) throws Exception {
+        List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        for (Map<String, Object> p : (List<Map<String, Object>>) run("installed", kind, world()))
+            if ((p.get("title") + " " + p.get("file")).toLowerCase().contains(q.trim().toLowerCase())) out.add(p);
+        return out;
+    }
+
+    private static String world() { return game == null ? null : game.place()[1]; }
+
+    /** Remove, pressed once: asks in the status line. Pressed again on the same card: does it. */
+    public static void remove(final Map<String, Object> p) {
+        final String id = (String) p.get("id");
+        final boolean really = id.equals(sure);
+        sure = null;
+        INSTALL.submit(() -> {
+            try {
+                if (!really) { status = run("removal", p, world()) + " Press it again to confirm."; sure = id; return; }
+                String kind = (String) p.get("kind");
+                if (game != null && !kind.equals("mod") && !kind.equals("world")) game.stop(kind, new File((String) p.get("file")));
+                status = (String) run("remove", p, world());
+                if (Boolean.TRUE.equals(p.get("restart"))) { if (restart == null) restart = ""; }
+                STATE.remove(id);
+                p.put("installed", false);
+                if (mine) search();
+            } catch (Throwable t) { status = "Couldn't remove " + p.get("title") + ": " + t.getMessage(); }
+        });
+    }
+
+    /** Takes a mod's removal back. */
+    public static void keep(final Map<String, Object> p) {
+        INSTALL.submit(() -> {
+            try { status = (String) run("keep", p); if (mine) search(); }
+            catch (Throwable t) { status = "Couldn't keep " + p.get("title") + ": " + t.getMessage(); }
         });
     }
 

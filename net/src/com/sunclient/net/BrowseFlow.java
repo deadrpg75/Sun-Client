@@ -40,7 +40,10 @@ public final class BrowseFlow {
             return;
         }
         String[] s = steps[step].split(":");
+        final boolean out = s[0].startsWith("-");              // "-mod:name" removes what this instance has
+        if (out) s[0] = s[0].substring(1);
         if (at == 0) {
+            Browse.mine = out;
             for (int i = 0; i < Browse.KINDS.length; i++) if (Browse.KINDS[i].equals(s[0])) Browse.kind = i;
             Browse.query = s.length > 1 ? s[1].replace('+', ' ') : "";
             Browse.sort = 0;
@@ -58,12 +61,14 @@ public final class BrowseFlow {
             h.log(steps[step] + ":" + b + (Browse.error == null ? "" : " ERROR " + Browse.error));
             h.shot("flow_" + step);
             if (pick == null) { step++; at = 0; return; }
+            if (out) { Browse.remove(pick); at = 700; return; }
             if (Browse.state(pick).equals("done")) { if (Browse.usable(pick)) Browse.use(pick); } else Browse.install(pick);
             at = 700;
             return;
         }
+        if (out && at == 740) { h.log("asked: " + Browse.status); h.shot("flow_ask" + step); Browse.remove(pick); }
         String st = Browse.state(pick);
-        if (at < 760 || (st.equals("waiting") || st.equals("installing")) && at < 3000) return;
+        if (at < (out ? 800 : 760) || (st.equals("waiting") || st.equals("installing")) && at < 3000) return;
         h.log(pick.get("title") + ": " + st + ", " + Browse.status);
         step++;
         at = 0;

@@ -119,7 +119,14 @@ final class Instance {
         if (now == 0 || now == seen) return false;
         seen = now;
         boolean changed = false;
-        for (Content c : load(dir).content.values()) {
+        Map<String, Content> theirs = load(dir).content;
+        for (Iterator<Content> it = content.values().iterator(); it.hasNext(); ) {          // removed there
+            Content c = it.next();
+            if (theirs.containsKey(c.projectId) || new File(dir, c.file).exists() || new File(dir, c.file + ".disabled").exists()) continue;
+            it.remove();
+            changed = true;
+        }
+        for (Content c : theirs.values()) {
             Content have = content.get(c.projectId);
             if (have != null && have.file.equals(c.file)) continue;
             if (!new File(dir, c.file).exists() && !new File(dir, c.file + ".disabled").exists()) continue;
