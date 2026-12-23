@@ -109,6 +109,8 @@ public final class ModIcons {
         else if (has(id, "block_outline")) cube();
         else if (has(id, "physics")) { p(false, 0, -9, 0, 3.5f); p(false, -4.5f, -1, 0, 3.5f, 4.5f, -1); p(false, -8, 8, 8, 8); }
         else if (has(id, "sorter")) { p(false, -4, 8, -4, -8); p(false, -7.5f, -4.5f, -4, -8, -0.5f, -4.5f); p(false, 4, -8, 4, 8); p(false, 0.5f, 4.5f, 4, 8, 7.5f, 4.5f); }
+        else if (has(id, "skybeat")) { circle(0, 3, 5); p(false, -9, 3, 9, 3); dot(-5, -6, 1.2f); dot(4, -7, 1.2f); }
+        else if (has(id, "rewind")) { arc(0, 0, 8, -60, 230); p(false, -4.5f, -9, -4.2f, -4.6f, 0.2f, -5.2f); p(false, 0, -3.5f, 0, 0, 3, 2); }
         else if (has(id, "recorder")) { circle(0, 0, 8.5f); dot(0, 0, 4); }
         else if (has(id, "font")) word("Aa", 13);
         else if (has(id, "hurt")) p(true, 0, 8, -8, 0, -8, -4, -5, -7, -2, -6.5f, 0, -4, 2, -6.5f, 5, -7, 8, -4, 8, 0);

@@ -9,7 +9,8 @@ public final class Keyboard {
             KEY_DELETE = InputConstants.KEY_DELETE, KEY_R = InputConstants.KEY_R, KEY_TAB = InputConstants.KEY_TAB, KEY_LEFT = InputConstants.KEY_LEFT,
             KEY_RIGHT = InputConstants.KEY_RIGHT, KEY_UP = InputConstants.KEY_UP, KEY_DOWN = InputConstants.KEY_DOWN, KEY_V = InputConstants.KEY_V,
             KEY_NUMPADENTER = InputConstants.KEY_NUMPADENTER,
-            KEY_A = InputConstants.KEY_A, KEY_D = InputConstants.KEY_D, KEY_S = InputConstants.KEY_S, KEY_W = InputConstants.KEY_W, KEY_SPACE = InputConstants.KEY_SPACE;
+            KEY_A = InputConstants.KEY_A, KEY_D = InputConstants.KEY_D, KEY_S = InputConstants.KEY_S, KEY_W = InputConstants.KEY_W, KEY_SPACE = InputConstants.KEY_SPACE,
+            KEY_LSHIFT = InputConstants.KEY_LSHIFT, KEY_LCONTROL = InputConstants.KEY_LCONTROL;
 
     public static boolean isKeyDown(int key) { return InputConstants.isKeyDown(key); }
 

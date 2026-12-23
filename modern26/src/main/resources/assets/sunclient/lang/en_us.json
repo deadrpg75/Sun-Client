@@ -9,5 +9,6 @@
   "key.sunclient.sundial": "Sort hotbar (Sundial)",
   "key.sunclient.afterglow_record": "Afterglow: record",
   "key.sunclient.afterglow_save": "Afterglow: save last seconds",
+  "key.sunclient.rewind": "Rewind: open replay",
   "key.sunclient.sol_ai": "Sol AI: open"
 }

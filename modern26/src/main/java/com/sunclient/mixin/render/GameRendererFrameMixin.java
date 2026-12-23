@@ -13,5 +13,6 @@ public abstract class GameRendererFrameMixin {
     private void sunclient$cosmeticTextures(CallbackInfo ci) {
         com.sunclient.util.ShaderBench.frame();
         com.sunclient.cosmetic.HiTex.frame();
+        com.sunclient.rewind.ReplayScreen.frame();
     }
 }

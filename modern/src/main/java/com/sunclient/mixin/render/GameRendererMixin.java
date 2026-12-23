@@ -19,6 +19,7 @@ public abstract class GameRendererMixin {
     private void sunclient$cosmeticTextures(net.minecraft.client.DeltaTracker delta, boolean render, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
         com.sunclient.util.ShaderBench.frame();
         com.sunclient.cosmetic.HiTex.frame();
+        com.sunclient.rewind.ReplayScreen.frame();
     }
 
     /** Motion Blur, after the world and hand are drawn and before the HUD. */
