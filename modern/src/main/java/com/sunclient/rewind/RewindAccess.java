@@ -1,4 +1,4 @@
-package com.sunclient.mixin.render;
+package com.sunclient.rewind;
 
 /** Rewind: the bits of entities a replay sets on its stand-ins (implemented by the mixins below). */
 public final class RewindAccess {

@@ -1,7 +1,7 @@
 package com.sunclient.rewind;
 
 import com.mojang.authlib.GameProfile;
-import com.sunclient.mixin.render.RewindAccess;
+import com.sunclient.rewind.RewindAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.RemotePlayer;
