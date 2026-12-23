@@ -53,6 +53,8 @@ public class ReplayScreen extends GuiScreen {
     private double cx, cy, cz;             // free camera eye
     private float yaw, pitch, orbitYaw, orbitPitch = 15, dist = 4, flySpeed = 8;
     private int lastMx, lastMy;
+    private double lastCx, lastCy, lastCz;
+    private float lastYaw, lastPitch;
     private long lastNs;
     private String note = "";
     private long noteUntil;
@@ -158,6 +160,11 @@ public class ReplayScreen extends GuiScreen {
                 cx = ex - lx * dist; cy = ey - ly * dist; cz = ez - lz * dist;
                 yaw = orbitYaw; pitch = orbitPitch;
             }
+        }
+        // the camera jumps around without moving like an entity: redo chunk visibility when it moved or turned
+        if (Math.abs(cx - lastCx) + Math.abs(cy - lastCy) + Math.abs(cz - lastCz) > 0.01 || Math.abs(yaw - lastYaw) + Math.abs(pitch - lastPitch) > 0.1) {
+            if (mc.renderGlobal != null) mc.renderGlobal.setDisplayListEntitiesDirty();
+            lastCx = cx; lastCy = cy; lastCz = cz; lastYaw = yaw; lastPitch = pitch;
         }
         double feet = cy - cam.getEyeHeight();
         cam.posX = cam.prevPosX = cam.lastTickPosX = cx;
