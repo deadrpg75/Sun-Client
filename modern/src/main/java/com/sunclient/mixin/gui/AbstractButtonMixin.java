@@ -19,7 +19,8 @@ public abstract class AbstractButtonMixin {
         if (!MenuTheme.drawingThemed()) return;
         AbstractWidget w = (AbstractWidget) (Object) this;
         RenderUtil.G = g;
-        Theme.button(w.getX(), w.getY(), w.getWidth(), w.getHeight(), w.isHovered() || (w.isFocused() && net.minecraft.client.Minecraft.getInstance().getLastInputType().isKeyboard()), w.active, -1);
+        int gap = MenuTheme.list > 0 ? 1 : 0;
+        Theme.button(w.getX(), w.getY() + gap, w.getWidth(), w.getHeight() - 2 * gap, w.isHovered() || (w.isFocused() && net.minecraft.client.Minecraft.getInstance().getLastInputType().isKeyboard()), w.active, -1);
         ci.cancel();
     }
 }

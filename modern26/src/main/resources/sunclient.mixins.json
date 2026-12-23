@@ -20,6 +20,7 @@
     "gui.AbstractSliderButtonMixin",
     "gui.EditBoxMixin",
     "gui.SelectionListMixin",
+    "gui.ScrollbarMixin",
     "gui.TabButtonMixin",
     "gui.TooltipMixin",
     "gui.GuiRenderStateMixin",

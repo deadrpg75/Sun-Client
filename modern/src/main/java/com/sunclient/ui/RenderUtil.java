@@ -72,6 +72,51 @@ public final class RenderUtil {
         }
     }
 
+    /** Plain quads built elsewhere: four corners (top left, bottom left, bottom right, top right) and four colours each. */
+    static void quads(float[] xy, int[] col) {
+        GuiGraphics g = G;
+        if (g == null || col.length == 0) return;
+        g.guiRenderState.submitGuiElement(new Shape(xy, col, col.length, g.pose(), g.scissorStack.peek()));
+    }
+
+    /** Quads of one texture, kept between frames. */
+    static final class Tex {
+        private final net.minecraft.resources.Identifier id;
+        private float[] v = new float[1024];      // x, y, u, v
+        private int[] col = new int[256];
+        private int n;
+        Tex(net.minecraft.resources.Identifier id) { this.id = id; }
+        void clear() { v = new float[1024]; col = new int[256]; n = 0; }
+        void quad(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy, float u0, float v0, float u1, float v1, int c) {
+            if (n + 4 > col.length) { v = java.util.Arrays.copyOf(v, v.length * 2); col = java.util.Arrays.copyOf(col, col.length * 2); }
+            put(ax, ay, u0, v0, c); put(bx, by, u0, v1, c); put(cx, cy, u1, v1, c); put(dx, dy, u1, v0, c);
+        }
+        private void put(float x, float y, float tu, float tv, int c) { v[n * 4] = x; v[n * 4 + 1] = y; v[n * 4 + 2] = tu; v[n * 4 + 3] = tv; col[n++] = c; }
+        void draw() {
+            GuiGraphics g = G;
+            if (g == null || n == 0) return;
+            var tex = Minecraft.getInstance().getTextureManager().getTexture(id);
+            g.guiRenderState.submitGuiElement(new TexShape(v, col, n, g.pose(), g.scissorStack.peek(), TextureSetup.singleTexture(tex.getTextureView(), tex.getSampler())));
+        }
+    }
+
+    private static final class TexShape implements GuiElementRenderState {
+        final float[] at; final int[] col; final int n;
+        final Matrix3x2f pose; final ScreenRectangle scissor, bounds; final TextureSetup texture;
+        TexShape(float[] at, int[] col, int n, Matrix3x2fc pose, ScreenRectangle scissor, TextureSetup texture) {
+            this.at = at; this.col = col; this.n = n; this.pose = new Matrix3x2f(pose); this.scissor = scissor; this.texture = texture;
+            ScreenRectangle b = new ScreenRectangle(0, 0, G.guiWidth(), G.guiHeight());
+            this.bounds = scissor != null ? scissor.intersection(b) : b;
+        }
+        @Override public void buildVertices(VertexConsumer out) {
+            for (int i = 0; i < n; i++) out.addVertexWith2DPose(pose, at[i * 4], at[i * 4 + 1]).setUv(at[i * 4 + 2], at[i * 4 + 3]).setColor(col[i]);
+        }
+        @Override public RenderPipeline pipeline() { return RenderPipelines.GUI_TEXTURED; }
+        @Override public TextureSetup textureSetup() { return texture; }
+        @Override public ScreenRectangle scissorArea() { return scissor; }
+        @Override public ScreenRectangle bounds() { return bounds; }
+    }
+
     private static boolean visible(int c) { return (c >>> 24) != 0; }
 
     // ------------------------------------------------------------------ shapes

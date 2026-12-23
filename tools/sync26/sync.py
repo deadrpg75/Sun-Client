@@ -30,7 +30,7 @@ KEEP = {
     'mixin/render/ItemInHandRendererMixin.java', 'mixin/render/LightTextureMixin.java', 'mixin/render/LevelRendererMixin.java',
     'mixin/render/ScreenEffectRendererMixin.java', 'mixin/render/GameRendererMixin.java', 'mixin/render/LivingEntityRendererMixin.java',
     'mixin/gui/AbstractButtonMixin.java', 'mixin/gui/AbstractSliderButtonMixin.java', 'mixin/gui/ScreenThemeMixin.java',
-    'mixin/gui/EditBoxMixin.java', 'mixin/gui/SelectionListMixin.java', 'mixin/gui/TooltipMixin.java',
+    'mixin/gui/EditBoxMixin.java', 'mixin/gui/SelectionListMixin.java', 'mixin/gui/ScrollbarMixin.java', 'mixin/gui/TooltipMixin.java',
     'util/AutoTest.java', 'SunClient.java', 'mixin/gui/TabButtonMixin.java', 'module/mods/MotionBlur.java',
     'hooks/HudAlpha.java', 'module/hud/ScoreboardHud.java', 'mixin/gui/GuiRenderStateMixin.java', 'mixin/gui/GuiRendererMixin.java',
     'module/mods/SkinLayers3D.java', 'mixin/render/PlayerModelMixin.java', 'mixin/render/PlayerModelAccess.java',
@@ -41,6 +41,7 @@ KEEP = {
 }
 
 SUBS = [
+    (r"tex\.getTextureView\(\), tex\.getSampler\(\)", "tex.textureView(), tex.sampler()"),
     (r"handleInventoryMouseClick\(", "handleContainerInput("),
     (r"net\.minecraft\.world\.inventory\.ClickType\.", "net.minecraft.world.inventory.ContainerInput."),
     (r'import net\.minecraft\.client\.gui\.GuiGraphics;', 'import net.minecraft.client.gui.GuiGraphicsExtractor;'),

@@ -22,7 +22,7 @@ public abstract class ScreenThemeMixin {
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"))
     private void sun$begin(GuiGraphicsExtractor g, CallbackInfo ci) {
         MenuTheme.active = MenuTheme.themed((Screen) (Object) this);
-        MenuTheme.keep = 0;
+        MenuTheme.keep = MenuTheme.list = 0;
         sun$scene = false;
     }
 

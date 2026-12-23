@@ -17,8 +17,11 @@ public final class MenuTheme {
     /** True while a themed vanilla screen is being drawn. */
     public static boolean active;
 
-    /** Above 0 while a text field, list or tooltip draws (dark panels): text keeps its light colour there. */
+    /** Above 0 while a tooltip draws (dark panels): text keeps its light colour there. */
     public static int keep;
+
+    /** Above 0 while a list draws its rows: buttons there leave a gap, as the rows touch each other. */
+    public static int list;
 
     public static boolean themed(Screen s) {
         if (s == null || s instanceof SunScreen || s instanceof AbstractContainerScreen || s instanceof ChatScreen) return false;

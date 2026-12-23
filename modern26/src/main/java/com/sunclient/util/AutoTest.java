@@ -39,7 +39,7 @@ public final class AutoTest {
     private static int kitIndex, screenIndex;
     private static final String[] SCREEN_NAMES = {"02_solarium", "03_pass", "04_market", "05_friends", "06_settings_hub",
             "07_solar_settings", "08_mods_hub", "09_solar_mods", "10_mod_settings", "11_hud_editor", "12_fabric_mods", "13_options",
-            "14_market_pick", "15_solarium_themes", "16_market_sunrise"};
+            "14_market_pick", "15_solarium_themes", "17_keybinds", "18_worlds", "19_language", "16_market_other", "20_keybinds_other", "21_worlds_other", "22_lobby_other", "23_end"};
 
     private static net.minecraft.client.gui.screens.Screen screen(int i) {
         SunLobby lobby = new SunLobby();
@@ -59,6 +59,10 @@ public final class AutoTest {
             case 11: return new net.minecraft.client.gui.screens.options.OptionsScreen(lobby, Minecraft.getInstance().options);
             case 12: return lobby.show(3).select("shop:Ember Cape");
             case 13: return lobby.show(1).category(1);
+            case 14: case 18: return new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(lobby, Minecraft.getInstance().options);
+            case 15: case 19: return new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(lobby);
+            case 16: return new net.minecraft.client.gui.screens.options.LanguageSelectScreen(lobby, Minecraft.getInstance().options, Minecraft.getInstance().getLanguageManager());
+            case 20: return lobby.show(0);
             default: com.sunclient.ui.Theme.apply(com.sunclient.ui.Theme.LIGHT ? "Sunset" : "Sunrise"); return lobby.show(3).category(4);
         }
     }

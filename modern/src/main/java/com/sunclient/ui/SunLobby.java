@@ -124,12 +124,21 @@ public final class SunLobby extends SunScreen {
     private float[] playerRect(int realW, int realH, float dx, float scale) {
         float camX = tab == LOCKER ? 0.12f : 0;          // the locker panel is on the left: step aside
         float h = Math.min(realH * 0.36f, realW * 0.24f) * scale, w = h / 2f;
-        float cx = realW * (0.5f + camX + dx), feet = realH * 0.80f - (1 - scale) * realH * 0.08f;
+        float cx = realW * (0.5f + camX + dx), feet = realH * 0.80f;
+        // people further back stand higher up on the meadow, by its own perspective
+        if (tab == HOME) feet -= (1 - scale) * (Meadow.EYE * block(realW, realH) + 0.045f * h / scale);
         return new float[]{cx - w / 2f, feet - h, w, h};
     }
 
+    private final Meadow meadow = new Meadow();
+
+    /** The size of a block where you stand (your skin is just under two of them tall). */
+    private static float block(int realW, int realH) { return 0.97f * Math.min(realH * 0.36f, realW * 0.24f) / 2.125f; }
+
     private void stage(GuiGraphics g, int realW, int realH, int mouseX) {
         if (tab != HOME) return;
+        float[] spot = playerRect(realW, realH, 0, 1);
+        meadow.draw(realW, realH, spot[0] + spot[2] / 2, spot[1] + spot[3] * 0.955f, block(realW, realH));
         if (!ClientSettings.get().showSkin) return;
         if (wide == null) {
             wide = new PlayerModel(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
