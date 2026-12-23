@@ -7,10 +7,12 @@ import com.sunclient.ui.SunScreen;
 import com.sunclient.ui.Text;
 import com.sunclient.util.Afterglow;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.HangingEntity;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +50,12 @@ public class ReplayScreen extends SunScreen {
 
     private double t;
     private int lastFrame = -1;
-    private boolean playing = true, uiHidden, scrubbing, looking, exporting;
+    private boolean playing = true, uiHidden, scrubbing, looking, exporting, mouseLocked, gameHud = true;
+    /** Mouse movement while the mouse is locked, in screen pixels (MouseLockMixin adds to it). */
+    private static double lockDX, lockDY;
+
+    public static boolean mouseLocked() { return active != null && active.mouseLocked; }
+    public static void lockedMove(double dx, double dy) { lockDX += dx; lockDY += dy; }
     private int speed = 3;
     private Mode mode = Mode.FOLLOW;
     private int target;
@@ -114,8 +121,99 @@ public class ReplayScreen extends SunScreen {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) for (Entity g : ghosts) mc.level.removeEntity(g.getId(), Entity.RemovalReason.DISCARDED);
         ghosts.clear();
+        if (mouseLocked) lockMouse(false);
         RewindSwing.hideHud(savedHide);
+        RewindSwing.refreshChunks();
         mc.setCameraEntity(savedCam != null && savedCam.level() == mc.level ? savedCam : mc.player);
+    }
+
+    private void lockMouse(boolean on) {
+        Minecraft mc = Minecraft.getInstance();
+        if (on == mouseLocked) return;
+        mouseLocked = on;
+        lockDX = lockDY = 0;
+        ((RewindAccess.Mouse) mc.mouseHandler).sun$lock(on);
+        RewindSwing.grab(mc.getWindow(), on, mc.getWindow().getScreenWidth() / 2.0, mc.getWindow().getScreenHeight() / 2.0);
+        say(on ? "Mouse locked: move to look · M or Esc to unlock" : "Mouse unlocked");
+    }
+
+    // ------------------------------------------------------------------ your HUD as it was
+
+    private static final net.minecraft.resources.Identifier HOTBAR = sprite("hotbar"), SELECTION = sprite("hotbar_selection"),
+            XP_BG = sprite("experience_bar_background"), XP = sprite("experience_bar_progress"),
+            HEART_BOX = sprite("heart/container"), HEART = sprite("heart/full"), HEART_HALF = sprite("heart/half"),
+            GOLD = sprite("heart/absorbing_full"), GOLD_HALF = sprite("heart/absorbing_half"),
+            FOOD_BOX = sprite("food_empty"), FOOD = sprite("food_full"), FOOD_HALF = sprite("food_half"),
+            ARMOR_BOX = sprite("armor_empty"), ARMOR = sprite("armor_full"), ARMOR_HALF = sprite("armor_half"),
+            OFFHAND = sprite("hotbar_offhand_left");
+
+    private static net.minecraft.resources.Identifier sprite(String n) { return net.minecraft.resources.Identifier.withDefaultNamespace("hud/" + n); }
+
+    /** Your hotbar, hearts, food, armour and XP from the tape (your camera or Free), then the Solar HUD mods. */
+    private void drawGameHud(float partial) {
+        net.minecraft.client.gui.GuiGraphics g = com.sunclient.ui.RenderUtil.G;
+        if (g == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        g.pose().pushMatrix();
+        g.pose().scale(1f / ui, 1f / ui);           // back to Minecraft's GUI units
+        int sw = g.guiWidth(), sh = g.guiHeight();
+        Tape.Actor ta = reel.actors.get(target);
+        boolean yours = mode == Mode.FREE || ta == null || ta.you;
+        Tape.Hud h = yours ? reel.hud((int) Math.floor(t)) : null;
+        int lift = exporting ? 0 : 44;              // above the replay bar
+        if (h != null) vanillaHud(g, mc, h, sw, sh - lift);
+        for (com.sunclient.module.HudModule m : com.sunclient.module.Modules.huds())
+            if (m.on()) { try { m.draw(g, sw, sh, false); } catch (RuntimeException | LinkageError ignored) {} }
+        g.pose().popMatrix();
+    }
+
+    private static void spr(net.minecraft.client.gui.GuiGraphics g, net.minecraft.resources.Identifier id, int x, int y, int w, int h) {
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, w, h);
+    }
+
+    private static void vanillaHud(net.minecraft.client.gui.GuiGraphics g, Minecraft mc, Tape.Hud h, int w, int bottom) {
+        int cx = w / 2;
+        spr(g, HOTBAR, cx - 91, bottom - 22, 182, 22);
+        spr(g, SELECTION, cx - 91 - 1 + h.slot * 20, bottom - 23, 24, 23);
+        if (!h.offhand.isEmpty()) spr(g, OFFHAND, cx - 91 - 29, bottom - 23, 29, 24);
+        int xpTop = bottom - 29;
+        spr(g, XP_BG, cx - 91, xpTop, 182, 5);
+        int fill = (int) (h.xp * 183);
+        if (fill > 0) { g.enableScissor(cx - 91, xpTop, cx - 91 + fill, xpTop + 5); spr(g, XP, cx - 91, xpTop, 182, 5); g.disableScissor(); }
+        int maxHp = Mth.ceil(h.maxHealth), abs = Mth.ceil(h.absorption), hp = Mth.ceil(h.health);
+        int hearts = Mth.ceil((maxHp + abs) / 2f), rows = Mth.ceil(hearts / 10f), rowH = Math.max(10 - (rows - 2), 3), top = bottom - 39;
+        for (int i = hearts - 1; i >= 0; i--) {
+            int x = cx - 91 + (i % 10) * 8, y = top - (i / 10) * rowH;
+            spr(g, HEART_BOX, x, y, 9, 9);
+            int v = i * 2;
+            if (v < maxHp) { if (v + 1 < hp) spr(g, HEART, x, y, 9, 9); else if (v + 1 == hp) spr(g, HEART_HALF, x, y, 9, 9); }
+            else { int k = v - maxHp; if (k + 1 < abs) spr(g, GOLD, x, y, 9, 9); else if (k + 1 == abs) spr(g, GOLD_HALF, x, y, 9, 9); }
+        }
+        int armorTop = top - (rows - 1) * rowH - 10;
+        if (h.armor > 0) for (int i = 0; i < 10; i++) {
+            int x = cx - 91 + i * 8, v = i * 2 + 1;
+            spr(g, v < h.armor ? ARMOR : v == h.armor ? ARMOR_HALF : ARMOR_BOX, x, armorTop, 9, 9);
+        }
+        for (int i = 0; i < 10; i++) {
+            int x = cx + 91 - i * 8 - 9, v = i * 2 + 1;
+            spr(g, FOOD_BOX, x, top, 9, 9);
+            if (v < h.food) spr(g, FOOD, x, top, 9, 9); else if (v == h.food) spr(g, FOOD_HALF, x, top, 9, 9);
+        }
+        if (h.level > 0) {
+            String lv = String.valueOf(h.level);
+            int lx = cx - mc.font.width(lv) / 2, ly = bottom - 35;
+            g.drawString(mc.font, lv, lx + 1, ly, 0xFF000000, false); g.drawString(mc.font, lv, lx - 1, ly, 0xFF000000, false);
+            g.drawString(mc.font, lv, lx, ly + 1, 0xFF000000, false); g.drawString(mc.font, lv, lx, ly - 1, 0xFF000000, false);
+            g.drawString(mc.font, lv, lx, ly, 0xFF80FF20, false);
+        }
+        for (int i = 0; i < 9; i++) {
+            ItemStack st = h.hotbar[i];
+            if (st.isEmpty()) continue;
+            int x = cx - 90 + i * 20 + 2, y = bottom - 19;
+            g.renderItem(st, x, y);
+            g.renderItemDecorations(mc.font, st, x, y);
+        }
+        if (!h.offhand.isEmpty()) { g.renderItem(h.offhand, cx - 91 - 26, bottom - 19); g.renderItemDecorations(mc.font, h.offhand, cx - 91 - 26, bottom - 19); }
     }
 
     private void say(String s) { note = s; noteUntil = System.currentTimeMillis() + 2500; }
@@ -143,7 +241,14 @@ public class ReplayScreen extends SunScreen {
             if (Keyboard.isKeyDown(Keyboard.KEY_SPACE)) cy += move;
             if (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT)) cy -= move;
         }
-        if (looking && mouseDown) {
+        if (mouseLocked) {
+            Minecraft m = Minecraft.getInstance();
+            double s = m.options.sensitivity().get() * 0.6 + 0.2, k = s * s * s * 8 * 0.15;
+            float dx = (float) (lockDX * k), dy = (float) (lockDY * k * (m.options.invertMouseY().get() ? -1 : 1));
+            lockDX = lockDY = 0;
+            if (mode == Mode.FOLLOW) { orbitYaw += dx; orbitPitch = Math.clamp(orbitPitch + dy, -80, 85); }
+            else if (mode == Mode.FREE) { yaw += dx; pitch = Math.clamp(pitch + dy, -90, 90); }
+        } else if (looking && mouseDown) {
             float dx = (mx - lookX) * 0.45f, dy = (my - lookY) * 0.45f;
             lookX = mx; lookY = my;
             if (mode == Mode.FOLLOW) { orbitYaw += dx; orbitPitch = Math.clamp(orbitPitch + dy, -80, 85); }
@@ -226,14 +331,15 @@ public class ReplayScreen extends SunScreen {
 
     @Override
     protected void render(float partial) {
+        if (gameHud && !uiHidden || exporting && gameHud) drawGameHud(partial);
         if (exporting || uiHidden) {
             if (!exporting && System.currentTimeMillis() < noteUntil) Text.centered(note, width / 2f, 12, 9, Text.MEDIUM, 0xFFFFFFFF);
             if (!exporting) hit(0, 0, width, height, this::toggleUi);
             return;
         }
         int ink = 0xFFFFFFFF, soft = 0xB4FFFFFF, glass = 0xB0101420, hi = 0x30FFFFFF, accent = 0xFFFFB648;
-        String help = mode == Mode.FREE ? "WASD move · Space / Shift up, down · Ctrl faster · drag to look · scroll = speed"
-                : mode == Mode.FOLLOW ? "Drag to orbit · scroll = distance · Tab next player · F camera" : "Tab next player · F camera";
+        String help = mode == Mode.FREE ? "WASD move · Space / Shift up, down · Ctrl faster · drag or M to look · scroll = speed"
+                : mode == Mode.FOLLOW ? "Drag or M to orbit · scroll = distance · Tab next player · F camera · G game HUD" : "Tab next player · F camera";
         float hw = Text.width(help, 7, Text.REGULAR);
         RenderUtil.roundedRect(width / 2f - hw / 2f - 8, 6, hw + 16, 14, 7, glass);
         Text.centered(help, width / 2f, 9.5f, 7, Text.REGULAR, soft);
@@ -306,6 +412,8 @@ public class ReplayScreen extends SunScreen {
 
     @Override
     protected void onEmptyClick(int x, int y, int button) {
+        if (button == 1 && !exporting) { lockMouse(!mouseLocked); return; }
+        if (mouseLocked) return;
         if (button == 0 && !exporting) { looking = true; lookX = x; lookY = y; }
     }
 
@@ -324,6 +432,7 @@ public class ReplayScreen extends SunScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
+        if (key == Keyboard.KEY_ESCAPE && mouseLocked) { lockMouse(false); return; }
         if (key == Keyboard.KEY_ESCAPE) {
             if (exporting) { stopExport(false); playing = false; return; }
             Minecraft.getInstance().setScreen(null);
@@ -339,6 +448,8 @@ public class ReplayScreen extends SunScreen {
             case '.': playing = false; seek(Math.floor(t) + 1); break;
             case 'f': nextMode(); break;
             case 'h': toggleUi(); break;
+            case 'm': lockMouse(!mouseLocked); break;
+            case 'g': gameHud = !gameHud; say(gameHud ? "Game HUD on" : "Game HUD off"); break;
             case '[': speed = Math.max(0, speed - 1); break;
             case ']': speed = Math.min(SPEEDS.length - 1, speed + 1); break;
             default: break;

@@ -75,13 +75,23 @@ public final class Tape {
         }
     }
 
-    public static final class Frame { final Map<Integer, Snap> snaps = new HashMap<>(); }
+    public static final class Frame { final Map<Integer, Snap> snaps = new HashMap<>(); Hud hud; }
+
+    /** What your HUD showed in one tick. The hotbar array is shared between ticks while unchanged. */
+    public static final class Hud {
+        public float health, maxHealth, absorption, xp;
+        public int food, armor, level, slot;
+        public ItemStack[] hotbar;
+        public ItemStack offhand;
+    }
+
+    private ItemStack[] lastHotbar;
 
     private final ArrayDeque<Frame> frames = new ArrayDeque<>();
     private final Map<Integer, Actor> actors = new HashMap<>();
     private ClientLevel level;
 
-    public synchronized void clear() { frames.clear(); actors.clear(); level = null; }
+    public synchronized void clear() { frames.clear(); actors.clear(); level = null; lastHotbar = null; }
     public synchronized int size() { return frames.size(); }
 
     public synchronized void record(int maxFrames, double range) {
@@ -121,8 +131,26 @@ public final class Tape {
             }
             f.snaps.put(a.id, s);
         }
+        f.hud = hud(mc.player);
         frames.addLast(f);
         while (frames.size() > maxFrames) frames.removeFirst();
+    }
+
+    private Hud hud(net.minecraft.world.entity.player.Player p) {
+        Hud h = new Hud();
+        h.health = p.getHealth(); h.maxHealth = p.getMaxHealth(); h.absorption = p.getAbsorptionAmount();
+        h.food = p.getFoodData().getFoodLevel(); h.armor = p.getArmorValue();
+        h.level = p.experienceLevel; h.xp = p.experienceProgress; h.slot = p.getInventory().getSelectedSlot();
+        ItemStack[] now = new ItemStack[9];
+        for (int i = 0; i < 9; i++) now[i] = p.getInventory().getItem(i);
+        if (lastHotbar == null || !same(lastHotbar, now)) {
+            ItemStack[] c = new ItemStack[9];
+            for (int i = 0; i < 9; i++) c[i] = now[i].copy();
+            lastHotbar = c;
+        }
+        h.hotbar = lastHotbar;
+        h.offhand = p.getOffhandItem().copy();
+        return h;
     }
 
     private static boolean same(ItemStack[] a, ItemStack[] b) {
@@ -140,6 +168,8 @@ public final class Tape {
         Reel(List<Frame> f, Map<Integer, Actor> a, ClientLevel l) { frames = f; actors = a; level = l; }
 
         public int length() { return frames.size(); }
+
+        public Hud hud(int frame) { return frame >= 0 && frame < frames.size() ? frames.get(frame).hud : null; }
 
         public Snap snap(int frame, int actor) {
             if (frame < 0 || frame >= frames.size()) return null;

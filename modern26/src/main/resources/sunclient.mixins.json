@@ -53,7 +53,7 @@
     "AfterglowMixin",
     "ScrollTooltipsMixin",
     "render.FogMixin",
-    "render.RewindHideMixin",
+    "render.RewindHideMixin", "render.RewindMouseMixin",
     "render.SkybeatSkyMixin",
     "render.SkybeatSkyMixin$Fog",
     "render.RewindWalkMixin",
