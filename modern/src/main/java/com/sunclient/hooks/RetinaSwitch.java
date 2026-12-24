@@ -2,8 +2,11 @@ package com.sunclient.hooks;
 
 import com.sunclient.config.ClientSettings;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWNativeCocoa;
+import org.lwjgl.opengl.GL30C;
 import org.lwjgl.system.JNI;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.macosx.ObjCRuntime;
 
 /**
@@ -28,6 +31,7 @@ public final class RetinaSwitch {
     /** Should the game render at 1x right now? */
     public static boolean oneX() {
         if (!mac()) return false;
+        if (forced != null) return !forced;                    // the size the window's surface really has
         ClientSettings s = ClientSettings.get();
         // Menus only: 2x on the title screen, 1x once a world is loaded, menus included (switching while a menu
         // opened resized the game and its GUI scale under the menu)
@@ -42,13 +46,124 @@ public final class RetinaSwitch {
 
     public static void tick(Minecraft mc) {
         if (!mac() || mc.getWindow() == null) return;
+        check(mc);
         boolean one = oneX();
         if (applied != null && applied == one) return;
         applied = one;
+        wrong = 0;
+        since = 0;
         surface(mc.getWindow().handle(), !one);
         ((Duck) (Object) mc.getWindow()).sun$refresh();
         mc.resizeDisplay();
         com.sunclient.SunClient.LOG.info("Retina: game at {} ({}x{})", one ? "1x" : "2x", mc.getWindow().getWidth(), mc.getWindow().getHeight());
+    }
+
+    // ------------------------------------------------------------------ does the window really have that size?
+
+    /**
+     * Some Macs give the window a surface of the other size when it goes fullscreen, whatever AppKit reports: the game
+     * draws at 2x and only its bottom-left quarter shows (or it sits small in that corner). So after every change of size
+     * the back buffer itself is asked, a few times, as macOS can change it a little later.
+     */
+    private static final int[] CHECKS = {2, 6, 12, 24, 50, 100};
+    private static int since = Integer.MAX_VALUE / 2, wrong;
+    private static long seen;
+    /** The surface stayed like this whatever was tried (true = 2x): the game follows it until the window changes. */
+    private static Boolean forced;
+    /** Tests: 1 = the surface is broken once and can be repaired, 2 = it stays broken. */
+    private static final int TEST = Integer.getInteger("sun.test.surface", 0);
+
+    private static void check(Minecraft mc) {
+        com.mojang.blaze3d.platform.Window win = mc.getWindow();
+        int[] w = new int[1], h = new int[1];
+        GLFW.glfwGetWindowSize(win.handle(), w, h);
+        long now = ((long) w[0] << 32 | h[0]) * 31 + GLFW.glfwGetWindowMonitor(win.handle());
+        if (now != seen) {
+            seen = now;
+            since = 0;
+            wrong = 0;
+            if (forced != null) { forced = null; applied = null; return; }      // another window size: try the wanted one again
+        }
+        if (since > CHECKS[CHECKS.length - 1]) return;
+        since++;
+        boolean due = false;
+        for (int c : CHECKS) due |= c == since;
+        if (!due || applied == null || win.isMinimized() || w[0] < 64 || h[0] < 64) return;
+        if (TEST > 0 && forced == null && (since == CHECKS[0] && wrong == 0 || TEST == 2)) surface(win.handle(), applied);
+        int fw = win.getWidth(), fh = win.getHeight();
+        boolean big = fw > w[0] * 1.3f, ok;
+        try {
+            // 2x: the game's far corner must exist. 1x: there must be nothing beyond it.
+            ok = big ? drawsAt(fw - 4, fh - 4) : !drawsAt(fw + fw / 4, fh + fh / 4);
+        } catch (RuntimeException e) { return; }
+        if (TEST > 0) com.sunclient.SunClient.LOG.info("Surface check: game {}x{}, window {}x{}, ok {}", fw, fh, w[0], h[0], ok);
+        if (ok || forced != null) return;
+        if (++wrong <= 2) {
+            com.sunclient.SunClient.LOG.warn("The window's surface isn't the {} the game draws at ({}x{}, window {}x{}): making it again", big ? "2x" : "1x", fw, fh, w[0], h[0]);
+            if (wrong == 1) surface(win.handle(), !big);            // setting the same value again does nothing
+            surface(win.handle(), big);
+            if (wrong == 2) reattach(win.handle());
+            since = 0;
+            return;
+        }
+        com.sunclient.SunClient.LOG.warn("The window's surface stays {}: the game uses that size", big ? "1x" : "2x");
+        forced = !big;
+        applied = null;
+    }
+
+    /** Whether the window's back buffer has a pixel at (x, y): writes two colours there and reads them back. */
+    private static boolean drawsAt(int x, int y) {
+        int fb = GL30C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), rfb = GL30C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING);
+        int pack = GL30C.glGetInteger(GL30C.GL_PIXEL_PACK_BUFFER_BINDING);
+        boolean scissor = GL30C.glIsEnabled(GL30C.GL_SCISSOR_TEST);
+        try (MemoryStack st = MemoryStack.stackPush()) {
+            java.nio.IntBuffer box = st.mallocInt(4);
+            java.nio.FloatBuffer clear = st.mallocFloat(4);
+            java.nio.ByteBuffer mask = st.malloc(4);
+            GL30C.glGetIntegerv(GL30C.GL_SCISSOR_BOX, box);
+            GL30C.glGetFloatv(GL30C.GL_COLOR_CLEAR_VALUE, clear);
+            GL30C.glGetBooleanv(GL30C.GL_COLOR_WRITEMASK, mask);
+            GL30C.glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
+            if (pack != 0) GL30C.glBindBuffer(GL30C.GL_PIXEL_PACK_BUFFER, 0);
+            GL30C.glColorMask(true, true, true, true);
+            GL30C.glEnable(GL30C.GL_SCISSOR_TEST);
+            GL30C.glScissor(x, y, 2, 2);
+            try {
+                return holds(st, x, y, 1, 0) && holds(st, x, y, 0, 1);
+            } finally {
+                GL30C.glScissor(box.get(0), box.get(1), box.get(2), box.get(3));
+                if (!scissor) GL30C.glDisable(GL30C.GL_SCISSOR_TEST);
+                GL30C.glClearColor(clear.get(0), clear.get(1), clear.get(2), clear.get(3));
+                GL30C.glColorMask(mask.get(0) != 0, mask.get(1) != 0, mask.get(2) != 0, mask.get(3) != 0);
+                if (pack != 0) GL30C.glBindBuffer(GL30C.GL_PIXEL_PACK_BUFFER, pack);
+                GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, fb);
+                GL30C.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, rfb);
+            }
+        }
+    }
+
+    private static boolean holds(MemoryStack st, int x, int y, int red, int green) {
+        java.nio.ByteBuffer px = st.calloc(4);
+        GL30C.glClearColor(red, green, 0, 1);
+        GL30C.glClear(GL30C.GL_COLOR_BUFFER_BIT);
+        GL30C.glReadPixels(x, y, 1, 1, GL30C.GL_RGBA, GL30C.GL_UNSIGNED_BYTE, px);
+        return (px.get(0) & 255) == red * 255 && (px.get(1) & 255) == green * 255;
+    }
+
+    /** Takes the GL context off the view and puts it back, which makes macOS allocate a new surface. */
+    private static void reattach(long handle) {
+        try {
+            long fn = ObjCRuntime.getLibrary().getFunctionAddress("objc_msgSend");
+            long win = GLFWNativeCocoa.glfwGetCocoaWindow(handle);
+            long view = win == 0 ? 0 : JNI.invokePPP(win, ObjCRuntime.sel_getUid("contentView"), fn);
+            long ctx = JNI.invokePPP(ObjCRuntime.objc_getClass("NSOpenGLContext"), ObjCRuntime.sel_getUid("currentContext"), fn);
+            if (view == 0 || ctx == 0) return;
+            JNI.invokePPPV(ctx, ObjCRuntime.sel_getUid("setView:"), 0L, fn);
+            JNI.invokePPPV(ctx, ObjCRuntime.sel_getUid("setView:"), view, fn);
+            JNI.invokePPV(ctx, ObjCRuntime.sel_getUid("update"), fn);
+        } catch (Throwable t) {
+            com.sunclient.SunClient.LOG.warn("Couldn't make a new surface: {}", t.toString());
+        }
     }
 
     /** Sets the window's GL surface to 2x (best resolution) or 1x, on the main thread (the render thread on macOS). */

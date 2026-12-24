@@ -201,6 +201,10 @@ final class GameLauncher {
         Removal.finish(instance, log);
         MaxFps.updateOld(paths, new Instances(paths), s);
         Addons.installBundledMod(paths, instance, log);
+        if (s.updateMods && !s.findFps && !s.modSweep) {
+            LoaderMods.sort(instance, log);                      // 1.8.9: mods for the other loader aren't up for an update
+            ModUpdates.update(instance, log, false);
+        }
         if (v.plain()) return start(paths, modernCommand(paths, vanillaInstall(paths, v.id, log, v.plainFabric), lastJava, s, instance), s, instance, log, onStarted);
         if (!v.modern()) {
             if (!instance.loader.equals(s.lastLoader)) { s.lastLoader = instance.loader; s.save(); }
@@ -332,6 +336,7 @@ final class GameLauncher {
         Stats stats = Stats.get(paths);
         stats.begin(instance);
         int code;
+        long began = System.currentTimeMillis();
         java.util.ArrayDeque<String> tail = new java.util.ArrayDeque<String>();
         String crashFile = null;
         try {
@@ -348,6 +353,7 @@ final class GameLauncher {
             stats.end(instance);
         }
         log.line("Game exited with code " + code);
+        ModUpdates.played(instance, code, System.currentTimeMillis() - began, log);
         crashCopied = code != 0 && copyCrash(crashFile, tail, log);
         if (before != null) {                                   // the sweep turns every mod on and off: undo that
             SettingsSync.restore(instance, before);

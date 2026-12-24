@@ -119,6 +119,18 @@ final class CurseForge {
         return Json.obj(Json.obj(get("/mods/" + cfId(id) + "/files/" + cfId(fileId))).get("data"));
     }
 
+    /** The newest file for the version if it's newer than {@code have} ("cf:<file id>"), else null. */
+    static Map<String, Object> newer(String id, String have, GameVersion v) throws IOException {
+        Map<String, Object> f = latestFile(id, Modrinth.Kind.MOD, v);
+        long old = have == null || !have.startsWith("cf:") ? 0 : Long.parseLong(have.substring(3));
+        return old == 0 || Json.num(f.get("id")) <= old ? null : f;
+    }
+
+    /** A mod by id ("cf:<id>"). */
+    static Modrinth.Project project(String id) throws IOException {
+        return project(Json.obj(Json.obj(get("/mods/" + cfId(id))).get("data")), Modrinth.Kind.MOD);
+    }
+
     /** Newest file for the version (and its loader, for mods), preferring releases. */
     private static Map<String, Object> latestFile(String id, Modrinth.Kind kind, GameVersion v) throws IOException {
         List<Object> files = listFiles(id, kind, v);
@@ -132,7 +144,7 @@ final class CurseForge {
         return best;
     }
 
-    private static String sha1(Map<String, Object> file) {
+    static String sha1(Map<String, Object> file) {
         for (Object o : Json.arr(file.get("hashes"))) {
             Map<String, Object> h = Json.obj(o);
             if (Json.num(h.get("algo")) == 1) return Json.str(h.get("value"));
@@ -140,7 +152,7 @@ final class CurseForge {
         return null;
     }
 
-    private static String downloadUrl(Map<String, Object> file, String projectTitle) throws IOException {
+    static String downloadUrl(Map<String, Object> file, String projectTitle) throws IOException {
         String url = Json.str(file.get("downloadUrl"));
         if (url == null || url.isEmpty())
             throw new IOException(projectTitle + "'s author only allows downloads on the CurseForge website");
@@ -153,6 +165,7 @@ final class CurseForge {
     static void install(Modrinth.Project p, Instance instance, Installer.Log log, String fileId) throws IOException {
         if (p.kind == Modrinth.Kind.MODPACK) throw new IOException("Modpacks are installed as a new instance");
         install(p, instance, log, new HashSet<String>(), fileId);
+        instance.pin(p.id, fileId != null);
     }
 
     private static void install(Modrinth.Project p, Instance instance, Installer.Log log, Set<String> seen, String fileId) throws IOException {

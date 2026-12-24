@@ -89,6 +89,19 @@ final class SettingsSync {
         return n;
     }
 
+    /** Minecraft options and mod settings for a copy on another modern version. It keeps them as its own. */
+    static void carry(Instance from, Instance to) {
+        copy(new File(from.dir, "options.txt"), new File(to.dir, "options.txt"));
+        tree(new File(from.dir, "config"), new File(to.dir, "config"));
+        to.ownSettings = true;
+        to.save();
+    }
+
+    private static void tree(File from, File to) {
+        File[] fs = from.listFiles();
+        if (fs != null) for (File f : fs) if (f.isDirectory()) tree(f, new File(to, f.getName())); else copy(f, new File(to, f.getName()));
+    }
+
     private static boolean copy(File from, File to) {
         try {
             to.getParentFile().mkdirs();

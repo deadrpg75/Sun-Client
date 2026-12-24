@@ -12,6 +12,8 @@ final class Instance {
     /** A Modrinth project installed into this instance. {@code file} is relative to the instance folder. */
     static final class Content {
         String projectId, slug, title, type, file, versionId, versionName, iconUrl;
+        /** Its version was picked by hand (Browse → Choose version…): automatic updates leave it alone. */
+        boolean pinned;
     }
 
     final String id;
@@ -103,6 +105,7 @@ final class Instance {
                     x.versionId = Json.str(o.get("versionId"));
                     x.versionName = Json.str(o.get("versionName"));
                     x.iconUrl = Json.str(o.get("iconUrl"));
+                    x.pinned = Boolean.TRUE.equals(o.get("pinned"));
                     if (x.file != null) in.content.put(x.projectId, x);
                 }
             } catch (Exception ignored) {}
@@ -166,6 +169,7 @@ final class Instance {
             o.put("versionId", x.versionId);
             o.put("versionName", x.versionName);
             o.put("iconUrl", x.iconUrl);
+            if (x.pinned) o.put("pinned", true);
             c.put(x.projectId, o);
         }
         m.put("content", c);
@@ -183,6 +187,13 @@ final class Instance {
         if (c == null) return false;
         File f = new File(dir, c.file);
         return f.isFile() || new File(dir, c.file + ".disabled").isFile();
+    }
+
+    synchronized void pin(String projectId, boolean on) {
+        Content c = content.get(projectId);
+        if (c == null || c.pinned == on) return;
+        c.pinned = on;
+        save();
     }
 
     /** The Modrinth record for a file such as "mods/foo.jar" (also matches "mods/foo.jar.disabled"). */

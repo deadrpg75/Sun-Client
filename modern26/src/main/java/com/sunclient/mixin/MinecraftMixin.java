@@ -2,18 +2,24 @@ package com.sunclient.mixin;
 
 import com.sunclient.config.ClientSettings;
 import com.sunclient.ui.SunLobby;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /** The Sun Client title screen replaces the vanilla one (Solar Settings → Title screen). */
 @Mixin(Gui.class)          // 26.x: screens live in Gui (Minecraft.gui.setScreen)
 public abstract class MinecraftMixin {
+    @Shadow private boolean clientLevelTeardownInProgress;
+
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
     private Screen sun$title(Screen screen) {
+        // "no screen" without a world: Minecraft would make its own title screen further down (backing out of Create World)
+        if (screen == null && !clientLevelTeardownInProgress && Minecraft.getInstance().level == null && ClientSettings.get().titleScreen) return new SunLobby();
         if (screen instanceof TitleScreen && ClientSettings.get().titleScreen) return new SunLobby();
         if (com.sunclient.ui.VideoScreen.replaces(screen)) return new com.sunclient.ui.VideoScreen(net.minecraft.client.Minecraft.getInstance().gui.screen(), screen);
         if (screen != null && screen.getClass() == net.minecraft.client.gui.screens.PauseScreen.class && ClientSettings.get().radialPause

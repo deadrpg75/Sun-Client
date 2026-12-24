@@ -17,6 +17,8 @@ final class Settings {
     boolean nativeArm64 = true;
     /** Same video / OptiFine / Sun settings in every instance (see SettingsSync). */
     boolean syncSettings = true;
+    /** Mods move to the newest version for their Minecraft version before Play (ModUpdates). */
+    boolean updateMods = true;
     /** Launcher look: "Auto" (follows macOS light / dark), "Sunrise" or "Sunset". */
     String theme = "Auto";
     /** Show the Sunrise | Sunset switch in the corner. */
@@ -108,6 +110,7 @@ final class Settings {
             curseforgeKey = p.getProperty("curseforgeKey", curseforgeKey);
             nativeArm64 = Boolean.parseBoolean(p.getProperty("nativeArm64", String.valueOf(nativeArm64)));
             syncSettings = Boolean.parseBoolean(p.getProperty("syncSettings", String.valueOf(syncSettings)));
+            updateMods = Boolean.parseBoolean(p.getProperty("updateMods", String.valueOf(updateMods)));
             theme = p.getProperty("theme", theme);
             themeSwitch = Boolean.parseBoolean(p.getProperty("themeSwitch", String.valueOf(themeSwitch)));
             appIcon = p.getProperty("appIconMode", appIcon);
@@ -151,6 +154,7 @@ final class Settings {
         p.setProperty("curseforgeKey", curseforgeKey);
         p.setProperty("nativeArm64", String.valueOf(nativeArm64));
         p.setProperty("syncSettings", String.valueOf(syncSettings));
+        p.setProperty("updateMods", String.valueOf(updateMods));
         p.setProperty("theme", theme);
         p.setProperty("themeSwitch", String.valueOf(themeSwitch));
         p.setProperty("appIconMode", appIcon);

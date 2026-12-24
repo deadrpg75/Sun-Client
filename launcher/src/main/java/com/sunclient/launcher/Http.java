@@ -19,6 +19,29 @@ final class Http {
         return new String(out.toByteArray(), Charset.forName("UTF-8"));
     }
 
+    /** Sends JSON and returns the answer. */
+    static String post(String url, String json) throws IOException {
+        for (int attempt = 0; ; attempt++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(15000);
+            if (c instanceof javax.net.ssl.HttpsURLConnection) ((javax.net.ssl.HttpsURLConnection) c).setSSLSocketFactory(AnyAddress.FACTORY);
+            try {
+                try (OutputStream out = c.getOutputStream()) { out.write(json.getBytes("UTF-8")); }
+                int code = c.getResponseCode();
+                if (code != 200) throw new IOException("HTTP " + code + " for " + url);
+                return Modrinth.readAll(c.getInputStream());
+            } catch (java.net.ConnectException e) {
+                if (attempt < 3 && AnyAddress.another(c.getURL().getHost())) continue;
+                throw e;
+            } finally { c.disconnect(); }
+        }
+    }
+
     /** Downloads unless {@code dest} already exists with a matching SHA-1 (or exists and sha1 is null). */
     static void download(String url, File dest, String sha1) throws IOException {
         // several setups run at once and share libraries and assets: one download per file, the others wait for it

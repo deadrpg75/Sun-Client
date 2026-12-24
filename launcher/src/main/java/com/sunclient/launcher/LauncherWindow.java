@@ -507,6 +507,51 @@ final class LauncherWindow {
         });
     }
 
+    /** "Update mods now" on an instance's Settings tab. */
+    void updateMods(final Instance in) {
+        if (launching || running) { setStatus("Close the game first.", Ui.RED); return; }
+        launching = true;                                      // no Play while files are being swapped
+        refreshPlayButtons();
+        setStatus("Checking " + in.name + "'s mods…", Ui.MUTED);
+        ModUpdates.status = m -> SwingUtilities.invokeLater(() -> setStatus(m, Ui.MUTED));
+        final int[] n = {0};
+        job(() -> n[0] = ModUpdates.update(in, log, true), e -> {
+            launching = false;
+            if (e != null) setStatus(e.getMessage(), Ui.RED);
+            else setStatus(!in.packProjectId.isEmpty() ? in.name + " is a modpack, so its mods keep the versions its author picked."
+                    : n[0] == 0 ? in.name + "'s mods are up to date." : "Updated " + n[0] + (n[0] == 1 ? " mod in " : " mods in ") + in.name + ".", Ui.ACCENT);
+            refresh();
+            refreshPlayButtons();
+        });
+    }
+
+    /** "Move to another version": a new instance on that version with the same mods, each in its file for it. */
+    void moveMods(final Instance from, final String versionId) {
+        GameVersion g = GameVersion.of(versionId);
+        final GameVersion v = g.plain() && GameVersion.fabricSupported(versionId) ? GameVersion.fabricOf(versionId) : g;
+        if (v.vanilla()) { setStatus("Minecraft " + versionId + " has no mod loader here.", Ui.RED); return; }
+        if (!Dialogs.confirm(frame, "Take " + from.name + "'s mods to " + versionId + "?", "Sun Client makes a new instance on Minecraft " + versionId
+                + " and downloads the right version of every mod. " + from.name + " stays as it is. Worlds aren't copied.", "Make it")) return;
+        String name = from.name.contains(from.version) ? from.name.replace(from.version, versionId) : from.name + " " + versionId;
+        final Instance to = instances.create(name, v);
+        settingUp.add(to.id);
+        if (from.modern() && to.modern()) SettingsSync.carry(from, to);
+        refresh();
+        setStatus("Setting up " + to.name + "…", Ui.MUTED);
+        ModUpdates.status = m -> SwingUtilities.invokeLater(() -> setStatus(m, Ui.MUTED));
+        final ModUpdates.Moved[] r = {null};
+        job(() -> { Instances.setup(paths, to, log); r[0] = ModUpdates.move(from, to, log); }, e -> {
+            settingUp.remove(to.id);
+            refresh();
+            if (e != null) { setStatus("Couldn't finish " + to.name + ": " + e.getMessage(), Ui.RED); return; }
+            setStatus(to.name + " is ready.", Ui.ACCENT);
+            java.util.List<String> gone = r[0].missing;
+            String list = String.join(", ", gone.subList(0, Math.min(12, gone.size()))) + (gone.size() > 12 ? " and " + (gone.size() - 12) + " more" : "");
+            Dialogs.choose(frame, to.name + " is ready", r[0].installed + " mods installed for Minecraft " + versionId + "."
+                    + (gone.isEmpty() ? "" : "\n\nNo version for " + versionId + " yet: " + list + "."), "Done", null);
+        });
+    }
+
     /** True where the window content runs under a transparent title bar (macOS, Java 12+). */
     static boolean unifiedTitleBar() {
         if (!Platform.isMac()) return false;
@@ -856,6 +901,7 @@ final class LauncherWindow {
                 settings.openWorld = world;
                 settings.findFps = find;
                 settings.modSweep = sweep;
+                ModUpdates.status = m -> SwingUtilities.invokeLater(() -> { if (launching) setStatus(m, Ui.MUTED); });
                 try {
                     if (instance.setupPending) {                      // still downloading, or it failed earlier (offline): finish it first
                         SwingUtilities.invokeLater(() -> setStatus("Setting up " + instance.name + "…", Ui.MUTED));
@@ -922,6 +968,7 @@ final class LauncherWindow {
                         } else if (exit == 0) setStatus("Thanks for playing.", Ui.MUTED);
                         else {
                             setStatus(exit == -1 ? "Couldn't start the game. See Console." : "Game crashed (exit " + exit + ")." + (GameLauncher.crashCopied ? " Crash log copied!" : " See Console."), Ui.RED);
+                            if (exit != -1 && ModUpdates.undone) setStatus("The game crashed after a mod update, so your old mods are back. Press Play again.", Ui.RED);
                             show("console");
                         }
                         refresh();

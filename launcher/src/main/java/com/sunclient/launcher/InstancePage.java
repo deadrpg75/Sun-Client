@@ -381,6 +381,22 @@ final class InstancePage extends JPanel {
                 + "each one costs on this computer, and any errors. About ten minutes; your settings are put back after.",
                 new Ui.Button("Test", null, Ui.Button.SECONDARY, 34, new Runnable() { public void run() { app.testAllMods(in); } })));
 
+        if (!in.game().vanilla()) {
+            content.add(SettingsPage.row("Update mods", "Gets the newest version of every mod for " + in.version + ". This also happens by itself before Play.",
+                    new Ui.Button("Update now", null, Ui.Button.SECONDARY, 34, () -> app.updateMods(in))));
+            final Ui.Button[] move = {null};
+            move[0] = new Ui.Button("Choose version", null, Ui.Button.SECONDARY, 34, () -> new Thread(() -> {
+                try {
+                    final java.util.List<VersionManifest.Entry> all = VersionManifest.releases(app.paths), fit = new java.util.ArrayList<VersionManifest.Entry>();
+                    for (VersionManifest.Entry e : all) if (!e.id.equals(in.version) && (GameVersion.of(e.id).solar() || GameVersion.fabricSupported(e.id))) fit.add(e);
+                    SwingUtilities.invokeLater(() -> Widgets.minecraftVersionMenu(move[0], fit, in.version, id -> app.moveMods(in, id)));
+                } catch (IOException e) {
+                    SwingUtilities.invokeLater(() -> app.setStatus("Couldn't load the version list: " + e.getMessage(), Ui.RED));
+                }
+            }, "Version list").start());
+            content.add(SettingsPage.row("Take mods to another version", "Makes a copy of this instance on another Minecraft version and downloads "
+                    + "every mod again in the version made for it.", move[0]));
+        }
         copyRows(in);
         profileRows(in);
 

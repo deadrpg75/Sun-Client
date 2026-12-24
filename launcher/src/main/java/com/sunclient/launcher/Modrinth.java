@@ -11,7 +11,7 @@ import java.util.zip.ZipFile;
  * Forge mods for 1.8.9 (OptiFine shaders), Fabric mods for 1.21.11 (Iris shaders, data packs), and resource packs.
  */
 final class Modrinth {
-    private static final String API = System.getProperty("sun.modrinth.api", "https://api.modrinth.com/v2");   // property: tests
+    static final String API = System.getProperty("sun.modrinth.api", "https://api.modrinth.com/v2");   // property: tests
     static final String GAME_VERSION = GameVersion.LEGACY.id;
 
     enum Kind {
@@ -236,7 +236,7 @@ final class Modrinth {
         return Json.obj(versions.get(0));
     }
 
-    private static Map<String, Object> primaryFile(Map<String, Object> version) throws IOException {
+    static Map<String, Object> primaryFile(Map<String, Object> version) throws IOException {
         Map<String, Object> file = null;
         for (Object o : Json.arr(version.get("files"))) {
             Map<String, Object> f = Json.obj(o);
@@ -255,6 +255,7 @@ final class Modrinth {
     static void install(Project p, Instance instance, Installer.Log log, String versionId) throws IOException {
         if (p.kind == Kind.MODPACK) throw new IOException("Modpacks are installed as a new instance");
         install(p, instance, log, new HashSet<String>(), versionId);
+        instance.pin(p.id, versionId != null);
     }
 
     private static void install(Project p, Instance instance, Installer.Log log, Set<String> seen, String versionId) throws IOException {
