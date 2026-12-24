@@ -23,6 +23,7 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "runGameLoop", at = @At("HEAD"))
     private void sun$frameStart(CallbackInfo ci) {
+        com.sunclient.util.FreezeLog.frame(((Minecraft) (Object) this).currentScreen, ((Minecraft) (Object) this).theWorld != null);
         MacFullscreen.frameStart();
         com.sunclient.util.WinFullscreen.frameStart();
         com.sunclient.util.MacNative.flushContextUpdate();   // AppKit's deferred surface update, between frames
