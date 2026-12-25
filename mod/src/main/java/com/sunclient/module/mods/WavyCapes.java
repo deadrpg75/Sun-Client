@@ -38,7 +38,7 @@ public class WavyCapes extends Module {
         GlStateManager.color(1, 1, 1, 1);
         mc.getTextureManager().bindTexture(tex);
         GlStateManager.pushMatrix();
-        GlStateManager.translate(0.0F, 0.0F, 0.125F);
+        GlStateManager.translate(0.0F, 0.0F, 0.125F + com.sunclient.cosmetic.LayerCosmetics.capeOut(p));
         // vanilla's cape swing: how far behind the body the cape trails, from the chasing position
         double dx = p.prevChasingPosX + (p.chasingPosX - p.prevChasingPosX) * pt - (p.prevPosX + (p.posX - p.prevPosX) * pt);
         double dy = p.prevChasingPosY + (p.chasingPosY - p.prevChasingPosY) * pt - (p.prevPosY + (p.posY - p.prevPosY) * pt);

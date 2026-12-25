@@ -1,0 +1,156 @@
+{
+  "game.ingot": {
+    "category": "master",
+    "sounds": [
+      "minecraft:random/orb"
+    ]
+  },
+  "game.jump": {
+    "category": "master",
+    "sounds": [
+      "minecraft:random/pop"
+    ]
+  },
+  "game.lane": {
+    "category": "master",
+    "sounds": [
+      "minecraft:step/cloth1",
+      "minecraft:step/cloth2",
+      "minecraft:step/cloth3",
+      "minecraft:step/cloth4"
+    ]
+  },
+  "game.step": {
+    "category": "master",
+    "sounds": [
+      "minecraft:step/gravel1",
+      "minecraft:step/gravel2",
+      "minecraft:step/gravel3",
+      "minecraft:step/gravel4"
+    ]
+  },
+  "game.slide": {
+    "category": "master",
+    "sounds": [
+      "minecraft:step/sand1"
+    ]
+  },
+  "game.hit": {
+    "category": "master",
+    "sounds": [
+      "minecraft:damage/hit1"
+    ]
+  },
+  "game.fall": {
+    "category": "master",
+    "sounds": [
+      "minecraft:damage/fallbig"
+    ]
+  },
+  "game.boom": {
+    "category": "master",
+    "sounds": [
+      "minecraft:random/explode1"
+    ]
+  },
+  "game.start": {
+    "category": "master",
+    "sounds": [
+      "minecraft:note/pling"
+    ]
+  },
+  "game.win": {
+    "category": "master",
+    "sounds": [
+      "minecraft:random/levelup"
+    ]
+  },
+  "game.tick": {
+    "category": "master",
+    "sounds": [
+      "minecraft:note/hat"
+    ]
+  },
+  "game.low": {
+    "category": "master",
+    "sounds": [
+      "minecraft:note/bass"
+    ]
+  },
+  "game.flap": {
+    "category": "master",
+    "sounds": [
+      "minecraft:mob/enderdragon/wings1"
+    ]
+  },
+  "game.pass": {
+    "category": "master",
+    "sounds": [
+      "minecraft:note/pling"
+    ]
+  },
+  "game.drop": {
+    "category": "master",
+    "sounds": [
+      "minecraft:dig/cloth1",
+      "minecraft:dig/cloth2"
+    ]
+  },
+  "game.soft": {
+    "category": "master",
+    "sounds": [
+      "minecraft:step/cloth1",
+      "minecraft:step/cloth2",
+      "minecraft:step/cloth3",
+      "minecraft:step/cloth4"
+    ]
+  },
+  "game.shove": {
+    "category": "master",
+    "sounds": [
+      "minecraft:mob/slime/attack1"
+    ]
+  },
+  "game.swing": {
+    "category": "master",
+    "sounds": [
+      "minecraft:random/bow"
+    ]
+  },
+  "game.music.run": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "sun:game/run",
+        "stream": true
+      }
+    ]
+  },
+  "game.music.flap": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "sun:game/flap",
+        "stream": true
+      }
+    ]
+  },
+  "game.music.glide": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "sun:game/glide",
+        "stream": true
+      }
+    ]
+  },
+  "game.music.prism": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "sun:game/prism",
+        "stream": true
+      }
+    ]
+  }
+}

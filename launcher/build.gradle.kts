@@ -3,7 +3,7 @@ plugins {
     java
 }
 
-version = "0.8.5"
+version = "0.8.6"
 
 // JDK 25 for the Fabric builds: $JAVA25_HOME, else macOS's java_home -v 25, else the JDK running Gradle (if it is 25+)
 fun jdk25(): String {
@@ -37,6 +37,7 @@ val buildModern = tasks.register<Exec>("buildModern") {
     workingDir = modernDir
     environment("JAVA_HOME", jdk25())
     commandLine(gradlew(modernDir), "build", "-q", "--console=plain")
+    if (gradle.startParameter.isOffline) args("--offline")
     inputs.dir(modernDir.resolve("src"))
     inputs.file(modernDir.resolve("build.gradle"))
     inputs.file(modernDir.resolve("gradle.properties"))
@@ -49,6 +50,7 @@ val buildModern26 = tasks.register<Exec>("buildModern26") {
     workingDir = modern26Dir
     environment("JAVA_HOME", jdk25())
     commandLine(gradlew(modern26Dir), "build", "-q", "--console=plain")
+    if (gradle.startParameter.isOffline) args("--offline")
     inputs.dir(modern26Dir.resolve("src"))
     inputs.file(modern26Dir.resolve("build.gradle"))
     inputs.file(modern26Dir.resolve("gradle.properties"))
@@ -61,6 +63,7 @@ val buildLegacyFabric = tasks.register<Exec>("buildLegacyFabric") {
     workingDir = legacyFabricDir
     environment("JAVA_HOME", jdk25())
     commandLine(gradlew(legacyFabricDir), "build", "-q", "--console=plain")
+    if (gradle.startParameter.isOffline) args("--offline")
     inputs.dir(rootProject.file("mod/src/main"))
     inputs.dir(rootProject.file("net/src"))
     inputs.dir(legacyFabricDir.resolve("src"))
@@ -72,7 +75,21 @@ val buildLegacyFabric = tasks.register<Exec>("buildLegacyFabric") {
 // release (SolarJars.java). Use it once a release carries the SunClient-solar-*.jar assets (see solarAssets).
 val bundleSolar = !project.hasProperty("noBundledSolar")
 
+// The small agent that lets the game add and remove mods while it runs (agent/, passed as -javaagent)
+val compileAgent = tasks.register<JavaCompile>("compileAgent") {
+    source(rootProject.file("agent/src"))
+    classpath = files()
+    destinationDirectory.set(layout.buildDirectory.dir("agent/classes"))
+}
+val agentJar = tasks.register<Jar>("agentJar") {
+    from(compileAgent)
+    archiveFileName.set("sun-agent.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("agent"))
+    manifest.attributes("Premain-Class" to "com.sunclient.agent.Agent", "Can-Redefine-Classes" to "true", "Can-Retransform-Classes" to "true")
+}
+
 tasks.processResources {
+    from(agentJar)
     dependsOn(modJar, buildModern, buildModern26, buildLegacyFabric)
     if (!bundleSolar) exclude("sun-client.jar", "sun-client-legacyfabric.jar", "sun-client-modern.jar", "sun-client-26.jar")
     from(modJar) {

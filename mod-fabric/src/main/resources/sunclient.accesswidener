@@ -8,3 +8,5 @@ accessible field net/minecraft/client/gui/GuiSlot slotHeight I
 accessible field net/minecraft/client/gui/GuiSlot headerPadding I
 accessible field net/minecraft/client/gui/GuiScreen mc Lnet/minecraft/client/Minecraft;
 accessible method net/minecraft/client/renderer/entity/RendererLivingEntity addLayer (Lnet/minecraft/client/renderer/entity/layers/LayerRenderer;)Z
+accessible field net/minecraft/client/gui/GuiButton width I
+accessible field net/minecraft/client/gui/GuiButton height I

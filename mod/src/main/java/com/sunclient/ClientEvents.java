@@ -161,8 +161,8 @@ public class ClientEvents {
     /** Themed backdrop behind vanilla screens (drawn over vanilla's dirt / dark tint). */
     @SubscribeEvent
     public void onBackground(GuiScreenEvent.BackgroundDrawnEvent event) {
-        // menus cover the screen in a world too (like the title menus); inventories and chat keep the world behind
-        if (mc.theWorld == null || isVanillaMenu(event.gui)) Theme.backdrop(event.gui.width, event.gui.height);
+        // in a world every menu is see-through: the game stays visible behind it
+        if (mc.theWorld == null) Theme.backdrop(event.gui.width, event.gui.height);
         else Theme.worldBackground(event.gui.width, event.gui.height);
     }
 
@@ -172,6 +172,13 @@ public class ClientEvents {
      */
     @SubscribeEvent
     public void onDrawScreenPre(GuiScreenEvent.DrawScreenEvent.Pre event) {
+        com.sunclient.gui.Glass.nextFrame();
+        if (com.sunclient.gui.Radial.applies(event.gui)) {
+            com.sunclient.gui.Radial.draw(event.gui, event.mouseX, event.mouseY);
+            restoreGuiState();
+            event.setCanceled(true);
+            return;
+        }
         menuScope(event.gui, true);
     }
 
@@ -185,6 +192,16 @@ public class ClientEvents {
     @SubscribeEvent
     public void onMouseInputPre(GuiScreenEvent.MouseInputEvent.Pre event) {
         menuScope(event.gui, true);
+        if (com.sunclient.gui.Radial.applies(event.gui)) {
+            int mx = com.sunclient.util.Retina.px(org.lwjgl.input.Mouse.getEventX()) * event.gui.width / mc.displayWidth;
+            int my = event.gui.height - com.sunclient.util.Retina.px(org.lwjgl.input.Mouse.getEventY()) * event.gui.height / mc.displayHeight - 1;
+            int wheel = org.lwjgl.input.Mouse.getEventDWheel();
+            boolean mine = wheel != 0 ? com.sunclient.gui.Radial.wheel(event.gui, wheel)
+                    : org.lwjgl.input.Mouse.getEventButton() == 0 && (org.lwjgl.input.Mouse.getEventButtonState()
+                    ? com.sunclient.gui.Radial.press(event.gui, mx, my) : com.sunclient.gui.Radial.release(event.gui, mx, my));
+            if (mine) event.setCanceled(true);
+            return;
+        }
         // the sun button by the inventory
         if (com.sunclient.gui.InventoryButton.applies(event.gui) && org.lwjgl.input.Mouse.getEventButton() == 0 && org.lwjgl.input.Mouse.getEventButtonState()) {
             int ix = com.sunclient.util.Retina.px(org.lwjgl.input.Mouse.getEventX()) * event.gui.width / mc.displayWidth;
@@ -412,7 +429,7 @@ public class ClientEvents {
         com.sunclient.cosmetic.Pets.tick();
         // a resource pack brought its own crosshair: offer it on a calm screen (never during play)
         java.util.List<com.sunclient.util.PackCrosshair.Found> pack = com.sunclient.util.PackCrosshair.pending();
-        if (pack != null && !com.sunclient.util.AutoShot.enabled() && !com.sunclient.util.Bench.enabled() && !com.sunclient.util.ModSweep.enabled() && !com.sunclient.util.FpsFinder.enabled()
+        if (pack != null && !Boolean.getBoolean("sun.menutest") && !com.sunclient.util.AutoShot.enabled() && !com.sunclient.util.Bench.enabled() && !com.sunclient.util.ModSweep.enabled() && !com.sunclient.util.FpsFinder.enabled()
                 && (mc.currentScreen instanceof com.sunclient.gui.SunMainMenu
                 || mc.currentScreen instanceof net.minecraft.client.gui.GuiOptions
                 || mc.currentScreen instanceof GuiIngameMenu)) {

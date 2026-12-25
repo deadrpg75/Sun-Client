@@ -374,6 +374,7 @@ final class Widgets {
         private final boolean sunMark;
         private final Ui.Toggle toggle;
         private final Ui.Button remove;
+        private Ui.Button extra;
         private boolean hover;
 
         FileRow(String title, String subtitle, String iconUrl, boolean sunMark, boolean enabled,
@@ -398,12 +399,16 @@ final class Widgets {
             });
         }
 
+        /** One more button, left of the switch. */
+        FileRow with(Ui.Button b) { extra = b; add(b); return this; }
+
         @Override public void doLayout() {
             int h = getHeight(), x = getWidth() - 12;
             x -= 30;
             remove.setBounds(x, (h - 30) / 2, 30, 30);
             x -= 46;
             toggle.setBounds(x, (h - 20) / 2, 34, 20);
+            if (extra != null) { int w = extra.getPreferredSize().width; extra.setBounds(x - w - 14, (h - 30) / 2, w, 30); }
         }
 
         @Override protected void paintComponent(Graphics g) {
@@ -426,7 +431,7 @@ final class Widgets {
                 else Ui.paintInitial(g2, title, ix, iy, s, 8);
             }
             Ui.hairline(g2, ix, iy, s, s, 8, Ui.alpha(Color.WHITE, 18));
-            int x = ix + s + 14, right = toggle.getX() - 20;
+            int x = ix + s + 14, right = (extra != null ? extra.getX() : toggle.getX()) - 20;
             boolean on = toggle.on;
             g2.setFont(Ui.font(Ui.MEDIUM, 14f));
             g2.setColor(on ? Ui.TEXT : Ui.MUTED);
@@ -512,16 +517,12 @@ final class Widgets {
             }
             g2.setClip(clip);
             int s = 40, ix = 16, iy = coverH - s / 2 - 6;
-            if (!in.iconUrl.isEmpty()) {
-                BufferedImage img = Ui.Images.get(in.iconUrl, Ui.px(this, s), this);
-                if (img != null) Ui.drawRounded(g2, img, ix, iy, s, s, 9);
-                else Ui.paintInitial(g2, in.name, ix, iy, s, 9);
-            } else {
-                g2.setColor(Ui.LIGHT ? Ui.PRIMARY_BG : new Color(0x18181B));
-                g2.fill(Ui.rr(ix, iy, s, s, 9));
-                Ui.paintLogo(g2, ix + 10, iy + 10, 20, Ui.TEXT);
-            }
-            Ui.hairline(g2, ix, iy, s, s, 9, Ui.alpha(Color.WHITE, 30));
+            boolean pack = (in.icon == null || in.icon.isEmpty()) && !in.iconUrl.isEmpty(), own = "custom".equals(in.icon);
+            BufferedImage icon = InstanceIcons.of(in, Ui.px(this, s), this);
+            if (pack || own) {
+                Ui.drawRounded(g2, icon, ix, iy, s, s, 9);
+                Ui.hairline(g2, ix, iy, s, s, 9, Ui.alpha(Color.WHITE, 30));
+            } else QuickPlayDialog.drawImg(g2, icon, ix, iy, s);
             g2.setFont(Ui.font(Ui.SEMIBOLD, 14.5f));
             g2.setColor(Ui.TEXT);
             g2.drawString(Ui.ellipsize(in.name, g2.getFontMetrics(), w - 32), 16, h - 30);

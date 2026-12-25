@@ -22,6 +22,6 @@ public abstract class MixinGuiScreenBackground extends Gui {
     @Inject(method = "drawBackground", at = @At("HEAD"), cancellable = true)
     private void sun$backdrop(int tint, CallbackInfo ci) {
         ci.cancel();
-        Theme.backdrop(width, height);
+        Theme.menuBackdrop(width, height);
     }
 }

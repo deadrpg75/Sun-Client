@@ -45,8 +45,10 @@ public final class ClientSettings {
     public String titlePhoto = "Cherry Grove";
     public int cherryView = 0;
     public boolean sharpText = true;
-    /** Solar Sprint best distance-and-coins score. */
+    /** Solar Sprint best score (distance and gold ingots). */
     public int bestSprint = 0;
+    /** Minigames: sound effects and music, each with a mute button in the game's corner. */
+    public boolean gameSounds = true, gameMusic = true;
     /** Retina on macOS: with lowResWorld ("Menus only", the default) menus are 2x and the game 1x, so FPS is the same as off. */
     public boolean retina = true;
     public boolean lowResWorld = true;

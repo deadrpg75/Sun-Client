@@ -1,6 +1,7 @@
 // Sun Client's Windows helper for the 1.8.9 mod (util/WinNative):
 //  - High resolution: makes the game process DPI aware before the window exists, so Windows stops stretching
 //    the game's bitmap at 125 / 150 % display scaling.
+//  - Borderless fullscreen: the game window over its whole monitor.
 //  - Afterglow: H.264 recording with Media Foundation's sink writer (Windows' own encoder, hardware when there
 //    is one). Frames come from glReadPixels (BGRA, bottom-up); they are flipped and scaled here to RGB32.
 //    Shadow rewind writes rolling 2 s segments; saving remuxes the last ones into one MP4 without re-encoding.
@@ -40,6 +41,67 @@ JNIEXPORT jint JNICALL Java_com_sunclient_util_WinNative_displayScale(JNIEnv *en
 }
 
 JNIEXPORT jboolean JNICALL Java_com_sunclient_util_WinNative_ping(JNIEnv *env, jclass c) { return JNI_TRUE; }
+
+// ------------------------------------------------------------------ borderless fullscreen
+
+static HWND gameWindow;
+static LONG_PTR oldStyle, oldEx;
+static WINDOWPLACEMENT oldPlace;
+
+static BOOL CALLBACK findGame(HWND w, LPARAM out) {
+    DWORD pid = 0;
+    WCHAR cls[32];
+    GetWindowThreadProcessId(w, &pid);
+    if (pid == GetCurrentProcessId() && IsWindowVisible(w) && GetClassNameW(w, cls, 32) && !lstrcmpW(cls, L"LWJGL")) {
+        *(HWND *) out = w;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/** The game window over the whole monitor it is on. The size comes from Windows now, not from when the game started. */
+static BOOL cover(HWND w) {
+    MONITORINFO mi = { sizeof mi };
+    RECT r;
+    if (!GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi)) return FALSE;
+    LONG_PTR style = GetWindowLongPtrW(w, GWL_STYLE), want = (style & ~(LONG_PTR) (WS_OVERLAPPEDWINDOW | WS_MAXIMIZE)) | WS_POPUP;
+    LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE), wantEx = ex & ~(LONG_PTR) (WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME);
+    if (style != want) SetWindowLongPtrW(w, GWL_STYLE, want);
+    if (ex != wantEx) SetWindowLongPtrW(w, GWL_EXSTYLE, wantEx);
+    if (style == want && GetWindowRect(w, &r) && EqualRect(&r, &mi.rcMonitor)) return TRUE;
+    SetWindowPos(w, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left,
+                 mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+    return GetWindowRect(w, &r) && EqualRect(&r, &mi.rcMonitor);
+}
+
+/** Borderless on / off: 1 = done, 0 = no game window or Windows refused. */
+JNIEXPORT jboolean JNICALL Java_com_sunclient_util_WinNative_borderless(JNIEnv *env, jclass c, jboolean on) {
+    if (on) {
+        HWND w = NULL;
+        EnumWindows(findGame, (LPARAM) &w);
+        if (!w) return JNI_FALSE;
+        gameWindow = w;
+        oldStyle = GetWindowLongPtrW(w, GWL_STYLE);
+        oldEx = GetWindowLongPtrW(w, GWL_EXSTYLE);
+        oldPlace.length = sizeof oldPlace;
+        GetWindowPlacement(w, &oldPlace);
+        if (oldStyle & WS_MAXIMIZE) ShowWindow(w, SW_RESTORE);         // a maximised window ignores a new size
+        return cover(w) ? JNI_TRUE : JNI_FALSE;
+    }
+    if (!gameWindow || !IsWindow(gameWindow)) return JNI_FALSE;
+    SetWindowLongPtrW(gameWindow, GWL_STYLE, oldStyle & ~(LONG_PTR) WS_MAXIMIZE);
+    SetWindowLongPtrW(gameWindow, GWL_EXSTYLE, oldEx);
+    SetWindowPlacement(gameWindow, &oldPlace);
+    SetWindowPos(gameWindow, NULL, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER);
+    gameWindow = NULL;
+    return JNI_TRUE;
+}
+
+/** While borderless: puts the window back over the monitor after a resolution, scaling or monitor change. */
+JNIEXPORT jboolean JNICALL Java_com_sunclient_util_WinNative_borderlessKeep(JNIEnv *env, jclass c) {
+    if (!gameWindow || !IsWindow(gameWindow)) return JNI_FALSE;
+    return IsIconic(gameWindow) || cover(gameWindow) ? JNI_TRUE : JNI_FALSE;
+}
 
 // ------------------------------------------------------------------ recording
 

@@ -91,6 +91,15 @@ public final class RenderUtil {
             if (n + 4 > col.length) { v = java.util.Arrays.copyOf(v, v.length * 2); col = java.util.Arrays.copyOf(col, col.length * 2); }
             put(ax, ay, u0, v0, c); put(bx, by, u0, v1, c); put(cx, cy, u1, v1, c); put(dx, dy, u1, v0, c);
         }
+        /** Four corners in either direction (the GUI pipeline drops quads that face away). */
+        void any(float[] q, float u0, float v0, float u1, float v1, int c) {
+            float cross = (q[2] - q[0]) * (q[5] - q[1]) - (q[3] - q[1]) * (q[4] - q[0]);
+            if (cross == 0) cross = (q[4] - q[0]) * (q[7] - q[1]) - (q[5] - q[1]) * (q[6] - q[0]);
+            if (n + 4 > col.length) { v = java.util.Arrays.copyOf(v, v.length * 2); col = java.util.Arrays.copyOf(col, col.length * 2); }
+            put(q[0], q[1], u0, v0, c);
+            if (cross > 0) { put(q[6], q[7], u1, v0, c); put(q[4], q[5], u1, v1, c); put(q[2], q[3], u0, v1, c); }
+            else { put(q[2], q[3], u0, v1, c); put(q[4], q[5], u1, v1, c); put(q[6], q[7], u1, v0, c); }
+        }
         private void put(float x, float y, float tu, float tv, int c) { v[n * 4] = x; v[n * 4 + 1] = y; v[n * 4 + 2] = tu; v[n * 4 + 3] = tv; col[n++] = c; }
         void draw() {
             GuiGraphics g = G;

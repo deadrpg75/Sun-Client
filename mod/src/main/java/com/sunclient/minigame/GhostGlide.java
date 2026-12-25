@@ -29,6 +29,8 @@ public class GhostGlide extends PartyGame {
 
     @Override String title() { return "Ghost Glide"; }
 
+    @Override String track() { return "glide"; }
+
     @Override String rules() { return "Space / click flaps. Last one flying wins."; }
 
     @Override
@@ -51,11 +53,12 @@ public class GhostGlide extends PartyGame {
     }
 
     @Override
-    protected void mouseClicked(int mx, int my, int button) { if (button == 0) flap(); }
+    void gameClick(int button) { if (button == 0) flap(); }
 
     private void flap() {
         if (phase != PLAYING) return;
         vy = FLAP;
+        GameSound.play("flap", 0.35f, 1.7f);
         flapAnim = 1;
     }
 
@@ -65,7 +68,9 @@ public class GhostGlide extends PartyGame {
         if (phase != PLAYING) return;
         vy -= GRAVITY * dt;
         y += vy * dt;
+        int before = (int) score();
         dist += speed(dist) * dt;
+        if ((int) score() > before) GameSound.play("pass", 0.45f, 1.35f);
         float py = y + 0.35f, r = 0.32f;
         if (py - r < 1 || py + r > CEIL) { crashed = true; out(); return; }
         int i = (int) Math.floor((dist - START) / SPACING);

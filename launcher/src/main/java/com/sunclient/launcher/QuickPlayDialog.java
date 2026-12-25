@@ -60,6 +60,16 @@ final class QuickPlayDialog extends JComponent {
         return d;
     }
 
+    /** Only the icon part, for one instance ("Change icon"). */
+    static QuickPlayDialog icon(LauncherWindow app, Instance in, Runnable done) {
+        QuickPlayDialog d = new QuickPlayDialog(app, QuickPlay.Tile.instance(in), t -> done.run());
+        d.iconOnly = true;
+        d.open('i');
+        return d;
+    }
+
+    private boolean iconOnly;
+
     private QuickPlayDialog(LauncherWindow app, QuickPlay.Tile editing, Consumer<QuickPlay.Tile> done) {
         this.app = app;
         this.editing = editing;
@@ -494,7 +504,7 @@ final class QuickPlayDialog extends JComponent {
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a * Math.max(0.004f, Anim.clamp(si))));
         g2.translate(0, (1 - si) * 14);
         int x = c.x + PAD, w = c.width - PAD * 2, y = c.y + PAD;
-        if (step != 0) {
+        if (step != 0 && !iconOnly) {
             boolean hb = "back".equals(over);
             g2.setFont(Ui.font(Ui.MEDIUM, 13f));
             g2.setColor(hb ? Ui.TEXT : Ui.MUTED);
@@ -514,7 +524,7 @@ final class QuickPlayDialog extends JComponent {
         g2.setColor(Ui.MUTED);
         g2.drawString(head[2], x, y + 66);
         // step dots
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 2 && !iconOnly; i++) {
             boolean on = (step == 0) == (i == 0);
             g2.setColor(on ? (Ui.LIGHT ? Ui.ACCENT_TEXT : Ui.GOLD) : Ui.BORDER_STRONG);
             g2.fill(Ui.rr(x + w - 62 + i * 26 - 20, y - 2, on ? 32 : 14, 6, 3));
@@ -530,7 +540,8 @@ final class QuickPlayDialog extends JComponent {
         boolean edit = editing != null;
         switch (step) {
             case 1: return new String[]{"STEP 2 OF 2  ·  SERVER", edit ? "Edit server" : "Add a server", "Type its address. You'll see if it's online before you pin it."};
-            case 2: return new String[]{"STEP 2 OF 2  ·  INSTANCE", edit ? "Edit instance tile" : "Pin an instance", "Pick the instance and give it an icon. The icon shows everywhere."};
+            case 2: if (iconOnly) return new String[]{"INSTANCE ICON", "Choose an icon", "It shows on Home, in Instances, in Quick Play and on desktop icons."};
+                return new String[]{"STEP 2 OF 2  ·  INSTANCE", edit ? "Edit instance tile" : "Pin an instance", "Pick the instance and give it an icon. The icon shows everywhere."};
             case 3: return new String[]{"STEP 2 OF 2  ·  VERSION", "Pin a version", "Plays that version's current instance."};
             default: return new String[]{"STEP 1 OF 2  ·  TYPE", edit ? "Change this tile" : "Add to Quick Play", "One click on the tile starts the game. What should it start?"};
         }
@@ -798,9 +809,9 @@ final class QuickPlayDialog extends JComponent {
         if (InstanceIcons.clientJar == null || !InstanceIcons.clientJar.isFile()) {
             g2.setFont(Ui.font(Ui.REGULAR, 11.5f));
             g2.setColor(Ui.MUTED);
-            g2.drawString("Block pictures appear after the game has been downloaded once.", gx, bottom + 30);
+            g2.drawString("Block pictures are still downloading; they appear here in a moment.", gx, bottom + 30);
         }
-        button(g2, editing != null && editing.kind == 'i' ? "Save changes" : "Add to Quick Play", c, instance != null);
+        button(g2, iconOnly ? "Save icon" : editing != null && editing.kind == 'i' ? "Save changes" : "Add to Quick Play", c, instance != null);
     }
 
     private void label(Graphics2D g2, String s, int x, int y) {

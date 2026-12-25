@@ -89,7 +89,7 @@ IFS=. read -r MAJ MIN PAT _REST <<< "${VER}.0.0"
   "$BUILD/launcher.rc" -O coff -o "$BUILD/launcher.res.o"
 "$CC" -O2 -s -municode -mwindows -Wall -Wno-unused-parameter \
   -I"$WINJDK/include" -I"$WINJDK/include/win32" \
-  "$HERE/launcher.c" "$BUILD/launcher.res.o" -lshell32 -Wl,--stack,8388608 -o "$STAGE/Sun Client.exe"
+  "$HERE/launcher.c" "$BUILD/launcher.res.o" -lshell32 -lole32 -luuid -Wl,--stack,8388608 -o "$STAGE/Sun Client.exe"
 cp "$BUILD/sunclient.ico" "$OUT/sunclient.ico"
 rm -rf "$BUILD"
 

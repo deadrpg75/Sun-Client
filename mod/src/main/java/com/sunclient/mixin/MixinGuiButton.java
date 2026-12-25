@@ -58,6 +58,7 @@ public abstract class MixinGuiButton extends Gui {
             mouseDragged(mc, mouseX, mouseY);
             GL11.glColorMask(true, true, true, true);
         }
+        if (com.sunclient.gui.Radial.following) return;
         int text = Theme.button(xPosition, yPosition, width, height, hovered, enabled, known ? SliderValues.get(self) : -1f);
         if (!known) mouseDragged(mc, mouseX, mouseY); // unknown sliders keep their own knob
 

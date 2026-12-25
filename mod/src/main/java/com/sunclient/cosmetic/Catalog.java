@@ -51,6 +51,8 @@ public final class Catalog {
         cape("mirage", "Mirage", R, false, 20, "Dunes and a shimmering desert sun.", 0xFFD9A0, 0xD98A4A, 0xFFF6D8, 0x8A4A2A);
         cape("coral", "Coral Reef", R, false, 21, "Branching coral in a warm shallow sea.", 0x1EA0B8, 0x0A4A6A, 0xFF7A8A, 0xFFE0A0);
         cape("magma", "Magma", E, false, 22, "Black rock with molten seams.", 0x16100E, 0x2A120A, 0xFF5A1E, 0xFFD23D);
+        cape("firstlight", "First Light", L, false, 23, "The first sunrise of the season, over folded hills.", 0x2B2A6B, 0xFF9A6A, 0xFFE3A0, 0xFFFFFF).pass = true;
+        cape("goldensun", "Golden Sun", S, false, 24, "The grand prize: a gilded sun on midnight blue.", 0x0B1030, 0x1A1440, 0xFFD27A, 0xFFF3C4).pass = true;
 
         // ---- wings: all of them flap
         add(Slot.WINGS, "luna", "Luna Moth", R, true, W_BUTTERFLY, "Pale green moth wings with long tails.", 0xCFF5C8, 0x7ACB8A, 0xFFE8A0, 0x5A8A6A).free = true;
@@ -62,6 +64,7 @@ public final class Catalog {
         add(Slot.WINGS, "frostbite", "Frostbite", L, true, W_CRYSTAL, "Shards of blue ice that catch the light.", 0xDFF8FF, 0x6FC8FF, 0xFFFFFF, 0x2A7AD0);
         add(Slot.WINGS, "solar", "Solar Sails", S, true, W_BLADES, "Blades of sunlight fanning out from your back.", 0xFFE08A, 0xFF9A3D, 0xFFFFFF, 0xFFC94D);
         add(Slot.WINGS, "circuit", "Circuit", L, true, W_MECH, "Armoured panels with neon seams.", 0x2A2E3A, 0x14161E, 0x3DF0FF, 0xFF3DB0);
+        add(Slot.WINGS, "daybreak", "Daybreak", S, true, W_FEATHER, "Night fading into gold, feather by feather.", 0xFFE0A0, 0xFF7A6A, 0x5A3AA8, 0xFFF4D8).pass = true;
 
         // ---- halos: five still, five that move
         add(Slot.HALO, "gilded", "Gilded", C, false, H_RING, "A simple ring of polished gold.", 0xFFD27A, 0xFFF0B0).free = true;
@@ -73,6 +76,7 @@ public final class Catalog {
         add(Slot.HALO, "corona", "Corona", S, true, H_CORONA, "A sun's corona turning over your head.", 0xFFB43D, 0xFFF0A0);
         add(Slot.HALO, "neon", "Neon", E, true, H_NEON, "A tube of light cycling through every colour.", 0xFF3DB0, 0x3DF0FF);
         add(Slot.HALO, "starlit", "Starlit", L, true, H_STARLIT, "A ring of stars chasing each other.", 0xFFFFFF, 0xBFD8FF);
+        add(Slot.HALO, "sunrise", "Sunrise", L, true, H_CORONA, "A coral dawn turning over your head.", 0xFF7A6A, 0xFFD0A0).pass = true;
 
         // ---- headphones
         add(Slot.HEADPHONES, "studio", "Studio", C, false, P_STUDIO, "Black cushions, brushed silver band.", 0x1E1E24, 0xC8CCD8, 0x3A3A44).free = true;
@@ -85,6 +89,7 @@ public final class Catalog {
         add(Slot.HEADPHONES, "gilded", "Gilded", L, false, P_STUDIO, "Black leather and real gold.", 0x14100C, 0xFFD27A, 0x2A2016);
         add(Slot.HEADPHONES, "bunny", "Bunny", E, false, P_BUNNY, "Fluffy white with tall bunny ears.", 0xFFFFFF, 0xFFC0D8, 0xF0E8F0);
         add(Slot.HEADPHONES, "bass", "Bass Drop", L, false, P_BASS, "Huge red cups for huge sound.", 0xE8281E, 0x1A1A1E, 0xFFFFFF);
+        add(Slot.HEADPHONES, "foxy", "Foxy", E, false, P_KITTY, "Orange cups with little fox ears.", 0xF0782A, 0xFFF4E8, 0x2A1A14).pass = true;
 
         // ---- eyewear
         add(Slot.EYEWEAR, "shades", "Shades", C, false, E_WAYFARER, "Classic black frames, dark lenses.", 0x141418, 0x1A1E2A, 0x3A3A44).free = true;
@@ -97,6 +102,7 @@ public final class Catalog {
         add(Slot.EYEWEAR, "monocle", "Monocle", L, false, E_MONOCLE, "Gold rim on a chain. Very proper.", 0xFFD27A, 0xE8F4FF, 0xFFF0B0);
         add(Slot.EYEWEAR, "anaglyph", "3D Specs", R, false, E_ANAGLYPH, "Red and blue, for the movies.", 0xFFFFFF, 0xFF2A2A, 0x2A6AFF);
         add(Slot.EYEWEAR, "scholar", "Scholar", C, false, E_SCHOLAR, "Thick black frames, clear lenses.", 0x0E0E12, 0xE8F4FF, 0x2A2A30);
+        add(Slot.EYEWEAR, "horizon", "Horizon Visor", L, false, E_VISOR, "A whole sunset in one lens.", 0xFFB43D, 0xFF3D8A, 0x2A1430).pass = true;
 
         // ---- bandanas: ten still, five that move
         add(Slot.BANDANA, "paisley_red", "Red Paisley", C, false, B_FOREHEAD, "The classic, tied round your forehead.", 0xC8201E, 0xFFFFFF, 0x1A0A0A).free = true;
@@ -137,6 +143,7 @@ public final class Catalog {
         add(Slot.GLOVES, "gauntlet", "Solar Gauntlets", L, false, G_GAUNTLET, "Gold plated, with a sun on the back.", 0xFFD27A, 0x8A5A1E, 0xFFF0B0);
         add(Slot.GLOVES, "mittens", "Mittens", C, false, G_MITTEN, "Knitted red and white mittens.", 0xD8281E, 0xFFFFFF, 0x8A1410);
         add(Slot.GLOVES, "cyber", "Cyber", E, false, G_CYBER, "Black with glowing seams.", 0x16181E, 0x3DF0FF, 0x2A2E38);
+        add(Slot.GLOVES, "ember", "Ember Gloves", E, false, G_CYBER, "Black with seams of hot ember.", 0x1A1210, 0xFF7A1E, 0x3A241A).pass = true;
 
         // ---- shoes
         add(Slot.SHOES, "runners", "Sunrise Runners", C, false, S_SNEAKER, "Orange and white, light on your feet.", 0xFF8A3D, 0xFFFFFF, 0xF4E8DC).free = true;
@@ -148,6 +155,7 @@ public final class Catalog {
         add(Slot.SHOES, "checker", "Skate Slip-ons", R, false, S_SLIPON, "Black and white checks.", 0x101012, 0xF4F4F4, 0xFFFFFF);
         add(Slot.SHOES, "lava", "Lava Steps", L, false, S_BOOT, "Black stone boots with molten cracks.", 0x1A1414, 0xFF5A1E, 0xFFD23D);
         add(Slot.SHOES, "cloud", "Cloud Walkers", E, false, S_SNEAKER, "Soft pastel, like walking on air.", 0xE8F0FF, 0xFFC0E0, 0xFFFFFF);
+        add(Slot.SHOES, "sunstep", "Sunstep High-tops", E, false, S_HIGHTOP, "Gold canvas with coral trim.", 0xFFD27A, 0xFF6A5A, 0xFFF6E4).pass = true;
 
         // ---- auras: things circling you and a coloured cloud (sprite, object colour, cloud colour, accent)
         add(Slot.AURA, "sunlit", "Sunlit", R, true, SP_SUN, "Little suns circling in a golden haze.", 0xFFD27A, 0xFFB43D, 0xFFF0B0).free = true;
@@ -164,6 +172,8 @@ public final class Catalog {
         add(Slot.AURA, "melody", "Melody", R, true, SP_NOTE, "Music notes in a teal shimmer.", 0x6FFFE0, 0x1EB0A0, 0xFFFFFF);
         add(Slot.AURA, "flutter", "Flutter", E, true, SP_BUTTERFLY, "Butterflies dancing in a lilac haze.", 0xFFB0F0, 0xA07AFF, 0xFFFFFF);
         add(Slot.AURA, "void", "Void", S, true, SP_ORB, "Dark orbs pulled through black-violet smoke.", 0x8A3DFF, 0x14081E, 0xFF3DD8);
+        add(Slot.AURA, "moonlit", "Moonlit", E, true, SP_MOON, "Pale moons in a lilac night.", 0xE8E4FF, 0x5A4AC8, 0xFFFFFF).pass = true;
+        add(Slot.AURA, "goldrush", "Golden Hour", S, true, SP_SUN, "Suns wheeling through amber light.", 0xFFF0B0, 0xFF6A2A, 0xFFFFFF).pass = true;
 
         // ---- pets
         add(Slot.PET, "fox", "Sunny the Fox", R, true, PET_FOX, "A fox kit who follows you everywhere.", 0xF0782A, 0xFFF4E8, 0x2A1A14).free = true;
@@ -171,6 +181,9 @@ public final class Catalog {
         add(Slot.PET, "penguin", "Pip the Penguin", E, true, PET_PENGUIN, "Waddles behind you, flippers out.", 0x1E2430, 0xFFFFFF, 0xFFA83D);
         add(Slot.PET, "dragon", "Ember the Dragonling", L, true, PET_DRAGON, "A tiny dragon with flapping wings.", 0xE8462A, 0xFFC94D, 0x5A1410);
         add(Slot.PET, "bunny", "Clover the Bunny", R, true, PET_BUNNY, "Hops along with floppy ears.", 0xF4F0EC, 0xFFC0D0, 0x8A7A70);
+        add(Slot.PET, "nyx", "Nyx the Midnight Cat", E, true, PET_CAT, "Black fur, golden stripes, zero fear.", 0x23243A, 0x8A7AD8, 0xFFD27A).pass = true;
+        add(Slot.PET, "aurum", "Aurum the Golden Fox", L, true, PET_FOX, "A fox kit made of afternoon sun.", 0xFFC94D, 0xFFFFFF, 0x8A5A10).pass = true;
+        add(Slot.PET, "helios", "Helios the Sun Dragon", S, true, PET_DRAGON, "The season's grand prize, gold to the wingtips.", 0xFFC23D, 0xFFF6DC, 0xC8541E).pass = true;
 
         // ---- pet emotes
         add(Slot.PET_EMOTE, "sit", "Sit", C, true, 0, "Your pet sits and looks up at you.", 0xFFD27A).free = true;
@@ -220,9 +233,10 @@ public final class Catalog {
     /** Test builds can wear everything: -Dsun.cosmetics.all=true. */
     private static final boolean ALL = Boolean.getBoolean("sun.cosmetics.all");
 
+    /** "*" in your unlocked list = everything, including items added later. */
     public static boolean owned(Cosmetic c) {
         if (c == null) return false;
-        return c.free || ALL || ClientSettings.get().unlocked.contains(c.key());
+        return c.free || ALL || ClientSettings.get().unlocked.contains(c.key()) || ClientSettings.get().unlocked.contains("*");
     }
 
     /** What you wear in a slot (null = nothing). */

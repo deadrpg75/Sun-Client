@@ -121,7 +121,7 @@ public class MinigamesScreen extends GuiScreen {
             } else {
                 Integer best = s.best.get("sprint");
                 fr.drawStringWithShadow("§eControls", x + 12, y0 + 58, 0xFFFFFF);
-                String[] lines = {"A / D  switch lanes", "Space  jump the fences", "S  slide under beams", "Dodge the TNT walls", "Gold = Sun coins (+10)"};
+                String[] lines = {"A / D  switch lanes", "Space  jump the fences", "S  slide under beams", "Dodge the TNT walls", "Grab the gold ingots"};
                 for (int k = 0; k < lines.length; k++) fr.drawStringWithShadow("§7" + lines[k], x + 12, y0 + 72 + k * 12, 0xFFFFFF);
                 fr.drawStringWithShadow("§7Best §f" + (best == null ? 0 : best), x + 12, y0 + ch - 34, 0xFFFFFF);
                 fr.drawStringWithShadow(over ? "§a▶ Click to run (or press 5)" : "§8Click to run (or press 5)", x + 12, y0 + ch - 20, 0xFFFFFF);

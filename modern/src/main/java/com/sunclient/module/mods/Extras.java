@@ -226,8 +226,9 @@ public final class Extras {
         /** Menus that show the world behind them: inventories, chests, the pause wheel and Sun Client's own (not chat, not the HUD editor). */
         public boolean wants(net.minecraft.client.gui.screens.Screen s) {
             if (!on() || strength.get() < 1 || Minecraft.getInstance().level == null) return false;
-            if (s instanceof com.sunclient.ui.HudEditorScreen) return false;
-            return s instanceof com.sunclient.ui.SunScreen || s instanceof com.sunclient.ui.PauseRadial
+            if (s instanceof com.sunclient.ui.HudEditorScreen || s instanceof com.sunclient.rewind.ReplayScreen) return false;   // a replay is the world itself
+            return s instanceof com.sunclient.ui.SunScreen || s instanceof com.sunclient.ui.PauseRadial || com.sunclient.ui.Radial.applies(s)
+                    || com.sunclient.hooks.MenuTheme.themed(s) && !(s instanceof net.minecraft.client.gui.screens.DeathScreen)
                     || s instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
         }
     }

@@ -108,6 +108,18 @@ public final class SunClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             ScreenEvents.afterRender(screen).register((s, g, mx, my, d) -> com.sunclient.ui.InvitePopup.INSTANCE.draw(g, s.width, s.height, mx, my));
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(e.button() == 0 && com.sunclient.ui.InvitePopup.INSTANCE.click()));
+            if (com.sunclient.ui.Radial.applies(screen)) {
+                if (screen instanceof net.minecraft.client.gui.screens.options.VideoSettingsScreen && com.sunclient.config.ClientSettings.get().sunVideo
+                        && net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).stream().noneMatch(b -> b.getMessage().getString().startsWith("Quality Presets")))     // still there after a resize
+                    net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(Button.builder(Component.literal("Quality Presets..."),
+                            b -> mc.setScreen(com.sunclient.ui.VideoScreen.presetsFrom(screen))).bounds(w / 2 - 155, 4, 150, 20).build());
+                net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> {
+                    if (e.button() == 0 && !com.sunclient.ui.InvitePopup.INSTANCE.click()) com.sunclient.ui.Radial.press(s, e);
+                    return false;
+                });
+                net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseRelease(screen).register((s, e) -> { com.sunclient.ui.Radial.letGo(); return true; });
+                net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, sx, sy) -> { com.sunclient.ui.Radial.wheel(s, sy); return false; });
+            }
             if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) {
                 ScreenEvents.afterRender(screen).register((s, g, mx, my, d) -> com.sunclient.ui.ChatExtras.draw(s, g, mx, my));
                 net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(e.button() == 0 && com.sunclient.ui.ChatExtras.click(s, e.x(), e.y())));

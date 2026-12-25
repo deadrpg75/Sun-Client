@@ -12,6 +12,8 @@ public final class Cosmetic {
     public final int[] c;
     /** Everyone has it from the start. */
     public boolean free;
+    /** Only in the Solstice Pass: never sold in the Sunmarket. */
+    public boolean pass;
 
     Cosmetic(Slot slot, String id, String name, String rarity, boolean animated, int style, String about, int... colours) {
         this.slot = slot; this.id = id; this.name = name; this.rarity = rarity; this.animated = animated; this.style = style;

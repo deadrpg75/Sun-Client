@@ -29,6 +29,21 @@ public class VideoScreen extends SunSettingsScreen {
         return n.contains("sodium") && (n.contains("VideoSettings") || n.contains("OptionsScreen") || n.contains("OptionsGUI"));
     }
 
+    /** Sodium's page, kept for "More video options" while the branching menu shows Minecraft's own options. */
+    private static Screen sodium;
+
+    /** What opens instead of {@code screen}: this page, or with the branching Esc menu Minecraft's own options as branches. */
+    public static Screen instead(Screen screen, Screen from) {
+        if (!Radial.applies(from)) return new VideoScreen(from, screen);
+        if (screen instanceof net.minecraft.client.gui.screens.options.VideoSettingsScreen) return screen;
+        sodium = screen;
+        net.minecraft.client.Minecraft m = net.minecraft.client.Minecraft.getInstance();
+        return new net.minecraft.client.gui.screens.options.VideoSettingsScreen(from, m, m.options);
+    }
+
+    /** From the branching video menu to this page and its quality presets. */
+    public static Screen presetsFrom(Screen menu) { return new VideoScreen(menu, sodium); }
+
     // ------------------------------------------------------------------ presets
 
     public static final String[] PRESETS = {"Max FPS", "Balanced", "Quality", "Ultra"};

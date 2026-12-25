@@ -182,6 +182,12 @@ final class Instances {
     /** One at a time: instances share Java, libraries and assets. Does nothing when a setup that was running finished the job. */
     static synchronized void setup(Paths paths, Instance in, Installer.Log log) throws Exception {
         if (!in.setupPending) return;
+        boolean mine = !Progress.active();                     // Play already shows its own progress
+        if (mine) Progress.begin(in.id);
+        try { download(paths, in, log); } finally { if (mine) Progress.end(); }
+    }
+
+    private static void download(Paths paths, Instance in, Installer.Log log) throws Exception {
         GameVersion v = in.game();
         if (v.solar() && in.includeSun) Addons.installBundledMod(paths, in, log);
         if (v.plain()) {
@@ -200,6 +206,7 @@ final class Instances {
     static void setup(Instance in, Installer.Log log) throws IOException {
         boolean shaders = SolarPresets.wantsShaders(in);
         boolean empty = "Empty".equals(in.preset);            // an empty Fabric instance only gets Fabric API
+        int done = 0, all = Math.max(1, templateMods(in.game()).size());
         for (String[] m : templateMods(in.game())) {
             if (in.legacyFabric()) break;                    // the 1.8.9 template's mods (OptiFine, Phosphor…) are Forge mods
             if (empty && !"fabric-api".equals(m[1])) continue;
@@ -209,8 +216,10 @@ final class Instances {
                 if (jar != null) Addons.installOptifine(in, jar);
                 continue;
             }
+            done++;
             if (in.has(m[0])) continue;
             log.line("Installing " + m[2] + " into " + in.name + "…");
+            Progress.stage("Adding " + m[2], 0.86f + 0.12f * done / all, 0.86f + 0.12f * (done + 1) / all);
             try {
                 Modrinth.install(Modrinth.project(m[1] != null ? m[1] : m[0]), in, log);
             } catch (IOException e) {

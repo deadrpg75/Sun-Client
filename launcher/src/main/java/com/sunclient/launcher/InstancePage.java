@@ -57,12 +57,33 @@ final class InstancePage extends JPanel {
         back.addMouseListener(new MouseAdapter() { @Override public void mouseClicked(MouseEvent e) { app.show("home"); } });
         content.add(back);
         content.add(Ui.gap(12));
-        content.add(Ui.displayLabel(in.name, Ui.LIGHT_W, 44f, Ui.TEXT));
+        Ui.Row head = new Ui.Row(16);
+        final JComponent icon = new JComponent() {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = Ui.smooth(g);
+                QuickPlayDialog.drawImg(g2, InstanceIcons.of(in, Ui.px(this, 56), this), 0, 2, 56);
+                g2.dispose();
+            }
+        };
+        icon.setPreferredSize(new Dimension(58, 60));
+        icon.setToolTipText("Change the icon");
+        icon.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        icon.addMouseListener(new MouseAdapter() { @Override public void mouseClicked(MouseEvent e) { QuickPlayDialog.icon(app, in, app::refresh); } });
+        head.add(icon);
+        head.add(Ui.displayLabel(in.name, Ui.LIGHT_W, 44f, Ui.TEXT));
+        content.add(Ui.natural(head));
         content.add(Ui.gap(6));
         int packs = in.resourcePackFiles().size();
         String line = in.game().label() + "   ·   " + in.modCount() + " mods   ·   " + packs + " resource pack" + (packs == 1 ? "" : "s");
         if (!in.packProjectId.isEmpty()) line += "   ·   Modpack " + in.packVersion;
-        content.add(Ui.label(line, Ui.REGULAR, 15f, Ui.MUTED));
+        Ui.Row about = new Ui.Row(10);
+        about.add(Ui.label(line, Ui.REGULAR, 15f, Ui.MUTED));
+        Ui.Button look = new Ui.Button("Change icon", Icons.IMAGE.size(13), Ui.Button.GHOST, 30, () -> QuickPlayDialog.icon(app, in, app::refresh));
+        about.add(look);
+        Ui.Button desk = new Ui.Button("Add to desktop", Icons.PLUS.size(13), Ui.Button.GHOST, 30, () -> Shortcuts.add(app, in));
+        desk.setToolTipText("A desktop icon that opens this instance straight away");
+        about.add(desk);
+        content.add(Ui.natural(about));
         content.add(Ui.gap(22));
 
         Ui.Row actions = new Ui.Row(10);
@@ -161,7 +182,8 @@ final class InstancePage extends JPanel {
 
     private void maps(Instance in) {
         List<File> worlds = in.worlds();
-        for (File f : worlds) content.add(fileRow(in, f, "map"));
+        for (final File f : worlds) content.add(((Widgets.FileRow) fileRow(in, f, "map"))
+                .with(new Ui.Button("Add to desktop", null, Ui.Button.GHOST, 30, () -> Shortcuts.addWorld(app, in, f))));
         if (worlds.isEmpty()) content.add(Widgets.empty(curse ? "No maps or worlds yet. Add one from CurseForge, or a world folder in Open folder."
                 : "No maps or worlds yet. Modrinth has no maps: switch to CurseForge above to find " + in.version + " maps."));
     }

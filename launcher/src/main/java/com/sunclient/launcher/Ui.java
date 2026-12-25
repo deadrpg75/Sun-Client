@@ -1246,7 +1246,7 @@ final class Ui {
                         if (src != null) MEM.put(key, cover(src, px, px));
                     } catch (Exception ignored) {
                     } finally {
-                        SwingUtilities.invokeLater(new Runnable() { public void run() { c.repaint(); } });
+                        SwingUtilities.invokeLater(new Runnable() { public void run() { if (c != null) c.repaint(); } });
                     }
                 }
             });
@@ -1266,7 +1266,7 @@ final class Ui {
                         if (src != null) MEM.put(key, cover(src, w, h));
                     } catch (Exception ignored) {
                     } finally {
-                        SwingUtilities.invokeLater(new Runnable() { public void run() { c.repaint(); } });
+                        SwingUtilities.invokeLater(new Runnable() { public void run() { if (c != null) c.repaint(); } });
                     }
                 }
             });

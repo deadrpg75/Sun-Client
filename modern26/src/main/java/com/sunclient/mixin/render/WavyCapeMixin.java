@@ -29,6 +29,7 @@ public abstract class WavyCapeMixin {
         ci.cancel();
         if (s.isInvisible || !s.showCape || s.skin.cape() == null || hasLayer(s.chestEquipment, EquipmentClientInfo.LayerType.WINGS)) return;
         pose.pushPose();
+        sun$out(pose, s);
         if (hasLayer(s.chestEquipment, EquipmentClientInfo.LayerType.HUMANOID)) pose.translate(0.0F, -0.053125F, 0.06875F);
         model.setupAnim(s);
         model.root().translateAndRotate(pose);
@@ -36,5 +37,15 @@ public abstract class WavyCapeMixin {
         model.body.getChild("cape").translateAndRotate(pose);
         Modules.WAVY_CAPES.draw(pose, out, RenderTypes.entitySolid(s.skin.cape().texturePath()), light, s.ageInTicks, s.capeFlap, s.capeLean);
         pose.popPose();
+    }
+
+    @Inject(method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/AvatarRenderState;FF)V",
+            at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", shift = At.Shift.AFTER), require = 0)
+    private void sun$plain(PoseStack pose, SubmitNodeCollector out, int light, AvatarRenderState s, float yRot, float xRot, CallbackInfo ci) { sun$out(pose, s); }
+
+    /** With wings on, the cape hangs clear of them. */
+    @org.spongepowered.asm.mixin.Unique
+    private static void sun$out(PoseStack pose, AvatarRenderState s) {
+        if (com.sunclient.cosmetic.LayerCosmetics.wings(s.id)) pose.translate(0, 0, com.sunclient.cosmetic.Wardrobe.CAPE_OUT);
     }
 }

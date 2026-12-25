@@ -49,6 +49,7 @@ public final class Main {
         hw.start();
 
         boolean gui = true;
+        String open = null;
         String[] newInstance = null;
         File previewDir = null;
         for (int i = 0; i < args.length; i++) {
@@ -61,6 +62,7 @@ public final class Main {
             else if (a.equals("--memory") && i + 1 < args.length) settings.memoryMb = Integer.parseInt(args[++i]);
             else if (a.equals("--instance") && i + 1 < args.length) settings.selectedInstance = args[++i];
             else if (a.equals("--world") && i + 1 < args.length) settings.openWorld = args[++i];      // a world folder to open
+            else if (a.equals("--open") && i + 1 < args.length) open = args[++i];                     // a desktop icon (Shortcuts)
             else if (a.equals("--rosetta")) settings.nativeArm64 = false;
             else if (a.equals("--native")) settings.nativeArm64 = true;
             else if (a.equals("--preview") && i + 1 < args.length) previewDir = new File(args[++i]);
@@ -101,11 +103,11 @@ public final class Main {
             System.exit(0);
         }
         if (gui) {
-            if (SingleInstance.handOff(paths)) {                 // already open (maybe hidden while you play): show that one
+            if (SingleInstance.handOff(paths, open)) {                 // already open (maybe hidden while you play): show that one
                 System.out.println("Sun Client is already running; showing its window.");
                 System.exit(0);
             }
-            LauncherWindow.open(paths, settings, instances);
+            LauncherWindow.open(paths, settings, instances, open);
             return;
         }
         System.exit(runCli(paths, settings, instances));
@@ -151,32 +153,36 @@ public final class Main {
     }
 
     /** A Windows .ico with PNG-compressed 16-256 px images (Vista and later read PNG entries). */
-    private static void writeIco(File out) throws IOException {
+    private static void writeIco(File out) throws IOException { writeIco(out, LauncherWindow.renderIcon(1024)); }
+
+    /** {@code big} at n x n; halving first keeps small sizes crisp. */
+    static java.awt.image.BufferedImage scaled(java.awt.image.BufferedImage big, int n) {
+        java.awt.image.BufferedImage img = big;
+        int cur = big.getWidth();
+        while (cur / 2 >= n) {
+            cur /= 2;
+            java.awt.image.BufferedImage half = new java.awt.image.BufferedImage(cur, cur, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g = half.createGraphics();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(img, 0, 0, cur, cur, null);
+            g.dispose();
+            img = half;
+        }
+        if (cur == n) return img;
+        java.awt.image.BufferedImage fit = new java.awt.image.BufferedImage(n, n, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = fit.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(img, 0, 0, n, n, null);
+        g.dispose();
+        return fit;
+    }
+
+    static void writeIco(File out, java.awt.image.BufferedImage big) throws IOException {
         int[] sizes = {16, 20, 24, 32, 40, 48, 64, 128, 256};
-        java.awt.image.BufferedImage big = LauncherWindow.renderIcon(1024);
         java.util.List<byte[]> pngs = new java.util.ArrayList<byte[]>();
         for (int n : sizes) {
-            java.awt.image.BufferedImage img = big;
-            int cur = big.getWidth();
-            while (cur / 2 >= n) {                     // halving keeps small sizes crisp
-                cur /= 2;
-                java.awt.image.BufferedImage half = new java.awt.image.BufferedImage(cur, cur, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-                java.awt.Graphics2D g = half.createGraphics();
-                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                g.drawImage(img, 0, 0, cur, cur, null);
-                g.dispose();
-                img = half;
-            }
-            if (cur != n) {
-                java.awt.image.BufferedImage fit = new java.awt.image.BufferedImage(n, n, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-                java.awt.Graphics2D g = fit.createGraphics();
-                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-                g.drawImage(img, 0, 0, n, n, null);
-                g.dispose();
-                img = fit;
-            }
             java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
-            javax.imageio.ImageIO.write(img, "png", buf);
+            javax.imageio.ImageIO.write(scaled(big, n), "png", buf);
             pngs.add(buf.toByteArray());
         }
         java.io.DataOutputStream o = new java.io.DataOutputStream(new java.io.FileOutputStream(out));

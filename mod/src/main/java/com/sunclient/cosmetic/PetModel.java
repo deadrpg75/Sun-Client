@@ -141,6 +141,8 @@ public final class PetModel extends ModelBase {
         public float time;
         /** Head turn (degrees) and look up/down. */
         public float headYaw, headPitch;
+        /** 1 = full size. */
+        public float size = 1;
         /** Playing pet emote (Catalog pet emote style) and its time; -1 none. */
         public int emote = -1;
         public float emoteT;
@@ -231,7 +233,7 @@ public final class PetModel extends ModelBase {
                 break;
             }
         }
-        if (a.hop > 0) { a.lift += (float) Math.sin(a.hop * Math.PI) * 4; rot("body", -0.4f * a.hop, 0, 0); }
+        if (a.hop > 0) { a.lift += (float) Math.sin(a.hop * Math.PI) * 1.5f; rot("body", -0.3f * (float) Math.sin(a.hop * Math.PI * 2), 0, 0); }
         if (a.emote >= 0) emote(a);
     }
 
@@ -242,12 +244,8 @@ public final class PetModel extends ModelBase {
         switch (a.emote) {
             case 0: {        // sit
                 if (kind == Catalog.PET_PENGUIN) { a.roll = 0; rot("head", -0.4f * in, 0, 0); rot("flipL", 0, 0, 0.6f * in * Math.abs((float) Math.sin(e * 3))); break; }
-                rot("body", -0.75f * in, 0, 0);
-                move("body", 0, 1.5f * in, 1.0f * in);
-                rot("legBL", -1.3f * in, 0, 0); rot("legBR", -1.3f * in, 0, 0);
-                move("legBL", 0, -0.5f * in, -0.8f * in); move("legBR", 0, -0.5f * in, -0.8f * in);
-                move("head", 0, -0.6f * in, 0.4f * in);
-                rot("head", -0.35f * in, 0, (float) Math.sin(e * 2) * 0.1f * in);
+                sit(in);
+                rot("head", -0.25f * in, 0, (float) Math.sin(e * 2) * 0.1f * in);
                 break;
             }
             case 1: {        // chase its tail
@@ -286,6 +284,29 @@ public final class PetModel extends ModelBase {
             }
             default: break;
         }
+    }
+
+    /** Sits down on four legs: the rump on the ground, the hind legs flat and forward beside it, the front legs and the head still on the body. */
+    private void sit(float in) {
+        Part body = byName.get("body"), head = byName.get("head");
+        boolean bunny = kind == Catalog.PET_BUNNY;
+        float angle = kind == Catalog.PET_DRAGON ? -0.5f : -0.6f;                    // how far the chest is up, from level
+        float cos = (float) Math.cos(angle), sin = (float) Math.sin(angle);
+        float top = body.by, bottom = body.by + body.h, front = body.bz, back = body.bz + body.d;
+        float y = 24 - (bottom * cos - back * sin);                                  // the lowest corner of the rump is on the ground
+        rot("body", (angle - body.rx) * in, 0, 0);
+        move("body", 0, (y - body.py) * in, 0);
+        // the head's lower back edge stays over the top of the chest
+        float neckY = y + top * cos - front * sin + 0.9f, neckZ = body.pz + top * sin + front * cos + 0.8f;
+        move("head", 0, (neckY - (head.by + head.h) - head.py) * in, (neckZ - (head.bz + head.d) - head.pz) * in);
+        if (!bunny) {                                                                // a bunny's hind feet are flat already
+            for (int i = 0; i < 2; i++) {
+                String leg = i == 0 ? "legBL" : "legBR";
+                rot(leg, -(float) Math.PI / 2 * in, 0, 0);
+                move(leg, (i == 0 ? -0.5f : 0.5f) * in, (23 - byName.get(leg).py) * in, 0);
+            }
+        }
+        rot("tail", (kind == Catalog.PET_FOX ? 0.45f : kind == Catalog.PET_DRAGON ? 0.3f : 0) * in, 0, 0);
     }
 
     /**

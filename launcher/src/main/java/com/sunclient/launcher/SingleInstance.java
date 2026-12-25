@@ -15,7 +15,7 @@ final class SingleInstance {
     private static File portFile(Paths paths) { return new File(paths.base, "launcher.port"); }
 
     /** True if a launcher was already running and got the message; then this copy should quit. */
-    static boolean handOff(Paths paths) {
+    static boolean handOff(Paths paths, String open) {
         if (Boolean.getBoolean("sun.multi")) return false;
         try {
             File f = portFile(paths);
@@ -26,7 +26,7 @@ final class SingleInstance {
                 s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 700);
                 s.setSoTimeout(1500);
                 OutputStream out = s.getOutputStream();
-                out.write("sun-client show\n".getBytes(StandardCharsets.UTF_8));
+                out.write((open == null ? "sun-client show\n" : "sun-client open " + open.replace('\n', ' ') + "\n").getBytes(StandardCharsets.UTF_8));
                 out.flush();
                 BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
                 return "ok".equals(in.readLine());
@@ -38,8 +38,8 @@ final class SingleInstance {
         }
     }
 
-    /** Listens for "show" requests from later copies. */
-    static void listen(final Paths paths, final Runnable onShow) {
+    /** Listens for later copies: "show" (null), or "open" with what a desktop icon wants to start (Shortcuts). */
+    static void listen(final Paths paths, final java.util.function.Consumer<String> onShow) {
         try {
             final ServerSocket server = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
             File f = portFile(paths);
@@ -53,9 +53,11 @@ final class SingleInstance {
                             try {
                                 s.setSoTimeout(1500);
                                 BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
-                                if ("sun-client show".equals(in.readLine())) {
+                                String line = in.readLine();
+                                boolean open = line != null && line.startsWith("sun-client open ");
+                                if (open || "sun-client show".equals(line)) {
                                     s.getOutputStream().write("ok\n".getBytes(StandardCharsets.UTF_8));
-                                    onShow.run();
+                                    onShow.accept(open ? line.substring(16) : null);
                                 }
                             } finally {
                                 s.close();

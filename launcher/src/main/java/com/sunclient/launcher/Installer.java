@@ -88,7 +88,10 @@ final class Installer {
         result.classpath.add(forge);
 
         log.line("Downloading Forge libraries…");
+        int at = 0;
+        Progress.stage("Downloading Forge", 0.15f, 0.2f);
         for (String coord : FORGE_LIBRARIES) {
+            Progress.at(at++, FORGE_LIBRARIES.length);
             seen.add(groupArtifact(coord));
             File f = mavenFile(coord);
             List<String> urls = new ArrayList<String>();
@@ -128,7 +131,10 @@ final class Installer {
         result.mainClass = Json.str(profile.get("mainClass"));
         result.legacyFabric = true;
         log.line("Downloading Legacy Fabric libraries…");
+        int at = 0;
+        Progress.stage("Downloading Legacy Fabric", 0.15f, 0.2f);
         for (Object o : Json.arr(profile.get("libraries"))) {
+            Progress.at(at++, Json.arr(profile.get("libraries")).size());
             Map<String, Object> lib = Json.obj(o);
             String coord = Json.str(lib.get("name"));
             if (coord.startsWith("org.lwjgl")) continue;
@@ -147,7 +153,10 @@ final class Installer {
     private void installVanilla(Map<String, Object> version, Result result, Set<String> seen, Platform.JavaInfo java) throws Exception {
         log.line("Downloading Minecraft libraries…");
         List<File> nativeJars = new ArrayList<File>();
+        int lib0 = 0, libs = Json.arr(version.get("libraries")).size();
+        Progress.stage("Downloading libraries", 0.2f, 0.32f);
         for (Object o : Json.arr(version.get("libraries"))) {
+            Progress.at(lib0++, libs);
             Map<String, Object> lib = Json.obj(o);
             if (!rulesAllow(lib)) continue;
             String name = Json.str(lib.get("name"));
@@ -176,6 +185,7 @@ final class Installer {
         Map<String, Object> client = Json.obj(Json.obj(version.get("downloads")).get("client"));
         File clientJar = new File(paths.versions, MC_VERSION + "/" + MC_VERSION + ".jar");
         log.line("Downloading Minecraft " + MC_VERSION + "…");
+        Progress.file("Downloading Minecraft " + MC_VERSION, 0.32f, 0.42f);
         Http.download(Json.str(client.get("url")), clientJar, Json.str(client.get("sha1")));
         result.classpath.add(clientJar);
 
@@ -295,8 +305,16 @@ final class Installer {
         Map<String, Object> objects = Json.obj(Json.obj(Json.parse(readFile(indexFile))).get("objects"));
 
         final List<String> hashes = new ArrayList<String>();
-        for (Object o : objects.values()) hashes.add(Json.str(Json.obj(o).get("hash")));
+        long missing = 0;
+        Set<String> once = new HashSet<String>();
+        for (Object o : objects.values()) {
+            String h = Json.str(Json.obj(o).get("hash"));
+            hashes.add(h);
+            Object size = Json.obj(o).get("size");
+            if (size instanceof Number && once.add(h) && !new File(paths.assets, "objects/" + h.substring(0, 2) + "/" + h).isFile()) missing += ((Number) size).longValue();
+        }
         log.line("Checking " + hashes.size() + " assets…");
+        Progress.files("Downloading sounds and languages", 0.42f, 0.86f, missing);
 
         ExecutorService pool = Executors.newFixedThreadPool(16);
         final AtomicInteger done = new AtomicInteger();

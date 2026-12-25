@@ -42,6 +42,11 @@ final class Settings {
     String skippedUpdate = "";
     /** Show this account's skin in game (offline names often have none); "" = your username's. */
     String skinName = "";
+    /** Windows: Sun Client keeps its Start menu entry up to date; the question about it was asked. */
+    String startMenu = "";                        // the .exe it points to, "" = no entry
+    boolean startMenuAsked;
+    /** What a desktop icon wanted to start when an update came first (Shortcuts); used once after the restart. */
+    String openAfterUpdate = "";
     /** The first notification (which makes macOS ask for permission) was sent. */
     boolean notificationsAsked;
     /** Screensaver keeps the display awake: "ask" (first time), "yes" or "no". */
@@ -117,6 +122,9 @@ final class Settings {
             String old = p.getProperty("appIcon", "");                  // a fixed icon picked before 0.5.6 stays
             if (p.getProperty("appIconMode") == null && ("Sunrise".equals(old) || "Sunset".equals(old))) appIcon = old;
             skinName = p.getProperty("skinName", skinName);
+            startMenu = p.getProperty("startMenu", "");
+            startMenuAsked = Boolean.parseBoolean(p.getProperty("startMenuAsked", "false"));
+            openAfterUpdate = p.getProperty("openAfterUpdate", "");
             caffeinate = p.getProperty("caffeinate", caffeinate);
             gameVersion = p.getProperty("gameVersion", gameVersion);
             quickPlay = p.getProperty("quickPlay", quickPlay);
@@ -165,6 +173,9 @@ final class Settings {
         p.setProperty("betaUpdates", String.valueOf(betaUpdates));
         p.setProperty("skippedUpdate", skippedUpdate);
         p.setProperty("skinName", skinName);
+        p.setProperty("startMenu", startMenu);
+        p.setProperty("startMenuAsked", String.valueOf(startMenuAsked));
+        p.setProperty("openAfterUpdate", openAfterUpdate);
         p.setProperty("notificationsAsked", String.valueOf(notificationsAsked));
         p.setProperty("caffeinate", caffeinate);
         p.setProperty("gameVersion", gameVersion);

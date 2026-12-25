@@ -20,7 +20,7 @@ public class MinigamesScreen extends SunScreen {
         RenderUtil.roundedOutline(x, cy, cw, ch, 10, 1, 0x40FFFFFF);
         Text.draw("Solar Sprint", x + 14, cy + 14, 11, Text.BOLD, Theme.INK_STRONG);
         Text.draw("Three lanes. Jump fences, slide under beams,", x + 14, cy + 34, 7, Text.REGULAR, Theme.INK);
-        Text.draw("dodge the TNT, grab the sun coins.", x + 14, cy + 46, 7, Text.REGULAR, Theme.INK);
+        Text.draw("dodge the TNT, grab the gold ingots.", x + 14, cy + 46, 7, Text.REGULAR, Theme.INK);
         Text.draw("Best  " + ClientSettings.get().bestSprint, x + 14, cy + 64, 8, Text.SEMIBOLD, Theme.INK);
         button("play-sprint", "PLAY", x + 14, cy + ch - 30, 96, 18, true, () -> mc.gui.setScreen(new SolarSprint(this)));
     }

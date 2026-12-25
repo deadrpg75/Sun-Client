@@ -739,9 +739,9 @@ public class SunMainMenu extends GuiScreen {
     private static final String[] LOCKER_KIND = {"skin", "pose", "spawn", "cape", "wings", "halo", "headphones", "eyewear",
             "bandana", "scarf", "gloves", "shoes", "aura", "pet", "petemote", "emote", "theme"};
     private static final String[] MARKET_CATS = {"All", "Featured", "On sale", "Bundles", "Capes", "Wings", "Halos", "Headphones", "Eyewear",
-            "Bandanas", "Scarves", "Gloves", "Shoes", "Auras", "Pets", "Pet emotes", "Emotes", "Poses", "Spawn-ins", "Crosshairs", "Skies"};
+            "Bandanas", "Scarves", "Gloves", "Shoes", "Auras", "Pets", "Pet emotes"};
     private static final String[] MARKET_KIND = {null, null, null, "bundle", "cape", "wings", "halo", "headphones", "eyewear",
-            "bandana", "scarf", "gloves", "shoes", "aura", "pet", "petemote", "emote", "pose", "spawn", "crosshair", "sky"};
+            "bandana", "scarf", "gloves", "shoes", "aura", "pet", "petemote"};
     private static final String[] RARITIES = {"All", "Common", "Rare", "Epic", "Legendary", "Solar"};
 
     private static String kindTitle(String k) {
@@ -844,10 +844,16 @@ public class SunMainMenu extends GuiScreen {
     // ---- the entries
 
     private List<Entry> marketEntries() {
-        ClientSettings s = ClientSettings.get();
         List<Entry> out = new ArrayList<Entry>();
-        for (final Store.Item it : Store.items()) {
-            final Entry e = new Entry();
+        for (Store.Item it : Store.items()) out.add(entry(it));
+        return out;
+    }
+
+    /** A Sunmarket item or pass reward with its 3D card art and whether it's yours. */
+    private Entry entry(final Store.Item it) {
+        ClientSettings s = ClientSettings.get();
+        final Entry e = new Entry();
+        {
             e.id = "shop:" + it.name;
             e.name = it.name; e.kind = it.kind; e.rarity = it.rarity; e.about = it.about;
             e.price = it.price; e.was = it.was; e.parts = it.parts();
@@ -879,9 +885,8 @@ public class SunMainMenu extends GuiScreen {
             e.noPreview = e.cape == null && e.pose == null && e.spawn == null && e.emote == null && e.fit == null && e.pet == null;
             e.sub = kindName(it.kind) + (e.parts > 1 ? "  ·  " + e.parts + " items" : "");
             e.art = lookArt(e, true);
-            out.add(e);
         }
-        return out;
+        return e;
     }
 
     private boolean marketMatches(Entry e, int cat) {
@@ -1743,43 +1748,61 @@ public class SunMainMenu extends GuiScreen {
 
     // ------------------------------------------------------------------ SOLSTICE PASS
 
+    private List<Entry> passFree, passPremium;
+
+    private static boolean allOwned(List<Entry> l) {
+        for (Entry e : l) for (String k : e.unlocks) {
+            com.sunclient.cosmetic.Cosmetic c = com.sunclient.cosmetic.Catalog.get(k);
+            if (c != null && !com.sunclient.cosmetic.Catalog.owned(c)) return false;
+        }
+        return true;
+    }
+
     private void pass() {
         float x = 16, y = 40, w = width - 32, h = height - y - 16;
         float[] c = panel(x, y, w, h, "SOLSTICE PASS", Store.season);
         float cx = c[0], cy = c[1], cw = c[2];
+        if (passFree == null) {
+            passFree = new ArrayList<Entry>(); passPremium = new ArrayList<Entry>();
+            for (Store.Item it : Store.free()) { Entry e = entry(it); e.price = it.tier; passFree.add(e); }
+            for (Store.Item it : Store.premium()) { Entry e = entry(it); e.price = it.tier; passPremium.add(e); }
+        }
         // level + unlock
-        Text.draw("Level 0 / 30  ·  play to earn stars (coming soon)", cx, cy - 2, 7, Text.MEDIUM, Theme.INK_SOFT);
+        boolean all = allOwned(passPremium) && allOwned(passFree);
+        Text.draw(all ? "Every reward is yours" : "Level 0 / 30  ·  play to earn stars (coming soon)", cx, cy - 2, 7, Text.MEDIUM, Theme.INK_SOFT);
         RenderUtil.roundedRect(cx, cy + 9, 160, 4, 2, Theme.alpha(Theme.INK, 0x18));
-        button("unlock", "Unlock Premium  ·  " + Store.passPrice + " " + Store.currency, cx + cw - 150, cy - 6, 150, 18, true, true,
+        if (all) RenderUtil.roundedRect(cx, cy + 9, 160, 4, 2, Theme.alpha(Theme.ACCENT, 0xFF));
+        if (!all) button("unlock", "Unlock Premium  ·  " + Store.passPrice + " " + Store.currency, cx + cw - 150, cy - 6, 150, 18, true, true,
                 new Runnable() { public void run() { say("The Solstice Pass opens with the Sun Client servers"); } });
-        float top = cy + 26, tileW = 50, gap = 6, rowH = 66;
+        float top = cy + 22, rowH = Math.max(66, Math.min(124, (y + h - 22 - top - 20) / 2f)), tileW = Math.max(54, Math.min(84, rowH * 0.74f)), gap = 6;
         float viewW = cw - 46, maxScroll = Math.max(0, 30 * (tileW + gap) + 24 - viewW);
         passScroll = Math.max(0, Math.min(passScroll, maxScroll));
         Text.draw("FREE", cx, top + rowH / 2f - 4, 7, Text.BOLD, Theme.INK);
-        Text.draw("PREMIUM", cx, top + rowH + 22 + rowH / 2f - 4, 7, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
+        Text.draw("PREMIUM", cx, top + rowH + 20 + rowH / 2f - 4, 7, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
         float lx = cx + 46;
         RenderUtil.scissor(lx * zoom, 0, viewW * zoom, height * zoom);
-        java.util.Map<Integer, Store.Item> free = new java.util.HashMap<Integer, Store.Item>(), prem = new java.util.HashMap<Integer, Store.Item>();
-        for (Store.Item it : Store.free()) free.put(it.tier, it);
-        for (Store.Item it : Store.premium()) prem.put(it.tier, it);
+        Entry[] free = new Entry[31], prem = new Entry[31];
+        for (Entry e : passFree) free[e.price] = e;
+        for (Entry e : passPremium) prem[e.price] = e;
         for (int t = 1; t <= 30; t++) {
             float tx = lx + (t - 1) * (tileW + gap) - passScroll + (t == 30 ? 4 : 0);
             float tw = t == 30 ? tileW + 18 : tileW;
             if (tx > lx + viewW || tx + tw < lx) continue;
-            tile(tx, top, tw, rowH, t, free.get(t), false);
-            Text.centered(String.valueOf(t), tx + tw / 2f, top + rowH + 6, 7, Text.BOLD, t % 10 == 0 ? Theme.alpha(Theme.ACCENT, 0xFF) : Theme.INK_SOFT);
-            tile(tx, top + rowH + 22, tw, rowH, t, prem.get(t), true);
+            tile(tx, top, tw, rowH, t, free[t], false, lx, viewW);
+            Text.centered(String.valueOf(t), tx + tw / 2f, top + rowH + 5, 7, Text.BOLD, t % 10 == 0 ? Theme.alpha(Theme.ACCENT, 0xFF) : Theme.INK_SOFT);
+            tile(tx, top + rowH + 20, tw, rowH, t, prem[t], true, lx, viewW);
         }
         RenderUtil.endScissor();
         // scroll arrows
-        if (passScroll > 0) button("pl", "<", lx - 2, top + rowH + 4, 16, 16, false, true, new Runnable() { public void run() { passScroll -= 240; } });
-        if (passScroll < maxScroll) button("pr", ">", lx + viewW - 14, top + rowH + 4, 16, 16, false, true, new Runnable() { public void run() { passScroll += 240; } });
-        Text.draw("Scroll to see all 30 tiers. Bronze at 10, silver at 20, the golden grand prize at 30.", cx, y + h - 16, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+        if (passScroll > 0) button("pl", "<", lx - 2, top + rowH + 2, 16, 16, false, true, new Runnable() { public void run() { passScroll -= 240; } });
+        if (passScroll < maxScroll) button("pr", ">", lx + viewW - 14, top + rowH + 2, 16, 16, false, true, new Runnable() { public void run() { passScroll += 240; } });
+        Text.draw("Season 1 is just the start: 30 tiers now, new rewards every season.", cx, y + h - 14, 6.5f, Text.REGULAR, Theme.INK_SOFT);
     }
 
-    private void tile(float x, float y, float w, float h, int tier, Store.Item it, boolean premium) {
+    private void tile(float x, float y, float w, float h, int tier, final Entry e, boolean premium, float clipL, float clipW) {
         int metal = tier == 10 ? 0xFFB87333 : tier == 20 ? 0xFFC0C6CF : tier == 30 ? 0xFFFFC83A : 0;
-        if (it == null) {
+        if (!premium) metal = 0;
+        if (e == null) {
             RenderUtil.roundedRect(x, y, w, h, 6, Theme.alpha(Theme.INK, 0x0A));
             RenderUtil.outline(x + 0.5f, y + 0.5f, w - 1, h - 1, 0.6f, Theme.alpha(Theme.INK, 0x22));
             return;
@@ -1793,13 +1816,28 @@ public class SunMainMenu extends GuiScreen {
         } else {
             RenderUtil.roundedRect(x, y, w, h, 6, premium ? Theme.alpha(Theme.ACCENT, 0x2A) : Theme.alpha(Theme.INK, 0x16));
         }
+        // the reward itself on a piece of the scene, clipped to its box and to the scrolling strip
+        float head = metal != 0 ? 11 : 3, ax = x + 3, ay = y + head, aw = w - 6, ah = h - head - 21;
+        float l = Math.max(ax, clipL), r = Math.min(ax + aw, clipL + clipW);
+        if (r > l) {
+            RenderUtil.scissor(l * zoom, ay * zoom, (r - l) * zoom, ah * zoom);
+            int tint = metal != 0 ? metal : premium ? Theme.ACCENT : Theme.SUN_A;
+            Scenery.draw(ax, ay, aw, ah, 0.55f);
+            RenderUtil.gradient(ax, ay, aw, ah, Theme.alpha(tint, 0x70), Theme.alpha(tint, 0x18));
+            RenderUtil.gradient(ax, ay + ah * 0.55f, aw, ah * 0.45f, 0x00000000, 0x70000000);
+            GlStateManager.pushMatrix(); e.art.draw(ax, ay, aw, ah, over); GlStateManager.popMatrix(); GlStateManager.color(1, 1, 1, 1);
+            RenderUtil.outline(ax, ay, aw, ah, 0.6f, 0x30FFFFFF);
+        }
+        RenderUtil.scissor(clipL * zoom, 0, clipW * zoom, height * zoom);
         int ink = metal != 0 ? 0xFF1A140E : Theme.INK_STRONG;
-        kindIcon(it.kind, x + w / 2f, y + 18, metal != 0 ? 0xFF1A140E : premium ? Theme.ACCENT : Theme.INK);
-        List<String> lines = Text.wrap(it.name, w - 6, 5.8f, Text.SEMIBOLD);
-        for (int i = 0; i < lines.size() && i < 3; i++) Text.centered(lines.get(i), x + w / 2f, y + 32 + i * 7.5f, 5.8f, Text.SEMIBOLD, ink);
-        if (tier == 30) Text.centered("GRAND PRIZE", x + w / 2f, y + 4, 5, Text.BOLD, 0xFF5A3A08);
-        else if (tier == 10 || tier == 20) Text.centered(tier == 10 ? "BRONZE" : "SILVER", x + w / 2f, y + 4, 5, Text.BOLD, 0xFF2A1E12);
-        if (over) tooltip(it.name + "  ·  " + it.kind, x + w / 2f - 10, y + h + 4, false);
+        List<String> lines = Text.wrap(e.name, w - 6, 5.8f, Text.SEMIBOLD);
+        int n = Math.min(2, lines.size());
+        for (int i = 0; i < n; i++) Text.centered(lines.get(i), x + w / 2f, y + h - 18 + (n == 1 ? 3.5f : 0) + i * 7.5f, 5.8f, Text.SEMIBOLD, ink);
+        if (metal != 0) Text.centered(tier == 30 ? "GRAND PRIZE" : tier == 20 ? "SILVER" : "BRONZE", x + w / 2f, y + 3.5f, 5, Text.BOLD, 0xFF2A1E12);
+        boolean mine = true;
+        for (String k : e.unlocks) { com.sunclient.cosmetic.Cosmetic cs = com.sunclient.cosmetic.Catalog.get(k); if (cs != null && !com.sunclient.cosmetic.Catalog.owned(cs)) mine = false; }
+        if (mine) { RenderUtil.circle(x + w - 9, ay + 6, 4.5f, Theme.alpha(Theme.ACCENT, 0xFF)); Icons.check(x + w - 9, ay + 6, 0xFFFFFFFF); }
+        if (over) tooltip(e.name + "  ·  " + e.about, x + w / 2f - 10, y + h + 4, false);
     }
 
     /** A little glyph per reward kind. */

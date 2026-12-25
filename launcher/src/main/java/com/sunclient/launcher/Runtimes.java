@@ -72,6 +72,7 @@ final class Runtimes {
         paths.runtimes.mkdirs();
         File archive = new File(paths.runtimes, "java-" + name + (os.equals("windows") ? ".zip" : ".tar.gz"));
         log.line("Downloading Java " + major + " (Eclipse Temurin, " + arch + ")…");
+        Progress.file("Downloading Java " + major, 0.02f, 0.15f);
         Http.download(url, archive, null);
         File tmp = new File(paths.runtimes, "java-" + name + ".extract");
         deleteTree(tmp);
@@ -134,6 +135,7 @@ final class Runtimes {
         paths.runtimes.mkdirs();
         File archive = new File(paths.runtimes, "java-8-arm64.tar.gz");
         log.line("Downloading Java 8 for Apple Silicon (Azul Zulu, arm64)…");
+        Progress.file("Downloading Java 8", 0.02f, 0.15f);
         Http.download(url, archive, null);
         String got = sha256(archive);
         if (!got.equalsIgnoreCase(sha)) {

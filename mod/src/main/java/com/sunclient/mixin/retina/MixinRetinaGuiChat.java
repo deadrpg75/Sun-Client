@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(GuiChat.class)
 public abstract class MixinRetinaGuiChat {
     @Redirect(method = {"mouseClicked", "drawScreen"}, at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getX()I", remap = false))
-    private int sun$x() { return Retina.px(Mouse.getX()); }
+    private int sun$x() { return Retina.px(Mouse.getEventX()); }
 
     @Redirect(method = {"mouseClicked", "drawScreen"}, at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;getY()I", remap = false))
-    private int sun$y() { return Retina.px(Mouse.getY()); }
+    private int sun$y() { return Retina.px(Mouse.getEventY()); }
 }

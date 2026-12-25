@@ -1,5 +1,5 @@
 {
-  "_help": "Sunmarket items, one per entry. name; kind (bundle, cape, wings, halo, headphones, eyewear, bandana, scarf, gloves, shoes, aura, pet, petemote, emote, pose, spawn, crosshair, sky); price in Sunstones; was = the old price when it's on sale (shows the discount); rarity (Common, Rare, Epic, Legendary, Solar); featured = shown under Featured; about = one short line; look = what it holds and what the preview puts on you, e.g. \"cape:eclipse,wings:seraph,pet:fox,emote:groove,spawn:ufo\" (ids: cosmetic/Catalog; emotes: WAVE CLAP BOW CHEER GROOVE; poses: stand think hello sit log bed; spawns: water respawn ufo). Every Catalog cosmetic that isn't free is added to the Sunmarket by itself (Store.load) unless an item here already sells it on its own.",
+  "_help": "Sunmarket items, one per entry. Only things you wear, pets and pet emotes are sold (Store.sellable drops anything else). name; kind (bundle, cape, wings, halo, headphones, eyewear, bandana, scarf, gloves, shoes, aura, pet, petemote); price in Sunstones; was = the old price when it's on sale; rarity (Common, Rare, Epic, Legendary, Solar); featured; about = one short line; look = what it holds, e.g. \"cape:eclipse,wings:seraph,pet:cat\" (ids: cosmetic/Catalog). Every Catalog cosmetic that isn't free or a pass exclusive is added by itself (Store.load) unless an item here already sells it on its own.",
   "currency": "Sunstones",
   "items": [
     {
@@ -109,11 +109,11 @@
     {
       "name": "Beat Drop",
       "kind": "bundle",
-      "price": 2300,
-      "was": 2900,
+      "price": 2100,
+      "was": 2700,
       "rarity": "Epic",
-      "about": "Bass Drop headphones, a Melody aura, Star Power glasses and the Groove emote.",
-      "look": "headphones:bass,aura:melody,eyewear:stars,emote:groove"
+      "about": "Bass Drop headphones, a Melody aura and Star Power glasses.",
+      "look": "headphones:bass,aura:melody,eyewear:stars"
     },
     {
       "name": "Sweetheart",
@@ -154,16 +154,6 @@
       "look": "cape:verdant,shoes:hikers,bandana:desert,scarf:forest,aura:verdant"
     },
     {
-      "name": "Solstice Bundle",
-      "kind": "bundle",
-      "price": 2000,
-      "was": 2400,
-      "rarity": "Solar",
-      "featured": true,
-      "about": "The Solstice cape, the Groove emote and the UFO drop-in, together.",
-      "look": "cape:solstice,emote:groove,spawn:ufo"
-    },
-    {
       "name": "Eclipse Cape",
       "kind": "cape",
       "price": 1200,
@@ -188,93 +178,6 @@
       "rarity": "Rare",
       "about": "Sea blue with the sun sinking under the waves.",
       "look": "cape:tide"
-    },
-    {
-      "name": "Wave",
-      "kind": "emote",
-      "price": 200,
-      "rarity": "Common",
-      "about": "Say hi.",
-      "look": "emote:wave"
-    },
-    {
-      "name": "Clap",
-      "kind": "emote",
-      "price": 300,
-      "rarity": "Rare",
-      "about": "Well played.",
-      "look": "emote:clap"
-    },
-    {
-      "name": "Bow",
-      "kind": "emote",
-      "price": 300,
-      "rarity": "Rare",
-      "about": "GG, with manners.",
-      "look": "emote:bow"
-    },
-    {
-      "name": "Cheer",
-      "kind": "emote",
-      "price": 500,
-      "rarity": "Epic",
-      "about": "Let's go!",
-      "look": "emote:cheer"
-    },
-    {
-      "name": "Groove",
-      "kind": "emote",
-      "price": 680,
-      "was": 800,
-      "rarity": "Legendary",
-      "featured": true,
-      "about": "Dance it out.",
-      "look": "emote:groove"
-    },
-    {
-      "name": "Stargazer",
-      "kind": "pose",
-      "price": 300,
-      "rarity": "Rare",
-      "about": "Lie in the grass, eyes on the sky."
-    },
-    {
-      "name": "Comet Landing",
-      "kind": "spawn",
-      "price": 810,
-      "was": 950,
-      "rarity": "Epic",
-      "featured": true,
-      "about": "Arrive in a streak of light."
-    },
-    {
-      "name": "Halo Ring",
-      "kind": "crosshair",
-      "price": 200,
-      "rarity": "Common",
-      "about": "A thin glowing ring crosshair."
-    },
-    {
-      "name": "Sunspot",
-      "kind": "crosshair",
-      "price": 150,
-      "rarity": "Common",
-      "about": "One warm dot, nothing else."
-    },
-    {
-      "name": "Aurora Sky",
-      "kind": "sky",
-      "price": 700,
-      "rarity": "Epic",
-      "about": "Skybeat colours from the far north."
-    },
-    {
-      "name": "Blue Hour Sky",
-      "kind": "sky",
-      "price": 510,
-      "was": 600,
-      "rarity": "Rare",
-      "about": "The calm after sunset, all day long."
     }
   ]
 }

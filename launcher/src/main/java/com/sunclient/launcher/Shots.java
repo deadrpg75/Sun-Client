@@ -97,6 +97,32 @@ final class Shots {
                     }
                     System.exit(0);
                 }
+                if (Boolean.getBoolean("sun.shots.new")) {               // character, icons, first start, instance page
+                    app.settings.skinName = System.getProperty("sun.shots.skin", "");
+                    for (String theme : new String[]{"Sunset", "Sunrise"}) {
+                        on(() -> { app.settings.theme = theme; app.switchTheme(theme); app.show("home"); app.home.testMode("instance"); });
+                        pause(5000);
+                        on(() -> { Progress.begin(app.selected().id); Progress.stage("Downloading sounds and languages", 0.42f, 0.86f); Progress.at(0.4f); Progress.downloading = true; });
+                        pause(400);
+                        shot(app, dir, theme + "-new-1-download");
+                        on(() -> { app.launching = true; });
+                        pause(400);
+                        shot(app, dir, theme + "-new-2-launching");
+                        on(() -> { app.launching = false; Progress.end(); app.show("instances"); });
+                        pause(900);
+                        shot(app, dir, theme + "-new-3-instances");
+                        on(() -> app.show("instance"));
+                        pause(900);
+                        shot(app, dir, theme + "-new-4-instance");
+                        final QuickPlayDialog[] d = new QuickPlayDialog[1];
+                        on(() -> { app.show("home"); d[0] = QuickPlayDialog.icon(app, app.selected(), app::refresh); });
+                        pause(1500);
+                        shot(app, dir, theme + "-new-5-icon");
+                        on(() -> d[0].close());
+                        pause(600);
+                    }
+                    System.exit(0);
+                }
                 if (Boolean.getBoolean("sun.shots.quickplay")) {         // Home's Play card, Quick Play tiles and the add popup
                     app.settings.quickPlay = "i:" + app.selected().id + ";s:mc.hypixel.net|1.8.9|Hypixel;v:1.21.11;s:play.cubecraft.net|1.21.11|CubeCraft;v:26.4";
                     app.selected().icon = "block:furnace";

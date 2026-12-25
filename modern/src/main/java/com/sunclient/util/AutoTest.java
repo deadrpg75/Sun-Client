@@ -108,6 +108,8 @@ public final class AutoTest {
     public static void tick(Minecraft mc) {
         if (!ON) return;
         if (ModSweep.ON && step == 9) { ModSweep.tick(mc); return; }
+        if (LiveTest.ON && mc.level != null) { LiveTest.tick(mc); return; }
+        if (LiveTest.ON && step == 1) step = 5;
         if (BrowseTest.ON && (step == 1 || com.sunclient.net.BrowseFlow.on())) { BrowseTest.tick(mc); return; }
         if (ModSweep.ON && step == 1) step = 5;
         if (ShaderBench.ON && step == 1) step = 5;
@@ -164,6 +166,7 @@ public final class AutoTest {
                 } else wait = 0;
                 break;
             case 9:
+                if (MenuTest.ON) { if (MenuTest.tick(mc)) { step = 99999; mc.stop(); } break; }
                 if (Boolean.getBoolean("sunclient.autotest.skybeat")) { step = 75; break; }
                 if (Boolean.getBoolean("sunclient.autotest.skins3d")) { step = 70; break; }
                 if (Boolean.getBoolean("sunclient.autotest.orbit")) { step = 90; break; }

@@ -6,7 +6,11 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import org.lwjgl.input.Keyboard;
 
 import java.util.ArrayList;
@@ -15,21 +19,23 @@ import java.util.Random;
 
 /**
  * Solar Sprint: run down three rail lanes through a blocky countryside. A / D (or arrows) switch lanes, Space / W
- * jumps oak fences, S slides under hanging beams, TNT walls must be dodged. Gold nuggets (Sun coins) add to the
- * score. It gets faster the longer you last.
+ * jumps oak fences, S slides under hanging beams, TNT walls must be dodged. Gold ingots add to the
+ * score and are counted on screen. It gets faster the longer you last.
  */
 public class SolarSprint extends GuiScreen {
     private static final float LANE = 1.6f, START_SPEED = 9f, MAX_SPEED = 23f, JUMP = 8.5f, GRAVITY = 26f;
-    private static final int FENCE = 0, BEAM = 1, TNT = 2, COIN = 3;
+    private static final int FENCE = 0, BEAM = 1, TNT = 2, INGOT = 3;
 
     private final GuiScreen parent;
     private final Random rnd = new Random();
     private final List<float[]> things = new ArrayList<float[]>();   // lane, z, kind, taken
     private final List<float[]> trees = new ArrayList<float[]>();    // x, z
-    private int lane = 1, state, coins;                               // 0 ready, 1 running, 2 crashed
-    private float laneX = 0, y, vy, slide, speed = START_SPEED, run, distance, nextSpawn = 30, crashT;
+    private static final ItemStack GOLD = new ItemStack(Items.gold_ingot);
+    private int lane = 1, state, ingots;                              // 0 ready, 1 running, 2 crashed
+    private float laneX = 0, y, vy, slide, speed = START_SPEED, run, distance, nextSpawn = 30, crashT, got = 9;     // got: seconds since the last ingot
     // TNT blast: set when you run into a TNT block. boomT counts up from the hit; boomX / boomZ = centre of the blast.
     private boolean boom;
+    private int streak;
     private float boomT, boomX, boomZ;
     private final List<float[]> debris = new ArrayList<float[]>();   // x, y, z, vx, vy, vz, spin, block index
     private static final float BOOM_TIME = 1.1f;
@@ -40,7 +46,7 @@ public class SolarSprint extends GuiScreen {
     private void reset() {
         things.clear(); trees.clear();
         for (int i = 0; i < 26; i++) trees.add(new float[]{(rnd.nextBoolean() ? -1 : 1) * (5 + rnd.nextFloat() * 6), -i * 4.5f - rnd.nextFloat() * 3});
-        lane = 1; laneX = 0; y = 0; vy = 0; slide = 0; speed = START_SPEED; distance = 0; coins = 0; state = 0; nextSpawn = 26; crashT = 0;
+        lane = 1; laneX = 0; y = 0; vy = 0; slide = 0; speed = START_SPEED; distance = 0; ingots = 0; got = 9; streak = 0; state = 0; nextSpawn = 26; crashT = 0;
         boom = false; boomT = 0; debris.clear();
     }
 
@@ -48,23 +54,32 @@ public class SolarSprint extends GuiScreen {
     public boolean doesGuiPauseGame() { return true; }
 
     @Override
+    public void onGuiClosed() { GameSound.close(); }
+
+    @Override
+    protected void mouseClicked(int mx, int my, int button) { GameSound.click(this, mx, my); }
+
+    @Override
     protected void keyTyped(char c, int key) {
+        if (GameSound.key(key)) return;
         if (key == Keyboard.KEY_ESCAPE) { mc.displayGuiScreen(parent); return; }
         if (state == 2) { if (boom && boomT < BOOM_TIME) return; if (key == Keyboard.KEY_SPACE || key == Keyboard.KEY_R) reset(); return; }
-        if (state == 0 && (key == Keyboard.KEY_SPACE || key == Keyboard.KEY_W || key == Keyboard.KEY_UP)) { state = 1; return; }
+        if (state == 0 && (key == Keyboard.KEY_SPACE || key == Keyboard.KEY_W || key == Keyboard.KEY_UP)) { state = 1; GameSound.play("start", 0.5f, 1.2f); return; }
+        int from = lane;
         if (key == Keyboard.KEY_A || key == Keyboard.KEY_LEFT) lane = Math.max(0, lane - 1);
         if (key == Keyboard.KEY_D || key == Keyboard.KEY_RIGHT) lane = Math.min(2, lane + 1);
-        if ((key == Keyboard.KEY_SPACE || key == Keyboard.KEY_W || key == Keyboard.KEY_UP) && y <= 0.001f) { vy = JUMP; slide = 0; }
-        if (key == Keyboard.KEY_S || key == Keyboard.KEY_DOWN) { slide = 0.75f; if (y > 0) vy = -14; }
+        if ((key == Keyboard.KEY_SPACE || key == Keyboard.KEY_W || key == Keyboard.KEY_UP) && y <= 0.001f) { vy = JUMP; slide = 0; if (state == 1) GameSound.play("jump", 0.35f, 0.8f); }
+        if (key == Keyboard.KEY_S || key == Keyboard.KEY_DOWN) { slide = 0.75f; if (y > 0) vy = -14; if (state == 1) GameSound.play("slide", 0.6f, 0.8f); }
+        if (lane != from && state == 1) GameSound.play("lane", 0.5f, 1.5f);
     }
 
     private void spawnRow(float z) {
         int kinds = rnd.nextInt(10);
         int free = rnd.nextInt(3);                // always leave one lane passable
         for (int l = 0; l < 3; l++) {
-            if (l == free && kinds < 8) { if (rnd.nextFloat() < 0.6f) for (int k = 0; k < 4; k++) things.add(new float[]{l, z - k * 1.4f, COIN, 0}); continue; }
+            if (l == free && kinds < 8) { if (rnd.nextFloat() < 0.6f) for (int k = 0; k < 4; k++) things.add(new float[]{l, z - k * 1.4f, INGOT, 0}); continue; }
             float r = rnd.nextFloat();
-            int kind = r < 0.4f ? FENCE : r < 0.7f ? BEAM : r < 0.92f ? TNT : COIN;
+            int kind = r < 0.4f ? FENCE : r < 0.7f ? BEAM : r < 0.92f ? TNT : INGOT;
             things.add(new float[]{l, z, kind, 0});
         }
     }
@@ -72,6 +87,7 @@ public class SolarSprint extends GuiScreen {
     private void step(float dt) {
         if (state == 2) {
             crashT += dt;
+            if (y > 0) { vy -= GRAVITY * dt; y = Math.max(0, y + Math.min(0, vy) * dt); }     // hit in mid-air: drop to the ground
             if (boom) {
                 boomT += dt;
                 for (float[] d : debris) {                 // debris flies out and falls
@@ -87,7 +103,10 @@ public class SolarSprint extends GuiScreen {
         speed = Math.min(MAX_SPEED, speed + dt * 0.18f);
         float dz = speed * dt;
         distance += dz;
+        float stride = run;
         run += dt * speed * 1.3f;
+        got += dt;
+        if (y <= 0 && slide <= 0 && (int) (run / Math.PI) != (int) (stride / Math.PI)) GameSound.play("step", 0.18f, 0.95f + rnd.nextFloat() * 0.15f);
         vy -= GRAVITY * dt;
         y = Math.max(0, y + vy * dt);
         if (y == 0 && vy < 0) vy = 0;
@@ -101,7 +120,12 @@ public class SolarSprint extends GuiScreen {
             if (t[1] > 6) { things.remove(i); continue; }
             if ((int) t[0] != lane || Math.abs(t[1]) > 0.45f || t[3] != 0) continue;
             int kind = (int) t[2];
-            if (kind == COIN) { t[3] = 1; coins++; continue; }
+            if (kind == INGOT) {                   // a row of ingots rings upwards
+                streak = got < 0.6f ? streak + 1 : 0;
+                t[3] = 1; ingots++; got = 0;
+                GameSound.play("ingot", 0.4f, 1f + Math.min(8, streak) * 0.1f);
+                continue;
+            }
             if (kind == TNT) { t[3] = 2; explode(t[0], t[1]); return; }   // the TNT is used up by the blast
             boolean hit = kind == FENCE && y < 0.95f || kind == BEAM && slide <= 0 && y < 1.6f;
             if (hit) crash();
@@ -123,10 +147,14 @@ public class SolarSprint extends GuiScreen {
 
     private void crash() {
         state = 2;
+        GameSound.play(boom ? "boom" : "hit", 0.9f, 1f);
+        if (!boom) GameSound.play("fall", 0.6f, 1f);
         ClientSettings s = ClientSettings.get();
         int score = score();
         Integer best = s.best.get("sprint");
-        if (best == null || score > best) { s.best.put("sprint", score); s.save(); }
+        if (best == null || score > best) {
+            if (best != null) GameSound.play("win", 0.6f, 1f);
+            s.best.put("sprint", score); s.save(); }
     }
 
     /** Fireball (lava cubes growing and fading), TNT debris and dust, drawn inside the same 3D pass. */
@@ -160,13 +188,14 @@ public class SolarSprint extends GuiScreen {
         GlStateManager.popMatrix();
     }
 
-    private int score() { return (int) distance + coins * 10; }
+    private int score() { return (int) distance + ingots * 10; }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         long now = System.currentTimeMillis();
         float dt = Math.min(0.05f, (now - last) / 1000f);
         last = now;
+        GameSound.music("run");
         step(dt);
         Sky.draw(width, height, distance * 0.02f);
 
@@ -194,10 +223,10 @@ public class SolarSprint extends GuiScreen {
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int h = 3; h <= 4; h++)
                 if (!(dx == 0 && dz == 0 && h == 3)) Render3D.block(Blocks.leaves.getDefaultState(), t[0] + dx, h, t[1] + dz, 0.9f);
         }
-        // obstacles and coins
+        // obstacles and gold ingots
         float spin = now / 300f;
         for (float[] t : things) {
-            if (t[1] < -62 || t[3] != 0) continue;   // taken coins and blown-up TNT are gone
+            if (t[1] < -62 || t[3] != 0) continue;   // collected ingots and blown-up TNT are gone
             float cx = (t[0] - 1) * LANE - 0.5f;
             switch ((int) t[2]) {
                 case FENCE:
@@ -218,10 +247,10 @@ public class SolarSprint extends GuiScreen {
                     break;
                 default:
                     GlStateManager.pushMatrix();
-                    GlStateManager.translate(cx + 0.5f, 0.55f, t[1]);
-                    GlStateManager.rotate(spin * 57 % 360, 0, 1, 0);
-                    GlStateManager.scale(0.32f, 0.32f, 0.32f);
-                    Render3D.block(Blocks.gold_block.getDefaultState(), -0.5f, -0.5f, -0.5f, 1.1f);
+                    GlStateManager.translate(cx + 0.5f, 0.6f + (float) Math.sin(spin + t[1]) * 0.06f, t[1]);
+                    GlStateManager.rotate((spin * 57 + t[1] * 20) % 360, 0, 1, 0);
+                    GlStateManager.scale(1.25f, 1.25f, 1.25f);
+                    mc.getRenderItem().renderItem(GOLD, ItemCameraTransforms.TransformType.GROUND);
                     GlStateManager.popMatrix();
                     break;
             }
@@ -240,14 +269,25 @@ public class SolarSprint extends GuiScreen {
         }
 
         FontRenderer fr = fontRendererObj;
+        // the ingots you picked up this run: big, with a little jump at each new one
         GlStateManager.pushMatrix();
-        GlStateManager.scale(2, 2, 1);
-        fr.drawStringWithShadow(score() + "", 6, 4, 0xFFFFFF);
+        GlStateManager.translate(12, 8, 0);
+        GlStateManager.scale(1.5f, 1.5f, 1);
+        RenderHelper.enableGUIStandardItemLighting();
+        itemRender.renderItemAndEffectIntoGUI(GOLD, 0, 0);
+        RenderHelper.disableStandardItemLighting();
         GlStateManager.popMatrix();
-        fr.drawStringWithShadow("§6☀ " + coins + "  §7" + (int) distance + " m  §8" + String.format("%.0f", speed * 3.6f) + " km/h", 12, 26, 0xFFFFFF);
+        float pop = 2 + 0.6f * Math.max(0, 1 - got / 0.18f);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(42, 21, 0);
+        GlStateManager.scale(pop, pop, 1);
+        fr.drawStringWithShadow(String.valueOf(ingots), 0, -4, 0xFFD54A);
+        GlStateManager.popMatrix();
+        fr.drawStringWithShadow("Score §f" + score() + "   §7" + (int) distance + " m   " + String.format("%.0f", speed * 3.6f) + " km/h", 12, 38, 0xFFFFFF);
         Integer best = ClientSettings.get().best.get("sprint");
-        fr.drawStringWithShadow("§7Best §f" + (best == null ? 0 : best), 12, 38, 0xFFFFFF);
+        fr.drawStringWithShadow("§7Best §f" + (best == null ? 0 : best), 12, 50, 0xFFFFFF);
         if (state == 0) Panel.center(this, "Solar Sprint", "A / D switch lanes, Space jumps fences, S slides under beams, dodge TNT. Space to run!");
-        if (state == 2 && (!boom || boomT >= BOOM_TIME)) Panel.center(this, "Wiped out!", "Score " + score() + "  (" + coins + " sun coins)   §7Space to run again, Esc to leave");
+        if (state == 2 && (!boom || boomT >= BOOM_TIME)) Panel.center(this, "Wiped out!", "§6" + ingots + (ingots == 1 ? " gold ingot" : " gold ingots") + "§r   Score " + score() + "   §7Space to run again, Esc to leave");
+        GameSound.draw(this, mouseX, mouseY);
     }
 }

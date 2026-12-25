@@ -177,7 +177,7 @@ public final class PlayerPreview {
             if (c != null) {
                 mc.getTextureManager().bindTexture(c);
                 GlStateManager.pushMatrix();
-                GlStateManager.translate(0, 0, 0.125f);
+                GlStateManager.translate(0, 0, 0.125f + (fit != null && fit.get(com.sunclient.cosmetic.Slot.WINGS) != null ? com.sunclient.cosmetic.Wardrobe.CAPE_OUT : 0));
                 GlStateManager.rotate(seated ? 40 : 8, 1, 0, 0);
                 GlStateManager.rotate(180, 0, 1, 0);
                 m.renderCape(s);
@@ -186,6 +186,7 @@ public final class PlayerPreview {
         }
         if (fit != null && !fit.isEmpty()) {
             com.sunclient.cosmetic.Wardrobe.Motion mo = new com.sunclient.cosmetic.Wardrobe.Motion();
+            mo.cape = cape != null && com.sunclient.gui.lobby.Capes.texture(cape) != null;
             com.sunclient.cosmetic.Wardrobe.render(m, fit, mo, thin);
         }
         GlStateManager.enableCull();

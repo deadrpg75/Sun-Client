@@ -8,12 +8,17 @@ import org.lwjgl.opengl.DisplayMode;
 /**
  * Windows: borderless fullscreen. LWJGL 2's fullscreen changes the display mode (exclusive fullscreen), which makes
  * Alt-Tab slow, flickers the screen and minimises the game when another window takes focus. Borderless instead
- * recreates the window undecorated at the desktop's size: instant Alt-Tab, works with a second monitor.
+ * takes the window's frame off and lays it over its monitor: instant Alt-Tab, works with a second monitor. The size is
+ * asked from Windows at that moment and checked again every second: LWJGL only knows the desktop size from when the game
+ * started, so after a change of resolution or scaling the window used to cover part of the screen.
  */
 public final class WinFullscreen {
     private static boolean on;
     private static Boolean pending;
     private static int frames, px, py, pw, ph;
+    /** Done by Sun's Windows helper; else by recreating the window. */
+    private static boolean helper;
+    private static long checked;
 
     private WinFullscreen() {}
 
@@ -39,6 +44,11 @@ public final class WinFullscreen {
             pending = null;
             apply(p);
         }
+        long now = System.currentTimeMillis();
+        if (on && helper && now - checked > 1000) {
+            checked = now;
+            WinNative.borderlessKeep();
+        }
     }
 
     private static void apply(boolean fullscreen) {
@@ -46,6 +56,12 @@ public final class WinFullscreen {
         try {
             if (fullscreen) {
                 if (Display.isFullscreen()) Display.setFullscreen(false);      // leave exclusive mode first
+                helper = WinNative.ok() && WinNative.borderless(true);
+                if (helper) {
+                    on = true;
+                    SunClient.LOG.info("Borderless fullscreen on");
+                    return;
+                }
                 px = Display.getX();
                 py = Display.getY();
                 pw = Display.getWidth();
@@ -55,6 +71,8 @@ public final class WinFullscreen {
                 Display.setResizable(false);
                 Display.setLocation(0, 0);
                 Display.setDisplayMode(new DisplayMode(desk.getWidth(), desk.getHeight()));   // recreates the window
+            } else if (helper) {
+                WinNative.borderless(false);
             } else {
                 System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
                 Display.setLocation(px, py);

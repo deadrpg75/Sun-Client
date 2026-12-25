@@ -71,12 +71,12 @@ public final class Store {
         JsonObject s = read("shop.json");
         if (s != null) {
             if (s.has("currency")) currency = s.get("currency").getAsString();
-            for (JsonElement e : arr(s, "items")) items.add(item(e.getAsJsonObject()));
+            for (JsonElement e : arr(s, "items")) sell(item(e.getAsJsonObject()));
             for (JsonElement e : arr(s, "sections")) {
                 JsonObject o = e.getAsJsonObject();
                 Section sec = new Section();
                 sec.title = str(o, "title");
-                for (JsonElement i : arr(o, "items")) sec.items.add(item(i.getAsJsonObject()));
+                for (JsonElement i : arr(o, "items")) { Item it = item(i.getAsJsonObject()); if (sellable(it)) sec.items.add(it); }
                 shop.add(sec);
                 items.addAll(sec.items);
             }
@@ -91,12 +91,29 @@ public final class Store {
         }
     }
 
+    private static void sell(Item it) { if (sellable(it)) items.add(it); }
+
+    /**
+     * Only things that go on your body, pets and pet emotes are for sale. Crosshairs, skies, emotes, poses and
+     * spawn-ins are free features, and so is anything the Catalog marks free or keeps for the pass.
+     */
+    static boolean sellable(Item it) {
+        if (!"bundle".equals(it.kind) && com.sunclient.cosmetic.Slot.of(it.kind) == null) return false;
+        int n = 0;
+        for (String p : it.look.split(",")) {
+            com.sunclient.cosmetic.Cosmetic c = com.sunclient.cosmetic.Catalog.get(p.trim());
+            if (c == null || c.free || c.pass) return false;
+            n++;
+        }
+        return n > 0;
+    }
+
     /** Every cosmetic that isn't free goes on sale by itself, unless shop.json already sells it alone. */
     private static void addCatalog() {
         java.util.Set<String> sold = new java.util.HashSet<String>();
         for (Item it : items) if (!"bundle".equals(it.kind)) sold.add(it.look.trim());
         for (com.sunclient.cosmetic.Cosmetic c : com.sunclient.cosmetic.Catalog.all()) {
-            if (c.free || sold.contains(c.key())) continue;
+            if (c.free || c.pass || sold.contains(c.key())) continue;
             Item it = new Item();
             it.name = title(c);
             it.kind = c.slot.id;
@@ -138,6 +155,10 @@ public final class Store {
         it.was = o.has("was") ? o.get("was").getAsInt() : 0;
         it.featured = o.has("featured") && o.get("featured").getAsBoolean();
         it.price = o.has("price") ? o.get("price").getAsInt() : 0;
+        if (it.about.isEmpty()) {        // pass rewards: the cosmetic's own line
+            com.sunclient.cosmetic.Cosmetic c = com.sunclient.cosmetic.Catalog.get(it.look.split(",")[0].trim());
+            if (c != null) { it.about = c.about; if (!o.has("rarity")) it.rarity = c.rarity; }
+        }
         it.tier = o.has("tier") ? o.get("tier").getAsInt() : 0;
         return it;
     }

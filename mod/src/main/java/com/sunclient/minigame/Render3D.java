@@ -80,11 +80,13 @@ final class Render3D {
         GlStateManager.enableTexture2D();
     }
 
-    /** One block with its corner at (x, y, z), scaled by s. */
+    /** One block filling (x, y, z) to (x + 1, y + 1, z + 1). */
     static void block(IBlockState state, float x, float y, float z, float brightness) {
         mc.getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, z);
+        // renderBlockBrightness turns the block a quarter around this corner, which would draw it one block behind
+        GlStateManager.rotate(-90, 0, 1, 0);
         mc.getBlockRendererDispatcher().renderBlockBrightness(state, brightness);
         GlStateManager.popMatrix();
     }

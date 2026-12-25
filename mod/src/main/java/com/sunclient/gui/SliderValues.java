@@ -38,6 +38,16 @@ public final class SliderValues {
                 } catch (Throwable ignored) {}
             }
         }
+        // Legacy Fabric names its fields differently: in Minecraft's sliders the value is the first float that can change
+        for (Class<?> k = c; k != null && k != GuiButton.class && found == null; k = k.getSuperclass()) {
+            if (!k.getName().startsWith("net.minecraft.")) continue;
+            for (Field cand : k.getDeclaredFields()) {
+                int mod = cand.getModifiers();
+                if (cand.getType() != float.class || java.lang.reflect.Modifier.isFinal(mod) || java.lang.reflect.Modifier.isStatic(mod)) continue;
+                try { cand.setAccessible(true); found = cand; } catch (Throwable ignored) {}
+                break;
+            }
+        }
         CACHE.put(c, found == null ? NONE : found);
         return found;
     }

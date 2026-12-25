@@ -8,7 +8,7 @@ import java.security.MessageDigest;
 import java.util.List;
 
 final class Http {
-    private static final String UA = "SunClientLauncher/0.8.5 (Minecraft launcher)";
+    private static final String UA = "SunClientLauncher/0.8.6 (Minecraft launcher)";
 
     private Http() {}
 
@@ -48,6 +48,9 @@ final class Http {
         synchronized (LOCKS[(dest.getPath().hashCode() & 0x7FFFFFFF) % LOCKS.length]) { fetch(url, dest, sha1); }
     }
 
+    /** Size of what {@link #open} last answered on this thread, -1 if unknown. */
+    private static final ThreadLocal<Long> length = ThreadLocal.withInitial(() -> -1L);
+
     private static final Object[] LOCKS = new Object[1024];
     static { for (int i = 0; i < LOCKS.length; i++) LOCKS[i] = new Object(); }
 
@@ -60,7 +63,9 @@ final class Http {
             try {
                 InputStream in = open(url);
                 OutputStream out = new FileOutputStream(tmp);
-                try { copy(in, out); } finally { in.close(); out.close(); }
+                long size = length.get(), read = 0;
+                byte[] buf = new byte[65536];
+                try { for (int n; (n = in.read(buf)) > 0; ) { out.write(buf, 0, n); Progress.fetched(n, read += n, size); } } finally { in.close(); out.close(); }
                 if (sha1 != null && !sha1.equalsIgnoreCase(sha1(tmp))) throw new IOException("SHA-1 mismatch for " + url);
                 if (dest.exists() && !dest.delete()) throw new IOException("Cannot replace " + dest);
                 if (!tmp.renameTo(dest)) throw new IOException("Cannot move " + tmp + " to " + dest);
@@ -109,6 +114,9 @@ final class Http {
                 c.disconnect();
                 throw new IOException("HTTP " + code + " for " + current);
             }
+            long n = -1;
+            try { n = Long.parseLong(c.getHeaderField("Content-Length")); } catch (NumberFormatException ignored) {}      // null when the server doesn't say
+            length.set(n);
             return new BufferedInputStream(c.getInputStream());
         }
         throw new IOException("Too many redirects for " + url);

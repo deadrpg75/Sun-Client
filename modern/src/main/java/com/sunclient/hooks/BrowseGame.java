@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** Turns on what Browse installed while the game runs: resource packs, shaders (Iris) and data packs. Mods need a new start. */
+/** Turns on what Browse installed while the game runs: mods (see LiveMods), resource packs, shaders (Iris) and data packs. */
 public final class BrowseGame implements Browse.Game {
     @Override
     public String use(String kind, File file, String title) throws Exception {
@@ -117,6 +117,16 @@ public final class BrowseGame implements Browse.Game {
         IntegratedServer server = mc.getSingleplayerServer();
         if (server != null) return new String[]{null, server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString()};
         return new String[]{mc.level != null && mc.getCurrentServer() != null ? mc.getCurrentServer().ip : null, null};
+    }
+
+    @Override
+    public String join(List<File> mods) {
+        try { com.sunclient.live.LiveMods.add(mods); return null; } catch (com.sunclient.live.NeedsRestart e) { return e.getMessage(); }
+    }
+
+    @Override
+    public String leave(List<File> mods) {
+        try { com.sunclient.live.LiveMods.remove(mods); return null; } catch (com.sunclient.live.NeedsRestart e) { return e.getMessage(); }
     }
 
     @Override

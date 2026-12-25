@@ -60,6 +60,9 @@ abstract class PartyGame extends GuiScreen {
 
     abstract String title();
 
+    /** The game's music (assets/sun/sounds/game). */
+    abstract String track();
+
     /** One-line rules for the lobby panel. */
     abstract String rules();
 
@@ -85,11 +88,19 @@ abstract class PartyGame extends GuiScreen {
 
     @Override
     public void onGuiClosed() {
+        GameSound.close();
         if (!(mc.currentScreen instanceof PartyGame)) room.close();
     }
 
     @Override
+    protected void mouseClicked(int mx, int my, int button) { if (!GameSound.click(this, mx, my)) gameClick(button); }
+
+    /** Clicks while playing. */
+    void gameClick(int button) {}
+
+    @Override
     protected void keyTyped(char c, int key) {
+        if (GameSound.key(key)) return;
         if (key == Keyboard.KEY_ESCAPE) { room.close(); mc.displayGuiScreen(parent); return; }
         if (key == Keyboard.KEY_SPACE && (phase == LOBBY || phase == FINISHED) && room.leader()) room.start(gameId(), new Random().nextLong());
         else gameKey(c, key);
@@ -101,10 +112,13 @@ abstract class PartyGame extends GuiScreen {
     protected void out() {
         if (phase != PLAYING) return;
         phase = OUT;
+        GameSound.play("hit", 0.8f, 1f);
+        GameSound.play("fall", 0.6f, 1f);
         sendNow();
     }
 
-    private void sendNow() {
+    /** Shares your state right away (otherwise about 12 times a second). */
+    void sendNow() {
         Map<String, Object> st = new HashMap<String, Object>();
         st.put("n", myName);
         st.put("r", round);
@@ -128,7 +142,9 @@ abstract class PartyGame extends GuiScreen {
             g.st = st;
             g.name = GameRoom.s(st, "n");
             g.round = GameRoom.l(st, "r");
+            boolean was = g.alive;
             g.alive = GameRoom.b(st, "alive") && now - g.heardAt < 6000;     // gone quiet for 6 s = left
+            if (was && !g.alive && g.round == round && (phase == PLAYING || phase == OUT)) GameSound.play("low", 0.7f, 0.8f);
             g.score = GameRoom.f(st, "sc");
         }
         // a new round from the leader
@@ -171,6 +187,7 @@ abstract class PartyGame extends GuiScreen {
         boolean wasPlaying = phase == PLAYING;
         phase = FINISHED;
         if (wasPlaying) sendNow();
+        if (!winner.isEmpty()) GameSound.play(myName.equals(winner) ? "win" : "low", 0.8f, myName.equals(winner) ? 1f : 0.6f);
         onFinish(myName.equals(winner));
     }
 
@@ -182,13 +199,21 @@ abstract class PartyGame extends GuiScreen {
         long now = System.currentTimeMillis();
         float dt = Math.min(0.05f, (now - last) / 1000f);
         last = now;
+        GameSound.music(track());
         listen();
-        if (phase == COUNTDOWN) { countdown -= dt; if (countdown <= 0) phase = PLAYING; }
+        if (phase == COUNTDOWN) {
+            int before = (int) Math.ceil(countdown);
+            if (countdown == COUNT) GameSound.play("start", 0.5f, 0.8f);
+            countdown -= dt;
+            if (countdown <= 0) { phase = PLAYING; GameSound.play("start", 0.6f, 1.6f); }
+            else if ((int) Math.ceil(countdown) < before) GameSound.play("start", 0.5f, 0.8f);
+        }
         if (phase == PLAYING || phase == OUT) { roundTime += dt; step(dt); }
         checkEnd();
         if (now - lastPost > (phase == PLAYING || phase == OUT ? 80 : 700)) sendNow();
         drawScene(dt);
         drawHud();
+        GameSound.draw(this, mouseX, mouseY);
     }
 
     private void drawHud() {

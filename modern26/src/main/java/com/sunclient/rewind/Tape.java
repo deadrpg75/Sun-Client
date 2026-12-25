@@ -28,13 +28,16 @@ import java.util.Map;
  * held item and armour), kept for the last N seconds. Only what the game already shows you. Blocks aren't recorded.
  */
 public final class Tape {
+    /** How far each stand-in has fallen over right now, in ticks (see RewindDeathMixin). */
+    public static final Map<Integer, Float> DEATH = new HashMap<>();
+
     static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.FEET,
             EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
 
     public static final class Snap {
         double x, y, z;
         float yaw, pitch, headYaw, bodyYaw, walkPos, walkSpeed, attack;
-        int hurt;
+        int hurt, death;
         boolean using, offhand, swingStart;
         Pose pose;
         ItemStack[] gear;
@@ -68,6 +71,10 @@ public final class Tape {
             Entity g = player ? new RemotePlayer(level, profile) : type.create(level, EntitySpawnReason.LOAD);
             if (g == null) return null;
             if (data != null && !player) try { g.getEntityData().assignValues(data); } catch (Throwable ignored) {}
+            // the client drops a second entity with a UUID it already has, so stand-ins of real entities need their own;
+            // asking for the skin first keeps the real player's (it is looked up by UUID once, then remembered)
+            if (g instanceof RemotePlayer rp) rp.getSkin();
+            g.setUUID(java.util.UUID.randomUUID());
             g.setId(-100000 - id);
             g.noPhysics = true;
             ghost = g;
@@ -117,7 +124,7 @@ public final class Tape {
                 s.attack = RewindSwing.attack(l);
                 s.swingStart = s.attack > 0 && (a.lastAttack == 0 || s.attack < a.lastAttack);
                 a.lastAttack = s.attack;
-                s.hurt = l.hurtTime;
+                s.hurt = l.hurtTime; s.death = l.deathTime;
                 s.using = l.isUsingItem();
                 s.offhand = s.using && l.getUsedItemHand() == InteractionHand.OFF_HAND;
                 ItemStack[] now = new ItemStack[SLOTS.length];
@@ -203,7 +210,8 @@ public final class Tape {
                 RewindAccess.Walk w = (RewindAccess.Walk) l.walkAnimation;
                 float pos = Mth.lerp(f, s0.walkPos, s1.walkPos), sp = Mth.lerp(f, s0.walkSpeed, s1.walkSpeed);
                 w.sun$set(pos, sp);
-                l.hurtTime = s0.hurt;
+                l.hurtTime = s0.hurt; l.deathTime = s0.death;
+                if (s0.death > 0) DEATH.put(l.getId(), s0.death + (s1.death > s0.death ? f : 0)); else DEATH.remove(l.getId());
                 if (s0.gear != null) for (int k = 0; k < SLOTS.length; k++) {
                     if (!ItemStack.matches(l.getItemBySlot(SLOTS[k]), s0.gear[k])) l.setItemSlot(SLOTS[k], s0.gear[k].copy());
                 }

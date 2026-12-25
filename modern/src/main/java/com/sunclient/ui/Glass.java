@@ -18,6 +18,9 @@ public final class Glass {
 
     static void capture() {}
 
+    /** How solid the next pane is (1 = fully there), for things that fade. */
+    static float fade = 1;
+
     /** The post effect to run after the world this frame, or null. */
     public static Identifier effect() {
         Minecraft mc = Minecraft.getInstance();
@@ -30,10 +33,10 @@ public final class Glass {
 
     static boolean draw(float x, float y, float w, float h, float r, int tint) {
         if (!on()) return false;
-        RenderUtil.roundedRect(x, y, w, h, r, tint);
         float a = (tint >>> 24) / 255f;
+        RenderUtil.roundedRect(x, y, w, h, r, fade >= 1 ? tint : Theme.alpha(tint, Math.round(a * 255 * fade)));
         // light falls from the top left: a bright rim there and at the bottom right, dim on the other two sides
-        RenderUtil.glassRim(x, y, w, h, r, 0.9f, 0.35f + 0.5f * a);
+        RenderUtil.glassRim(x, y, w, h, r, 0.9f, (0.35f + 0.5f * a) * fade);
         return true;
     }
 }

@@ -31,13 +31,21 @@ public final class LayerCosmetics extends RenderLayer<AvatarRenderState, PlayerM
         mo.chestplate = !s.chestEquipment.isEmpty();
         mo.boots = !s.feetEquipment.isEmpty();
         mo.speed = Math.min(1, s.walkAnimationSpeed);
+        mo.dead = Math.min(1, s.deathTime / 6);
         mo.seed = s.id;
+        mo.cape = s.showCape && s.skin.cape() != null && !s.chestEquipment.is(net.minecraft.world.item.Items.ELYTRA);
         GL.begin(pose, GL.sinkOf(out), light, Minecraft.getInstance().gameRenderer.mainCamera().rotation());
         try {
             Wardrobe.render(m, fit, mo, s.skin.model() == PlayerModelType.SLIM);
         } finally {
             GL.end();
         }
+    }
+
+    /** Wears this player Sun Client wings? Then their cape hangs a little further out. */
+    public static boolean wings(int id) {
+        Fit f = fitFor(id);
+        return f != null && f.get(Slot.WINGS) != null;
     }
 
     /** The outfit of the player with this entity id: yours from your settings, others' from SunNet. */

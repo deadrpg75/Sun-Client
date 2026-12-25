@@ -37,15 +37,25 @@ public final class Afterglow {
     // the native encoder: AVFoundation on macOS, Media Foundation on Windows
     static boolean nativeOk() { return MacNative.ok() || WinNative.ok(); }
     private static long open(String path, boolean seg, int w, int h, int ow, int oh, int fps, int kbps, int keep) {
-        return MacNative.ok() ? MacNative.recOpen(path, seg, w, h, ow, oh, fps, kbps, keep) : WinNative.recOpen(path, seg, w, h, ow, oh, fps, kbps, keep);
+        long r = MacNative.ok() ? MacNative.recOpen(path, seg, w, h, ow, oh, fps, kbps, keep) : WinNative.recOpen(path, seg, w, h, ow, oh, fps, kbps, keep);
+        if (r != 0) SIZES.put(r, (long) w << 32 | h);
+        return r;
     }
-    private static void write(long h, ByteBuffer px, int stride, long ns) {
+    /** Every recording's frame size. A frame of another size (the window just changed) must never reach the encoder: it would read past its end. */
+    private static final java.util.Map<Long, Long> SIZES = new java.util.concurrent.ConcurrentHashMap<Long, Long>();
+    private static boolean fits(long rec, int w, int h) {
+        Long size = SIZES.get(rec);
+        return size != null && size == ((long) w << 32 | h);
+    }
+    private static void write(long h, ByteBuffer px, int w, int rows, long ns) {
+        if (!fits(h, w, rows)) return;
+        int stride = w * 4;
         if (MacNative.ok()) MacNative.recFrame(h, px, stride, ns); else WinNative.recFrame(h, px, stride, ns);
     }
     private static boolean saveLast(long h, String out, int seconds) {
         return MacNative.ok() ? MacNative.recSaveLast(h, out, seconds) : WinNative.recSaveLast(h, out, seconds);
     }
-    private static void close(long h) { if (MacNative.ok()) MacNative.recClose(h); else WinNative.recClose(h); }
+    private static void close(long h) { SIZES.remove(h); if (MacNative.ok()) MacNative.recClose(h); else WinNative.recClose(h); }
 
     static {
         // quitting while recording still finishes the file (an unfinished .mp4 has no index and won't play)
@@ -148,6 +158,8 @@ public final class Afterglow {
             capW = w; capH = h;
             pboFull[0] = pboFull[1] = false;
         }
+        // the size changed while a clip was being saved: that buffer can only go now
+        if (shadow != 0 && !saving && !fits(shadow, w, h)) { close(shadow); shadow = 0; }
         if (wantShadow && shadow == 0 && !saving) {
             int[] o = outSize(w, h);
             shadow = open(new File(dir(), ".shadow").getAbsolutePath(), true, w, h, o[0], o[1], m.fpsValue(), m.kbps(), m.length.getInt());
@@ -175,8 +187,8 @@ public final class Afterglow {
             GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[prev]);
             ByteBuffer px = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, size, null);
             if (px != null) {
-                if (record != 0) write(record, px, w * 4, pboTime[prev]);
-                if (shadow != 0) write(shadow, px, w * 4, pboTime[prev]);
+                if (record != 0) write(record, px, w, h, pboTime[prev]);
+                if (shadow != 0) write(shadow, px, w, h, pboTime[prev]);
                 GL15.glUnmapBuffer(GL21.GL_PIXEL_PACK_BUFFER);
             }
             pboFull[prev] = false;

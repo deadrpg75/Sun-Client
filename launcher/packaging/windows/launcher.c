@@ -14,6 +14,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <propsys.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <wchar.h>
@@ -59,6 +60,81 @@ static void showException(JNIEnv *env, const wchar_t *what) {
     fail(msg);
 }
 
+/*
+ * Shortcuts for the launcher (Shortcuts.java): "Sun Client.exe" --link / --unlink makes or removes a .lnk and quits,
+ * without starting Java. What it needs comes in environment variables, so names need no quoting:
+ * SUN_WHERE Desktop | Programs, SUN_NAME, SUN_ARGS, SUN_ICON (an .ico or this exe).
+ */
+static wchar_t *env_(const wchar_t *name) {
+    static wchar_t none[1];
+    DWORD n = GetEnvironmentVariableW(name, NULL, 0);
+    if (!n) return none;
+    wchar_t *v = (wchar_t *) calloc(n + 1, sizeof(wchar_t));
+    GetEnvironmentVariableW(name, v, n + 1);
+    return v;
+}
+
+/* Is this .lnk one of ours for the same thing? Then it is replaced. */
+static BOOL ours(const wchar_t *lnk, const wchar_t *args) {
+    IShellLinkW *l = NULL; IPersistFile *f = NULL;
+    wchar_t to[MAX_PATH] = L"", with[2048] = L"";
+    if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **) &l))) return FALSE;
+    if (SUCCEEDED(l->lpVtbl->QueryInterface(l, &IID_IPersistFile, (void **) &f))) {
+        if (SUCCEEDED(f->lpVtbl->Load(f, lnk, STGM_READ))) {
+            l->lpVtbl->GetPath(l, to, MAX_PATH, NULL, SLGP_RAWPATH);
+            l->lpVtbl->GetArguments(l, with, 2048);
+        }
+        f->lpVtbl->Release(f);
+    }
+    l->lpVtbl->Release(l);
+    const wchar_t *leaf = wcsrchr(to, L'\\');
+    return leaf && !_wcsicmp(leaf + 1, L"Sun Client.exe") && !wcscmp(with, args);
+}
+
+static int shortcut(const wchar_t *exe, BOOL add) {
+    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    if (FAILED(hr)) return hr;
+    wchar_t *name = env_(L"SUN_NAME"), *args = env_(L"SUN_ARGS"), *icon = env_(L"SUN_ICON"), *dir = NULL;
+    BOOL desktop = !_wcsicmp(env_(L"SUN_WHERE"), L"Desktop");
+    hr = SHGetKnownFolderPath(desktop ? &FOLDERID_Desktop : &FOLDERID_Programs, KF_FLAG_CREATE, NULL, &dir);
+    if (FAILED(hr)) return hr;
+    size_t max = wcslen(dir) + wcslen(name) + 32;
+    wchar_t *lnk = (wchar_t *) calloc(max, sizeof(wchar_t));
+    _snwprintf(lnk, max - 1, L"%ls\\%ls.lnk", dir, name);
+    if (!add) {
+        if (GetFileAttributesW(lnk) == INVALID_FILE_ATTRIBUTES || !ours(lnk, args)) return 0;
+        return DeleteFileW(lnk) ? 0 : (int) GetLastError();
+    }
+    for (int n = 2; GetFileAttributesW(lnk) != INVALID_FILE_ATTRIBUTES && !ours(lnk, args) && n < 100; n++)
+        _snwprintf(lnk, max - 1, L"%ls\\%ls %d.lnk", dir, name, n);
+    IShellLinkW *l = NULL; IPersistFile *f = NULL; IPropertyStore *p = NULL;
+    hr = CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **) &l);
+    if (FAILED(hr)) return hr;
+    wchar_t work[MAX_PATH];
+    wcscpy(work, exe);
+    wchar_t *slash = wcsrchr(work, L'\\');
+    if (slash) *slash = 0;
+    l->lpVtbl->SetPath(l, exe);
+    l->lpVtbl->SetArguments(l, args);
+    l->lpVtbl->SetWorkingDirectory(l, work);
+    l->lpVtbl->SetDescription(l, L"Sun Client");
+    l->lpVtbl->SetIconLocation(l, *icon ? icon : exe, 0);
+    if (!*args && SUCCEEDED(l->lpVtbl->QueryInterface(l, &IID_IPropertyStore, (void **) &p))) {     /* same taskbar identity as the window */
+        static const PROPERTYKEY aumid = {{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
+        PROPVARIANT v;
+        memset(&v, 0, sizeof v);
+        v.vt = VT_LPWSTR;
+        v.pwszVal = L"SunClient.Launcher";
+        if (SUCCEEDED(p->lpVtbl->SetValue(p, &aumid, &v))) p->lpVtbl->Commit(p);
+        p->lpVtbl->Release(p);
+    }
+    hr = l->lpVtbl->QueryInterface(l, &IID_IPersistFile, (void **) &f);
+    if (SUCCEEDED(hr)) { hr = f->lpVtbl->Save(f, lnk, TRUE); f->lpVtbl->Release(f); }
+    l->lpVtbl->Release(l);
+    if (SUCCEEDED(hr)) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);                    /* show a changed icon now */
+    return FAILED(hr) ? (int) hr : 0;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     (void) inst; (void) prev; (void) cmdLine; (void) show;
 
@@ -73,6 +149,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     wcscpy(dir, exe);
     wchar_t *slash = wcsrchr(dir, L'\\');
     if (slash) *slash = 0;
+
+    if (__argc == 2 && !wcscmp(__wargv[1], L"--link")) return shortcut(exe, TRUE);
+    if (__argc == 2 && !wcscmp(__wargv[1], L"--unlink")) return shortcut(exe, FALSE);
 
     wchar_t bin[MAX_PATH * 2], jvm[MAX_PATH * 2], jar[MAX_PATH * 2];
     _snwprintf(bin, MAX_PATH * 2, L"%ls\\runtime\\bin", dir);

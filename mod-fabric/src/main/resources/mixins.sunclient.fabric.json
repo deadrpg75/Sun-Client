@@ -10,6 +10,7 @@
     "MixinFabricEntityRenderer",
     "MixinFabricGuiIngame",
     "MixinFabricGuiScreen",
+    "MixinFabricGuiSlot",
     "MixinFabricMinecraft",
     "MixinFabricNetHandler",
     "MixinFabricRendererLiving",

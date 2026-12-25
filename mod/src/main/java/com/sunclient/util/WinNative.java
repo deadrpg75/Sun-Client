@@ -52,6 +52,11 @@ public final class WinNative {
     /** The main display's scale in percent (100, 125, 150...). */
     public static native int displayScale();
 
+    /** The game window over its whole monitor without a frame (true), or back to the window it was. */
+    static native boolean borderless(boolean on);
+    /** While borderless: covers the monitor again if its size changed. */
+    static native boolean borderlessKeep();
+
     static native long recOpen(String path, boolean segmented, int w, int h, int outW, int outH, int fps, int kbps, int keepSeconds);
     static native boolean recFrame(long handle, java.nio.ByteBuffer pixels, int stride, long timeNs);
     static native boolean recSaveLast(long handle, String out, int seconds);

@@ -18,7 +18,8 @@ public abstract class MixinMusicTicker {
     @Inject(method = "update", at = @At("HEAD"), cancellable = true)
     private void sun$titleMusic(CallbackInfo ci) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.theWorld != null || ClientSettings.get().menuMusic) return;
+        // a minigame plays its own music
+        if (!com.sunclient.minigame.GameSound.active() && (mc.theWorld != null || ClientSettings.get().menuMusic)) return;
         ci.cancel();
         if (currentMusic != null) {
             mc.getSoundHandler().stopSound(currentMusic);

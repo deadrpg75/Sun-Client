@@ -472,19 +472,17 @@ public final class SunLobby extends SunScreen {
 
     private static final String[] LOCKER_CATS = {"Skin", "Themes"};
     private static final String[] LOCKER_KIND = {"skin", "theme"};
-    private static final String[] MARKET_CATS = {"All", "Featured", "On sale", "Bundles", "Capes", "Emotes", "Poses", "Spawn-ins", "Crosshairs", "Skies"};
-    private static final String[] MARKET_KIND = {null, null, null, "bundle", "cape", "emote", "pose", "spawn", "crosshair", "sky"};
+    private static final String[] MARKET_CATS = {"All", "Featured", "On sale", "Bundles", "Capes", "Wings", "Halos", "Headphones", "Eyewear",
+            "Bandanas", "Scarves", "Gloves", "Shoes", "Auras", "Pets", "Pet emotes"};
+    private static final String[] MARKET_KIND = {null, null, null, "bundle", "cape", "wings", "halo", "headphones", "eyewear",
+            "bandana", "scarf", "gloves", "shoes", "aura", "pet", "petemote"};
     private static final String[] RARITIES = {"All", "Common", "Rare", "Epic", "Legendary", "Solar"};
 
     private static String kindTitle(String k) {
+        com.sunclient.cosmetic.Slot sl = com.sunclient.cosmetic.Slot.of(k);
+        if (sl != null) return sl.plural;
         switch (k == null ? "" : k) {
             case "bundle": return "Bundles";
-            case "cape": return "Capes";
-            case "emote": return "Emotes";
-            case "pose": return "Poses";
-            case "spawn": return "Spawn-ins";
-            case "crosshair": return "Crosshairs";
-            case "sky": return "Skies";
             case "skin": return "Skins";
             case "theme": return "Themes";
             default: return "More";
@@ -492,9 +490,9 @@ public final class SunLobby extends SunScreen {
     }
 
     private static String kindName(String k) {
+        com.sunclient.cosmetic.Slot sl = com.sunclient.cosmetic.Slot.of(k);
+        if (sl != null) return sl.single;
         String t = kindTitle(k);
-        if (t.equals("Skies")) return "Sky";
-        if (t.equals("Spawn-ins")) return "Spawn-in";
         return t.endsWith("s") ? t.substring(0, t.length() - 1) : t;
     }
 
@@ -559,6 +557,8 @@ public final class SunLobby extends SunScreen {
             e.id = "shop:" + it.name;
             e.name = it.name; e.kind = it.kind; e.rarity = it.rarity; e.about = it.about;
             e.price = it.price; e.was = it.was; e.parts = it.parts();
+            e.owned = true;
+            for (com.sunclient.cosmetic.Cosmetic c : Store.cosmetics(it)) if (!com.sunclient.cosmetic.Catalog.owned(c)) e.owned = false;
             e.sub = kindName(it.kind) + (e.parts > 1 ? "  ·  " + e.parts + " items" : "");
             final Entry fe = e;
             e.art = (x, y, w, h, over) -> glyph(fe, x + w / 2f, y + h / 2f, Math.min(w, h) * 0.34f);
@@ -634,31 +634,10 @@ public final class SunLobby extends SunScreen {
     private void glyph(Entry e, float cx, float cy, float r) {
         int c = 0xFFFFFFFF;
         switch (e.kind) {
-            case "crosshair":
-                if (e.name.toLowerCase().contains("ring")) RenderUtil.ring(cx, cy, r * 0.62f, r * 0.74f, c, c);
-                else RenderUtil.circle(cx, cy, r * 0.16f, c);
-                RenderUtil.rect(cx - r, cy - 0.6f, r * 0.3f, 1.2f, 0x90FFFFFF);
-                RenderUtil.rect(cx + r * 0.7f, cy - 0.6f, r * 0.3f, 1.2f, 0x90FFFFFF);
-                break;
-            case "sky":
-                RenderUtil.roundedRect(cx - r, cy - r * 0.7f, r * 2, r * 1.4f, 4, 0x30FFFFFF);
-                RenderUtil.halfDisc(cx, cy + r * 0.4f, r * 0.5f, 0xFFFFE2A0);
-                RenderUtil.rect(cx - r, cy + r * 0.4f, r * 2, 1, 0xFFFFFFFF);
-                break;
-            case "spawn":
-                RenderUtil.triangle(cx - r, cy - r * 0.8f, cx + r * 0.25f, cy - r * 0.05f, cx - r * 0.1f, cy + r * 0.3f, 0x90FFFFFF);
-                RenderUtil.circle(cx + r * 0.25f, cy + r * 0.2f, r * 0.32f, c);
-                break;
             case "cape":
                 RenderUtil.roundedRect(cx - r * 0.55f, cy - r * 0.75f, r * 1.1f, r * 1.5f, 2, 0xE0FFFFFF);
                 RenderUtil.rect(cx - r * 0.7f, cy - r * 0.85f, r * 1.4f, r * 0.18f, c);
                 RenderUtil.halfDisc(cx, cy + r * 0.1f, r * 0.3f, Store.rarityColor(e.rarity));
-                break;
-            case "emote":
-                RenderUtil.circle(cx, cy - r * 0.55f, r * 0.25f, c);
-                RenderUtil.rect(cx - r * 0.12f, cy - r * 0.3f, r * 0.24f, r * 0.8f, c);
-                RenderUtil.quad(cx - r * 0.12f, cy - r * 0.2f, cx - r * 0.7f, cy - r * 0.75f, cx - r * 0.55f, cy - r * 0.85f, cx - r * 0.12f, cy - r * 0.4f, c);
-                RenderUtil.quad(cx + r * 0.12f, cy - r * 0.2f, cx + r * 0.7f, cy - r * 0.75f, cx + r * 0.55f, cy - r * 0.85f, cx + r * 0.12f, cy - r * 0.4f, c);
                 break;
             case "bundle":
                 RenderUtil.roundedRect(cx - r * 0.8f, cy - r * 0.4f, r * 1.6f, r * 1.1f, 3, 0xE0FFFFFF);
@@ -666,7 +645,7 @@ public final class SunLobby extends SunScreen {
                 RenderUtil.rect(cx - r * 0.1f, cy - r * 0.6f, r * 0.2f, r * 1.3f, Store.rarityColor(e.rarity));
                 break;
             default:
-                kindIcon(e.kind, cx, cy, c);
+                kindIcon(e.kind, cx, cy, r / 7f, c, Store.rarityColor(e.rarity));
         }
     }
 
@@ -1118,32 +1097,33 @@ public final class SunLobby extends SunScreen {
         RenderUtil.roundedRect(cx, cy + 9, 160, 4, 2, Theme.alpha(Theme.INK, 0x18));
         button("unlock", "Unlock Premium  ·  " + Store.passPrice + " " + Store.currency, cx + cw - 150, cy - 6, 150, 18, true, true,
                 () -> say("The Solstice Pass opens with the Sun Client servers"));
-        float top = cy + 26, tileW = 50, gap = 6, rowH = 66;
+        float top = cy + 22, rowH = Math.max(66, Math.min(124, (y + h - 22 - top - 20) / 2f)), tileW = Math.max(54, Math.min(84, rowH * 0.74f)), gap = 6;
         float viewW = cw - 46, maxScroll = Math.max(0, 30 * (tileW + gap) + 24 - viewW);
         passScroll = Math.max(0, Math.min(passScroll, maxScroll));
         Text.draw("FREE", cx, top + rowH / 2f - 4, 7, Text.BOLD, Theme.INK);
-        Text.draw("PREMIUM", cx, top + rowH + 22 + rowH / 2f - 4, 7, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
+        Text.draw("PREMIUM", cx, top + rowH + 20 + rowH / 2f - 4, 7, Text.BOLD, Theme.alpha(Theme.ACCENT, 0xFF));
         float lx = cx + 46;
         pushClip(lx, 0, viewW, height);
         java.util.Map<Integer, Store.Item> free = new java.util.HashMap<>(), prem = new java.util.HashMap<>();
         for (Store.Item it : Store.free()) free.put(it.tier, it);
         for (Store.Item it : Store.premium()) prem.put(it.tier, it);
+        RewardArt.begin();
         for (int t = 1; t <= 30; t++) {
             float tx = lx + (t - 1) * (tileW + gap) - passScroll + (t == 30 ? 4 : 0);
             float tw = t == 30 ? tileW + 18 : tileW;
             if (tx > lx + viewW || tx + tw < lx) continue;
             passTile(tx, top, tw, rowH, t, free.get(t), false);
-            Text.centered(String.valueOf(t), tx + tw / 2f, top + rowH + 6, 7, Text.BOLD, t % 10 == 0 ? Theme.alpha(Theme.ACCENT, 0xFF) : Theme.INK_SOFT);
-            passTile(tx, top + rowH + 22, tw, rowH, t, prem.get(t), true);
+            Text.centered(String.valueOf(t), tx + tw / 2f, top + rowH + 5, 7, Text.BOLD, t % 10 == 0 ? Theme.alpha(Theme.ACCENT, 0xFF) : Theme.INK_SOFT);
+            passTile(tx, top + rowH + 20, tw, rowH, t, prem.get(t), true);
         }
         popClip();
         if (passScroll > 0) button("pl", "<", lx - 2, top + rowH + 4, 16, 16, false, true, () -> passScroll -= 240);
         if (passScroll < maxScroll) button("pr", ">", lx + viewW - 14, top + rowH + 4, 16, 16, false, true, () -> passScroll += 240);
-        Text.draw("Scroll to see all 30 tiers. Bronze at 10, silver at 20, the golden grand prize at 30.", cx, y + h - 16, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+        Text.draw("Season 1 is just the start: 30 tiers now, new rewards every season. Hover one to turn it.", cx, y + h - 16, 6.5f, Text.REGULAR, Theme.INK_SOFT);
     }
 
     private void passTile(float x, float y, float w, float h, int tier, Store.Item it, boolean premium) {
-        int metal = tier == 10 ? 0xFFB87333 : tier == 20 ? 0xFFC0C6CF : tier == 30 ? 0xFFFFC83A : 0;
+        int metal = !premium ? 0 : tier == 10 ? 0xFFB87333 : tier == 20 ? 0xFFC0C6CF : tier == 30 ? 0xFFFFC83A : 0;
         if (it == null) {
             RenderUtil.roundedRect(x, y, w, h, 6, Theme.alpha(Theme.INK, 0x0A));
             RenderUtil.outline(x + 0.5f, y + 0.5f, w - 1, h - 1, 0.6f, Theme.alpha(Theme.INK, 0x22));
@@ -1159,22 +1139,84 @@ public final class SunLobby extends SunScreen {
             RenderUtil.roundedRect(x, y, w, h, 6, premium ? Theme.alpha(Theme.ACCENT, 0x2A) : Theme.alpha(Theme.INK, 0x16));
         }
         int ink = metal != 0 ? 0xFF1A140E : Theme.INK_STRONG;
-        kindIcon(it.kind, x + w / 2f, y + 18, metal != 0 ? 0xFF1A140E : premium ? Theme.ACCENT : Theme.INK);
+        // the reward itself on a piece of the scene, clipped to its box and to the scrolling strip
+        float head = metal != 0 ? 11 : 3, ax = x + 3, ay = y + head, aw = w - 6, ah = h - head - 21;
+        int tint = metal != 0 ? metal : premium ? Theme.ACCENT : Theme.SUN_A;
+        pushClip(ax, ay, aw, ah);
+        Scenery.draw(ax, ay, aw, ah, 0.55f);
+        RenderUtil.gradient(ax, ay, aw, ah, Theme.alpha(tint, 0x70), Theme.alpha(tint, 0x18));
+        RenderUtil.gradient(ax, ay + ah * 0.55f, aw, ah * 0.45f, 0x00000000, 0x70000000);
+        RewardArt.draw(it, ax * zoom, ay * zoom, aw * zoom, ah * zoom, over);
+        popClip();
+        RenderUtil.outline(ax, ay, aw, ah, 0.6f, 0x30FFFFFF);
+        boolean mine = true;
+        for (com.sunclient.cosmetic.Cosmetic cs : Store.cosmetics(it)) if (!com.sunclient.cosmetic.Catalog.owned(cs)) mine = false;
+        if (mine) { RenderUtil.circle(x + w - 9, ay + 6, 4.5f, Theme.alpha(Theme.ACCENT, 0xFF)); Icons.check(x + w - 9, ay + 6, 0xFFFFFFFF); }
         List<String> lines = Text.wrap(it.name, w - 6, 5.8f, Text.SEMIBOLD);
-        for (int i = 0; i < lines.size() && i < 3; i++) Text.centered(lines.get(i), x + w / 2f, y + 32 + i * 7.5f, 5.8f, Text.SEMIBOLD, ink);
-        if (tier == 30) Text.centered("GRAND PRIZE", x + w / 2f, y + 4, 5, Text.BOLD, 0xFF5A3A08);
-        else if (tier == 10 || tier == 20) Text.centered(tier == 10 ? "BRONZE" : "SILVER", x + w / 2f, y + 4, 5, Text.BOLD, 0xFF2A1E12);
-        if (over) tooltip(it.name + "  ·  " + it.kind, x + w / 2f - 10, y + h + 4, false);
+        int n = Math.min(2, lines.size());
+        for (int i = 0; i < n; i++) Text.centered(lines.get(i), x + w / 2f, y + h - 18 + (n == 1 ? 3.5f : 0) + i * 7.5f, 5.8f, Text.SEMIBOLD, ink);
+        if (metal != 0 && tier == 30) Text.centered("GRAND PRIZE", x + w / 2f, y + 3.5f, 5, Text.BOLD, 0xFF5A3A08);
+        else if (metal != 0) Text.centered(tier == 10 ? "BRONZE" : "SILVER", x + w / 2f, y + 3.5f, 5, Text.BOLD, 0xFF2A1E12);
+        if (over) tooltip(it.name + "  ·  " + it.about, x + w / 2f - 10, y + h + 4, false);
     }
 
-    private void kindIcon(String kind, float cx, float cy, int c) {
-        if ("cape".equals(kind)) { RenderUtil.roundedRect(cx - 5, cy - 7, 10, 13, 1.5f, c); RenderUtil.rect(cx - 6, cy - 8, 12, 2, c); }
-        else if ("emote".equals(kind)) { RenderUtil.circle(cx, cy - 4, 3, c); RenderUtil.rect(cx - 1, cy - 1, 2, 7, c); RenderUtil.rect(cx - 5, cy - 3, 3, 1.5f, c); RenderUtil.rect(cx + 2, cy - 6, 3, 1.5f, c); }
-        else if ("pose".equals(kind)) { RenderUtil.circle(cx, cy - 5, 2.6f, c); RenderUtil.rect(cx - 2, cy - 2, 4, 6, c); RenderUtil.rect(cx - 3, cy + 4, 6, 2, c); }
-        else if ("currency".equals(kind)) { RenderUtil.circle(cx, cy, 6, c); RenderUtil.circle(cx, cy, 3.5f, 0x40FFFFFF); }
-        else if ("spawn".equals(kind) || "grand".equals(kind)) { RenderUtil.halfDisc(cx, cy + 3, 7, c); RenderUtil.rect(cx - 8, cy + 3, 16, 1.5f, c); }
-        else if ("crosshair".equals(kind)) { RenderUtil.rect(cx - 6, cy - 0.75f, 12, 1.5f, c); RenderUtil.rect(cx - 0.75f, cy - 6, 1.5f, 12, c); }
-        else { RenderUtil.roundedRect(cx - 5, cy - 6, 10, 12, 2, c); }
+    /** A little symbol per kind, about 14 units wide at k = 1 (a = its second colour). */
+    private static void kindIcon(String kind, float x, float y, float k, int c, int a) {
+        switch (kind) {
+            case "cape":
+                RenderUtil.roundedRect(x - 5 * k, y - 6 * k, 10 * k, 13 * k, 1.5f * k, c);
+                RenderUtil.rect(x - 6 * k, y - 7 * k, 12 * k, 2 * k, c);
+                RenderUtil.halfDisc(x, y + 2 * k, 3 * k, a);
+                break;
+            case "wings":
+                for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 3; i++)
+                    RenderUtil.triangle(x + s * k, y - 2 * k + i * 2 * k, x + s * (8 - i * 1.6f) * k, y - (6 - i * 4) * k, x + s * k, y + (1 + i * 2) * k, i == 1 ? a : c);
+                break;
+            case "halo":
+                RenderUtil.ring(x, y, 4.6f * k, 6.6f * k, c, c);
+                break;
+            case "headphones":
+                RenderUtil.ring(x, y, 5 * k, 6.4f * k, c, c);
+                RenderUtil.roundedRect(x - 8 * k, y - 1 * k, 4 * k, 7 * k, 1.8f * k, a);
+                RenderUtil.roundedRect(x + 4 * k, y - 1 * k, 4 * k, 7 * k, 1.8f * k, a);
+                break;
+            case "eyewear":
+                RenderUtil.roundedRect(x - 8 * k, y - 3 * k, 7 * k, 6 * k, 2 * k, c);
+                RenderUtil.roundedRect(x + 1 * k, y - 3 * k, 7 * k, 6 * k, 2 * k, c);
+                RenderUtil.rect(x - 1 * k, y - 1.5f * k, 2 * k, 1.4f * k, c);
+                break;
+            case "bandana":
+                RenderUtil.roundedRect(x - 7 * k, y - 4 * k, 12 * k, 5 * k, 1.2f * k, c);
+                RenderUtil.triangle(x + 4 * k, y - 2 * k, x + 9 * k, y + 1 * k, x + 7 * k, y + 5 * k, a);
+                break;
+            case "scarf":
+                RenderUtil.roundedRect(x - 6 * k, y - 6 * k, 12 * k, 5 * k, 2 * k, c);
+                RenderUtil.roundedRect(x + 1 * k, y - 3 * k, 4 * k, 10 * k, 1 * k, a);
+                break;
+            case "gloves":
+                RenderUtil.roundedRect(x - 4 * k, y - 5 * k, 8 * k, 8 * k, 2.4f * k, c);
+                RenderUtil.roundedRect(x + 3 * k, y - 2 * k, 3 * k, 5 * k, 1.4f * k, c);
+                RenderUtil.rect(x - 4 * k, y + 4 * k, 8 * k, 2 * k, a);
+                break;
+            case "shoes":
+                RenderUtil.roundedRect(x - 6 * k, y - 4 * k, 6 * k, 8 * k, 1.4f * k, c);
+                RenderUtil.roundedRect(x - 6 * k, y, 13 * k, 4 * k, 1.6f * k, c);
+                RenderUtil.rect(x - 6 * k, y + 4.4f * k, 13 * k, 1.4f * k, a);
+                break;
+            case "aura":
+                for (int i = 0; i < 8; i++) {
+                    double t = Math.PI * i / 4;
+                    RenderUtil.circle(x + (float) Math.cos(t) * 6 * k, y + (float) Math.sin(t) * 6 * k, (i % 2 == 0 ? 1.5f : 0.9f) * k, i % 2 == 0 ? c : a);
+                }
+                RenderUtil.circle(x, y, 2.4f * k, c);
+                break;
+            case "pet": case "petemote": case "grand":
+                RenderUtil.circle(x, y + 2.4f * k, 3.4f * k, c);          // a paw
+                for (int i = 0; i < 4; i++) RenderUtil.circle(x + (i - 1.5f) * 3.4f * k, y - (i == 1 || i == 2 ? 4 : 2) * k, 1.6f * k, "pet".equals(kind) ? c : a);
+                break;
+            default:
+                RenderUtil.roundedRect(x - 5 * k, y - 6 * k, 10 * k, 12 * k, 2 * k, c);
+        }
     }
 
     private void sunCoin(float cx, float cy) {

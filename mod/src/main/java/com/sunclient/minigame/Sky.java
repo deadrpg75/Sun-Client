@@ -38,7 +38,11 @@ final class Panel {
 
     static void center(GuiScreen s, String title, String line) {
         FontRenderer fr = net.minecraft.client.Minecraft.getMinecraft().fontRendererObj;
-        int w = Math.max(fr.getStringWidth(title) * 2, fr.getStringWidth(line)) + 30, h = 50;
+        java.util.List<String> lines = fr.listFormattedStringToWidth(line, Math.max(120, s.width - 50));
+        int w = fr.getStringWidth(title) * 2;
+        for (String l : lines) w = Math.max(w, fr.getStringWidth(l));
+        w += 30;
+        int h = 40 + lines.size() * 10;
         int x = s.width / 2 - w / 2, y = s.height / 2 - h / 2;
         Gui.drawRect(x, y, x + w, y + h, 0xA0000000);
         Gui.drawRect(x, y, x + w, y + 1, 0x60FFFFFF);
@@ -46,6 +50,7 @@ final class Panel {
         net.minecraft.client.renderer.GlStateManager.scale(2, 2, 1);
         fr.drawStringWithShadow(title, (s.width / 2f) / 2f - fr.getStringWidth(title) / 2f, (y + 8) / 2f, 0xFFFFFF);
         net.minecraft.client.renderer.GlStateManager.popMatrix();
-        fr.drawStringWithShadow(line, s.width / 2f - fr.getStringWidth(line) / 2f, y + 32, 0xDDDDDD);
+        for (int i = 0; i < lines.size(); i++)
+            fr.drawStringWithShadow(lines.get(i), s.width / 2f - fr.getStringWidth(lines.get(i)) / 2f, y + 32 + i * 10, 0xDDDDDD);
     }
 }

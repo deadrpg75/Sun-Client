@@ -42,10 +42,11 @@ KEEP = {
     'mixin/render/AvatarRendererMixin.java', 'mixin/render/ModelPartMixin.java',
     'hooks/OverlayTextureHook.java', 'mixin/render/OverlayTextureMixin.java', 'cosmetic/HiTex.java', 'hud/HudRenderer.java',
     'mixin/render/SkinTextureDownloaderMixin.java', 'hooks/SkinPixels.java', 'compat/Tex26.java', 'hooks/WorldTarget.java', 'mixin/render/WorldScaleMixin.java', 'mixin/SurfaceMixin.java', 'mixin/MainTargetAccess.java',
-    'ui/Preview.java', 'mixin/render/GuiSkinRendererMixin.java', 'cosmetic/HiGpu.java', 'mixin/render/GameRendererFrameMixin.java', 'hooks/PartyCommand.java', 'ui/PauseRadial.java',
+    'ui/Preview.java', 'mixin/render/GuiSkinRendererMixin.java', 'cosmetic/HiGpu.java', 'mixin/render/GameRendererFrameMixin.java', 'hooks/PartyCommand.java',
 }
 
 SUBS = [
+    (r'\bb\.visible\b', 'b.isVisible()'),
     (r"tex\.getTextureView\(\), tex\.getSampler\(\)", "tex.textureView(), tex.sampler()"),
     (r"handleInventoryMouseClick\(", "handleContainerInput("),
     (r"net\.minecraft\.world\.inventory\.ClickType\.", "net.minecraft.world.inventory.ContainerInput."),

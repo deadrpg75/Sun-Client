@@ -18,6 +18,8 @@ final class HiGpu {
     HiGpu(String label, int w, int h, int levels) {
         this.texW = Math.max(1, w);
         this.texH = Math.max(1, h);
+        // a wide texture has no level for its last halvings (height 0): asking for one makes the whole texture draw black
+        levels = Math.max(1, Math.min(levels, 32 - Integer.numberOfLeadingZeros(Math.min(texW, texH))));
         var device = RenderSystem.getDevice();
         texture = device.createTexture(label, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, w, h, 1, levels);
         textureView = device.createTextureView(texture);

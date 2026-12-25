@@ -10,9 +10,12 @@
     "MixinGuiTextField",
     "MixinFontRenderer",
     "MixinGui",
+    "MixinListClicks",
+    "MixinPackRow",
     "MixinMusicTicker",
     "MixinGuiScreenBackground",
     "MixinGuiScreenResourcePacks",
-    "AccessorResourcePacks"
+    "AccessorResourcePacks",
+    "access.AccessorOptionsRow"
   ]
 }

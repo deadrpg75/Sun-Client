@@ -167,12 +167,17 @@ public final class GameBrowser {
             return made.name + " is ready as a new instance.";
         }
         instance.syncContent();
+        Set<File> had = new HashSet<File>(instance.modFiles());
         if (p.curseforge()) CurseForge.install(p, instance, log); else Modrinth.install(p, instance, log);
         Instance.Content c = instance.content.get(p.id);
         if (c != null) m.put("file", new File(instance.dir, c.file).getPath());
         switch (p.kind) {
-            case MOD: m.put("restart", true); return p.title + " is installed. Mods load when the game starts."
-                    + (missing.length() == 0 ? "" : " Something it needs couldn't be downloaded, so the game may not start with it.");
+            case MOD:
+                m.put("restart", true);
+                List<String> files = new ArrayList<String>();
+                for (File f : instance.modFiles()) if (!had.contains(f)) files.add(f.getPath());
+                if (missing.length() == 0) m.put("files", files);          // the game can try to add them right away
+                return p.title + " is installed." + (missing.length() == 0 ? "" : " Something it needs couldn't be downloaded, so the game may not start with it.");
             case SHADER: return shader(p.title, new File(instance.dir, c.file), log);
             default: return p.title + " is installed.";
         }
@@ -260,6 +265,9 @@ public final class GameBrowser {
             List<File> all = Removal.dependents(instance, f);
             all.add(0, f);
             for (File x : all) Removal.later(x);
+            List<String> files = new ArrayList<String>();
+            for (File x : all) files.add(x.getPath());
+            m.put("files", files);
             m.put("restart", true);
             m.put("removing", true);
             return title + (all.size() == 1 ? " goes" : " and " + (all.size() - 1) + " more go") + " to the " + Platform.trashName() + " when the game restarts.";
@@ -273,6 +281,17 @@ public final class GameBrowser {
         for (File x : all) { Removal.now(instance, x); Removal.forget(instance, x); }
         instance.save();
         return title + " is removed.";
+    }
+
+    /** The running game let go of these mods: they go to the Trash now instead of before the next start. */
+    public static synchronized void gone(List<String> files) throws IOException {
+        for (String p : files) {
+            File f = new File(p);
+            Removal.keep(f);
+            Removal.now(instance, f);
+            Removal.forget(instance, f);
+        }
+        instance.save();
     }
 
     /** Takes back a mod's removal before the restart, with the mods it needs that were leaving too. */

@@ -80,6 +80,8 @@ public final class CapeArt {
             case 20: mirage(g, ink, accent); break;
             case 21: coral(g, ink, accent); break;
             case 22: break;               // all in the pixel pass
+            case 23: firstLight(g, ink); break;
+            case 24: goldenSun(g, ink, accent); break;
             default: break;
         }
     }
@@ -94,6 +96,64 @@ public final class CapeArt {
             p.closePath();
             fill(g, p, col);
         }
+    }
+
+    /** Season 1: a tall sky from night to dawn, the sun half over a row of folded hills. */
+    private static void firstLight(Graphics2D g, int ink) {
+        g.setPaint(new java.awt.LinearGradientPaint(0, 0, 0, 10.6f, new float[]{0, 0.42f, 0.74f, 1},
+                new java.awt.Color[]{c(0x1E2258), c(0x7A3F8E), c(0xF0736A), c(0xFFCF8A)}));
+        g.fill(new Rectangle2D.Float(0, 0, 10, 10.7f));
+        java.awt.Shape clip = g.getClip();
+        g.clip(new Rectangle2D.Float(0, 0, 10, 5));
+        stars(g, 46, 0xD0FFFFFF, 31);
+        g.setClip(clip);
+        glow(g, 5, 9.6f, 5.4f, 0xFFE8B8, 0xC0);
+        sunRays(g, 5, 9.6f, 2.7f, 7.6f, 16, 0.045f, c(ink, 0x58).getRGB(), -Math.PI / 2);
+        radial(g, 5, 9.6f, 2.3f, 0xFFFFFFFF, ink | 0xFF000000);
+        int[] hill = {0xC2596E, 0x8A3F6E, 0x55305F, 0x2A1F48};
+        for (int i = 0; i < 4; i++) {
+            GeneralPath p = new GeneralPath();
+            float y = 9.9f + i * 1.45f;
+            p.moveTo(0, y);
+            for (float x = 0; x <= 10.01f; x += 0.2f) p.lineTo(x, y + Math.sin(x * (0.75 + i * 0.16) + i * 2.1) * 0.55 + Math.sin(x * 2.1 + i) * 0.14);
+            p.lineTo(10, 16.1); p.lineTo(0, 16.1); p.closePath();
+            fill(g, p, hill[i] | 0xFF000000);
+            stroke(g, p, 0.05f, c(ink, 0x70 - i * 0x18).getRGB());
+        }
+    }
+
+    /** The grand prize: an engraved sun with straight and waved rays inside a double ring. */
+    private static void goldenSun(Graphics2D g, int ink, int accent) {
+        stars(g, 54, 0xB0FFE8B0, 37);
+        glow(g, 5, 7.2f, 6.2f, ink, 0x90);
+        sunRays(g, 5, 7.2f, 2.05f, 4.35f, 8, 0.17f, ink | 0xFF000000, -Math.PI / 2);
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI * 2 * (i + 0.5) / 8 - Math.PI / 2;
+            GeneralPath w = new GeneralPath();
+            for (int j = 0; j <= 14; j++) {
+                double r = 2.1 + j * 0.13, o = Math.sin(j * 0.9) * 0.16;
+                double x = 5 + Math.cos(a) * r - Math.sin(a) * o, y = 7.2 + Math.sin(a) * r + Math.cos(a) * o;
+                if (j == 0) w.moveTo(x, y); else w.lineTo(x, y);
+            }
+            stroke(g, w, 0.2f, c(accent, 0xE0).getRGB());
+        }
+        disc(g, 5, 7.2f, 2.0f, dark(ink, 0.62f) | 0xFF000000);
+        radial(g, 5, 7.2f, 1.75f, accent | 0xFF000000, ink | 0xFF000000);
+        ring(g, 5, 7.2f, 1.2f, 0.06f, c(dark(ink, 0.6f), 0xA0).getRGB());
+        ring(g, 5, 7.2f, 4.45f, 0.1f, ink | 0xFF000000);
+        ring(g, 5, 7.2f, 4.22f, 0.04f, c(accent, 0xB0).getRGB());
+        for (int i = 0; i < 24; i++) {
+            double a = Math.PI * 2 * i / 24;
+            disc(g, 5 + (float) Math.cos(a) * 4.45f, 7.2f + (float) Math.sin(a) * 4.45f, i % 3 == 0 ? 0.13f : 0.07f, accent | 0xFF000000);
+        }
+        for (int s = -1; s <= 1; s += 2) {          // laurels under the sun
+            for (int i = 0; i < 6; i++) {
+                float x = 5 + s * (0.55f + i * 0.55f), y = 14.3f - i * i * 0.055f;
+                fill(g, leaf(x, y - 0.22f, 0.75f, 0.26f, s * (0.5 + i * 0.08) + (s < 0 ? Math.PI : 0) - 0.5 * s), ink | 0xFF000000);
+                fill(g, leaf(x, y + 0.24f, 0.7f, 0.24f, s * 0.6 + (s < 0 ? Math.PI : 0)), c(ink, 0xC0).getRGB());
+            }
+        }
+        disc(g, 5, 14.35f, 0.2f, accent | 0xFF000000);
     }
 
     private static void dawn(Graphics2D g, int ink, int accent, int bottom) {

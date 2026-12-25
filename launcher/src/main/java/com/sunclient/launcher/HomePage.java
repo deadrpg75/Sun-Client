@@ -66,7 +66,7 @@ final class HomePage extends JPanel {
         private static final long PEEK_MS = 5000;
 
         private final Anim.Value playHover = new Anim.Value(0, this), chipHover = new Anim.Value(0, this),
-                focusHover = new Anim.Value(0, this), folderHover = new Anim.Value(0, this), press = new Anim.Value(0, this), intro = new Anim.Value(0, this);
+                focusHover = new Anim.Value(0, this), folderHover = new Anim.Value(0, this), deskHover = new Anim.Value(0, this), press = new Anim.Value(0, this), intro = new Anim.Value(0, this);
         private String over = "";
         /** The Play card's Instances | Servers slider (0 = instances, 1 = servers). */
         private final Anim.Value modeKnob = new Anim.Value("server".equals(app.settings.playMode) ? 1 : 0, this);
@@ -347,6 +347,8 @@ final class HomePage extends JPanel {
                     else if ("mode:instance".equals(id) || "mode:server".equals(id)) setMode(id.substring(5));
                     else if ("focus".equals(id)) app.toggleFocus();
                     else if ("folder".equals(id) && app.selected() != null) app.openFolder(app.selected().dir);
+                    else if ("desk".equals(id)) Shortcuts.menu(app, Hero.this, regions.get("desk"));
+                    else if ("icon".equals(id) && app.selected() != null) QuickPlayDialog.icon(app, app.selected(), app::refresh);
                     else if ("ver:more".equals(id)) app.showVersionPicker(Hero.this, regions.get("ver:more"));
                     else if (id != null && id.startsWith("ver:") && SwingUtilities.isRightMouseButton(e)) {
                         GameVersion[] mv = GameVersion.main();
@@ -384,7 +386,7 @@ final class HomePage extends JPanel {
                         if (q.getKey().startsWith(pre) && q.getValue().contains(p)) return q.getKey();
                 for (String id : new String[]{"mode:instance", "mode:server"}) { Rectangle r = regions.get(id); if (r != null && r.contains(p)) return id; }
             }
-            for (String id : new String[]{"play", "chip", "focus", "folder"}) {
+            for (String id : new String[]{"play", "icon", "chip", "focus", "folder", "desk"}) {
                 Rectangle r = regions.get(id);
                 if (r != null && r.contains(p)) {
                     if (app.focus.get() > 0.5f && (!"play".equals(id) || peek.get() < 0.3f)) continue;   // hidden in focus mode, PLAY until the mouse moves
@@ -424,7 +426,10 @@ final class HomePage extends JPanel {
             chipHover.to("chip".equals(id) ? 1 : 0, 180);
             focusHover.to("focus".equals(id) ? 1 : 0, 180);
             folderHover.to("folder".equals(id) ? 1 : 0, 180);
-            setToolTipText("folder".equals(id) && app.selected() != null ? "Open " + app.selected().name + "'s game folder" : null);
+            deskHover.to("desk".equals(id) ? 1 : 0, 180);
+            if (was.equals("icon")) hoverTo(was, 0);
+            if (id.equals("icon")) hoverTo(id, 1);
+            setToolTipText("desk".equals(id) ? "Add a desktop icon" : "icon".equals(id) ? "Change the icon" : "folder".equals(id) && app.selected() != null ? "Open " + app.selected().name + "'s game folder" : null);
             repaint();
             setCursor(Cursor.getPredefinedCursor(id.isEmpty() ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
         }
@@ -519,11 +524,11 @@ final class HomePage extends JPanel {
             g2.setColor(soft);
             g2.drawString(app.selected() == null ? "" : "Ready when you are.", m, 80 + slide);
 
-            String st = app.updateText != null ? "UPDATING" : app.running ? "PLAYING" : app.launching ? "LAUNCHING" : "READY TO PLAY";
-            Color dot = app.running ? new Color(0x7CE3A6) : app.launching || app.updateText != null ? gold : new Color(0x7CE3A6);
+            String st = app.updateText != null ? "UPDATING" : Progress.downloading ? "DOWNLOADING " + Math.round(Progress.frac * 100) + "%" : app.opening || app.launching ? "STARTING" : app.running ? "PLAYING" : "READY TO PLAY";
+            Color dot = app.running ? new Color(0x7CE3A6) : app.launching || app.updateText != null || Progress.downloading ? gold : new Color(0x7CE3A6);
             g2.setFont(Ui.font(Ui.SEMIBOLD, 11f));
             FontMetrics fm = g2.getFontMetrics();
-            int sw = trackedWidth(g2, st, 0.12f) + 34, sx = w - m - sw - 92, sy = 38 + (int) slide;
+            int sw = trackedWidth(g2, st, 0.12f) + 34, sx = w - m - sw - 138, sy = 38 + (int) slide;
             g2.setColor(new Color(0, 0, 0, 90));
             g2.fill(Ui.rr(sx, sy, sw, 28, 14));
             g2.setColor(new Color(255, 255, 255, 30));
@@ -559,6 +564,20 @@ final class HomePage extends JPanel {
                 g2.draw(new Ellipse2D.Float(gx + 0.5f, fy + 0.5f, 35, 35));
                 Icons.FOLDER.size(16).tint(white).paintIcon(this, g2, gx + 10, fy + 10);
                 put("folder", new Rectangle(gx, fy, 36, 36));
+                int ex = gx - 46;                                         // desktop icons: a screen with a plus
+                float eh = deskHover.get();
+                g2.setColor(new Color(0, 0, 0, 90 + (int) (50 * eh)));
+                g2.fill(new Ellipse2D.Float(ex, fy, 36, 36));
+                g2.setColor(new Color(255, 255, 255, 40 + (int) (60 * eh)));
+                g2.draw(new Ellipse2D.Float(ex + 0.5f, fy + 0.5f, 35, 35));
+                g2.setColor(white);
+                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.draw(Ui.rr(ex + 10, fy + 11, 16, 11, 2));
+                g2.draw(new Line2D.Float(ex + 15, fy + 25.5f, ex + 21, fy + 25.5f));
+                g2.draw(new Line2D.Float(ex + 18, fy + 14, ex + 18, fy + 19));
+                g2.draw(new Line2D.Float(ex + 15.5f, fy + 16.5f, ex + 20.5f, fy + 16.5f));
+                g2.setStroke(new BasicStroke(1f));
+                put("desk", new Rectangle(ex, fy, 36, 36));
             }
 
             Anim.sec(1);
@@ -834,14 +853,16 @@ final class HomePage extends JPanel {
             g2.fill(Ui.rr(px, py, pw, ph, r));
             g2.setColor(new Color(255, 255, 255, 120));
             g2.draw(Ui.rr(px + 0.5, py + 0.5, pw - 1, ph - 1, r));
-            if (app.updateFrac >= 0 && app.updateText != null) {      // update download: the button fills up
+            boolean loading = app.launching && Progress.downloading;
+            float fill = app.updateText != null ? app.updateFrac : loading ? Progress.frac : -1;
+            if (fill >= 0) {                                          // a download: the button fills up
                 Shape clip = g2.getClip();
                 g2.clip(Ui.rr(px, py, pw, ph, r));
                 g2.setPaint(new GradientPaint(px, py, new Color(0xFFE29E), px, py + ph, new Color(0xFFB54D)));
-                g2.fill(new java.awt.geom.Rectangle2D.Float(px, py, pw * app.updateFrac, ph));
+                g2.fill(new java.awt.geom.Rectangle2D.Float(px, py, pw * fill, ph));
                 g2.setClip(clip);
             }
-            if (app.launching || app.updateText != null) {                 // a shimmer runs across while the game starts / updates
+            if (app.launching || app.opening || app.updateText != null) {                 // a shimmer runs across while the game starts / updates
                 float sxm = px + ((now % 1400L) / 1400f) * (pw + 120) - 60;
                 Shape clip = g2.getClip();
                 g2.clip(Ui.rr(px, py, pw, ph, r));
@@ -850,7 +871,7 @@ final class HomePage extends JPanel {
                 g2.setClip(clip);
             }
             boolean join = serverMode() && QuickPlay.playServer(app.settings) != null;
-            String label = app.updateText != null ? app.updateText : app.running ? "PLAYING" : app.launching ? "LAUNCHING" : join ? "JOIN" : "PLAY";
+            String label = app.updateText != null ? app.updateText : loading ? "DOWNLOADING " + Math.round(Progress.frac * 100) + "%" : app.launching || app.opening ? "STARTING" : app.running ? "PLAYING" : join ? "JOIN" : "PLAY";
             g2.setFont(Ui.display(2, size));
             int lw = trackedWidth(g2, label, 0.2f);
             float lx = px + pw / 2f - (lw + (busy ? 0 : 22)) / 2f;
@@ -915,6 +936,10 @@ final class HomePage extends JPanel {
             if (!serverMode()) {
                 Instance in = app.selected();
                 QuickPlayDialog.drawImg(g2, InstanceIcons.of(in, Ui.px(this, is), this), x + 18, ty, is);
+                if (in != null) {                                        // the pencil says the icon can be changed
+                    cornerButton(g2, x + 18 + is - 18, ty + is - 18, hv("icon"), false);
+                    if (clickable) put("icon", new Rectangle(x + 18, ty, is + 4, is + 4));
+                }
                 g2.setFont(Ui.display(1, 19f));
                 g2.setColor(white);
                 g2.drawString(Ui.ellipsize(in == null ? "No instance" : in.name, g2.getFontMetrics(), w - is - 70), x + 18 + is + 14, ty + 25);
@@ -963,7 +988,8 @@ final class HomePage extends JPanel {
             int gy = ty + is + 18, cw = (w - 36) / 2;
             g2.setColor(new Color(255, 255, 255, 26));
             g2.fillRect(x + 18, gy - 6, w - 36, 1);
-            for (int i = 0; i < 4; i++) {
+            if (Progress.downloading) downloading(g2, x + 18, gy, w - 36);
+            else for (int i = 0; i < 4; i++) {
                 int cx = x + 18 + (i % 2) * cw, cy2 = gy + 8 + (i / 2) * 38;
                 g2.setFont(Ui.font(Ui.SEMIBOLD, 9.5f));
                 g2.setColor(faint);
@@ -990,6 +1016,31 @@ final class HomePage extends JPanel {
             playButton(g2, px, py, pw, ph, 18, hv, now, 16f);
             g2.setTransform(keep);
             if (clickable) put("play", new Rectangle((int) px, (int) py, (int) pw, (int) ph));
+        }
+
+        /** In place of the stats while the game is being downloaded: how long the first start takes, and how far it is. */
+        private void downloading(Graphics2D g2, int x, int y, int w) {
+            Instance in = app.instances.get(Progress.instance);
+            boolean first = in == null || in.setupPending || in.lastPlayed <= 0;
+            boolean slow = System.currentTimeMillis() - Progress.since > 150_000;
+            g2.setFont(Ui.font(Ui.SEMIBOLD, 13.5f));
+            g2.setColor(Color.WHITE);
+            g2.drawString(first ? "First start: this takes 1–2 minutes" : "Getting new files", x, y + 18);
+            g2.setFont(Ui.font(Ui.REGULAR, 11.5f));
+            g2.setColor(new Color(255, 255, 255, 170));
+            g2.drawString(slow ? "Slow connection, but it's still going." : first ? "Minecraft is downloading. Later it opens in seconds." : "Then the game starts.", x, y + 36);
+            float f = Progress.frac;
+            g2.setColor(new Color(255, 255, 255, 34));
+            g2.fill(Ui.rr(x, y + 48, w, 7, 3.5));
+            g2.setPaint(new GradientPaint(x, 0, new Color(0xFFE29E), x + w, 0, new Color(0xFFB54D)));
+            g2.fill(Ui.rr(x, y + 48, Math.max(7, w * f), 7, 3.5));
+            g2.setFont(Ui.font(Ui.MEDIUM, 11.5f));
+            String pct = Math.round(f * 100) + "%", what = Progress.label == null ? "" : Progress.label;
+            int pw = g2.getFontMetrics().stringWidth(pct);
+            g2.setColor(new Color(0xFFD58A));
+            g2.drawString(pct, x + w - pw, y + 72);
+            g2.setColor(new Color(255, 255, 255, 170));
+            g2.drawString(Ui.ellipsize(what, g2.getFontMetrics(), w - pw - 12), x, y + 72);
         }
 
         /** 1.8.9: "1.8.9" and a small Forge | Fabric switch for the selected instance's mod loader. */
@@ -1236,6 +1287,11 @@ final class HomePage extends JPanel {
             final JPopupMenu menu = Ui.popup();
             menu.add(new Ui.MenuRow(t.kind == 's' ? "Join " + t.name : "Play", false, () -> { menu.setVisible(false); app.quickPlay(t); }));
             menu.add(new Ui.MenuRow("Edit…", false, () -> { menu.setVisible(false); edit(tiles, i); }));
+            final Instance ti = t.kind == 'i' ? app.instances.get(t.ref) : t.kind == 'v' ? app.instanceFor(GameVersion.of(t.ref)) : null;
+            if (ti != null || t.kind == 's') menu.add(new Ui.MenuRow("Add to desktop", false, () -> {
+                menu.setVisible(false);
+                if (t.kind == 's') Shortcuts.addServer(app, t); else Shortcuts.add(app, ti);
+            }));
             if (i > 0) menu.add(new Ui.MenuRow("Move left", false, () -> {
                 menu.setVisible(false);
                 tiles.add(i - 1, tiles.remove(i));

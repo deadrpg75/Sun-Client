@@ -43,7 +43,17 @@ public abstract class ScreenThemeMixin {
     private void sun$background(GuiGraphicsExtractor g, CallbackInfo ci) {
         if (!MenuTheme.themed((Screen) (Object) this)) return;
         RenderUtil.G = g;
-        Theme.backdrop(width, height);                 // in a world too: menus cover the screen like the title menus
+        if (com.sunclient.ui.Radial.applies((Screen) (Object) this)) { }      // it draws its own
+        else if (Minecraft.getInstance().level == null) Theme.backdrop(width, height);
+        else Theme.worldBackground(width, height);     // the game stays visible behind menus
+        ci.cancel();
+    }
+
+    /** The option menus branch out of a hub instead (ui/Radial). */
+    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+    private void sun$branches(GuiGraphicsExtractor g, CallbackInfo ci) {
+        if (!com.sunclient.ui.Radial.applies((Screen) (Object) this)) return;
+        com.sunclient.ui.Radial.draw((Screen) (Object) this, g, g.mouseX(), g.mouseY());
         ci.cancel();
     }
 

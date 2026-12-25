@@ -731,7 +731,7 @@ public final class Stage {
         if (cape != null && a.pose != Looks.Pose.BED) {
             mc.getTextureManager().bindTexture(cape);
             GlStateManager.pushMatrix();
-            GlStateManager.translate(0, 0, 0.125f);
+            GlStateManager.translate(0, 0, 0.125f + (a.fit != null && a.fit.get(com.sunclient.cosmetic.Slot.WINGS) != null ? com.sunclient.cosmetic.Wardrobe.CAPE_OUT : 0));
             boolean seated = a.pose == Looks.Pose.SIT || a.pose == Looks.Pose.LOG;
             GlStateManager.rotate(seated ? 40 : 6 + (float) Math.sin(t * 1.3f) * 2.5f, 1, 0, 0);
             GlStateManager.rotate(180, 0, 1, 0);
@@ -741,6 +741,7 @@ public final class Stage {
         if (a.fit != null && !a.fit.isEmpty() && a.alpha > 0.5f) {
             com.sunclient.cosmetic.Wardrobe.Motion mo = new com.sunclient.cosmetic.Wardrobe.Motion();
             mo.onGround = a.dy < 0.2f;
+            mo.cape = cape != null;
             mo.vy = a.dy > 0.2f ? -0.3f : 0;
             mo.time = t;
             mo.seed = a.skin == null ? 0 : a.skin.hashCode();

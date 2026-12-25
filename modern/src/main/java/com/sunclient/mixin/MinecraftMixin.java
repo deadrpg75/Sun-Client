@@ -20,7 +20,7 @@ public abstract class MinecraftMixin {
         // "no screen" without a world: Minecraft would make its own title screen further down (backing out of Create World)
         if (screen == null && !clientLevelTeardownInProgress && Minecraft.getInstance().level == null && ClientSettings.get().titleScreen) return new SunLobby();
         if (screen instanceof TitleScreen && ClientSettings.get().titleScreen) return new SunLobby();
-        if (com.sunclient.ui.VideoScreen.replaces(screen)) return new com.sunclient.ui.VideoScreen(net.minecraft.client.Minecraft.getInstance().screen, screen);
+        if (com.sunclient.ui.VideoScreen.replaces(screen)) return com.sunclient.ui.VideoScreen.instead(screen, net.minecraft.client.Minecraft.getInstance().screen);
         if (screen != null && screen.getClass() == net.minecraft.client.gui.screens.PauseScreen.class && ClientSettings.get().radialPause
                 && ((net.minecraft.client.gui.screens.PauseScreen) screen).showsPauseMenu()) return new com.sunclient.ui.PauseRadial();
         return screen;

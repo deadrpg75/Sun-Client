@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.8.5";
+    static final String VERSION = "0.8.6";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -73,9 +73,10 @@ final class LauncherWindow {
         }
     };
 
-    static void open(final Paths paths, final Settings settings, final Instances instances) {
+    /** {@code target} = what a desktop icon wants to start (Shortcuts), null to just open. */
+    static void open(final Paths paths, final Settings settings, final Instances instances, final String target) {
         SwingUtilities.invokeLater(new Runnable() {
-            public void run() { new LauncherWindow(paths, settings, instances).showFrame(); }
+            public void run() { LauncherWindow w = new LauncherWindow(paths, settings, instances); w.showFrame(); if (target != null) w.openTarget(target); }
         });
     }
 
@@ -86,6 +87,7 @@ final class LauncherWindow {
         Ui.applyTheme(Ui.resolveTheme(settings.theme));
         Ui.Images.cacheDir = paths.cache;
         InstanceIcons.clientJar = paths.clientJar();
+        Skins.dir = new File(paths.cache, "skins");
         ServerStatus.iconDir = new File(paths.cache, "servers");
         loadArtwork();
 
@@ -194,7 +196,7 @@ final class LauncherWindow {
                 else System.exit(0);
             }
         });
-        SingleInstance.listen(paths, () -> SwingUtilities.invokeLater(this::reopen));
+        SingleInstance.listen(paths, t -> SwingUtilities.invokeLater(() -> { reopen(); if (t != null) openTarget(t); }));
         onDockReopen(() -> SwingUtilities.invokeLater(this::reopen));
         Runtime.getRuntime().addShutdownHook(new Thread(this::stopKeepAwake));      // never leave caffeinate running
         frame.getContentPane().setBackground(Ui.BG);
@@ -260,7 +262,9 @@ final class LauncherWindow {
         watch.start();
         frame.setVisible(true);
         place.run();
+        Progress.changed = () -> SwingUtilities.invokeLater(() -> { home.repaint(); instancePage.refreshPlay(); });
         finishDefaultSetup();
+        InstanceIcons.fetchTextures(paths, () -> { if (frame != null) frame.repaint(); });
         tour = new Tour(this);
         String shots = System.getProperty("sun.shots");
         if (shots != null) { Shots.run(this, new File(shots)); return; }
@@ -272,13 +276,65 @@ final class LauncherWindow {
         }
         if (settings.playAfterUpdate) {                                 // Play was pressed during the update: go on
             settings.playAfterUpdate = false;
+            final String after = settings.openAfterUpdate;
+            settings.openAfterUpdate = "";
             settings.save();
-            new javax.swing.Timer(700, e -> { ((javax.swing.Timer) e.getSource()).stop(); play(); }).start();
+            new javax.swing.Timer(700, e -> { ((javax.swing.Timer) e.getSource()).stop(); if (after.isEmpty()) play(); else openTarget(after); }).start();
         }
         if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(updatesRequired() || dryRun() ? 600 : 4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
+        if (Platform.isWindows() && Shortcuts.appPath() != null) startMenu();
         if (settings.tourDone && !settings.keysAsked) new javax.swing.Timer(1500, e -> { ((javax.swing.Timer) e.getSource()).stop(); askKeys(); }).start();
         if (!settings.tourDone) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
     }
+
+    /** Windows: the Start menu entry follows the .exe when its folder moves; people without one are asked once. */
+    private void startMenu() {
+        final String exe = Shortcuts.appPath();
+        if (Shortcuts.inStartMenu() && settings.startMenu.isEmpty()) { settings.startMenu = exe; settings.startMenuAsked = true; settings.save(); return; }
+        if (!settings.startMenu.isEmpty()) {
+            if (!settings.startMenu.equals(exe)) setStartMenu(true);
+            return;
+        }
+        if (settings.startMenuAsked) return;
+        final javax.swing.Timer ask = new javax.swing.Timer(3000, null);
+        ask.addActionListener(e -> {
+            if (!settings.tourDone || launching || running || updating || updateText != null || !frame.isActive() || QuickPlayDialog.showing > 0 || dialog != null) return;   // later
+            ask.stop();
+            settings.startMenuAsked = true;
+            settings.save();
+            if (Dialogs.choose(frame, "Add Sun Client to the Start menu?", "Then you can press the Windows key, type \"Sun Client\" and open it from there. You can change this in Settings.",
+                    "Add it", "Not now") == 0) setStartMenu(true);
+        });
+        ask.start();
+    }
+
+    void setStartMenu(final boolean on) {
+        job(() -> Shortcuts.startMenu(paths, on), e -> {
+            if (e != null) { setStatus("Couldn't change the Start menu: " + e.getMessage(), Ui.RED); settingsPage.rebuildStartMenu(); return; }
+            settings.startMenu = on ? Shortcuts.appPath() : "";
+            settings.startMenuAsked = true;
+            settings.save();
+            settingsPage.rebuildStartMenu();
+            setStatus(on ? "Sun Client is in the Start menu: press the Windows key and type its name." : "Sun Client is no longer in the Start menu.", Ui.ACCENT);
+        });
+    }
+
+    /** A desktop icon was opened: straight into its instance, world or server. */
+    void openTarget(String s) {
+        Shortcuts.Target t = Shortcuts.Target.of(s, instances);
+        if (t == null) { setStatus("What that desktop icon opens no longer exists.", Ui.RED); return; }
+        if (running || launching) { setStatus("Close the game that's open first, then use the icon again.", Ui.RED); return; }
+        openedTarget = s;
+        if (t.server != null) { quickPlay(t.server); return; }
+        if (!t.instance.id.equals(settings.selectedInstance)) {
+            if (!t.instance.version.equals(version().id)) selectVersion(GameVersion.of(t.instance.version));
+            select(t.instance);
+        }
+        pendingWorld = t.world;
+        play();
+    }
+
+    private String openedTarget;
 
     /** Once: keys that came with an early version instead of being chosen here. */
     private void askKeys() {
@@ -467,6 +523,7 @@ final class LauncherWindow {
             refreshPlayButtons();
             setStatus("Restarting into Sun Client " + r.version + "…", Ui.MUTED);
             settings.playAfterUpdate = playAfterUpdate;
+            settings.openAfterUpdate = playAfterUpdate && openedTarget != null ? openedTarget : "";
             settings.save();
             System.exit(0);
         });
@@ -843,8 +900,27 @@ final class LauncherWindow {
         home.setStatus(s, c);
     }
 
+    /** The game's process runs but its window isn't there yet. */
+    boolean opening;
+    private javax.swing.Timer openingGiveUp;
+
+    private void gameOpened() {
+        if (!opening || !running) return;
+        opening = false;
+        if (openingGiveUp != null) openingGiveUp.stop();
+        refreshPlayButtons();
+        if (settings.hideWhilePlaying && frame != null) frame.setVisible(false);
+        playingTray();
+    }
+
     private void onLog(String s) {
         consolePage.append(s);
+        // both lines are written right before Minecraft makes its window; a moment more and it's on the screen
+        if (opening && (s.contains("LWJGL Version") || s.contains("Backend library: "))) {
+            javax.swing.Timer t = new javax.swing.Timer(1500, e -> gameOpened());
+            t.setRepeats(false);
+            t.start();
+        }
         boolean noisy = s.startsWith("[") || s.startsWith("\t") || s.startsWith("  ") || s.length() > 140;
         if ((launching || !running) && !noisy) {
             if (launching || s.contains("install") || s.contains("Download") || s.contains("Looking up")) setStatus(s, Ui.MUTED);
@@ -877,6 +953,7 @@ final class LauncherWindow {
         pendingFindFps = false;
         final boolean sweep = pendingSweep;
         pendingSweep = false;
+        openedTarget = null;
         if (instance == null) return;
         String problem = Main.validate(settings, instance);
         if (problem != null) {
@@ -897,6 +974,7 @@ final class LauncherWindow {
         Thread t = new Thread(new Runnable() {
             public void run() {
                 int code = -1;
+                boolean progress = false;
                 settings.joinServer = join;
                 settings.openWorld = world;
                 settings.findFps = find;
@@ -907,17 +985,22 @@ final class LauncherWindow {
                         SwingUtilities.invokeLater(() -> setStatus("Setting up " + instance.name + "…", Ui.MUTED));
                         Instances.setup(paths, instance, log);
                     }
+                    if (!Progress.active()) { Progress.begin(instance.id); progress = true; }
                     code = GameLauncher.launch(paths, settings, instance, log, new Runnable() {
                         public void run() {
                             SwingUtilities.invokeLater(new Runnable() {
                                 public void run() {
                                     launching = false;
                                     running = true;
+                                    opening = true;
+                                    Progress.end();
                                     if (net != null) net.quietHeartbeat(true);          // the game keeps your status now
                                     setStatus("Playing " + instance.name, Ui.ACCENT);
                                     refreshPlayButtons();
-                                    if (settings.hideWhilePlaying && frame != null) frame.setVisible(false);
-                                    playingTray();
+                                    // the launcher stays until the game's own window is there (its log says so)
+                                    openingGiveUp = new javax.swing.Timer(60_000, e -> gameOpened());
+                                    openingGiveUp.setRepeats(false);
+                                    openingGiveUp.start();
                                 }
                             });
                         }
@@ -925,6 +1008,7 @@ final class LauncherWindow {
                 } catch (Exception ex) {
                     log.line("ERROR: " + ex.getMessage());
                 } finally {
+                    if (progress) Progress.end();
                     settings.joinServer = null;
                     settings.openWorld = null;
                     settings.findFps = false;
@@ -938,6 +1022,8 @@ final class LauncherWindow {
                     public void run() {
                         launching = false;
                         running = false;
+                        opening = false;
+                        if (openingGiveUp != null) openingGiveUp.stop();
                         if (net != null) { net.quietHeartbeat(false); net.setInGame(false, ""); net.beatNow(); }
                         refreshPlayButtons();
                         if (again != null && !find && !sweep && instances.get(again.instance) != null) {      // "Restart" in the game
@@ -1104,7 +1190,7 @@ final class LauncherWindow {
         play();
     }
 
-    String playLabel() { return updateText != null ? (updateFrac >= 0 ? "Updating " + Math.round(updateFrac * 100) + "%" : "Updating…") : launching ? "Launching…" : running ? "Playing" : "Play"; }
+    String playLabel() { return updateText != null ? (updateFrac >= 0 ? "Updating " + Math.round(updateFrac * 100) + "%" : "Updating…") : launching ? (Progress.downloading ? Math.round(Progress.frac * 100) + "%" : "Starting…") : opening ? "Starting…" : running ? "Playing" : "Play"; }
 
     void refreshPlayButtons() {
         topbar.refresh();

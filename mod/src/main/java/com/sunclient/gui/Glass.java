@@ -24,10 +24,12 @@ public final class Glass {
 
     private static int tex = -1, w, h, program;
     private static boolean broken, ready;
+    /** Opacity of the next boxes (menus fading in or out); set back to 1 after. */
+    public static float fade = 1;
 
     private static final String VERT = "#version 120\nvoid main(){gl_Position=gl_ModelViewProjectionMatrix*gl_Vertex;}";
     private static final String FRAG = "#version 120\n"
-            + "uniform sampler2D tex; uniform vec2 screen, origin, size; uniform float radius, px, blur; uniform vec4 tint;\n"
+            + "uniform sampler2D tex; uniform vec2 screen, origin, size; uniform float radius, px, blur, fade; uniform vec4 tint;\n"
             + "void main(){\n"
             + " vec2 p=gl_FragCoord.xy-origin-size*0.5, q=abs(p)-size*0.5+radius;\n"
             + " float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;\n"
@@ -42,7 +44,7 @@ public final class Glass {
             + " float f=dot(n,normalize(vec2(-0.55,0.83)));\n"
             + " float rim=smoothstep(-1.7*px,-0.4*px,d)*(0.16+0.6*pow(abs(f),3.0));\n"
             + " c+=rim+t*t*t*0.05*(0.5+0.5*f);\n"
-            + " gl_FragColor=vec4(c,1.0-smoothstep(-0.75,0.75,d));}";
+            + " gl_FragColor=vec4(c,fade*(1.0-smoothstep(-0.75,0.75,d)));}";
 
     public static boolean on() { return ClientSettings.get().liquidGlass && !broken; }
 
@@ -52,6 +54,16 @@ public final class Glass {
         GL20.glCompileShader(s);
         if (GL20.glGetShaderi(s, GL20.GL_COMPILE_STATUS) == 0) throw new IllegalStateException(GL20.glGetShaderInfoLog(s, 1000));
         return s;
+    }
+
+    private static boolean wanted;
+
+    /** A new frame of a vanilla menu: the first glass button copies what was drawn so far. */
+    public static void nextFrame() { wanted = true; }
+
+    public static boolean lazy(float x, float y, float bw, float bh, float r, int tint) {
+        if (wanted) { wanted = false; capture(); }
+        return draw(x, y, bw, bh, r, tint);
     }
 
     public static void capture() {
@@ -106,6 +118,7 @@ public final class Glass {
         GL20.glUniform2f(GL20.glGetUniformLocation(program, "origin"), ox, mc.displayHeight - oy - bh * sf);
         GL20.glUniform2f(GL20.glGetUniformLocation(program, "size"), bw * sf, bh * sf);
         GL20.glUniform1f(GL20.glGetUniformLocation(program, "blur"), Look.blur());
+        GL20.glUniform1f(GL20.glGetUniformLocation(program, "fade"), fade);
         GL20.glUniform1f(GL20.glGetUniformLocation(program, "radius"), Math.min(r, Math.min(bw, bh) / 2f) * sf);
         GL20.glUniform1f(GL20.glGetUniformLocation(program, "px"), Math.max(1f, com.sunclient.util.Retina.scale()));
         GL20.glUniform4f(GL20.glGetUniformLocation(program, "tint"), ((tint >> 16) & 0xFF) / 255f, ((tint >> 8) & 0xFF) / 255f,

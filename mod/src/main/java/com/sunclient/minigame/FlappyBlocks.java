@@ -52,18 +52,24 @@ public class FlappyBlocks extends GuiScreen {
     public boolean doesGuiPauseGame() { return true; }
 
     @Override
+    public void onGuiClosed() { GameSound.close(); }
+
+    @Override
     protected void keyTyped(char c, int key) {
+        if (GameSound.key(key)) return;
         if (key == Keyboard.KEY_ESCAPE) { mc.displayGuiScreen(parent); return; }
         if (key == Keyboard.KEY_SPACE || key == Keyboard.KEY_W || key == Keyboard.KEY_UP) flap();
         if (key == Keyboard.KEY_R && state == 2) reset();
     }
 
     @Override
-    protected void mouseClicked(int mx, int my, int button) { flap(); }
+    protected void mouseClicked(int mx, int my, int button) { if (!GameSound.click(this, mx, my)) flap(); }
 
     private void flap() {
         if (state == 2) { if (System.currentTimeMillis() - deadAt > 600) reset(); return; }
+        if (state == 0) GameSound.play("start", 0.5f, 1f);
         state = 1;
+        GameSound.play("flap", 0.35f, 1.7f + rnd.nextFloat() * 0.2f);
         vy = FLAP;
         flapAnim = 1;
     }
@@ -91,6 +97,7 @@ public class FlappyBlocks extends GuiScreen {
             if (p[2] == 0 && p[0] + 1 < -r) {
                 p[2] = 1;
                 score++;
+                GameSound.play("pass", 0.45f, score % 5 == 0 ? 1.8f : 1.35f);
                 if (level == 3 && score >= WIN_SCORE && !won) win();
             }
         }
@@ -100,6 +107,8 @@ public class FlappyBlocks extends GuiScreen {
         if (state != 1) return;
         state = 2;
         deadAt = System.currentTimeMillis();
+        GameSound.play("hit", 0.8f, 1f);
+        GameSound.play("fall", 0.6f, 1f);
         ClientSettings s = ClientSettings.get();
         String key = "flappy_" + level;
         Integer best = s.best.get(key);
@@ -108,6 +117,7 @@ public class FlappyBlocks extends GuiScreen {
 
     private void win() {
         won = true;
+        GameSound.play("win", 0.8f, 1f);
         ClientSettings s = ClientSettings.get();
         if (!s.unlocked.contains("wings")) { s.unlocked.add("wings"); s.save(); }
     }
@@ -124,6 +134,7 @@ public class FlappyBlocks extends GuiScreen {
         long now = System.currentTimeMillis();
         float dt = Math.min(0.05f, (now - last) / 1000f);
         last = now;
+        GameSound.music("flap");
         step(dt);
         Sky.draw(width, height, travelled * 0.05f);
 
@@ -164,5 +175,6 @@ public class FlappyBlocks extends GuiScreen {
         if (state == 0) Panel.center(this, "Press Space to fly", "Space, W or click flaps your wings. Esc to leave.");
         if (state == 2) Panel.center(this, won ? "§6You won the Elytra Wings!" : "Crashed!", "Score " + score + (won ? "  §a✔ wings unlocked in the Solarium" : "") + "   §7Space to try again, Esc to leave");
         if (won && state == 1) fr.drawStringWithShadow("§6✦ Elytra Wings unlocked! Keep going.", width / 2f - fr.getStringWidth("✦ Elytra Wings unlocked! Keep going.") / 2f, 48, 0xFFFFFF);
+        GameSound.draw(this, mouseX, mouseY);
     }
 }

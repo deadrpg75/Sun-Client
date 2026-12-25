@@ -47,7 +47,10 @@ final class ModernInstaller {
         // Fabric's libraries first: they win over the same artifact in Mojang's list (ASM, for example)
         Set<String> seen = new HashSet<String>();
         log.line("Downloading Fabric Loader " + loader + "…");
+        int at = 0;
+        Progress.stage("Downloading Fabric", 0.15f, 0.2f);
         for (Object o : Json.arr(fabric.get("libraries"))) {
+            Progress.at(at++, Json.arr(fabric.get("libraries")).size());
             Map<String, Object> lib = Json.obj(o);
             String name = Json.str(lib.get("name"));
             String repo = lib.get("url") != null ? Json.str(lib.get("url")) : "https://maven.fabricmc.net/";
@@ -59,7 +62,10 @@ final class ModernInstaller {
         }
 
         log.line("Downloading Minecraft " + mc + " libraries…");
+        int lib0 = 0, libs = Json.arr(vanilla.get("libraries")).size();
+        Progress.stage("Downloading libraries", 0.2f, 0.32f);
         for (Object o : Json.arr(vanilla.get("libraries"))) {
+            Progress.at(lib0++, libs);
             Map<String, Object> lib = Json.obj(o);
             if (!rulesAllow(Json.arr(lib.get("rules")), arm64)) continue;
             String name = Json.str(lib.get("name"));
@@ -81,6 +87,7 @@ final class ModernInstaller {
         Map<String, Object> client = Json.obj(Json.obj(vanilla.get("downloads")).get("client"));
         File clientJar = new File(paths.versions, mc + "/" + mc + ".jar");
         log.line("Downloading Minecraft " + mc + "…");
+        Progress.file("Downloading Minecraft " + mc, 0.32f, 0.42f);
         Http.download(Json.str(client.get("url")), clientJar, Json.str(client.get("sha1")));
         r.classpath.add(clientJar);
 

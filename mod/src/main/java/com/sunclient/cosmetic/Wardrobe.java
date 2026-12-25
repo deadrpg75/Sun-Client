@@ -20,8 +20,12 @@ public final class Wardrobe {
     /** How the wearer moves, for wings and tails, and what armour hides. */
     public static final class Motion {
         public boolean onGround = true, helmet, chestplate, boots, sneaking;
+        /** A cape is worn too: the wings start at its edges and it hangs a little further out, so they never cross. */
+        public boolean cape;
         /** 0 standing still .. 1 sprinting. */
         public float speed;
+        /** 0 alive .. 1 lying dead: the wings stop beating and fold. */
+        public float dead;
         /** Vertical speed, blocks per tick (falling < 0). */
         public float vy;
         /** Seconds, for animation. */
@@ -29,6 +33,9 @@ public final class Wardrobe {
         /** Offsets animations so two players don't move in step. */
         public int seed;
     }
+
+    /** How far the cape moves away from the back when wings are worn (blocks). */
+    public static final float CAPE_OUT = 1.3f / 16;
 
     public static void render(ModelPlayer m, Fit fit, Motion mo, boolean slim) {
         if (fit == null || fit.isEmpty()) return;
@@ -137,42 +144,50 @@ public final class Wardrobe {
         final int st = c.style;
         list("hp_" + c.id, new Build() { public void build() {
             final float cupR = st == Catalog.P_BASS ? 3.0f : 2.45f, cupL = st == Catalog.P_BASS ? 2.0f : 1.45f;
-            // the band over the top of the head
-            int n = 28;
-            float[][] pts = new float[n][];
-            for (int i = 0; i < n; i++) {
-                double a = Math.PI * i / (n - 1);
-                pts[i] = p((float) Math.cos(a) * 5.05f, -4.0f - (float) Math.sin(a) * 5.15f, 0.2f);
+            // the band: straight up the sides and over the top, clear of the corners of the head and the hair on it
+            final float B = 4.9f, cy = -3.4f, r = 1.15f;
+            java.util.List<float[]> way = new java.util.ArrayList<float[]>();
+            for (int side = 1; side >= -1; side -= 2) {
+                float[][] half = new float[10][];
+                half[0] = p(side * (B + cupL * 0.45f), cy - cupR * 0.9f, 0.2f);
+                half[1] = p(side * 5.27f, -7.4f, 0.2f);
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI / 2 * i / 7;
+                    half[2 + i] = p(side * (4.1f + (float) Math.cos(a) * r), -8.1f - (float) Math.sin(a) * r, 0.2f);
+                }
+                for (int i = 0; i < 10; i++) way.add(half[side > 0 ? i : 9 - i]);
+                if (side > 0) for (int i = 1; i < 8; i++) {
+                    float x = 4.1f - 8.2f * i / 8;
+                    way.add(p(x, -8.1f - r - 0.12f * (float) Math.cos(x / 4.1f * Math.PI / 2), 0.2f));
+                }
             }
+            float[][] pts = way.toArray(new float[0][]);
             cell(st == Catalog.P_RETRO ? Art.M_LEATHER : st == Catalog.P_STUDIO || st == Catalog.P_GAMER ? Art.M_METAL : Art.M_PLASTIC, 4);
             tube(pts, new float[]{st == Catalog.P_RETRO ? 0.55f : 0.42f}, 10, solid(band), true);
             // padding under the top
             float[][] padPts = new float[12][];
             for (int i = 0; i < 12; i++) {
-                double a = Math.PI * (0.28 + 0.44 * i / 11);
-                padPts[i] = p((float) Math.cos(a) * 4.62f, -4.0f - (float) Math.sin(a) * 4.72f, 0.2f);
+                float x = 2.7f - 5.4f * i / 11;
+                padPts[i] = p(x, -8.98f - 0.1f * (float) Math.cos(x / 4.1f * Math.PI / 2), 0.2f);
             }
             cell(Art.M_LEATHER, 4);
-            tube(padPts, new float[]{0.55f}, 10, solid(pad), true);
+            tube(padPts, new float[]{0.42f}, 10, solid(pad), true);
             // the cups
-            for (int side = -1; side <= 1; side += 2) {
-                float x0 = side * 4.55f, x1 = side * (4.55f + cupL);
+        for (int side = -1; side <= 1; side += 2) {
+                float x0 = side * B, x1 = side * (B + cupL);
                 cell(st == Catalog.P_RETRO ? Art.M_WOOD : Art.M_PLASTIC, 4);
                 cylinder(p(x0, -3.4f, 0.2f), p(x1, -3.4f, 0.2f), cupR, 28, shell, Mesh.shade(shell, 1.08f));
                 cell(Art.M_CUSHION, 4);
-                torus(p(side * 4.75f, -3.4f, 0.2f), p(0, 0, 1), p(0, 1, 0), cupR * 0.78f, 0.55f, 0, (float) Math.PI * 2, 28, 10, solid(pad));
+                torus(p(side * 5.0f, -3.4f, 0.2f), p(0, 0, 1), p(0, 1, 0), cupR * 0.78f, 0.46f, 0, (float) Math.PI * 2, 28, 10, solid(pad));
                 cell(Art.M_METAL, 4);
                 torus(p(x1, -3.4f, 0.2f), p(0, 0, 1), p(0, 1, 0), cupR * 0.86f, 0.16f, 0, (float) Math.PI * 2, 28, 6, solid(band));
-                // yoke from the band into the cup
-                tube(new float[][]{p(side * 5.05f, -4.1f, 0.2f), p(side * (4.75f + cupL * 0.5f), -5.2f, 0.2f), p(side * (4.75f + cupL * 0.5f), -3.4f - cupR * 0.95f, 0.2f)},
-                        new float[]{0.24f}, 8, solid(band), true);
                 // a small sun mark on the outside
                 cell(Art.M_PLAIN, 4);
                 extrude(p(x1 + side * 0.05f, -3.4f, 0.2f), p(0, 0, 1), p(0, 1, 0), circle(cupR * 0.32f, 20), 0.06f, band, band, band);
             }
             if (st == Catalog.P_KITTY) {
                 for (int side = -1; side <= 1; side += 2) {
-                    float x = side * 2.9f, y = -4.0f - 4.45f;
+                    float x = side * 2.9f, y = -9.25f;
                     cell(Art.M_PLASTIC, 4);
                     extrude(p(x, y, 0.2f), p(1, 0, 0), p(0, 1, 0), new float[]{-1.6f, 0.4f, 1.6f, 0.4f, side * 0.6f, -2.6f}, 0.9f, shell, shell, Mesh.shade(shell, 0.85f));
                     cell(Art.M_PLAIN, 4);
@@ -191,10 +206,10 @@ public final class Wardrobe {
             }
             if (st == Catalog.P_GAMER) {
                 cell(Art.M_RUBBER, 4);
-                tube(new float[][]{p(-5.3f, -1.6f, -0.4f), p(-5.1f, -0.6f, -2.2f), p(-4.2f, -0.6f, -4.0f), p(-2.6f, -1.2f, -4.9f)},
+                tube(new float[][]{p(-5.7f, -1.6f, -0.4f), p(-5.5f, -0.8f, -2.4f), p(-5.2f, -0.6f, -4.6f), p(-4.4f, -0.8f, -5.3f), p(-2.8f, -1.2f, -5.4f)},
                         new float[]{0.2f}, 8, solid(shell), true);
                 cell(Art.M_FABRIC, 4);
-                sphere(p(-2.3f, -1.25f, -5.0f), 0.55f, 14, 8, Mesh.shade(shell, 1.4f));
+                sphere(p(-2.4f, -1.25f, -5.45f), 0.55f, 14, 8, Mesh.shade(shell, 1.4f));
             }
         } });
         if (st == Catalog.P_GAMER || c.id.equals("neon")) {           // lit accent rings
@@ -203,7 +218,7 @@ public final class Wardrobe {
             list("hpg_" + c.id, new Build() { public void build() {
                 float cupL = 1.45f;
                 for (int side = -1; side <= 1; side += 2)
-                    torus(p(side * (4.62f + cupL), -3.4f, 0.2f), p(0, 0, 1), p(0, 1, 0), 2.1f, 0.12f, 0, (float) Math.PI * 2, 32, 6, solid(Mesh.alpha(band, 0xD0)));
+                    torus(p(side * (4.97f + cupL), -3.4f, 0.2f), p(0, 0, 1), p(0, 1, 0), 2.1f, 0.12f, 0, (float) Math.PI * 2, 32, 6, solid(Mesh.alpha(band, 0xD0)));
             } });
             glowEnd();
         }
@@ -746,17 +761,30 @@ public final class Wardrobe {
         }
         float beat = (float) Math.sin(t * speed);
         float sweep = base - amp * beat;
-        float fold = c.style == Catalog.W_BUTTERFLY ? 4 : 14 + 10 * (float) Math.sin(t * speed - 0.8f);
+        float fold = c.style == Catalog.W_BUTTERFLY ? 4 : 14 + 10 * (float) Math.sin(t * speed - 0.8f) * (1 - mo.dead);
         float lift = c.style == Catalog.W_BUTTERFLY ? 12 : 18 + (air ? 10 * beat : 0);
         final float L = c.style == Catalog.W_BUTTERFLY ? 15 : 19, H = c.style == Catalog.W_BUTTERFLY ? 15 : 17;
 
         GlStateManager.enableBlend();
         GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1f);
+        // Keep them out of the body: they start behind the jacket (or the chestplate), beside the cape, never fold flatter
+        // than a little off the back, and lean back out of the way of the arms while the wearer runs.
+        final float hinge = mo.cape ? 5.3f : 1.2f, out = mo.chestplate ? 3.4f : 2.85f;
+        double arm = Math.min(1, mo.speed) * 1.0;
+        float least = Math.max(14, Math.min(58, (float) Math.toDegrees(Math.atan((9 * Math.sin(arm) + 2.3 * Math.cos(arm) - out) / 2.8))));
+        float range = Math.min(2 * amp, 82 - least);
+        sweep = least + range * (0.5f - 0.5f * beat);
+        lift += 10 * Math.min(1, mo.speed);
+        // turning the wing up would push its top corner back through the spine: move it out by as much
+        sweep += (80 - sweep) * mo.dead;
+        lift += (6 - lift) * mo.dead;
+        final float shift = 4.2f * (float) Math.sin(Math.toRadians(Math.max(0, lift)));
         for (int side = -1; side <= 1; side += 2) {
             GlStateManager.pushMatrix();
-            GlStateManager.translate(side * 1.2f, 2.6f, 2.35f);
+            GlStateManager.translate(side * hinge, 2.6f, out);
             if (side < 0) GlStateManager.scale(-1, 1, 1);
             GlStateManager.rotate(-sweep, 0, 1, 0);
+            GlStateManager.translate(shift, 0, 0);
             GlStateManager.rotate(-lift, 0, 0, 1);
             wingSegment(c.id + "_in", 0, L / 2, 0, 0.5f, H);
             GlStateManager.translate(L / 2, 0, 0);
@@ -765,7 +793,7 @@ public final class Wardrobe {
             GlStateManager.popMatrix();
         }
         GlStateManager.alphaFunc(GL11.GL_GREATER, 0.02f);
-        if (c.id.equals("phoenix") || c.id.equals("solar") || c.id.equals("circuit") || c.id.equals("frostbite")) {
+        if (c.id.equals("phoenix") || c.id.equals("daybreak") || c.id.equals("solar") || c.id.equals("circuit") || c.id.equals("frostbite")) {
             // a glowing copy on top, breathing with the beat
             glowBegin(true);
             float k = c.id.equals("circuit") ? 0.35f + 0.25f * (float) Math.sin(t * 5) : 0.3f + 0.2f * beat;
@@ -773,9 +801,10 @@ public final class Wardrobe {
             Art.bindWing(c);
             for (int side = -1; side <= 1; side += 2) {
                 GlStateManager.pushMatrix();
-                GlStateManager.translate(side * 1.2f, 2.6f, 2.36f);
+                GlStateManager.translate(side * hinge, 2.6f, out);
                 if (side < 0) GlStateManager.scale(-1, 1, 1);
                 GlStateManager.rotate(-sweep, 0, 1, 0);
+                GlStateManager.translate(shift, 0, 0);
                 GlStateManager.rotate(-lift, 0, 0, 1);
                 wingSegment(c.id + "_in", 0, L / 2, 0, 0.5f, H);
                 GlStateManager.translate(L / 2, 0, 0);

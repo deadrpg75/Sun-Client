@@ -38,7 +38,10 @@ public final class Pets {
     static final class State {
         Cosmetic pet;
         double x, y, z, px, py, pz, vx, vy, vz;
-        float yaw, prevYaw, walk, prevWalk, walkAmt, headYaw, hop;
+        float yaw, prevYaw, walk, prevWalk, walkAmt, prevWalkAmt, headYaw, hop, prevHop;
+        /** Looking up at the owner (0..1) and how big it is drawn (it grows in, and shrinks away with a dead owner). */
+        float look, prevLook, size, prevSize;
+        int deadFor;
         boolean onGround, inWater;
         int stuck, idle;
         int emote = -1;
@@ -109,16 +112,24 @@ public final class Pets {
     }
 
     /** Where the pet stands relative to its owner: behind and to the right. */
-    private static double[] spot(EntityPlayer p, int seed) {
+    /** Does this player wear wings? Flying pets then hover further out, clear of the feathers. */
+    private static boolean winged(EntityPlayer p) {
+        if (p == Minecraft.getMinecraft().thePlayer) return Catalog.worn(Slot.WINGS) != null;
+        Fit f = Cosmetics.fitOf(p.getName());
+        return f != null && f.get(Slot.WINGS) != null;
+    }
+
+    private static double[] spot(EntityPlayer p, int seed, boolean wide) {
         float yaw = (float) Math.toRadians(p.renderYawOffset);
         double side = (seed & 1) == 0 ? 0.9 : -0.9, back = 1.1;
+        if (wide) { side *= 2.1; back = 0.7; }
         double dx = -MathHelper.sin(yaw) * -back + MathHelper.cos(yaw) * side;
         double dz = MathHelper.cos(yaw) * -back + MathHelper.sin(yaw) * side;
         return new double[]{p.posX + dx, p.posY, p.posZ + dz};
     }
 
     private static void place(State s, EntityPlayer p) {
-        double[] t = spot(p, s.seed);
+        double[] t = spot(p, s.seed, flies(s) && winged(p));
         s.x = t[0]; s.y = t[1]; s.z = t[2];
         // drop onto the ground near the spot (or stay at the owner's feet if that is inside a wall)
         if (!free(s.x, s.y, s.z)) { s.x = p.posX; s.y = p.posY; s.z = p.posZ; }
@@ -160,16 +171,17 @@ public final class Pets {
     private static void follow(State s, EntityPlayer owner) {
         PetPath p = s.path;
         p.x = s.x; p.y = s.y; p.z = s.z;
+        p.ownerYaw = owner.renderYawOffset;
         double toOwner = Math.sqrt(sq(owner.posX - s.x) + sq(owner.posY - s.y) + sq(owner.posZ - s.z));
         playEmote(s, toOwner);
-        p.tick(WORLD, owner.posX, owner.posY, owner.posZ, owner.onGround, owner.isInWater(), s.emote >= 0);
+        p.tick(WORLD, owner.posX, owner.posY, owner.posZ, owner.onGround, owner.isInWater(), s.emote >= 0 || s.deadFor > 0);
         s.x = p.x; s.y = p.y; s.z = p.z;
         s.inWater = false; s.onGround = !p.hopping; s.stuck = 0;
         s.hop = p.hopping ? Math.max(0.01f, p.hopT) : 0;
-        if (p.snapped) { s.px = s.x; s.py = s.y; s.pz = s.z; if (toOwner > 14) s.emote = -1; }
-        if (p.moving) { s.idle = 0; s.yaw = approach(s.yaw, (float) (Math.toDegrees(Math.atan2(p.dirZ, p.dirX)) - 90), 25); }
+        if (p.snapped) { s.px = s.x; s.py = s.y; s.pz = s.z; s.size = s.prevSize = 0; if (toOwner > 14) s.emote = -1; }
+        if (p.moving) { s.idle = 0; s.yaw = approach(s.yaw, (float) (Math.toDegrees(Math.atan2(p.dirZ, p.dirX)) - 90), 0.4f, 32); }
         else if (++s.idle > 10 && s.emote < 0 && sq(owner.posX - s.x) + sq(owner.posZ - s.z) > 0.2)
-            s.yaw = approach(s.yaw, (float) (Math.toDegrees(Math.atan2(owner.posZ - s.z, owner.posX - s.x)) - 90), 6);
+            s.yaw = approach(s.yaw, (float) (Math.toDegrees(Math.atan2(owner.posZ - s.z, owner.posX - s.x)) - 90), 0.16f, 9);
         gait(s);
     }
 
@@ -177,49 +189,53 @@ public final class Pets {
     private static void gait(State s) {
         double moved = Math.sqrt(sq(s.x - s.px) + sq(s.z - s.pz));
         s.walk += (float) moved * (s.pet.style == Catalog.PET_PENGUIN ? 14 : 11);
-        s.walkAmt += ((moved > 0.02 ? Math.min(1, (float) moved * 6) : 0) - s.walkAmt) * 0.3f;
+        s.walkAmt += (Math.min(1, (float) moved * 6) - s.walkAmt) * 0.35f;
     }
 
     private static void step(State s, EntityPlayer owner) {
         Minecraft mc = Minecraft.getMinecraft();
-        s.px = s.x; s.py = s.y; s.pz = s.z; s.prevYaw = s.yaw; s.prevWalk = s.walk;
+        s.px = s.x; s.py = s.y; s.pz = s.z; s.prevYaw = s.yaw; s.prevWalk = s.walk; s.prevWalkAmt = s.walkAmt; s.prevHop = s.hop; s.prevLook = s.look; s.prevSize = s.size;
+        s.deadFor = owner.getHealth() <= 0 || owner.deathTime > 0 ? s.deadFor + 1 : 0;
+        s.size += ((s.deadFor > 9 ? 0 : 1) - s.size) * (s.deadFor > 9 ? 0.45f : 0.3f);
+        s.look += ((s.idle > 10 && s.emote < 0 ? 1 : 0) - s.look) * 0.2f;
         if (!flies(s)) { follow(s, owner); return; }
 
-        double[] t = spot(owner, s.seed);
+        boolean wide = winged(owner);
+        double[] t = spot(owner, s.seed, wide);
         double dx = t[0] - s.x, dz = t[2] - s.z, dy = t[1] - s.y;
         double flat = Math.sqrt(dx * dx + dz * dz);
         double toOwner = Math.sqrt(sq(owner.posX - s.x) + sq(owner.posY - s.y) + sq(owner.posZ - s.z));
 
         // too far, a different height for long, or stuck behind something: hop back next to the owner
-        if (toOwner > 14 || Math.abs(dy) > 6 || s.stuck > 60) { place(s, owner); s.px = s.x; s.py = s.y; s.pz = s.z; s.stuck = 0; s.emote = -1; return; }
+        if (toOwner > 14 || Math.abs(dy) > 6 || s.stuck > 60) { place(s, owner); s.px = s.x; s.py = s.y; s.pz = s.z; s.stuck = 0; s.emote = -1; s.size = s.prevSize = 0; return; }
 
         playEmote(s, toOwner);
 
-        boolean moving = s.emote < 0 && flat > (owner.motionX * owner.motionX + owner.motionZ * owner.motionZ > 0.001 ? 0.35 : 0.9);
+        boolean moving = s.emote < 0 && s.deadFor == 0 && flat > 0.3;
         double speed = 0;
         if (moving) {
-            speed = Math.min(0.42, 0.08 + flat * 0.09);
+            speed = Math.min(0.9, (flat - 0.3) * 0.2);
             if (s.inWater) speed *= 0.6;
             double ax = dx / flat * speed, az = dz / flat * speed;
             s.vx += (ax - s.vx) * 0.35;
             s.vz += (az - s.vz) * 0.35;
             float want = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90);
-            s.yaw = approach(s.yaw, want, 20);
+            if (flat > 0.6) s.yaw = approach(s.yaw, want, 0.3f, 24);
             s.idle = 0;
         } else {
-            s.vx *= 0.5; s.vz *= 0.5;
+            s.vx *= 0.65; s.vz *= 0.65;
             s.idle++;
             // look at the owner when sitting still
             if (s.emote < 0 && s.idle > 10) {
                 float want = (float) (Math.toDegrees(Math.atan2(owner.posZ - s.z, owner.posX - s.x)) - 90);
-                s.yaw = approach(s.yaw, want, 6);
+                s.yaw = approach(s.yaw, want, 0.16f, 9);
             }
         }
 
         // vertical: gravity, swimming, or flying for the dragon
         s.inWater = mc.theWorld.isMaterialInBB(box(s.x, s.y, s.z).contract(0.05, 0.1, 0.05), Material.water);
         if (flies(s)) {
-            double goal = t[1] + (moving ? 1.1 : 0.9) + Math.sin(System.currentTimeMillis() / 600.0 + s.seed) * 0.15;
+            double goal = t[1] + (wide ? 1.35 : 1.0) + Math.sin(System.currentTimeMillis() / 600.0 + s.seed) * 0.15;
             s.vy += (goal - s.y) * 0.06 - s.vy * 0.25;
         } else if (s.inWater) {
             s.vy = s.vy * 0.8 + 0.035;
@@ -249,7 +265,7 @@ public final class Pets {
                 s.hop = 0.01f;
             }
             s.stuck++;
-        } else if (moving && Math.abs(s.x - s.px) + Math.abs(s.z - s.pz) < 0.01) {
+        } else if (moving && flat > 1.2 && Math.abs(s.x - s.px) + Math.abs(s.z - s.pz) < 0.01) {
             s.stuck++;
         } else {
             s.stuck = Math.max(0, s.stuck - 2);
@@ -276,9 +292,10 @@ public final class Pets {
         return mz;
     }
 
-    private static float approach(float a, float b, float max) {
+    /** Turns a towards b: quickly when far off, softly at the end. */
+    private static float approach(float a, float b, float ease, float max) {
         float d = MathHelper.wrapAngleTo180_float(b - a);
-        return a + Math.max(-max, Math.min(max, d));
+        return a + Math.max(-max, Math.min(max, d * ease));
     }
 
     private static double sq(double v) { return v * v; }
@@ -315,15 +332,17 @@ public final class Pets {
             float yaw = s.prevYaw + MathHelper.wrapAngleTo180_float(s.yaw - s.prevYaw) * partial;
             PetModel.Anim a = new PetModel.Anim();
             a.walk = s.prevWalk + (s.walk - s.prevWalk) * partial;
-            a.walkAmt = s.walkAmt;
+            a.walkAmt = s.prevWalkAmt + (s.walkAmt - s.prevWalkAmt) * partial;
             a.time = (mc.theWorld.getTotalWorldTime() + partial) / 20f + (s.seed % 100) * 0.13f;
             a.emote = s.emote;
             a.emoteT = s.emoteT + (s.emote >= 0 ? partial * 0.05f : 0);
-            a.hop = s.hop;
+            a.hop = s.hop > 0 ? s.prevHop < s.hop ? s.prevHop + (s.hop - s.prevHop) * partial : s.hop : s.prevHop > 0 ? s.prevHop + (1 - s.prevHop) * partial : 0;
+            a.size = s.prevSize + (s.size - s.prevSize) * partial;
             a.fly = flies(s) ? 1 : 0;
-            a.headPitch = s.idle > 10 && s.emote < 0 ? -12 : 0;
+            a.headPitch = -12 * (s.prevLook + (s.look - s.prevLook) * partial);
+            if (a.size < 0.02f) continue;
             draw(s.pet, a, x, y, z, yaw);
-            if (!flies(s) || s.onGround) shadow(x, y, z);
+            if ((!flies(s) || s.onGround) && a.size > 0.7f) shadow(x, y, z);
         }
         mc.entityRenderer.disableLightmap();
         RenderHelper.disableStandardItemLighting();
@@ -336,7 +355,7 @@ public final class Pets {
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, z);
         GlStateManager.rotate(180 - yaw, 0, 1, 0);
-        GlStateManager.scale(-1, -1, 1);
+        GlStateManager.scale(-a.size, -a.size, a.size);
         GlStateManager.translate(0, -1.501f, 0);
         GlStateManager.disableCull();
         PetModel.of(pet.style).render(pet, a);

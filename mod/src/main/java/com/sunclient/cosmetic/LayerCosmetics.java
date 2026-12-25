@@ -26,10 +26,12 @@ public class LayerCosmetics implements LayerRenderer<AbstractClientPlayer> {
         mo.helmet = p.getCurrentArmor(3) != null;
         mo.chestplate = p.getCurrentArmor(2) != null;
         mo.boots = p.getCurrentArmor(0) != null;
+        mo.dead = p.deathTime > 0 ? Math.min(1, (p.deathTime + pt - 1) / 6) : 0;
         mo.speed = Math.min(1, swingAmt);
         mo.vy = (float) (p.posY - p.prevPosY);
         mo.time = (p.ticksExisted + pt) / 20f;
         mo.seed = p.getEntityId();
+        mo.cape = p.getLocationCape() != null && p.isWearing(net.minecraft.entity.player.EnumPlayerModelParts.CAPE);
         // flying creative / elytra-like falls spread the wings
         if (p.capabilities.isFlying) mo.onGround = false;
         GlStateManager.pushMatrix();
@@ -38,6 +40,12 @@ public class LayerCosmetics implements LayerRenderer<AbstractClientPlayer> {
         GlStateManager.popMatrix();
         GlStateManager.color(1, 1, 1, 1);
         Minecraft.getMinecraft().getTextureManager().bindTexture(p.getLocationSkin());
+    }
+
+    /** How much further out this player's cape hangs: clear of Sun Client wings when they wear them. */
+    public static float capeOut(net.minecraft.entity.player.EntityPlayer p) {
+        Fit f = Cosmetics.fitOf(p.getName());
+        return f != null && f.get(Slot.WINGS) != null ? Wardrobe.CAPE_OUT : 0;
     }
 
     @Override

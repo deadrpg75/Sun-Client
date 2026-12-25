@@ -269,6 +269,7 @@ final class InstanceIcons {
     /** A block or item icon at {@code px} device pixels. */
     static BufferedImage render(String key, int px) {
         px = Math.max(8, px);
+        zip();                                   // the textures may have arrived since the last call
         String ck = key + ":" + px + ":" + (zip != null);
         BufferedImage b = CACHE.get(ck);
         if (b != null) return b;
@@ -395,6 +396,31 @@ final class InstanceIcons {
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    /**
+     * The icons are drawn from 1.8.9's own textures. Someone who only plays newer versions never downloads that jar, so
+     * it is fetched here (Mojang's servers, 8 MB, checked), in the background; {@code done} runs when icons can be drawn.
+     */
+    static void fetchTextures(final Paths paths, final Runnable done) {
+        if (zip() != null) return;
+        Thread t = new Thread(() -> {
+            for (int i = 0; i < 6 && zip() == null; i++) {
+                try {
+                    if (!clientJar.isFile()) {
+                        VersionManifest.Entry e = VersionManifest.find(paths, Installer.MC_VERSION);
+                        if (e == null) return;
+                        Map<String, Object> client = Json.obj(Json.obj(Json.obj(Json.parse(Http.getString(e.url))).get("downloads")).get("client"));
+                        Http.download(Json.str(client.get("url")), clientJar, Json.str(client.get("sha1")));
+                    }
+                } catch (Exception offline) {
+                    try { Thread.sleep(20_000L << Math.min(i, 3)); } catch (InterruptedException stop) { return; }
+                }
+            }
+            if (zip() != null) javax.swing.SwingUtilities.invokeLater(done);
+        }, "icon-textures");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static ZipFile zip() {

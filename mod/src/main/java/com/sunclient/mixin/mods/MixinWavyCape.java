@@ -17,4 +17,11 @@ public abstract class MixinWavyCape {
         WavyCapes.INSTANCE.render(p, pt);
         ci.cancel();
     }
+
+    /** Vanilla's cape hangs clear of Sun Client wings. */
+    @org.spongepowered.asm.mixin.injection.Inject(method = "doRenderLayer(Lnet/minecraft/client/entity/AbstractClientPlayer;FFFFFFF)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GlStateManager;pushMatrix()V", shift = At.Shift.AFTER), require = 0)
+    private void sun$out(AbstractClientPlayer p, float swing, float swingAmt, float pt, float age, float yaw, float pitch, float scale, CallbackInfo ci) {
+        net.minecraft.client.renderer.GlStateManager.translate(0, 0, com.sunclient.cosmetic.LayerCosmetics.capeOut(p));
+    }
 }

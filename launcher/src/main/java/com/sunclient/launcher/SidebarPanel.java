@@ -261,15 +261,24 @@ final class SidebarPanel extends JComponent {
         g.dispose();
     }
 
-    /** Your initial in a soft square (offline accounts have no skin to show). */
+    private java.awt.image.BufferedImage head;
+    private Skins.Skin headOf;
+
+    /** Your skin's head, front on, with its hat layer standing out a little. */
     private void face(Graphics2D g2, float x, float y, float s) {
-        g2.setColor(new Color(255, 255, 255, 70));
-        g2.fill(new RoundRectangle2D.Float(x, y, s, s, 12, 12));
-        String who = app.net != null && app.net.signedIn() && !app.net.sunName().isEmpty() ? app.net.sunName() : app.settings.username;
-        String n = who == null || who.isEmpty() ? "?" : who.substring(0, 1).toUpperCase();
-        g2.setFont(Ui.display(2, s * 0.5f));
-        g2.setColor(Color.WHITE);
-        FontMetrics fm = g2.getFontMetrics();
-        g2.drawString(n, x + s / 2f - fm.stringWidth(n) / 2f, y + s / 2f + (fm.getAscent() - fm.getDescent()) / 2f);
+        Skins.Skin skin = Skins.get(Skins.nameFor(app.settings), this::repaint);
+        if (skin.img == null) return;
+        int n = 8 * Math.max(1, (int) Math.round(s * Ui.scale(this) / 9)), edge = n / 16;      // whole device pixels per skin pixel
+        if (skin != headOf || head == null || head.getWidth() != n + edge * 2) {
+            head = new java.awt.image.BufferedImage(n + edge * 2, n + edge * 2, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = head.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            g.drawImage(skin.img, edge, edge, edge + n, edge + n, 8, 8, 16, 16, null);
+            g.drawImage(skin.img, 0, 0, n + edge * 2, n + edge * 2, 40, 8, 48, 16, null);
+            g.dispose();
+            headOf = skin;
+        }
+        double w = head.getWidth() / Ui.scale(this);
+        Ui.blit(g2, head, x + (s - w) / 2, y + (s - w) / 2);
     }
 }

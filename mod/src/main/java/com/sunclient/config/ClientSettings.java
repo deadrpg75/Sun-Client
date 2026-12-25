@@ -52,6 +52,8 @@ public final class ClientSettings {
     /** Worn cosmetics besides the cape: "wings:luna,halo:gilded,pet:fox" (cosmetic/Fit). */
     public String outfit = "";
     public java.util.Map<String, Integer> best = new java.util.HashMap<String, Integer>();
+    /** Minigames: sound effects and music, each with a mute button in the game's corner. */
+    public boolean gameSounds = true, gameMusic = true;
     /** You lead the party (others can be promoted too). */
     public boolean youLead = true;
 

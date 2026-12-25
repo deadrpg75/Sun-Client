@@ -94,6 +94,7 @@ public class SunClient {
         if (com.sunclient.util.FpsFinder.enabled()) EventBus.register(new com.sunclient.util.FpsFinder());
         if (System.getProperty("sun.openWorld") != null) EventBus.register(new com.sunclient.util.BrowseGame.OpenWorld());
         if (com.sunclient.util.BrowseTest.ON) EventBus.register(new com.sunclient.util.BrowseTest());
+        if (Boolean.getBoolean("sun.menutest")) EventBus.register(new com.sunclient.util.MenuTest());
         if (com.sunclient.util.ModSweep.enabled()) EventBus.register(new com.sunclient.util.ModSweep());
         if (com.sunclient.util.AutoShot.enabled()) {
             com.sunclient.util.AutoShot shot = new com.sunclient.util.AutoShot();

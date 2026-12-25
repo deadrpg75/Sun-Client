@@ -92,8 +92,8 @@ public final class AutoShot {
             // Sunmarket and Solarium (one layout): both themes, a picked item, a category, search
             case 59: cs().theme = "Sunset"; com.sunclient.gui.Theme.apply("Sunset"); cs().cherryView = 0;
                      return new SunMainMenu().show(3, 0, false).select("shop:Eclipse Cape");
-            case 60: return new SunMainMenu().show(3, 16, false).select("shop:Groove");
-            case 61: return new SunMainMenu().show(3, 0, false).search("cape").select("shop:Solstice Bundle");
+            case 60: return new SunMainMenu().show(3, 14, false).select("shop:Ember the Dragonling");
+            case 61: return new SunMainMenu().show(3, 0, false).search("cape").select("shop:Eclipse Cape");
             case 62: return new SunMainMenu().show(1, 3, false).select("cape:dusk");
             case 63: cs().theme = "Sunrise"; com.sunclient.gui.Theme.apply("Sunrise");
                      return new SunMainMenu().show(3, 0, false);

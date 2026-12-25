@@ -24,6 +24,7 @@ public abstract class MixinGuiSlot {
     @Inject(method = "overlayBackground", at = @At("HEAD"), cancellable = true)
     private void sun$overlay(int startY, int endY, int startAlpha, int endAlpha, CallbackInfo ci) {
         ci.cancel();
+        if (net.minecraft.client.Minecraft.getMinecraft().theWorld != null) return;      // see-through menus: the rows are clipped instead
         // the Cherry Grove scene of the theme shows through, under a frosted tint, fading softly into the list
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
         net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc);
@@ -44,6 +45,16 @@ public abstract class MixinGuiSlot {
     private void sun$container(Tessellator tess, CallbackInfo ci) {
         ci.cancel();
         RenderUtil.rect(left, top, right - left, bottom - top, Theme.LIGHT ? Theme.alpha(Theme.SURFACE_HI, 0x70) : 0x40000000);
+    }
+
+    @Shadow protected abstract void drawSelectionBox(int x, int y, int mouseX, int mouseY);
+
+    @Redirect(method = "drawScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiSlot;drawSelectionBox(IIII)V"))
+    private void sun$clip(GuiSlot self, int x, int y, int mouseX, int mouseY) {
+        boolean clip = net.minecraft.client.Minecraft.getMinecraft().theWorld != null;
+        if (clip) RenderUtil.scissor(left, top, right - left, bottom - top);
+        drawSelectionBox(x, y, mouseX, mouseY);
+        if (clip) RenderUtil.endScissor();
     }
 
     /** Light themes: the black edge shadows and scrollbar track become a soft tint of the theme's ink. */

@@ -16,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * Sun Client's assets/ (textures, fonts, shaders, sounds) as a built-in resource pack. Forge does this for every
@@ -24,6 +26,11 @@ import java.util.Set;
 public final class ModResourcePack implements IResourcePack {
     private final ModContainer mod;
     private final Set<String> domains = new HashSet<String>();
+    /**
+     * The mod's jar. The sound engine interrupts its own thread, and an interrupt during a read closes the channel
+     * behind the loader's paths for good: nothing in the jar could be loaded any more. A ZipFile isn't affected.
+     */
+    private ZipFile jar;
 
     public ModResourcePack(String modId) {
         mod = FabricLoader.getInstance().getModContainer(modId).orElseThrow(() -> new IllegalStateException("no mod " + modId));
@@ -34,6 +41,15 @@ public final class ModResourcePack implements IResourcePack {
                 for (Path d : ds) if (Files.isDirectory(d)) domains.add(d.getFileName().toString().replace("/", ""));
             } catch (IOException ignored) {}
         }
+        try {
+            Path file = mod.getOrigin().getPaths().get(0);
+            if (Files.isRegularFile(file)) jar = new ZipFile(file.toFile());
+        } catch (Exception ignored) {}      // not a plain jar (development): the paths have to do
+    }
+
+    private ZipEntry entry(ResourceLocation loc) {
+        ZipEntry e = jar.getEntry("assets/" + loc.getResourceDomain() + "/" + loc.getResourcePath());
+        return e == null || e.isDirectory() ? null : e;
     }
 
     private Path path(ResourceLocation loc) {
@@ -41,12 +57,18 @@ public final class ModResourcePack implements IResourcePack {
     }
 
     @Override public InputStream getInputStream(ResourceLocation loc) throws IOException {
+        if (jar != null) {
+            ZipEntry e = entry(loc);
+            if (e == null) throw new FileNotFoundException(loc.toString());
+            return jar.getInputStream(e);
+        }
         Path p = path(loc);
         if (p == null || !Files.isRegularFile(p)) throw new FileNotFoundException(loc.toString());
         return Files.newInputStream(p);
     }
 
     @Override public boolean resourceExists(ResourceLocation loc) {
+        if (jar != null) return entry(loc) != null;
         Path p = path(loc);
         return p != null && Files.isRegularFile(p);
     }

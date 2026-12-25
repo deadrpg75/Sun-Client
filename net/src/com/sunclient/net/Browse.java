@@ -54,6 +54,10 @@ public final class Browse {
         void stop(String kind, File file) throws Exception;
         /** Where you are: {server address or null, world folder or null}. */
         String[] place();
+        /** Adds freshly installed mods to the running game. Null when they run now, else why that needs a new start. */
+        default String join(List<File> mods) { return "this version loads mods when it starts"; }
+        /** Takes mods out of the running game. Null when they're gone, else why that needs a new start. */
+        default String leave(List<File> mods) { return "this version loads mods when it starts"; }
         /** Closes the game like Quit Game does. */
         void quit();
     }
@@ -178,12 +182,30 @@ public final class Browse {
                 String kind = (String) p.get("kind");
                 if (game != null && !kind.equals("mod") && !kind.equals("world")) game.stop(kind, new File((String) p.get("file")));
                 status = (String) run("remove", p, world());
-                if (Boolean.TRUE.equals(p.get("restart"))) { if (restart == null) restart = ""; }
+                if (Boolean.TRUE.equals(p.get("restart"))) {
+                    status = "Taking " + p.get("title") + " out of your game…";
+                    String why = game == null ? "" : game.leave(files(p));
+                    if (why == null) {
+                        run("gone", p.get("files"));
+                        p.remove("removing");
+                        status = p.get("title") + " is removed. No restart needed.";
+                    } else {
+                        if (restart == null) restart = "";
+                        status = p.get("title") + " goes when the game restarts" + (why.isEmpty() ? "." : ": " + why + ".");
+                    }
+                }
                 STATE.remove(id);
                 p.put("installed", false);
                 if (mine) search();
             } catch (Throwable t) { status = "Couldn't remove " + p.get("title") + ": " + t.getMessage(); }
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<File> files(Map<String, Object> p) {
+        List<File> out = new ArrayList<File>();
+        for (String f : (List<String>) p.get("files")) out.add(new File(f));
+        return out;
     }
 
     /** Takes a mod's removal back. */
@@ -218,8 +240,12 @@ public final class Browse {
             try {
                 String said = (String) run("install", p, progress);
                 if (p.get("instance") != null) restart = (String) p.get("instance");
-                else if (Boolean.TRUE.equals(p.get("restart"))) restart = "";
-                else if (usable(p)) said = use(p, said);
+                else if (Boolean.TRUE.equals(p.get("restart"))) {
+                    status = "Adding " + p.get("title") + " to your game…";
+                    String why = p.get("files") == null || game == null ? null : game.join(files(p));
+                    if (p.get("files") != null && game != null && why == null) said = p.get("title") + " is running. No restart needed.";
+                    else { restart = ""; if (why != null) said += " It starts with the game's next start: " + why + "."; }
+                } else if (usable(p)) said = use(p, said);
                 status = said;
                 STATE.put(id, "done");
             } catch (Throwable t) {

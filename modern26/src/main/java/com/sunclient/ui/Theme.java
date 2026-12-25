@@ -232,16 +232,17 @@ public final class Theme {
      * Returns the text colour to use.
      */
     public static int button(float x, float y, float w, float h, boolean hover, boolean enabled, float slider) {
-        if (!enabled) {
-            RenderUtil.roundedRect(x, y, w, h, 3, alpha(SURFACE, 0x80));
-            return INK_FAINT;
-        }
-        RenderUtil.roundedRect(x, y + 1, w, h, 3, LIGHT ? 0x33000000 : 0x55000000);
-        RenderUtil.roundedRect(x, y, w, h, 3, hover ? SURFACE_HI : SURFACE);
+        // see-through glass in the theme's colour; without glass a translucent box
+        int body = LIGHT ? 0xFFFFFFFF : 0xFF1A1526;
+        if (!Glass.draw(x, y, w, h, 5, alpha(body, !enabled ? 0x30 : LIGHT ? hover ? 0xA0 : 0x78 : hover ? 0x38 : 0x58)))
+            RenderUtil.roundedRect(x, y, w, h, 5, alpha(hover ? SURFACE_HI : SURFACE, enabled ? LIGHT ? 0xC0 : 0x88 : 0x50));
+        if (!enabled) return INK_FAINT;
+        if (hover) RenderUtil.roundedRect(x, y, w, h, 5, alpha(ACCENT, 0x20));
+        RenderUtil.roundedOutline(x, y, w, h, 5, 0.6f, alpha(hover ? ACCENT : LIGHT ? INK : 0xFFFFFF, hover ? 0xB0 : 0x28));
         if (slider >= 0) {
             // the button fills up like a gauge: an accent wash up to a glowing pill knob, the label stays on top
             float k = Math.max(0f, Math.min(1f, slider)), kx = x + 3 + k * (w - 6);
-            if (kx - x - 1 > 1) RenderUtil.roundedRect(x + 1, y + 1, kx - x - 1, h - 2, 2.5f, alpha(ACCENT, hover ? 0x70 : 0x4C));
+            if (kx - x - 1 > 1) RenderUtil.roundedRect(x + 1, y + 1, kx - x - 1, h - 2, 4f, alpha(ACCENT, hover ? 0x70 : 0x4C));
             for (int i = 1; i < 4; i++) RenderUtil.roundedRect(x + 1 + (w - 2) * i / 4f, y + h - 3.5f, 0.75f, 1.5f, 0.3f, alpha(INK, 0x30));
             RenderUtil.roundedRect(kx - 3.5f, y + 1.5f, 7, h - 3, 3.5f, alpha(ACCENT, hover ? 0x60 : 0x38));
             RenderUtil.roundedRect(kx - 2, y + 2.5f, 4, h - 5, 2, hover ? 0xFFFFFFFF : ACCENT);

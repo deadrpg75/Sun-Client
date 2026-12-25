@@ -147,6 +147,7 @@ final class GameLauncher {
         }
         cmd.add("-Dsun.data=" + paths.base.getAbsolutePath());
         browser(cmd, instance);
+        if (instance.modern() && r.mainClass.contains("fabric")) liveMods(cmd, paths);
         if (s.skinName != null && VALID_NAME.matcher(s.skinName).matches()) cmd.add("-Dsun.skin=" + s.skinName);
         for (String a : r.jvmArgs) cmd.add(fill(a, vars));
         // no Mojang log config here: it only makes the log XML for Mojang's launcher; 1.21's own log4j is patched
@@ -225,6 +226,24 @@ final class GameLauncher {
     }
 
     /** Lets the game open Modrinth / CurseForge itself: it loads GameBrowser from this jar. */
+    /** Lets the game add and remove mods while it runs (see com.sunclient.live in the 1.21.11 / 26.4 mod). */
+    private static void liveMods(List<String> cmd, Paths paths) {
+        File jar = new File(paths.cache, "sun-agent-" + LauncherWindow.VERSION + ".jar");
+        try (InputStream in = GameLauncher.class.getResourceAsStream("/sun-agent.jar")) {
+            if (in == null) return;
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            if (!jar.isFile() || !java.util.Arrays.equals(java.nio.file.Files.readAllBytes(jar.toPath()), b.toByteArray())) {
+                jar.getParentFile().mkdirs();
+                java.nio.file.Files.write(jar.toPath(), b.toByteArray());
+            }
+        } catch (IOException e) { if (!jar.isFile()) return; }     // in use by a running game: the same version
+        cmd.add("-XX:+IgnoreUnrecognizedVMOptions");
+        cmd.add("-XX:+AllowRedefinitionToAddDeleteMethods");
+        cmd.add("-javaagent:" + jar.getAbsolutePath());
+    }
+
     private static void browser(List<String> cmd, Instance instance) {
         try {
             File jar = new File(GameLauncher.class.getProtectionDomain().getCodeSource().getLocation().toURI());

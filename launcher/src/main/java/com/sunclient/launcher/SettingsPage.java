@@ -111,7 +111,8 @@ final class SettingsPage extends JPanel {
             public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
         });
-        c.add(row("Skin from", "Type any Minecraft account to wear its skin in Sun Client instead of your own (only you see it).", skinFrom));
+        JComponent skinR = row("Skin from", "Type any Minecraft account to wear its skin in Sun Client instead of your own (only you see it).", skinFrom);
+        c.add(skinR);
 
         final Ui.Field cfKey = new Ui.Field(app.settings.curseforgeKey, "Paste your CurseForge API key", null);
         cfKey.setPreferredSize(new Dimension(360, 36));
@@ -192,6 +193,13 @@ final class SettingsPage extends JPanel {
 
         if (Platform.isWindows()) c.add(row("Use the dedicated graphics card", "Laptops with two GPUs run Java on the slower built-in one unless told otherwise. On: Sun Client sets Windows' graphics preference for the game to High performance (unless you picked one yourself in Windows Settings → Display → Graphics).",
                 new Ui.Toggle(app.settings.dedicatedGpu, on -> { app.settings.dedicatedGpu = on; app.settings.save(); })));
+        if (Platform.isWindows()) {
+            startMenu = new Ui.Toggle(!app.settings.startMenu.isEmpty(), on -> app.setStartMenu(on));
+            c.add(row("Show in the Start menu", "Press the Windows key, type \"Sun Client\" and open it from there.", startMenu));
+        }
+        final Ui.Button[] desk = new Ui.Button[1];
+        desk[0] = new Ui.Button("Add an icon…", Icons.PLUS.size(13), Ui.Button.SECONDARY, 34, () -> Shortcuts.menu(app, desk[0], new Rectangle(0, 0, desk[0].getWidth(), desk[0].getHeight())));
+        c.add(row("Desktop icons", "One double-click straight into an instance, a world or a server.", desk[0]));
         c.add(row("Keep mods up to date", "Before Play, mods move to the newest version made for their Minecraft version. Versions you picked yourself and modpacks stay.",
                 new Ui.Toggle(app.settings.updateMods, on -> { app.settings.updateMods = on; app.settings.save(); })));
         c.add(row("Hide while playing", "Hide the launcher while the game is running.", new Ui.Toggle(app.settings.hideWhilePlaying, new Consumer<Boolean>() {
@@ -245,6 +253,15 @@ final class SettingsPage extends JPanel {
     private Ui.Toggle switchToggle;
 
     /** The corner switch was shown or hidden from elsewhere (the tour breaks it). */
+    private Ui.Toggle startMenu;
+
+    /** The Start menu switch follows what really happened. */
+    void rebuildStartMenu() {
+        if (startMenu == null) return;
+        startMenu.on = !app.settings.startMenu.isEmpty();
+        startMenu.repaint();
+    }
+
     void syncSwitch() {
         if (switchToggle == null) return;
         switchToggle.on = app.settings.themeSwitch;

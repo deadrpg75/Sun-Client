@@ -27,7 +27,7 @@ public final class Tape {
     public static final class Snap {
         double x, y, z;
         float yaw, pitch, headYaw, bodyYaw, limb, limbAmt, swing;
-        int hurt;
+        int hurt, death;
         byte flags;
         boolean using;
         ItemStack[] gear;                     // shared between frames while unchanged
@@ -122,7 +122,7 @@ public final class Tape {
                 EntityLivingBase l = (EntityLivingBase) e;
                 s.headYaw = l.rotationYawHead; s.bodyYaw = l.renderYawOffset;
                 s.limb = l.limbSwing; s.limbAmt = l.limbSwingAmount;
-                s.swing = l.swingProgress; s.hurt = l.hurtTime;
+                s.swing = l.swingProgress; s.hurt = l.hurtTime; s.death = l.deathTime;
                 s.using = e instanceof EntityPlayer && ((EntityPlayer) e).isUsingItem();
                 ItemStack[] now = new ItemStack[5];
                 for (int i = 0; i < 5; i++) now[i] = l.getEquipmentInSlot(i);
@@ -216,7 +216,7 @@ public final class Tape {
                 l.prevRenderYawOffset = s0.bodyYaw; l.renderYawOffset = s1.bodyYaw;
                 l.prevLimbSwingAmount = s0.limbAmt; l.limbSwingAmount = s1.limbAmt; l.limbSwing = s1.limb;
                 l.prevSwingProgress = s0.swing; l.swingProgress = s1.swing < s0.swing ? 0 : s1.swing;
-                l.hurtTime = s0.hurt;
+                l.hurtTime = s0.hurt; l.deathTime = s0.death;
                 if (s0.gear != null) for (int k = 0; k < 5; k++) l.setCurrentItemOrArmor(k, s0.gear[k]);
                 if (g instanceof EntityOtherPlayerMP) {
                     EntityOtherPlayerMP p = (EntityOtherPlayerMP) g;

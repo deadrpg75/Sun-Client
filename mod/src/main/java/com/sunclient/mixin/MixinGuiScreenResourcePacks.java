@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class MixinGuiScreenResourcePacks extends GuiScreen {
     @Redirect(method = "drawScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiScreenResourcePacks;drawBackground(I)V"))
     private void sun$backdrop(GuiScreenResourcePacks self, int tint) {
-        Theme.backdrop(width, height);
+        Theme.menuBackdrop(width, height);
     }
 }

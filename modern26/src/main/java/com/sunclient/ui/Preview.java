@@ -20,9 +20,16 @@ public final class Preview {
     private Preview() {}
 
     private static Model.Simple capeModel;
-    /** The model being previewed this frame and the cape to put on it (null = none). */
-    private static Model.Simple wearer;
-    private static Identifier cape;
+    /** What one previewed model wears; several can be on screen at once (the season pass). */
+    private static final class Look {
+        Identifier cape;
+        com.sunclient.cosmetic.Fit fit;
+        boolean slim, petAlone;
+        int petEmote = -1;
+        com.sunclient.cosmetic.ModelPlayer parts;
+    }
+    private static final java.util.Map<Object, Look> LOOKS = new java.util.WeakHashMap<>();
+    private static Look posed;
 
     /** Poses {@code m} for an emote or pose id ("wave", "clap", "bow", "cheer", "groove", "stargazer"; null = idle) at t seconds. */
     public static void pose(Model.Simple model, String id, float t, Identifier capeTex) {
@@ -81,35 +88,40 @@ public final class Preview {
                 m.leftArm.zRot = -m.rightArm.zRot;
         }
         else { m.rightArm.zRot = 0.04f + 0.03f * (float) Math.sin(t * 1.8f); m.leftArm.zRot = -m.rightArm.zRot; }
-        wearer = model;
-        fit = com.sunclient.cosmetic.Catalog.mine();
-        slim = false;
-        cape = capeTex;
+        posed = LOOKS.computeIfAbsent(model, k -> new Look());
+        posed.fit = com.sunclient.cosmetic.Catalog.mine();
+        posed.slim = false;
+        posed.cape = capeTex;
+        posed.petAlone = false;
+        posed.petEmote = -1;
     }
 
-    private static com.sunclient.cosmetic.Fit fit;
-    private static boolean slim;
-    private static com.sunclient.cosmetic.ModelPlayer parts;
-    private static Object partsOf;
 
     /** The outfit (and pet) to put on the previewed player this frame; call after {@link #pose}. */
-    public static void outfit(com.sunclient.cosmetic.Fit f, boolean slimArms) { fit = f; slim = slimArms; }
+    public static void outfit(com.sunclient.cosmetic.Fit f, boolean slimArms) { posed.fit = f; posed.slim = slimArms; }
+
+    /** Only the pet, in the player's place, doing this pet emote over and over (-1 = none); call after {@link #outfit}. */
+    public static void petAlone(int emote) { posed.petAlone = true; posed.petEmote = emote; }
 
     /** Outfit pieces on the posed model, and the pet in front of it, in the preview's own light (full bright). */
-    private static void drawOutfit(PoseStack pose, SubmitNodeCollector out) {
+    private static void drawOutfit(Look look, Model.Simple worn, PoseStack pose, SubmitNodeCollector out) {
+        com.sunclient.cosmetic.Fit fit = look.fit;
         if (fit == null || fit.isEmpty()) return;
-        if (partsOf != wearer) { parts = new com.sunclient.cosmetic.ModelPlayer(wearer.root()); partsOf = wearer; }
+        if (look.parts == null) look.parts = new com.sunclient.cosmetic.ModelPlayer(worn.root());
         com.sunclient.cosmetic.GL.begin(pose, com.sunclient.cosmetic.GL.sinkOf(out), 0xF000F0, null);
         try {
-            com.sunclient.cosmetic.Wardrobe.render(parts, fit, new com.sunclient.cosmetic.Wardrobe.Motion(), slim);
+            com.sunclient.cosmetic.Wardrobe.Motion mo = new com.sunclient.cosmetic.Wardrobe.Motion();
+            mo.cape = look.cape != null;
+            if (!look.petAlone) com.sunclient.cosmetic.Wardrobe.render(look.parts, fit, mo, look.slim);
             com.sunclient.cosmetic.Cosmetic pet = fit.get(com.sunclient.cosmetic.Slot.PET);
             if (pet != null) {
                 com.sunclient.cosmetic.GL.pushMatrix();
-                com.sunclient.cosmetic.GL.translate(-0.3f, 1.5f, -0.6f);
+                com.sunclient.cosmetic.GL.translate(look.petAlone ? 0 : -0.62f, 1.5f, look.petAlone ? 0 : -0.35f);
                 com.sunclient.cosmetic.GL.scale(-1, -1, 1);
                 com.sunclient.cosmetic.PetModel.Anim a = new com.sunclient.cosmetic.PetModel.Anim();
                 a.time = (System.currentTimeMillis() % 3600000L) / 1000f;
                 a.headPitch = -8;
+                if (look.petEmote >= 0) { a.emote = look.petEmote; a.emoteT = a.time % (com.sunclient.cosmetic.PetModel.emoteLength(a.emote) + 0.5f); if (a.emoteT > com.sunclient.cosmetic.PetModel.emoteLength(a.emote)) a.emote = -1; }
                 a.fly = pet.style == com.sunclient.cosmetic.Catalog.PET_DRAGON ? 0.4f : 0;
                 com.sunclient.cosmetic.Pets.draw(pet, a, 0, a.fly > 0 ? 0.5 : 0, 0, 160);
                 com.sunclient.cosmetic.GL.popMatrix();
@@ -131,10 +143,11 @@ public final class Preview {
 
     /** Called by the skin renderer while its pose is set up: queues the cape if {@code model} is the one being previewed. */
     public static void drawCape(Object model, PoseStack pose, SubmitNodeCollector out) {
-        if (model != wearer) return;
-        drawOutfit(pose, out);
-        if (cape == null) return;
-        Parts m = new Parts(wearer.root());
+        Look look = LOOKS.get(model);
+        if (look == null || !(model instanceof Model.Simple worn)) return;
+        drawOutfit(look, worn, pose, out);
+        if (look.cape == null || look.petAlone) return;
+        Parts m = new Parts(worn.root());
         if (capeModel == null) capeModel = new Model.Simple(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER_CAPE), RenderTypes::entitySolid);
         for (ModelPart p : capeModel.root().getAllParts()) p.resetPose();
         ModelPart body = capeModel.root().getChild("body");
@@ -142,6 +155,7 @@ public final class Preview {
         ModelPart c = body.getChild("cape");
         float lean = 6 + Math.max(0, m.body.xRot) * 40 + Math.abs(m.rightLeg.xRot) * 20;
         c.rotateBy(new Quaternionf().rotateY((float) -Math.PI).rotateX((float) Math.toRadians(lean)).rotateY((float) Math.PI));
-        out.submitModel(capeModel, Unit.INSTANCE, pose, cape, 15728880, OverlayTexture.NO_OVERLAY, 0);
+        if (look.fit != null && look.fit.get(com.sunclient.cosmetic.Slot.WINGS) != null) pose.translate(0, 0, com.sunclient.cosmetic.Wardrobe.CAPE_OUT);
+        out.submitModel(capeModel, Unit.INSTANCE, pose, look.cape, 15728880, OverlayTexture.NO_OVERLAY, 0);
     }
 }

@@ -26,13 +26,12 @@ public class SunmarketScreen extends SunScreen {
         c.add(new String[]{"featured", "Featured"});
         c.add(new String[]{"bundle", "Bundles"});
         for (com.sunclient.cosmetic.Slot sl : com.sunclient.cosmetic.Slot.values()) c.add(new String[]{sl.id, sl.plural});
-        for (String[] k : new String[][]{{"emote", "Emotes"}, {"pose", "Poses"}, {"spawn", "Spawn-ins"}, {"crosshair", "Crosshairs"}, {"sky", "Skies"}}) c.add(k);
         return c.toArray(new String[0][]);
     }
 
     /** The side list's sections: indices into CATS (same order in every version). */
-    private static final String[] GROUP_NAMES = {"Shop", "Look", "Pets", "Moves", "Extras"};
-    private static final int[][] GROUPS = {{0, 1}, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {12, 13}, {14, 15, 16}, {17, 18}};
+    private static final String[] GROUP_NAMES = {"Shop", "Look", "Pets"};
+    private static final int[][] GROUPS = {{0, 1}, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {12, 13}};
 
     private static int groupOf(int c) {
         for (int g = 0; g < GROUPS.length; g++) for (int i : GROUPS[g]) if (i == c) return g;
@@ -131,7 +130,7 @@ public class SunmarketScreen extends SunScreen {
         Store.Item show = hovered != null ? hovered : picked;
         hovered = null;
 
-        // right: five sections (Shop, Look, Pets, Moves, Extras); the open section lists its categories under it
+        // right: three sections (Shop, Look, Pets); the open section lists its categories under it
         float catW = 104, catX = width - pad - catW, cy = colY;
         int open = groupOf(cat);
         for (int g = 0; g < GROUPS.length; g++) {

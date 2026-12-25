@@ -18,12 +18,11 @@ import java.util.List;
 public class SunmarketScreen extends SunScreen {
     private static final String[][] CATS = {{"featured", "Featured"}, {"bundle", "Bundles"}, {"cape", "Capes"}, {"wings", "Wings"},
             {"halo", "Halos"}, {"headphones", "Headphones"}, {"eyewear", "Eyewear"}, {"bandana", "Bandanas"}, {"scarf", "Scarves"},
-            {"gloves", "Gloves"}, {"shoes", "Shoes"}, {"aura", "Auras"}, {"pet", "Pets"}, {"petemote", "Pet emotes"}, {"emote", "Emotes"},
-            {"pose", "Poses"}, {"spawn", "Spawn-ins"}, {"crosshair", "Crosshairs"}, {"sky", "Skies"}};
+            {"gloves", "Gloves"}, {"shoes", "Shoes"}, {"aura", "Auras"}, {"pet", "Pets"}, {"petemote", "Pet emotes"}};
 
     /** The side list's sections: indices into CATS. */
-    private static final String[] GROUP_NAMES = {"Shop", "Look", "Pets", "Moves", "Extras"};
-    private static final int[][] GROUPS = {{0, 1}, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {12, 13}, {14, 15, 16}, {17, 18}};
+    private static final String[] GROUP_NAMES = {"Shop", "Look", "Pets"};
+    private static final int[][] GROUPS = {{0, 1}, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {12, 13}};
 
     private static int groupOf(int c) {
         for (int g = 0; g < GROUPS.length; g++) for (int i : GROUPS[g]) if (i == c) return g;
@@ -122,7 +121,7 @@ public class SunmarketScreen extends SunScreen {
         Store.Item show = hovered != null ? hovered : picked;
         hovered = null;
 
-        // right: five sections (Shop, Look, Pets, Moves, Extras); the open section lists its categories under it
+        // right: three sections (Shop, Look, Pets); the open section lists its categories under it
         float catW = 104, catX = width - pad - catW, cy = colY;
         int open = groupOf(cat), rowsN = 0;
         for (int g = 0; g < GROUPS.length; g++) {

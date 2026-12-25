@@ -1,0 +1,66 @@
+{
+  "game.ingot": {
+    "sounds": [
+      "minecraft:random/orb"
+    ]
+  },
+  "game.jump": {
+    "sounds": [
+      "minecraft:random/pop"
+    ]
+  },
+  "game.lane": {
+    "sounds": [
+      "minecraft:step/cloth1",
+      "minecraft:step/cloth2",
+      "minecraft:step/cloth3",
+      "minecraft:step/cloth4"
+    ]
+  },
+  "game.step": {
+    "sounds": [
+      "minecraft:step/gravel1",
+      "minecraft:step/gravel2",
+      "minecraft:step/gravel3",
+      "minecraft:step/gravel4"
+    ]
+  },
+  "game.slide": {
+    "sounds": [
+      "minecraft:step/sand1"
+    ]
+  },
+  "game.hit": {
+    "sounds": [
+      "minecraft:damage/hit1"
+    ]
+  },
+  "game.fall": {
+    "sounds": [
+      "minecraft:damage/fallbig"
+    ]
+  },
+  "game.boom": {
+    "sounds": [
+      "minecraft:random/explode1"
+    ]
+  },
+  "game.start": {
+    "sounds": [
+      "minecraft:note/pling"
+    ]
+  },
+  "game.win": {
+    "sounds": [
+      "minecraft:random/levelup"
+    ]
+  },
+  "game.music.run": {
+    "sounds": [
+      {
+        "name": "sunclient:game/run",
+        "stream": true
+      }
+    ]
+  }
+}
