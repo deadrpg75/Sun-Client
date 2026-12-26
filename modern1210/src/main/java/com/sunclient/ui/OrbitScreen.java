@@ -1,0 +1,256 @@
+package com.sunclient.ui;
+
+import com.sunclient.SunClient;
+import com.sunclient.config.ClientSettings;
+import com.sunclient.module.Module;
+import com.sunclient.module.Modules;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.gui.screens.Screen;
+
+/**
+ * The Right Shift menu: a sun with planets around it. Hold Right Shift, move the mouse toward a planet and let go to
+ * open it; a quick tap leaves the orbit open to click. The planet you point at is previewed in a card on the right.
+ */
+public class OrbitScreen extends SunScreen {
+    private static final String[] NAMES = {"Mods", "Sol AI", "Sunmarket", "Locker", "Waypoints", "HUD", "Settings"};
+    private static final String[] ICONS = {"mods", "solar", "solar_flare", "cosmetics", "waypoints", "edit_hud", "settings"};
+    private static final String[] TEXT = {
+            "Turn mods on and off, pick a setup and tune every option.",
+            "Your PvP coach: ask how to do any technique, and read your report after each match.",
+            "Capes, emotes, poses and bundles. Try anything on before you buy.",
+            "Capes, your name tag sun and what others see on you.",
+            "Your saved spots in this world, with beams you can see from afar.",
+            "Move, resize and restyle every HUD element on screen.",
+            "Theme, Retina, sound, keybinds and SunNet."};
+    private static final float[] ANGLE = new float[NAMES.length];
+    static { for (int i = 1; i < ANGLE.length; i++) ANGLE[i] = -90 + (i - 1) * 360f / (ANGLE.length - 1); }   // 0 = Mods, the sun in the middle
+
+    /** Tests: force the pointed planet (-1 = follow the mouse) and the open animation (0..1, -1 = clock). */
+    public static int testPick = -1;
+    public static float testOpen = -1;
+
+    private final long openedAt = System.currentTimeMillis();
+    private boolean held = true;
+    private int startX = Integer.MIN_VALUE, startY;
+    private int pick = -1, cardFor = -1;
+    private final float[] hover = new float[NAMES.length];
+    private float cardFade;
+    private long last;
+
+    public OrbitScreen() { super(null); }
+
+    @Override protected float uiScale(int w, int h) { return 1f; }
+
+    private float open() {
+        if (testOpen >= 0) return testOpen;
+        float t = Math.min(1f, (System.currentTimeMillis() - openedAt) / 280f), u = 1 - t;
+        return 1 - u * u * u;
+    }
+
+    private static float q(float v) { return Math.round(v * 2f) / 2f; }
+
+    private float S, R, cx, cy, br, sunR, cardX, cardY, cardW, cardH;
+    private boolean card;
+
+    private void layout() {
+        // small enough that the lowest planet labels stay above the hint and the hotbar
+        S = Math.min(Math.min(height, width * 0.62f), (height / 2f - 30) / 0.52f);
+        card = width >= height * 1.45f;
+        R = S * 0.31f;
+        br = Math.max(11, S * 0.055f);
+        sunR = S * 0.1f;
+        card = false;
+        cx = width / 2f;
+        cy = height / 2f;
+        cardW = Math.min(width * 0.31f, S * 0.62f);
+        cardH = Math.min(height - 40, S * 0.78f);
+        cardX = Math.max(cx + R + br + 30, width * 0.6f);
+        cardY = (height - cardH) / 2f;
+    }
+
+    private float px(int i, float r) { return cx + (float) Math.cos(Math.toRadians(ANGLE[i])) * r; }
+
+    private float py(int i, float r) { return cy + (float) Math.sin(Math.toRadians(ANGLE[i])) * r; }
+
+    @Override
+    protected void drawBackdrop() {}
+
+    @Override
+    protected void render(float pt) {
+        layout();
+        long now = System.nanoTime();
+        float dt = last == 0 ? 0 : Math.min(0.1f, (now - last) / 1e9f);
+        last = now;
+        float e = open();
+        if (startX == Integer.MIN_VALUE) { startX = mx; startY = my; }
+        pick = testPick >= 0 ? testPick : pointed(mx, my);
+        if (pick >= 0) cardFor = pick;
+        for (int i = 0; i < hover.length; i++) hover[i] += ((i == pick ? 1 : 0) - hover[i]) * Math.min(1, dt * 14);
+        cardFade += ((cardFor >= 0 ? 1 : 0) - cardFade) * Math.min(1, dt * 10);
+        if (testOpen >= 0) { for (int i = 0; i < hover.length; i++) hover[i] = i == pick ? 1 : 0; cardFade = cardFor >= 0 ? 1 : 0; }
+
+        RenderUtil.rect(0, 0, width, height, Theme.alpha(0x0A0612, Math.round(0x98 * e)));
+        Shape.glow(cx, cy, S * 0.42f, S * 0.5f, Theme.alpha(0x0A0612, Math.round(0x40 * e)));
+
+        float r = R * (0.72f + 0.28f * e);
+        Shape.outline(cx - r, cy - r, r * 2, r * 2, r, 0.6f, Theme.alpha(Look.hi(), Math.round(0x40 * e)));
+        float r2 = r * 0.62f;
+        Shape.outline(cx - r2, cy - r2, r2 * 2, r2 * 2, r2, 0.5f, Theme.alpha(Look.hi(), Math.round(0x22 * e)));
+        if (pick > 0)
+            RenderUtil.ringSegment(cx, cy, r - 0.9f, r + 0.9f, ANGLE[pick] - 13, ANGLE[pick] + 13,
+                    Theme.alpha(Look.lo(), Math.round(0xB0 * e)), Theme.alpha(Look.lo(), Math.round(0xB0 * e)));
+
+        // the sun
+        float s = sunR * (0.5f + 0.5f * e) * (1 + 0.12f * hover[0]);
+        Shape.glow(cx, cy, s * 1.1f, s * 1.3f, Theme.alpha(Look.lo(), Math.round(0x90 * e)));
+        Shape.circle(cx, cy, s, Theme.alpha(RenderUtil.lerpColor(Look.hi(), 0xFFFFFFFF, 0.4f), Math.round(255 * e)), Theme.alpha(Look.lo(), Math.round(255 * e)), 0, 0);
+        // a click anywhere inside the orbit opens what the mouse points at (the middle = Mods)
+        float out = R + br * 2.5f;
+        hit(cx - out, cy - out, out * 2, out * 2, () -> { int p = pointed(mx, my); if (p >= 0) go(p); });
+        float ls = q(Math.max(6, S * 0.03f));
+        float mi = s * 0.62f;
+        RenderUtil.icon(ICONS[0], cx - mi / 2f, cy - mi * 0.72f, mi, Theme.alpha(Look.ink(), Math.round(255 * e)));
+        Text.centered("Mods", cx, cy + mi * 0.36f, ls, Text.DISPLAY, Theme.alpha(Look.ink(), Math.round(255 * e)));
+        float ss = q(Math.max(5, S * 0.019f));
+        Text.centered(subtitle(0), cx, cy + mi * 0.36f + ls * 1.25f, ss, Text.SEMIBOLD, Theme.alpha(Look.ink(), Math.round(0xB0 * e)));
+
+        // planets
+        float lbl = q(Math.max(6, S * 0.026f)), sub = q(Math.max(5, S * 0.02f));
+        for (int i = 1; i < NAMES.length; i++) {
+            final int k = i;
+            float h = hover[i], x = px(i, r), y = py(i, r), b = br * (1 + 0.18f * h);
+            int a = Math.round(255 * e);
+            Shape.shadow(x - b, y - b + b * 0.25f, b * 2, b * 2, b, b * 0.6f, Theme.alpha(0x000000, Math.round(0x60 * e)));
+            if (h > 0.02f) Shape.glow(x, y, b, b * 0.9f, Theme.alpha(Look.lo(), Math.round(0xA0 * h * e)));
+            Shape.circle(x, y, b, Theme.alpha(0x221A30, Math.round(0xD8 * e)), Theme.alpha(0x140E1E, Math.round(0xD8 * e)), 0, 0);
+            if (h > 0.02f) Shape.circle(x, y, b, Theme.alpha(Look.hi(), Math.round(255 * h * e)), Theme.alpha(Look.lo(), Math.round(255 * h * e)), 0, 0);
+            Shape.outline(x - b, y - b, b * 2, b * 2, b, 0.6f, Theme.alpha(RenderUtil.lerpColor(0xFFFFFFFF, Look.soft(), h), Math.round((0x30 + 0x90 * h) * e)));
+            float is = b * 0.9f;
+            RenderUtil.icon(ICONS[i], x - is / 2f, y - is / 2f, is, Theme.alpha(RenderUtil.lerpColor(0xFFF3E3EA, Look.ink(), h), a));
+            Text.centered(NAMES[i], x, y + b + 4, lbl, Text.SEMIBOLD, Theme.alpha(RenderUtil.lerpColor(0xFFFFF3EA, Look.soft(), h), a));
+            Text.centered(subtitle(i), x, y + b + 4 + lbl * 1.3f, sub, Text.REGULAR, Theme.alpha(0xCBB9C6, a));
+        }
+
+        String tip = held ? "Move toward a planet and let go of Right Shift · let go in the middle for Mods" : "Click a planet or Mods in the middle · Esc closes";
+        float ts = q(Math.max(5.5f, S * 0.021f));
+        Text.centered(tip, cx, Math.min(height - ts * 3.2f, height - 24 - ts * 1.6f), ts, Text.MEDIUM, Theme.alpha(0xE8D8E2, Math.round(0xC8 * e)));
+    }
+
+    private String subtitle(int i) {
+        ClientSettings s = ClientSettings.get();
+        switch (i) {
+            case 0: {
+                int on = 0;
+                for (Module m : Modules.all()) if (m.isEnabled()) on++;
+                return on + " on";
+            }
+            case 1: return com.sunclient.module.Modules.SOL_AI.on() ? "Coach" : "Off";
+            case 2: {
+                int sale = 0;
+                for (Store.Item it : Store.items()) if (it.was > it.price) sale++;
+                return sale > 0 ? sale + " on sale" : "Shop";
+            }
+            case 3: return "none".equals(s.cape) ? "No cape" : com.sunclient.util.Cosmetics.capeName(s.cape) + " cape";
+            case 4: return "This world";
+            case 5: return "Edit layout";
+            default: return s.theme == null ? "Theme" : s.theme;
+        }
+    }
+
+    private void drawCard(int i, float f) {
+        if (f < 0.02f) return;
+        final int k = i;
+        float x = cardX + (1 - f) * 16, y = cardY, w = cardW, h = cardH, rad = Look.r(Math.max(10, w * 0.06f));
+        int a = Math.round(255 * f);
+        hit(x, y, w, h, () -> go(k));
+        Shape.shadow(x, y + 10, w, h, rad, 30, Theme.alpha(0x000000, Math.round(0x70 * f)));
+        Shape.box(x, y, w, h, rad, Theme.alpha(0x1E1628, Math.round(0xE6 * f)), Theme.alpha(0x140E1C, Math.round(0xE6 * f)), 0.6f, Theme.alpha(0xFFFFFF, Math.round(0x22 * f)));
+
+        float m = w * 0.04f, artH = h * 0.42f, ar = rad * 0.7f;
+        Shape.box(x + m, y + m, w - m * 2, artH, ar, Theme.alpha(0x2B1A3D, a), Theme.alpha(0x0C0A14, a), 0, 0);
+        float acx = x + w / 2f, acy = y + m + artH / 2f, ir = artH * 0.26f;
+        Shape.glow(acx, acy, ir, ir * 1.2f, Theme.alpha(Look.lo(), Math.round(0x90 * f)));
+        Shape.circle(acx, acy, ir, Theme.alpha(Look.hi(), a), Theme.alpha(Look.lo(), a), 0, 0);
+        float is = ir * 1.1f;
+        RenderUtil.icon(ICONS[i], acx - is / 2f, acy - is / 2f, is, Theme.alpha(Look.ink(), a));
+
+        float tx = x + w * 0.08f, tw = w * 0.84f, ty = y + m + artH + h * 0.06f;
+        float kk = q(Math.max(5, w * 0.032f));
+        Text.draw(NAMES[i].toUpperCase(java.util.Locale.ROOT), tx, ty, kk, Text.BOLD, Theme.alpha(Look.kicker(), a));
+        float big = q(Math.max(12, w * 0.13f));
+        Text.draw(NAMES[i], tx, ty + kk * 1.6f, big, Text.DISPLAY, Theme.alpha(0xFFF3EA, a));
+        float body = q(Math.max(6, w * 0.042f));
+        float ly = ty + kk * 1.6f + big * 1.15f;
+        for (String line : Text.wrap(TEXT[i], tw, body, Text.REGULAR)) {
+            Text.draw(line, tx, ly, body, Text.REGULAR, Theme.alpha(0xD6C6D2, a));
+            ly += body * 1.5f;
+        }
+        float bh = body * 2.6f, bw = Text.width("Open", body, Text.SEMIBOLD) + bh * 1.4f, by = y + h - m - bh - h * 0.02f;
+        Look.primary(tx, by, bw, bh, 0);
+        Text.centered("Open", tx + bw / 2f, by + (bh - Text.height(body)) / 2f, body, Text.SEMIBOLD, Theme.alpha(Look.ink(), a));
+        Text.right(subtitle(i), x + w - w * 0.08f, by + (bh - Text.height(body)) / 2f, body, Text.MEDIUM, Theme.alpha(0xBFB0BF, a));
+    }
+
+    /** Aimed from the centre of the orbit, where the mouse starts: the middle is Mods, any direction a planet. */
+    private int pointed(int mouseX, int mouseY) {
+        float dx = mouseX - cx, dy = mouseY - cy, dead = sunR * 1.25f;
+        if (dx * dx + dy * dy <= dead * dead) return 0;
+        double ang = Math.toDegrees(Math.atan2(dy, dx));
+        int best = -1;
+        double bestD = 999;
+        for (int i = 1; i < ANGLE.length; i++) {
+            double d = Math.abs(((ang - ANGLE[i]) % 360 + 540) % 360 - 180);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        return best;
+    }
+
+    private Screen target(int i) {
+        switch (i) {
+            case 0: return new ModMenuScreen(this);
+            case 1: return new SolAIScreen(this);
+            case 2: return new SunmarketScreen(this);
+            case 3: return new CosmeticsScreen(this);
+            case 4: return new WaypointsScreen(this);
+            case 5: return new HudEditorScreen(this);
+            default: return new SunSettingsScreen(this, true);
+        }
+    }
+
+    private void go(int i) {
+        UiSound.click();
+        if (i != 1) ClientSettings.get().lastMenu = i == 2 || i == 3 ? "Cosmetics" : i == 4 ? "Waypoints" : i == 6 ? "Settings" : "Mods";
+        mc.setScreen(target(i));
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent e) {
+        if (SunClient.MENU.matches(e)) {
+            if (!held) mc.setScreen(null);
+            return true;
+        }
+        return super.keyPressed(e);
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent e) {
+        if (SunClient.MENU.matches(e) && held) {
+            held = false;
+            long ms = System.currentTimeMillis() - openedAt;
+            if (pick > 0 && ms > 120 || pick == 0 && ms > 350) go(pick);
+            return true;
+        }
+        return super.keyReleased(e);
+    }
+
+    @Override
+    protected void keyTyped(char c, int key) {
+        if (key == Keyboard.KEY_ESCAPE) mc.setScreen(null);
+    }
+
+    @Override
+    protected void onEmptyClick(int mouseX, int mouseY, int button) { if (button == 0) mc.setScreen(null); }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+}

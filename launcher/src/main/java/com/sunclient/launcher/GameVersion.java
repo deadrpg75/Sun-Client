@@ -49,6 +49,34 @@ final class GameVersion {
         this.loaderVersion = loaderVersion;
     }
 
+    /**
+     * Older Fabric releases with a Solar build of their own, ported down from the 1.21.11 mod by tools/syncdown/sync.py.
+     * Each entry: the Minecraft versions one jar covers, then that jar inside the launcher (its fabric.mod.json allows
+     * exactly those versions). They use the 1.21.11 Max FPS template: its mods install in the build made for the version.
+     */
+    private static final String[][] FAMILIES = {
+            {"1.21.9,1.21.10", "sun-client-1.21.10.jar"},
+    };
+    private static final java.util.Map<String, GameVersion> FAMILY = new java.util.HashMap<String, GameVersion>();
+
+    /** The Solar build for an older Fabric release, or null when it has none. */
+    static synchronized GameVersion family(String id) {
+        GameVersion v = FAMILY.get(id);
+        if (v != null) return v;
+        for (String[] f : FAMILIES) {
+            if (!Arrays.asList(f[0].split(",")).contains(id)) continue;
+            v = new GameVersion(id, "Fabric", "fabric", 21, f[1], MODERN.template, "Minecraft " + id,
+                    "Minecraft " + id + " with Fabric, Sodium and the Solar mods.", MODERN.loaderVersion);
+            v.familyBuild = true;
+            FAMILY.put(id, v);
+            return v;
+        }
+        return null;
+    }
+
+    /** One of the FAMILIES versions (Solar on Fabric, but not 1.21.11 / 26.4). */
+    boolean familyBuild;
+
     /** Every other Minecraft version from Mojang's manifest: plain vanilla, no loader, no Solar, no template. */
     private static final java.util.Map<String, GameVersion> VANILLA = new java.util.HashMap<String, GameVersion>();
 
@@ -97,8 +125,8 @@ final class GameVersion {
     /** Fabric or vanilla on the modern code path (true for every version but Forge 1.8.9). */
     boolean modern() { return this != LEGACY && this != LEGACY_FABRIC; }
 
-    /** Fabric with Solar (1.21.11 / 26.4). */
-    boolean fabric() { return this == MODERN || this == LATEST; }
+    /** Fabric with Solar (1.21.11 / 26.4 and the FAMILIES versions). */
+    boolean fabric() { return this == MODERN || this == LATEST || familyBuild; }
 
     /** "Fabric 1.21.11" / "Forge 1.8.9". */
     String label() { return loader + " " + id; }
@@ -107,7 +135,8 @@ final class GameVersion {
     static GameVersion of(String id) {
         if (id == null || id.trim().isEmpty()) return LEGACY;
         for (GameVersion v : ALL) if (v.id.equals(id)) return v;
-        return vanilla(id);
+        GameVersion f = family(id);
+        return f != null ? f : vanilla(id);
     }
 
     /** Mojang's release ids, newest first, once loadReleases() has run (empty while offline). */

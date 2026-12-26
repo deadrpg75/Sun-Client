@@ -57,6 +57,25 @@ val buildModern26 = tasks.register<Exec>("buildModern26") {
     outputs.dir(modern26Dir.resolve("build/libs"))
 }
 
+// Older Fabric releases ported down from modern/ by tools/syncdown/sync.py (modern1210/ = 1.21.9 and 1.21.10)
+val familyDirs = listOf("modern1210")
+val buildFamilies = tasks.register("buildFamilies")
+for (name in familyDirs) {
+    val dir = rootProject.file(name)
+    val t = tasks.register<Exec>("build_" + name) {
+        workingDir = dir
+        environment("JAVA_HOME", jdk25())
+        commandLine(gradlew(dir), "build", "-q", "--console=plain")
+        if (gradle.startParameter.isOffline) args("--offline")
+        inputs.dir(dir.resolve("src"))
+        inputs.dir(modernDir.resolve("src/main/resources"))
+        inputs.file(dir.resolve("build.gradle"))
+        inputs.file(dir.resolve("gradle.properties"))
+        outputs.dir(dir.resolve("build/libs"))
+    }
+    buildFamilies.configure { dependsOn(t) }
+}
+
 // The 1.8.9 client on Legacy Fabric (mod-fabric/: same sources as mod/, own Gradle on Java 25, Java 8 target)
 val legacyFabricDir = rootProject.file("mod-fabric")
 val buildLegacyFabric = tasks.register<Exec>("buildLegacyFabric") {
@@ -90,8 +109,8 @@ val agentJar = tasks.register<Jar>("agentJar") {
 
 tasks.processResources {
     from(agentJar)
-    dependsOn(modJar, buildModern, buildModern26, buildLegacyFabric)
-    if (!bundleSolar) exclude("sun-client.jar", "sun-client-legacyfabric.jar", "sun-client-modern.jar", "sun-client-26.jar")
+    dependsOn(modJar, buildModern, buildModern26, buildLegacyFabric, buildFamilies)
+    if (!bundleSolar) exclude("sun-client.jar", "sun-client-legacyfabric.jar", "sun-client-modern.jar", "sun-client-26.jar", "sun-client-1.*.jar")
     from(modJar) {
         rename { "sun-client.jar" }
     }
@@ -109,6 +128,12 @@ tasks.processResources {
         include("sun-client-26-*.jar")
         exclude("*-sources.jar")
         rename { "sun-client-26.jar" }
+    }
+    // each family jar keeps its name: sun-client-<newest version it covers>.jar (GameVersion.FAMILIES)
+    for (name in familyDirs) from(rootProject.file(name).resolve("build/libs")) {
+        include("sun-client-1.*.jar")
+        exclude("*-sources.jar")
+        rename { it.replace(Regex("-[0-9.]+\\.jar$"), ".jar") }
     }
 }
 
