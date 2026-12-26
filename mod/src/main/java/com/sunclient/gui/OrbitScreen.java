@@ -42,8 +42,7 @@ public class OrbitScreen extends GuiScreen {
 
     @Override
     public void initGui() {
-        int key = SunClient.OPEN_MENU.getKeyCode();
-        held = key > 0 && Keyboard.isKeyDown(key);
+        held = com.sunclient.util.Chords.down(SunClient.OPEN_MENU);
     }
 
     private float open() {
@@ -253,7 +252,7 @@ public class OrbitScreen extends GuiScreen {
 
     @Override
     public void handleKeyboardInput() {
-        int key = Keyboard.getEventKey(), menu = SunClient.OPEN_MENU.getKeyCode();
+        int key = Keyboard.getEventKey(), menu = com.sunclient.util.Chords.now(SunClient.OPEN_MENU);
         if (key == menu && menu > 0) {
             if (!Keyboard.getEventKeyState() && held) {
                 held = false;

@@ -35,6 +35,21 @@ public final class MenuTheme {
         return active && themed(Minecraft.getInstance().screen);
     }
 
+    private static final net.minecraft.resources.Identifier BUTTON = net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/sprites/widget/button.png");
+    private static long checked;
+    private static boolean own;
+
+    /** With the Esc menu set to "Minecraft": a resource pack that brings its own buttons gets to show them. */
+    public static boolean packButtons() {
+        if (com.sunclient.config.ClientSettings.get().radialPause) return false;
+        long now = System.currentTimeMillis();
+        if (now - checked > 1000) {
+            checked = now;
+            own = Minecraft.getInstance().getResourceManager().getResource(BUTTON).map(r -> !"vanilla".equals(r.sourcePackId())).orElse(false);
+        }
+        return own;
+    }
+
     /** Light themes only: near-white / grey text becomes the theme's ink; coloured text stays. */
     public static boolean inkText() { return active && keep <= 0 && Theme.LIGHT; }
 

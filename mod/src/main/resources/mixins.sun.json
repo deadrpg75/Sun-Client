@@ -8,6 +8,8 @@
     "MixinMinecraft",
     "MixinRenderManager",
     "MixinTileEntityRendererDispatcher",
+    "keys.MixinKeyBinding",
+    "access.AccessorKeyBinding",
     "access.AccessorEntityRenderer",
     "access.AccessorGuiContainer",
     "access.AccessorGuiIngame",

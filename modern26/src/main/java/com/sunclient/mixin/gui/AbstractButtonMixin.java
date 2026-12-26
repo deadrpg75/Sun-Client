@@ -14,9 +14,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Vanilla buttons as Sun Client buttons (rounded, with the sun beam on hover; keyboard focus lights it too, a mouse click's leftover focus does not) in themed menus. */
 @Mixin(AbstractButton.class)
 public abstract class AbstractButtonMixin {
+    /** A resource pack's own button keeps its light text. */
+    @Inject(method = "extractWidgetRenderState", at = @At("HEAD"))
+    private void sun$in(GuiGraphicsExtractor g, CallbackInfo ci) { if (MenuTheme.packButtons()) { MenuTheme.keep++; sun$kept = true; } }
+
+    @Inject(method = "extractWidgetRenderState", at = @At("RETURN"))
+    private void sun$out(GuiGraphicsExtractor g, CallbackInfo ci) { if (sun$kept) { MenuTheme.keep--; sun$kept = false; } }
+
+    @org.spongepowered.asm.mixin.Unique private boolean sun$kept;
+
     @Inject(method = "extractDefaultSprite", at = @At("HEAD"), cancellable = true)
     private void sun$button(GuiGraphicsExtractor g, CallbackInfo ci) {
-        if (!MenuTheme.drawingThemed()) return;
+        if (!MenuTheme.drawingThemed() || MenuTheme.packButtons()) return;
         AbstractWidget w = (AbstractWidget) (Object) this;
         RenderUtil.G = g;
         int gap = MenuTheme.list > 0 ? 1 : 0;

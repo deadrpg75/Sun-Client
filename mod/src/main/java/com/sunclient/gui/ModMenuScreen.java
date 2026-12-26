@@ -540,7 +540,7 @@ public class ModMenuScreen extends SunScreen {
             else back();
             return;
         }
-        if (key == SunClient.OPEN_MENU.getKeyCode() && mc.theWorld != null) { mc.displayGuiScreen(null); return; }
+        if (key == com.sunclient.util.Chords.now(SunClient.OPEN_MENU) && mc.theWorld != null) { mc.displayGuiScreen(null); return; }
         if (open != null || page != 0) return;
         if (key == Keyboard.KEY_BACK) { if (!query.isEmpty()) query = query.substring(0, query.length() - 1); }
         else if (c >= 32 && c < 127 && query.length() < 24) query += c;

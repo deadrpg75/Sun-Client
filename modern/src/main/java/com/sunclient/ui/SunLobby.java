@@ -364,6 +364,7 @@ public final class SunLobby extends SunScreen {
         bx += chip("party", "PARTY  " + (Friends.party().size() + 1) + "/4", bx, by, () -> partyOpen = !partyOpen) + 6;
         bx += chip("mods", "MODS", bx, by, () -> mc.setScreen(HubScreen.mods(this))) + 6;
         bx += chip("options", "OPTIONS", bx, by, () -> mc.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(this, mc.options))) + 6;
+        bx += chip("minigames", "MINIGAMES", bx, by, () -> mc.setScreen(new MinigamesScreen(this))) + 6;
         bx += chip("quit", "QUIT", bx, by, mc::stop) + 10;
         Text.draw("Right Shift in game for Solar Mods", bx, by + (18 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, 0xC8FFFFFF);
         String head = Theme.LIGHT ? "First light." : "Golden hour.";
@@ -1450,6 +1451,14 @@ public final class SunLobby extends SunScreen {
         if (tab == PASS) passScroll -= (float) sy * 40;
         if (tab == LOCKER || tab == MARKET) gridScroll = Math.max(0, Math.min(gridMax, gridScroll - (float) Math.signum(sy) * 48));
         return true;
+    }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
+        boolean typing = false;
+        for (Field f : fields()) typing |= f.focused && f.visible;
+        if (!typing && !partyOpen && com.sunclient.SunClient.MINIGAMES.matches(e)) { mc.setScreen(new MinigamesScreen(this)); return true; }
+        return super.keyPressed(e);
     }
 
     @Override

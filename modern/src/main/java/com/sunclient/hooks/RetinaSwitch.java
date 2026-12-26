@@ -21,7 +21,7 @@ public final class RetinaSwitch {
     /** Solar Settings → Retina resolution, the line under the title. */
     public static final String DESCRIPTION = "Menus only: sharp menus, game at 1x (same FPS as Off). Full costs FPS.";
 
-    public interface Duck { void sun$refresh(); }
+    public interface Duck { void sun$refresh(); void sun$fullscreen(boolean on); }
 
     private static Boolean applied;
 
@@ -46,7 +46,7 @@ public final class RetinaSwitch {
     }
 
     public static void tick(Minecraft mc) {
-        if (!mac() || mc.getWindow() == null) return;
+        if (!mac() || mc.getWindow() == null || MacFullscreen.switching()) return;
         check(mc);
         boolean one = oneX();
         if (applied != null && applied == one) return;

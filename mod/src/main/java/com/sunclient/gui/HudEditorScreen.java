@@ -479,7 +479,7 @@ public class HudEditorScreen extends SunScreen {
         }
         if (selected != null && (key == Keyboard.KEY_DELETE || key == Keyboard.KEY_BACK)) { selected.setEnabled(false); selected = null; popup = null; }
         if (selected != null && !selected.locked && key == Keyboard.KEY_R) selected.resetPosition();
-        if (key == SunClient.OPEN_MENU.getKeyCode()) mc.displayGuiScreen(null);
+        if (key == com.sunclient.util.Chords.now(SunClient.OPEN_MENU)) mc.displayGuiScreen(null);
     }
 
     @Override

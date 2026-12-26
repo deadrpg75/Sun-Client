@@ -7,6 +7,10 @@
   "client": [
     "MixinGuiButton",
     "MixinGuiSlot",
+    "keys.MixinChordChecks",
+    "keys.MixinChordInventory",
+    "keys.MixinGuiControls",
+    "keys.MixinKeyEntry",
     "MixinGuiTextField",
     "MixinFontRenderer",
     "MixinGui",

@@ -132,7 +132,7 @@ public final class InvitePopup {
         float left = 1f - Math.min(1f, (System.currentTimeMillis() - shownAt) / (float) SHOW_MS);
         RenderUtil.rect(x + 10, y + h - 3, (w - 20) * left, 1, Theme.alpha(Theme.SUN_A, 0xA0));
         boolean menu = mx >= 0;
-        String ak = Keyboard.getKeyName(SunClient.INVITE_ACCEPT.getKeyCode()), rk = Keyboard.getKeyName(SunClient.INVITE_REJECT.getKeyCode());
+        String ak = com.sunclient.util.Chords.name(SunClient.INVITE_ACCEPT), rk = com.sunclient.util.Chords.name(SunClient.INVITE_REJECT);
         float by = y + 33, bh = 16;
         accept = new float[]{x + 10, by, 52, bh};
         reject = new float[]{x + 66, by, 46, bh};

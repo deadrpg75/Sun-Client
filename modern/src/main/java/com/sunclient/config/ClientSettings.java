@@ -39,7 +39,9 @@ public final class ClientSettings {
     public boolean menuMusic = true;
     /** Silence the game while its window isn't in front (Solar Settings → Sound). */
     public boolean muteUnfocused = true;
-    public boolean radialPause = true;     // Esc menu drawn as a ring (ui/PauseRadial)
+    public boolean radialPause = true;     // Esc menu: Solar glass (ui/PauseRadial), or Minecraft's own menu with our buttons
+    /** Key bindings made of two keys (hooks/Chords): "binding=held,main|...". */
+    public String chords = "";
     public String skinSource = "Online";
     public boolean showSkin = true;
     public String titlePhoto = "Cherry Grove";

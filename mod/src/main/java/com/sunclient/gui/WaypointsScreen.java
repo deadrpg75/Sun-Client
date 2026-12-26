@@ -136,7 +136,7 @@ public class WaypointsScreen extends SunScreen {
             return;
         }
         if (key == Keyboard.KEY_ESCAPE) { back(); return; }
-        if (key != 0 && key == SunClient.OPEN_MENU.getKeyCode() && mc.theWorld != null) mc.displayGuiScreen(null);
+        if (key != 0 && key == com.sunclient.util.Chords.now(SunClient.OPEN_MENU) && mc.theWorld != null) mc.displayGuiScreen(null);
     }
 
     @Override

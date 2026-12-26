@@ -142,19 +142,16 @@ public abstract class Setting<T> {
         public void bind(com.mojang.blaze3d.platform.InputConstants.Key key) {
             net.minecraft.client.KeyMapping k = mapping.get();
             if (k == null) return;
-            k.setKey(key);
-            net.minecraft.client.KeyMapping.resetMapping();
-            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc.options != null) mc.options.save();
+            com.sunclient.hooks.Chords.single(k, key);
         }
         public void unbind() { bind(com.mojang.blaze3d.platform.InputConstants.UNKNOWN); }
         @Override public boolean isDefault() { net.minecraft.client.KeyMapping k = mapping.get(); return k == null || k.isDefault(); }
         @Override public void reset() { net.minecraft.client.KeyMapping k = mapping.get(); if (k != null) bind(k.getDefaultKey()); }
-        public boolean unbound() { net.minecraft.client.KeyMapping k = mapping.get(); return k == null || k.isUnbound(); }
-        /** "C", "Right Shift", "Mouse 4", or "None". */
+        public boolean unbound() { net.minecraft.client.KeyMapping k = mapping.get(); return k == null || k.isUnbound() && com.sunclient.hooks.Chords.of(k) == null; }
+        /** "C", "Right Shift", "Mouse 4", "Left Shift + A", or "None". */
         public String display() {
             net.minecraft.client.KeyMapping k = mapping.get();
-            return k == null || k.isUnbound() ? "None" : k.getTranslatedKeyMessage().getString();
+            return unbound() ? "None" : k.getTranslatedKeyMessage().getString();
         }
         @Override public JsonElement save() { return null; }
         @Override public void load(JsonElement e) {}

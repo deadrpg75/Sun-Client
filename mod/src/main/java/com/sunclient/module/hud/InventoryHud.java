@@ -44,8 +44,7 @@ public class InventoryHud extends HudModule {
         if (mc.thePlayer == null) return false;
         if (show.is("Always on")) return !hideEmpty.on() || !empty();
         if (show.is("Hold key")) {
-            int key = SunClient.INVENTORY_HUD.getKeyCode();
-            return key > 0 && key < 256 && Keyboard.isKeyDown(key) && mc.currentScreen == null;
+            return mc.currentScreen == null && com.sunclient.util.Chords.down(SunClient.INVENTORY_HUD);
         }
         return toggled;
     }

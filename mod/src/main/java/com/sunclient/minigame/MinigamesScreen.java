@@ -18,7 +18,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
 /**
- * The minigame picker (hotkey G, or Mods → Minigames): Minecraft's dirt background, its font and item icons.
+ * The minigame picker (M, the lobby, or Mods → Minigames): Minecraft's dirt background, its font and item icons.
  * Flappy Blocks with four difficulties (Insane unlocks the Elytra Wings), and Solar Sprint.
  */
 public class MinigamesScreen extends GuiScreen {

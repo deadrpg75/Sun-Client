@@ -69,7 +69,7 @@ public class KeystrokesHud extends HudModule {
             Gui.drawRect(cx - 14, y + h / 2 - 1, cx + 14, y + h / 2, fg);
             return;
         }
-        String text = label != null ? label : GameSettings.getKeyDisplayString(kb.getKeyCode());
+        String text = label != null ? label : com.sunclient.util.Chords.of(kb) != null ? com.sunclient.util.Chords.name(kb) : GameSettings.getKeyDisplayString(kb.getKeyCode());
         if (cps < 0) {
             font.drawString(text, x + (w - font.getStringWidth(text)) / 2, y + (h - 8) / 2, fg);
         } else {

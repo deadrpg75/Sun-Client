@@ -66,9 +66,8 @@ public class EmoteWheel extends GuiScreen {
 
     @Override
     public void updateScreen() {
-        int key = SunClient.EMOTES.getKeyCode();
         if (testHover >= 0 || com.sunclient.util.AutoShot.enabled() || !held) return;
-        if (!done && key > 0 && !Keyboard.isKeyDown(key) && System.currentTimeMillis() - opened > 120) choose(hovered);
+        if (!done && !com.sunclient.util.Chords.down(SunClient.EMOTES) && System.currentTimeMillis() - opened > 120) choose(hovered);
     }
 
     private void choose(int i) {

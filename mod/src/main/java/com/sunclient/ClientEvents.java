@@ -121,34 +121,34 @@ public class ClientEvents {
         if (SunClient.AFTERGLOW_SAVE.isPressed()) com.sunclient.util.Afterglow.saveShadow();
         if (mc.currentScreen != null || !Keyboard.getEventKeyState()) return;
         int key = Keyboard.getEventKey();
-        if (key == SunClient.OPEN_MENU.getKeyCode() && key != Keyboard.KEY_NONE) {
+        if (key == com.sunclient.util.Chords.now(SunClient.OPEN_MENU) && key != Keyboard.KEY_NONE) {
             mc.displayGuiScreen(com.sunclient.gui.SolarMenu.start());   // the sun first; it opens Solar Mods
         }
         if (key == Keyboard.KEY_NONE) return;
-        if (key == SunClient.REWIND.getKeyCode() && !Keyboard.isRepeatEvent() && com.sunclient.module.mods.Rewind.INSTANCE != null) {
+        if (key == com.sunclient.util.Chords.now(SunClient.REWIND) && !Keyboard.isRepeatEvent() && com.sunclient.module.mods.Rewind.INSTANCE != null) {
             com.sunclient.module.mods.Rewind.INSTANCE.openReplay();
             return;
         }
-        if (key == SunClient.MINIGAMES.getKeyCode() && !Keyboard.isRepeatEvent()) {
+        if (key == com.sunclient.util.Chords.now(SunClient.MINIGAMES) && !Keyboard.isRepeatEvent()) {
             mc.displayGuiScreen(new com.sunclient.minigame.MinigamesScreen(null));
             return;
         }
-        if (key == SunClient.EMOTES.getKeyCode() && mc.thePlayer != null && !Keyboard.isRepeatEvent()) {
+        if (key == com.sunclient.util.Chords.now(SunClient.EMOTES) && mc.thePlayer != null && !Keyboard.isRepeatEvent()) {
             mc.displayGuiScreen(new com.sunclient.gui.EmoteWheel());
             return;
         }
-        if (key == SunClient.SOL_AI.getKeyCode() && !Keyboard.isRepeatEvent() && com.sunclient.module.mods.SunCoach.INSTANCE != null
+        if (key == com.sunclient.util.Chords.now(SunClient.SOL_AI) && !Keyboard.isRepeatEvent() && com.sunclient.module.mods.SunCoach.INSTANCE != null
                 && com.sunclient.module.mods.SunCoach.INSTANCE.isEnabled()) {
             mc.displayGuiScreen(new com.sunclient.gui.SolAIScreen(null));
             return;
         }
-        if (key == SunClient.INVENTORY_HUD.getKeyCode() && !Keyboard.isRepeatEvent()
+        if (key == com.sunclient.util.Chords.now(SunClient.INVENTORY_HUD) && !Keyboard.isRepeatEvent()
                 && com.sunclient.module.hud.InventoryHud.INSTANCE != null) com.sunclient.module.hud.InventoryHud.INSTANCE.onKey();
-        if (key == SunClient.ADD_WAYPOINT.getKeyCode() && !Keyboard.isRepeatEvent() && mc.thePlayer != null
+        if (key == com.sunclient.util.Chords.now(SunClient.ADD_WAYPOINT) && !Keyboard.isRepeatEvent() && mc.thePlayer != null
                 && com.sunclient.module.mods.Waypoints.INSTANCE != null) com.sunclient.module.mods.Waypoints.INSTANCE.addHere();
-        if (key == SunClient.MUSIC_PLAY.getKeyCode()) com.sunclient.util.NowPlaying.togglePlay();
-        else if (key == SunClient.MUSIC_NEXT.getKeyCode()) com.sunclient.util.NowPlaying.next();
-        else if (key == SunClient.MUSIC_PREV.getKeyCode()) com.sunclient.util.NowPlaying.previous();
+        if (key == com.sunclient.util.Chords.now(SunClient.MUSIC_PLAY)) com.sunclient.util.NowPlaying.togglePlay();
+        else if (key == com.sunclient.util.Chords.now(SunClient.MUSIC_NEXT)) com.sunclient.util.NowPlaying.next();
+        else if (key == com.sunclient.util.Chords.now(SunClient.MUSIC_PREV)) com.sunclient.util.NowPlaying.previous();
     }
 
     /** Swap the vanilla title screen for ours. */
@@ -272,7 +272,7 @@ public class ClientEvents {
         if (!(event.gui instanceof net.minecraft.client.gui.inventory.GuiInventory) || !org.lwjgl.input.Keyboard.getEventKeyState()) return;
         int key = org.lwjgl.input.Keyboard.getEventKey();
         com.sunclient.module.mods.HotbarSorter hs = com.sunclient.module.mods.HotbarSorter.INSTANCE;
-        if (hs != null && hs.isEnabled() && key != 0 && key == SunClient.SORT_HOTBAR.getKeyCode()) {
+        if (hs != null && hs.isEnabled() && key != 0 && key == com.sunclient.util.Chords.now(SunClient.SORT_HOTBAR)) {
             hs.sort();
             event.setCanceled(true);
         }

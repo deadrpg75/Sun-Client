@@ -64,7 +64,8 @@ public final class AutoTest {
             case 11: return new net.minecraft.client.gui.screens.options.OptionsScreen(lobby, Minecraft.getInstance().options);
             case 12: return lobby.show(3).select("shop:Ember Cape");
             case 13: return lobby.show(1).category(1);
-            case 14: case 18: return new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(lobby, Minecraft.getInstance().options);
+            case 14: SunClient.LOG.info("[autotest] chords: {}", com.sunclient.hooks.Chords.selfTest());
+            case 18: return new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(lobby, Minecraft.getInstance().options);
             case 15: case 19: return new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(lobby);
             case 16: return new net.minecraft.client.gui.screens.options.LanguageSelectScreen(lobby, Minecraft.getInstance().options, Minecraft.getInstance().getLanguageManager());
             case 20: return lobby.show(0);

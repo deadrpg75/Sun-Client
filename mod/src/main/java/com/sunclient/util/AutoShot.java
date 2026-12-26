@@ -28,6 +28,9 @@ public final class AutoShot {
         GuiScreen menu = new SunMainMenu();
         switch (i) {
             case 0: return menu;
+            case 90: com.sunclient.SunClient.LOG.info("AutoShot chords: {}", Chords.selfTest());
+                Chords.set(com.sunclient.SunClient.ZOOM, 42, 30); return new net.minecraft.client.gui.GuiControls(menu, mc.gameSettings);
+            case 91: Chords.single(com.sunclient.SunClient.ZOOM, 46); return new com.sunclient.minigame.MinigamesScreen(menu);
             case 1: return com.sunclient.gui.HubScreen.settings(menu);
             case 2: return new com.sunclient.gui.SunSettingsScreen(menu);
             case 3: return com.sunclient.gui.HubScreen.mods(menu);
@@ -410,6 +413,7 @@ public final class AutoShot {
                 mc.displayWidth, mc.displayHeight, org.lwjgl.opengl.Display.getWidth(), org.lwjgl.opengl.Display.getHeight(),
                 org.lwjgl.opengl.Display.getPixelScaleFactor(), Retina.enabled(), new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor());
         com.sunclient.SunClient.LOG.info("AutoShot {}: {}", step, mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getName());
+        if (mc.currentScreen instanceof SunMainMenu) com.sunclient.SunClient.LOG.info("AutoShot lobby {}: {}", step, ((SunMainMenu) mc.currentScreen).unreachable());
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, "sun-" + step + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
         step++;
         frames = 0;

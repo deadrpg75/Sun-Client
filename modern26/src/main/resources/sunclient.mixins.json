@@ -51,7 +51,7 @@
     "ContainerScreenAccess",
     "PlayerTabOverlayMixin",
     "ChatScreenAccess",
-    "KeyMappingAccess", "OptionsAccess", "ModKeysMixin",
+    "KeyMappingAccess", "KeyMappingMixin", "gui.KeyBindsScreenMixin", "OptionsAccess", "ModKeysMixin",
     "TitlesMixin",
     "AfterglowMixin",
     "ScrollTooltipsMixin",

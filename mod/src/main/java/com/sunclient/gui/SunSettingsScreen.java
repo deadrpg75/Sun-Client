@@ -85,12 +85,15 @@ public class SunSettingsScreen extends SunScreen {
         });
         y = row(x, y, colW, "Title music", "Minecraft's music on the title screen.", toggleControl("music", s.menuMusic, new Runnable() {
             public void run() { s.menuMusic = !s.menuMusic; } }));
-        y = row(x, y, colW, "Solar pause menu", "The Esc menu and its options in Solar glass, laid out like the normal menu. Off = the normal menu.", toggleControl("radialpause", s.radialPause, new Runnable() {
-            public void run() { s.radialPause = !s.radialPause; } }));
         y = row(x, y, colW, "Mute when unfocused", "The game goes quiet while you're in another app, and comes back when you click into it.", toggleControl("mute", s.muteUnfocused, new Runnable() {
             public void run() { s.muteUnfocused = !s.muteUnfocused; } }));
 
         y = section("Display", null, x, y);
+        y = row(x, y, colW, "Esc menu", "Solar: our glass menu. Minecraft: the normal menu with our buttons, or your resource pack's if it has its own.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("escmenu", ESC_MENUS, s.radialPause ? "Solar" : "Minecraft", rx, ry, new Pick() {
+                public void pick(String v) { s.radialPause = "Solar".equals(v); } }); }
+            public float width() { return chipsWidth(ESC_MENUS); }
+        });
         if (com.sunclient.util.OS.isWindows()) {
             y = row(x, y, colW, "Borderless fullscreen", "F11 makes a borderless window instead of exclusive fullscreen: instant Alt-Tab, no flicker.",
                     toggleControl("borderless", s.borderless, new Runnable() { public void run() { s.borderless = !s.borderless; } }));
@@ -131,7 +134,7 @@ public class SunSettingsScreen extends SunScreen {
             public float width() { return chipsWidth(ClientSettings.CORNERS); }
         });
 
-        y = section("Keybinds", "Click a key, then press the new one. Esc cancels, Backspace clears, right click resets. Mods keep their own keys in their options.", x, y);
+        y = section("Keybinds", "Click a key, then press the new one, or hold one and press another for both (Left Shift + A). Esc cancels, Backspace clears, right click resets. Mods keep their own keys in their options.", x, y);
         for (int i = 0; i < KEYS.length; i++) y = row(x, y, colW, KEYS[i].getName(), KEY_DESC[i], keyControl(KEYS[i]));
 
         y = section("Text", null, x, y);
@@ -144,6 +147,8 @@ public class SunSettingsScreen extends SunScreen {
 
     // ------------------------------------------------------------------ layout pieces
 
+    private static final String[] ESC_MENUS = {"Solar", "Minecraft"};
+
     /** Keys for Solar features that aren't mods (the mods' own keys are in their options). */
     private static final com.sunclient.module.setting.KeySetting[] KEYS = {
             new com.sunclient.module.setting.KeySetting("Open Solar menu", com.sunclient.SunClient.OPEN_MENU),
@@ -154,7 +159,7 @@ public class SunSettingsScreen extends SunScreen {
     };
     private static final String[] KEY_DESC = {
             "Opens this menu (Mods, Settings, Cosmetics, Waypoints).",
-            "Opens the minigames in a world.",
+            "Opens the minigames, in a world or in the lobby.",
             "Hold for the emote wheel.",
             "Joins the party in the invite popup.",
             "Turns the invite down.",

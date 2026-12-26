@@ -31,7 +31,7 @@ KEEP = {
     "hooks/GlintTint.java",
     "mixin/ViewBobbingMixin.java",
     "mixin/TitlesMixin.java",
-    'ui/Keyboard.java', 'ui/Mouse.java', 'hooks/RetinaSwitch.java', 'mixin/WindowMixin.java', 'mixin/MinecraftMixin.java',
+    'ui/Keyboard.java', 'ui/Mouse.java', 'hooks/RetinaSwitch.java', 'hooks/MacFullscreen.java', 'mixin/WindowMixin.java', 'mixin/MinecraftMixin.java',
     'mixin/ChatComponentMixin.java', 'mixin/ClientLevelDataMixin.java', 'mixin/MouseHandlerMixin.java',
     'mixin/render/ItemInHandRendererMixin.java', 'mixin/render/LightTextureMixin.java', 'mixin/render/LevelRendererMixin.java',
     'mixin/render/ScreenEffectRendererMixin.java', 'mixin/render/GameRendererMixin.java', 'mixin/render/LivingEntityRendererMixin.java',

@@ -32,7 +32,11 @@ public final class ClientSettings {
     public boolean menuMusic = true;
     /** Silence the game while its window isn't in front (Solar Settings → Sound). */
     public boolean muteUnfocused = true;
-    public boolean radialPause = true;     // Esc menu drawn as a ring (gui/PauseRadial)
+    public boolean radialPause = true;     // Esc menu: Solar glass (gui/PauseRadial), or Minecraft's own menu with our buttons
+    /** Key bindings made of two keys (util/Chords): "binding=held,main|...". */
+    public String chords = "";
+    /** The Minigames key moved from G to M once. */
+    public boolean minigamesOnM = false;
     public String skinSource = "Online";
     public boolean showSkin = true;
     /** Kept so older files still load; the turning model was removed. */
@@ -157,6 +161,7 @@ public final class ClientSettings {
         if (party == null) party = new java.util.ArrayList<Member>();
         if (unlocked == null) unlocked = new java.util.ArrayList<String>();
         if (outfit == null) outfit = "";
+        if (chords == null) chords = "";
         if (openSections == null) openSections = "";
         if (best == null) best = new java.util.HashMap<String, Integer>();
         if (friends == null) friends = new java.util.ArrayList<Member>();

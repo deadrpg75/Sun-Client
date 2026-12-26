@@ -40,7 +40,7 @@ public class ToggleSprint extends TextHud {
             if (sprinting && !want) release(sprint);
             sprinting = want;
         }
-        if (sprinting) KeyBinding.setKeyBindState(sprint.getKeyCode(), true);
+        if (sprinting) com.sunclient.util.Chords.hold(sprint, true);
 
         KeyBinding sneak = mc.gameSettings.keyBindSneak;
         if (toggleSneak.on()) {
@@ -48,7 +48,7 @@ public class ToggleSprint extends TextHud {
                 sneaking = !sneaking;
                 if (!sneaking) release(sneak);
             }
-            if (sneaking) KeyBinding.setKeyBindState(sneak.getKeyCode(), true);
+            if (sneaking) com.sunclient.util.Chords.hold(sneak, true);
         } else if (sneaking) {
             sneaking = false;
             release(sneak);
@@ -63,8 +63,7 @@ public class ToggleSprint extends TextHud {
     }
 
     private static void release(KeyBinding kb) {
-        int code = kb.getKeyCode();
-        KeyBinding.setKeyBindState(code, code > 0 && Keyboard.isKeyDown(code));
+        com.sunclient.util.Chords.hold(kb, com.sunclient.util.Chords.down(kb));
     }
 
     @Override

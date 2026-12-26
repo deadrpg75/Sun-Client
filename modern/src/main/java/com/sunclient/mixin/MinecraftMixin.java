@@ -25,4 +25,8 @@ public abstract class MinecraftMixin {
                 && ((net.minecraft.client.gui.screens.PauseScreen) screen).showsPauseMenu()) return new com.sunclient.ui.PauseRadial();
         return screen;
     }
+
+    /** macOS: nothing is drawn to the window while it goes in or out of fullscreen. */
+    @org.spongepowered.asm.mixin.injection.Redirect(method = "runTick", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;blitToScreen()V"))
+    private void sun$toScreen(com.mojang.blaze3d.pipeline.RenderTarget t) { if (com.sunclient.hooks.MacFullscreen.frame((net.minecraft.client.Minecraft) (Object) this)) t.blitToScreen(); }
 }

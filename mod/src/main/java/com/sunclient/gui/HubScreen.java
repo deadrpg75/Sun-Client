@@ -52,7 +52,7 @@ public class HubScreen extends SunScreen {
                 new Option("Solar Mods", "HUD, presets, Afterglow, Halo, Sundial, Solar Flare and Solar HUD.",
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.sun(cx, cy, 4, c); } },
                         new Runnable() { public void run() { self[0].mc.displayGuiScreen(new ModMenuScreen(self[0])); } }),
-                new Option("Minigames", "Flappy Blocks (win the Elytra Wings) and Solar Sprint. Hotkey G.",
+                new Option("Minigames", "Flappy Blocks (win the Elytra Wings) and Solar Sprint. Key: " + com.sunclient.util.Chords.name(com.sunclient.SunClient.MINIGAMES) + ".",
                         new Icon() { public void draw(float cx, float cy, int c) { Icons.blocks(cx, cy, c); } },
                         new Runnable() { public void run() { self[0].mc.displayGuiScreen(new com.sunclient.minigame.MinigamesScreen(self[0])); } }));
         return self[0];

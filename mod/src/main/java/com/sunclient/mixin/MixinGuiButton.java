@@ -44,8 +44,20 @@ public abstract class MixinGuiButton extends Gui {
         com.sunclient.util.UiSound.click();
     }
 
+    private boolean sun$remap;
+
+    @Inject(method = "drawButton", at = @At("RETURN"))
+    private void sun$drawn(Minecraft mc, int mouseX, int mouseY, CallbackInfo ci) {
+        if (sun$remap) { Theme.remapActive = true; sun$remap = false; }
+    }
+
     @Inject(method = "drawButton", at = @At("HEAD"), cancellable = true)
     private void sun$drawButton(Minecraft mc, int mouseX, int mouseY, CallbackInfo ci) {
+        if (!com.sunclient.gui.Radial.following && com.sunclient.util.PackButtons.on()) {     // the pack's own texture, with its white text
+            sun$remap = Theme.remapActive;
+            Theme.remapActive = false;
+            return;
+        }
         ci.cancel();
         if (!visible) return;
         hovered = mouseX >= xPosition && mouseY >= yPosition && mouseX < xPosition + width && mouseY < yPosition + height;

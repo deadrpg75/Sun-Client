@@ -212,12 +212,15 @@ public final class Radial {
         return true;
     }
 
+    /** Text size unit at which a button is as tall as Minecraft's (20 units), so these menus follow the GUI scale. */
+    private static final float UNIT = 20f / 2.4f;
+
     /** Moves the real buttons to their branches. */
     private static void place(Screen s) {
         int w = s.width, h = s.height, rows = Math.max(1, Math.max(left.size(), right.size()));
         if (s instanceof PauseScreen) { placeGrid(s); return; }
         float bwf = 13.5f, extra = (top.isEmpty() ? 0 : 1.4f) + (bottom.isEmpty() ? 0 : 1.6f);
-        ls = Math.min(Math.min(h, w * 0.62f) * 0.024f, w * 0.94f / (bwf * 2 + 19f));
+        ls = Math.min(UNIT, w * 0.94f / (bwf * 2 + 19f));
         float fit = h * 0.93f / ((Math.max(rows, 2.4f) + extra) * 3.1f);
         ls = Math.max(Math.max(5.5f, ls * 0.76f), Math.min(ls, fit));      // long menus scroll before they get hard to read
         float bh = ls * 2.4f, bw = ls * bwf, gap = ls * 0.7f, step = bh + gap;
@@ -247,7 +250,7 @@ public final class Radial {
     /** The Esc menu, laid out like Minecraft's: Back to Game across the top, pairs of buttons under it, Quit across the bottom. */
     private static void placeGrid(Screen s) {
         int w = s.width, h = s.height, rows = grid.size() + (bottom.isEmpty() ? 1 : 2);
-        ls = Math.min(Math.min(Math.min(h, w * 0.62f) * 0.031f, w * 0.94f / 26f), h * 0.94f / (rows * 3.1f));
+        ls = Math.min(Math.min(UNIT, w * 0.94f / 26f), h * 0.94f / (rows * 3.1f));
         float bh = ls * 2.4f, gap = ls * 0.7f, step = bh + gap, full = ls * 26f, half = (full - gap) / 2f;
         scrollMax = 0;
         cx = w / 2f;

@@ -87,12 +87,15 @@ public class SunSettingsScreen extends SunScreen {
         });
         y = row(x, y, colW, "Title music", "Minecraft's music on the title screen.", toggleControl("music", s.menuMusic, new Runnable() {
             public void run() { s.menuMusic = !s.menuMusic; } }));
-        y = row(x, y, colW, "Solar pause menu", "The Esc menu and its options in Solar glass, laid out like the normal menu. Off = the normal menu.", toggleControl("radialpause", s.radialPause, new Runnable() {
-            public void run() { s.radialPause = !s.radialPause; } }));
         y = row(x, y, colW, "Mute when unfocused", "The game goes quiet while you're in another app, and comes back when you click into it.", toggleControl("mute", s.muteUnfocused, new Runnable() {
             public void run() { s.muteUnfocused = !s.muteUnfocused; } }));
 
         y = section("Display", null, x, y);
+        y = row(x, y, colW, "Esc menu", "Solar: our glass menu. Minecraft: the normal menu with our buttons, or your resource pack's if it has its own.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("escmenu", ESC_MENUS, s.radialPause ? "Solar" : "Minecraft", rx, ry, new Pick() {
+                public void pick(String v) { s.radialPause = "Solar".equals(v); } }); }
+            public float width() { return chipsWidth(ESC_MENUS); }
+        });
         final String[] RETINA = {"Off", "Menus only (Recommended)", "Full"};
         if (MAC) {
         // FPS / quality colour for the current Retina mode (same view as Sun Mods)
@@ -127,7 +130,7 @@ public class SunSettingsScreen extends SunScreen {
             public float width() { return chipsWidth(ClientSettings.CORNERS); }
         });
 
-        y = section("Keybinds", "Click a key, then press the new one. Esc cancels, Backspace clears, right click resets. Mods keep their own keys in their options.", x, y);
+        y = section("Keybinds", "Click a key, then press the new one, or hold one and press another for both (Left Shift + A). Esc cancels, Backspace clears, right click resets. Mods keep their own keys in their options.", x, y);
         for (int i = 0; i < KEYS.length; i++) y = row(x, y, colW, KEYS[i].getName(), KEY_DESC[i], keyControl(KEYS[i]));
 
         y = section("Text", null, x, y);
@@ -140,16 +143,20 @@ public class SunSettingsScreen extends SunScreen {
 
     // ------------------------------------------------------------------ layout pieces
 
+    private static final String[] ESC_MENUS = {"Solar", "Minecraft"};
+
     /** Keys for Solar features that aren't mods (the mods' own keys are in their options). */
     private static final com.sunclient.module.Setting.Key[] KEYS = {
             new com.sunclient.module.Setting.Key("Open Solar menu", () -> com.sunclient.SunClient.MENU),
             new com.sunclient.module.Setting.Key("HUD editor", () -> com.sunclient.SunClient.HUD_EDITOR),
+            new com.sunclient.module.Setting.Key("Minigames", () -> com.sunclient.SunClient.MINIGAMES),
             new com.sunclient.module.Setting.Key("Accept party invite", () -> com.sunclient.SunClient.INVITE_ACCEPT),
             new com.sunclient.module.Setting.Key("Reject party invite", () -> com.sunclient.SunClient.INVITE_REJECT),
     };
     private static final String[] KEY_DESC = {
             "Opens this menu (Mods, Settings, Cosmetics, Waypoints).",
             "Goes straight to moving your HUD.",
+            "Opens the minigames, in a world or in the lobby.",
             "Joins the party in the invite popup.",
             "Turns the invite down.",
     };

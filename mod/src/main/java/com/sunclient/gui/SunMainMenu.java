@@ -100,6 +100,13 @@ public class SunMainMenu extends GuiScreen {
     public void initGui() {
         buttonList.clear();
         Theme.applySaved();
+        // Minigames moved from G to M: once, and only where it was still on the old key
+        ClientSettings cs = ClientSettings.get();
+        if (!cs.minigamesOnM) {
+            cs.minigamesOnM = true;
+            cs.save();
+            if (SunClient.MINIGAMES.getKeyCode() == Keyboard.KEY_G) com.sunclient.util.Chords.single(SunClient.MINIGAMES, Keyboard.KEY_M);
+        }
         Keyboard.enableRepeatEvents(true);
         skinField.text = ClientSettings.get().skinName;
     }
@@ -151,6 +158,22 @@ public class SunMainMenu extends GuiScreen {
         dragging = false;
     }
 
+    /** Design checks: the middle of every button that another button covers, or that lies outside the window. */
+    public String unreachable() {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < hits.size(); i++) {
+            float[] r = (float[]) hits.get(i)[0];
+            float x = r[0] + r[2] / 2f, y = r[1] + r[3] / 2f;
+            boolean bad = x < 0 || y < 0 || x * zoom > width || y * zoom > height;
+            for (int k = i + 1; k < hits.size() && !bad; k++) {
+                float[] o = (float[]) hits.get(k)[0];
+                bad = RenderUtil.inside((int) x, (int) y, o[0], o[1], o[2], o[3]);
+            }
+            if (bad) out.append(' ').append(i).append('@').append((int) x).append(',').append((int) y);
+        }
+        return hits.size() + " buttons, zoom " + zoom + ", unreachable:" + (out.length() == 0 ? " none" : out);
+    }
+
     private Field[] fields() { return new Field[]{partyField, friendField, skinField, searchField}; }
 
     @Override
@@ -177,8 +200,12 @@ public class SunMainMenu extends GuiScreen {
                 return;
             }
         }
-        if (key == SunClient.EMOTES.getKeyCode() && key != Keyboard.KEY_NONE && !partyOpen) {
+        if (key == com.sunclient.util.Chords.now(SunClient.EMOTES) && key != Keyboard.KEY_NONE && !partyOpen) {
             mc.displayGuiScreen(new EmoteWheel(this, true));
+            return;
+        }
+        if (key == com.sunclient.util.Chords.now(SunClient.MINIGAMES) && !partyOpen) {
+            mc.displayGuiScreen(new com.sunclient.minigame.MinigamesScreen(this));
             return;
         }
         if (key == Keyboard.KEY_ESCAPE) {
@@ -268,6 +295,9 @@ public class SunMainMenu extends GuiScreen {
     // ------------------------------------------------------------------ frame
 
     private static float fitZoom(int w, int h) {
+        // small windows: the whole lobby gets smaller, so the tabs and buttons never cover each other
+        float small = Math.min(w / 640f, h / 360f);
+        if (small < 1f) return Math.max(0.5f, small);
         float k = Math.min(w / 760f, h / 430f);
         return k <= 1f ? 1f : Math.round(k * 4f) / 4f;
     }
@@ -662,8 +692,9 @@ public class SunMainMenu extends GuiScreen {
         bx += chip("party", "PARTY  " + (party().size() + 1) + "/4", bx, by, new Runnable() { public void run() { partyOpen = !partyOpen; } }) + 6;
         bx += chip("emote", "EMOTE", bx, by, new Runnable() { public void run() { mc.displayGuiScreen(new EmoteWheel(SunMainMenu.this, false)); } }) + 6;
         bx += chip("mods", "MODS", bx, by, new Runnable() { public void run() { mc.displayGuiScreen(HubScreen.mods(SunMainMenu.this)); } }) + 6;
+        bx += chip("minigames", "MINIGAMES", bx, by, new Runnable() { public void run() { mc.displayGuiScreen(new com.sunclient.minigame.MinigamesScreen(SunMainMenu.this)); } }) + 6;
         bx += chip("quit", "QUIT", bx, by, new Runnable() { public void run() { mc.shutdown(); } }) + 10;
-        Text.draw("Hold B for emotes", bx, by + (18 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, 0xC8FFFFFF);
+        if (com.sunclient.util.Chords.of(SunClient.EMOTES) != null || SunClient.EMOTES.getKeyCode() != 0) Text.draw("Hold " + com.sunclient.util.Chords.name(SunClient.EMOTES) + " for emotes", bx, by + (18 - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, 0xC8FFFFFF);
         // greeting, top left under the tabs
         String head = Theme.LIGHT ? "First light." : "Golden hour.";
         Text.draw(greeting().toUpperCase() + ", " + mc.getSession().getUsername().toUpperCase(), m + 1, 46, 6.5f, Text.BOLD, 0xFFFFC49A);
