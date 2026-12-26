@@ -182,14 +182,6 @@ public final class Browse {
                 String kind = (String) p.get("kind");
                 if (game != null && !kind.equals("mod") && !kind.equals("world")) game.stop(kind, new File((String) p.get("file")));
                 status = (String) run("remove", p, world());
-                if (Boolean.TRUE.equals(p.get("restart")) && game != null) {
-                    STATE.remove(id);
-                    p.put("installed", false);
-                    restart = "";
-                    status = p.get("title") + " is removed. Restarting…";
-                    restartNow();                     // queued behind any other install, so they all go in first
-                    return;
-                }
                 if (Boolean.TRUE.equals(p.get("restart"))) {
                     status = "Taking " + p.get("title") + " out of your game…";
                     String why = game == null ? "" : game.leave(files(p));
@@ -248,13 +240,6 @@ public final class Browse {
             try {
                 String said = (String) run("install", p, progress);
                 if (p.get("instance") != null) restart = (String) p.get("instance");
-                else if (Boolean.TRUE.equals(p.get("restart")) && game != null) {
-                    STATE.put(id, "done");
-                    restart = "";
-                    status = p.get("title") + " is installed. Restarting…";
-                    restartNow();                     // queued behind any other install, so they all go in first
-                    return;
-                }
                 else if (Boolean.TRUE.equals(p.get("restart"))) {
                     status = "Adding " + p.get("title") + " to your game…";
                     String why = p.get("files") == null || game == null ? null : game.join(files(p));
