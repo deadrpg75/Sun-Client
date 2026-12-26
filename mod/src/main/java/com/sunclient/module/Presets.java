@@ -50,8 +50,9 @@ public final class Presets {
 
         // ---- Minecraft video settings
         try {
-        gs.setOptionFloatValue(GameSettings.Options.RENDER_DISTANCE, fps ? 8 : quality ? 16 : 12);
-        gs.renderDistanceChunks = fps ? 8 : quality ? 16 : 12;
+        int distance = fps ? com.sunclient.util.Hardware.fastRenderDistance() : quality ? 16 : 12;
+        gs.setOptionFloatValue(GameSettings.Options.RENDER_DISTANCE, distance);
+        gs.renderDistanceChunks = distance;
         gs.fancyGraphics = quality;
         gs.ambientOcclusion = fps ? 0 : quality ? 2 : 1;
         gs.clouds = fps ? 0 : quality ? 2 : 1;
