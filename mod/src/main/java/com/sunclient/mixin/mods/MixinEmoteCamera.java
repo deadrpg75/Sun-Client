@@ -18,18 +18,32 @@ public abstract class MixinEmoteCamera {
     @Shadow private float thirdPersonDistance;
     @Shadow private float thirdPersonDistanceTemp;
     private float sun$yaw, sun$pitch, sun$pyaw, sun$ppitch;
-    private boolean sun$swapped;
+    private boolean sun$swapped, sun$orbited;
+    private float sun$seenYaw, sun$seenPitch, sun$seenDistance;
+
+    /** Minecraft picks the chunks to draw again only when you turn, not when just the camera does: ask it to. */
+    private static void sun$chunks() {
+        net.minecraft.client.renderer.RenderGlobal world = Minecraft.getMinecraft().renderGlobal;
+        if (world != null) world.setDisplayListEntitiesDirty();
+    }
 
     @Inject(method = "orientCamera", at = @At("HEAD"), require = 0)
     private void sun$emoteCamHead(float pt, CallbackInfo ci) {
         Emotes.frame();
         Entity e = Minecraft.getMinecraft().getRenderViewEntity();
-        if (!Emotes.active() || !Emotes.isYou(e)) return;
+        if (!Emotes.active() || !Emotes.isYou(e)) {
+            if (sun$orbited) { sun$orbited = false; sun$chunks(); }       // back to your own view
+            return;
+        }
+        float yaw = Emotes.camYaw(), pitch = Emotes.camPitch(), distance = Emotes.distance();
+        if (!sun$orbited || yaw != sun$seenYaw || pitch != sun$seenPitch || distance != sun$seenDistance) sun$chunks();
+        sun$orbited = true;
+        sun$seenYaw = yaw; sun$seenPitch = pitch; sun$seenDistance = distance;
         sun$yaw = e.rotationYaw; sun$pitch = e.rotationPitch;
         sun$pyaw = e.prevRotationYaw; sun$ppitch = e.prevRotationPitch;
-        e.rotationYaw = e.prevRotationYaw = Emotes.camYaw();
-        e.rotationPitch = e.prevRotationPitch = Emotes.camPitch();
-        thirdPersonDistance = thirdPersonDistanceTemp = Emotes.distance();
+        e.rotationYaw = e.prevRotationYaw = yaw;
+        e.rotationPitch = e.prevRotationPitch = pitch;
+        thirdPersonDistance = thirdPersonDistanceTemp = distance;
         sun$swapped = true;
     }
 
