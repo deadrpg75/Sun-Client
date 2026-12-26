@@ -95,6 +95,8 @@ public final class ModelBatch {
 
     /** OpenGlHelper.setLightmapTextureCoords for the lightmap unit (the entity's light). */
     public static void lightmap(float x, float y) { lmX = x; lmY = y; }
+    static float lightX() { return lmX; }
+    static float lightY() { return lmY; }
 
     /** RenderGlobal: the world's entities start / stop being drawn. */
     public static void openGroups() {
@@ -105,11 +107,13 @@ public final class ModelBatch {
             groupAllowed = p != null && p.isEnabled() && p.groupArmour.get() && !customGlints() && !Boolean.getBoolean("sun.nogroup");
         }
         deferOpen = groupAllowed && depth == 0;
+        NameTagBatch.open();
     }
 
     public static void closeGroups() {
         deferOpen = false;
         drawGroups();
+        NameTagBatch.close();
     }
 
     /** An armour piece (glint = its glint pass) of e; false = draw the usual way. */

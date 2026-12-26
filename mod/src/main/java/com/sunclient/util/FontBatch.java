@@ -32,6 +32,9 @@ public final class FontBatch {
     private static long checkAt;
     private static boolean allowed;
 
+    /** Text is being collected right now (renderStringAtPos runs with batching on). */
+    public static boolean enabled() { return on(); }
+
     private static boolean on() {
         long now = System.currentTimeMillis();
         if (now - checkAt > 500) {
@@ -129,6 +132,7 @@ public final class FontBatch {
         if (verts == 0) return;
         int count = verts;
         verts = 0;
+        if (NameTagBatch.font(buf, count, texture)) { buf.limit(buf.capacity()); return; }
         if (HudReplay.font(buf, count)) { buf.limit(buf.capacity()); return; }
         if (OpenGlHelper.useVbo()) OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, 0);
         FloatBuffer p = buf.duplicate(), t = buf.duplicate(), c = buf.duplicate();

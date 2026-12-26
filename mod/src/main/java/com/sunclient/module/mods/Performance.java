@@ -25,6 +25,7 @@ public class Performance extends Module {
     public final BoolSetting batchText = add(new BoolSetting("Batch text", true));
     public final BoolSetting quadTriangles = add(new BoolSetting("Draw chunks as triangles", true));
     public final BoolSetting groupArmour = add(new BoolSetting("Group armour of all players", true));
+    public final BoolSetting groupNameTags = add(new BoolSetting("Group name tags", true));
     /** Below 100% the world is drawn smaller and stretched; the HUD stays sharp (util/WorldResolution). */
     public final NumberSetting worldResolution = add(new NumberSetting("World resolution", 100, 50, 100, 5, "%"));
     public final BoolSetting replayHud = add(new BoolSetting("Reuse scoreboard and chat", true));

@@ -310,6 +310,15 @@ A/B in one run, 16 players, 1470x923, owner's settings:
 
 Screenshots compared: colours, overlays, shading and glints match.
 
+### Group name tags (1.8.9, Solar Flare, on by default)
+
+Render.renderLivingLabel inside the entity loop (player names, the health line under them, holograms such as
+generator timers): the billboard matrix is read from GL, background corners and the font's character quads
+(FontBatch, captured instead of drawn) go to eye space with the entity's light, and at the end of the loop all
+backgrounds, all see-through text and all normal text are drawn: three draws instead of ~4 per tag. Underlined /
+struck-through tags and text batching off draw the usual way. A/B, 16 players, half enchanted:
+Forge 1062 → 1214 (+14%), Legacy Fabric 1147 → 1334 (+16%). Screenshots match.
+
 ### World resolution (1.8.9, Solar Flare, 100% = off)
 
 The world is drawn into a smaller buffer (util/WorldResolution: a window-sized viewport and binding the main

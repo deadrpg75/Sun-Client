@@ -7,7 +7,7 @@
   "client": [
     "MixinCoachChat",
     "MixinItemModelCache",
-    "MixinModelBatch", "MixinArmourGroups", "MixinArmourLight", "MixinQuadIndex", "AccessorScoreboardDraw", "MixinWorldResolution", "MixinWorldResolutionGl", "MixinWorldResolutionFbo",
+    "MixinModelBatch", "MixinArmourGroups", "MixinNameTagBatch", "MixinArmourLight", "MixinQuadIndex", "AccessorScoreboardDraw", "MixinWorldResolution", "MixinWorldResolutionGl", "MixinWorldResolutionFbo",
     "MixinFontBatch",
     "MixinArmourTexture",
     "MixinHudReplay",
