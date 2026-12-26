@@ -27,6 +27,16 @@ final class LiveTest {
             Arrays.sort(all);
             say(mc, "live mods: " + LiveMods.unavailable());
             for (File f : all) {
+                File v1 = new File(f, "v1"), v2 = new File(f, "v2");
+                if (v1.isDirectory() && v2.isDirectory()) {                 // one mod in two versions: the second comes in where the first was
+                    List<File> a = List.of(Objects.requireNonNull(v1.listFiles((d, n) -> n.endsWith(".jar")))), b = List.of(Objects.requireNonNull(v2.listFiles((d, n) -> n.endsWith(".jar"))));
+                    step(mc, f, "add v1", () -> LiveMods.add(a));
+                    step(mc, f, "remove v1", () -> LiveMods.remove(a));
+                    step(mc, f, "add v2", () -> LiveMods.add(b));
+                    step(mc, f, "remove v2", () -> LiveMods.remove(b));
+                    step(mc, f, "add v1 again", () -> LiveMods.add(a));
+                    continue;
+                }
                 List<File> jars = f.isDirectory() ? List.of(Objects.requireNonNull(f.listFiles((d, n) -> n.endsWith(".jar")))) : f.getName().endsWith(".jar") ? List.of(f) : List.of();
                 if (jars.isEmpty()) continue;
                 step(mc, f, "add", () -> LiveMods.add(jars));

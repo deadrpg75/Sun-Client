@@ -86,6 +86,7 @@ public final class LiveMods {
             processor = field(transformer, "processor");
             field(processor, "configs"); field(processor, "pendingConfigs"); field(FabricLoaderImpl.INSTANCE, "mods");
             honest(i);
+            newerFiles(i);
             i.addTransformer(new Joining(), false);
             jvm = i;
             return null;
@@ -127,6 +128,62 @@ public final class LiveMods {
         i.addTransformer(t, true);
         try { i.retransformClasses(service); } finally { i.removeTransformer(t); }
         if (!done[0]) throw new IllegalStateException("no isClassLoaded");
+    }
+
+    /** Resource name → the jar of a mod's newer version that holds it. */
+    /** Mod id → why it couldn't join: asking again gives the same answer without touching the game. */
+    private static final Map<String, String> REFUSED = new ConcurrentHashMap<>();
+    private static final Map<String, Path> NEWER = new ConcurrentHashMap<>();
+    private static boolean newerReady;
+
+    /** The game's class loader asks {@code Agent.resource} first, so a mod that comes back as another version is read from its new jar. */
+    private static void newerFiles(Instrumentation i) throws Exception {
+        Class<?> agent = ClassLoader.getSystemClassLoader().loadClass("com.sunclient.agent.Agent");
+        try { agent.getMethod("resource", String.class); agent.getMethod("stream", String.class); }
+        catch (NoSuchMethodException old) { return; }                                 // an older launcher's agent
+        Class<?> knot = FabricLauncherBase.getLauncher().getTargetClassLoader().getClass();
+        boolean[] done = {false};
+        ClassFileTransformer t = new ClassFileTransformer() {
+            @Override public byte[] transform(ClassLoader l, String name, Class<?> c, ProtectionDomain d, byte[] b) {
+                if (c != knot) return null;
+                ClassReader r = new ClassReader(b);
+                org.objectweb.asm.ClassWriter w = new org.objectweb.asm.ClassWriter(r, org.objectweb.asm.ClassWriter.COMPUTE_MAXS);
+                r.accept(new ClassVisitor(Opcodes.ASM9, w) {
+                    @Override public MethodVisitor visitMethod(int access, String n, String desc, String sig, String[] ex) {
+                        MethodVisitor m = super.visitMethod(access, n, desc, sig, ex);
+                        boolean url = (n.equals("getResource") || n.equals("findResource")) && desc.equals("(Ljava/lang/String;)Ljava/net/URL;");
+                        boolean stream = n.equals("getResourceAsStream") && desc.equals("(Ljava/lang/String;)Ljava/io/InputStream;");
+                        if (!url && !stream) return m;
+                        done[0] = true;
+                        String type = url ? "java/net/URL" : "java/io/InputStream";
+                        return new MethodVisitor(Opcodes.ASM9, m) {
+                            @Override public void visitCode() {
+                                super.visitCode();
+                                org.objectweb.asm.Label usual = new org.objectweb.asm.Label();
+                                visitVarInsn(Opcodes.ALOAD, 1);
+                                visitMethodInsn(Opcodes.INVOKESTATIC, "com/sunclient/agent/Agent", url ? "resource" : "stream", "(Ljava/lang/String;)L" + type + ";", false);
+                                visitInsn(Opcodes.DUP);
+                                visitJumpInsn(Opcodes.IFNULL, usual);
+                                visitInsn(Opcodes.ARETURN);
+                                visitLabel(usual);
+                                visitFrame(Opcodes.F_SAME1, 0, null, 1, new Object[]{type});
+                                visitInsn(Opcodes.POP);
+                            }
+                        };
+                    }
+                }, 0);
+                return w.toByteArray();
+            }
+        };
+        i.addTransformer(t, true);
+        try { i.retransformClasses(knot); } finally { i.removeTransformer(t); }
+        if (!done[0]) return;
+        agent.getField("resources").set(null, (java.util.function.Function<String, java.net.URL>) name -> {
+            Path jar = NEWER.get(name);
+            if (jar == null) return null;
+            try { return new java.net.URL("jar:" + jar.toUri() + "!/" + name); } catch (Exception e) { return null; }
+        });
+        newerReady = true;
     }
 
     private static void pretend(boolean on) throws ReflectiveOperationException {
@@ -171,15 +228,23 @@ public final class LiveMods {
         List<Fit.Companion> companions = new ArrayList<>();
         Map<String, byte[]> next = new HashMap<>();
         boolean[] woven = {false};
+        Map<Mod, Mod> swapped = new HashMap<>();
         try {
             List<ModCandidateImpl> fresh = discover(files);
             check(fresh);
             for (ModCandidateImpl c : fresh) {
+                String refused = REFUSED.get(c.getId());
+                if (refused != null) throw new NeedsRestart(refused);
                 Mod back = AWAY.get(c.getId());
-                if (back != null && !stamp(c).equals(AWAY_FILE.get(c.getId()))) throw new NeedsRestart("another version of it was used in this session");
-                joined.add(back != null ? back : new Mod(new ModContainerImpl(c)));
+                if (back != null && !stamp(c).equals(AWAY_FILE.get(c.getId()))) {
+                    if (!newerReady) throw new NeedsRestart("another version of it was used in this session");
+                    Mod m = new Mod(new ModContainerImpl(c));
+                    swapped.put(m, back);
+                    joined.add(m);
+                } else joined.add(back != null ? back : new Mod(new ModContainerImpl(c)));
             }
             for (Mod m : joined) for (Path p : m.box.getCodeSourcePaths()) jars.add(p.toRealPath());
+            for (Mod m : swapped.keySet()) prefer(m);
             DECLARED.clear();
             for (Path p : jars) inspect(p);
             JARS.addAll(jars);
@@ -190,7 +255,7 @@ public final class LiveMods {
                 all.add(m.box);
                 byId.put(m.box.getMetadata().getId(), m.box);
                 for (String p : m.box.getMetadata().getProvides()) byId.putIfAbsent(p, m.box);
-                if (!AWAY.containsKey(m.box.getMetadata().getId())) for (Path p : m.box.getCodeSourcePaths()) FabricLauncherBase.getLauncher().addToClassPath(p);
+                if (!AWAY.containsKey(m.box.getMetadata().getId()) || swapped.containsKey(m)) for (Path p : m.box.getCodeSourcePaths()) FabricLauncherBase.getLauncher().addToClassPath(p);
             }
             for (Mod m : joined) widen(m.box);
             adapters(joined);
@@ -199,6 +264,7 @@ public final class LiveMods {
             mixins(joined);
             boolean redraw = engine(joined);
             weave(joined, next, companions);
+            for (Map.Entry<Mod, Mod> e : swapped.entrySet()) upgrade(e.getValue(), next, companions);
             LiveGame.between(() -> { commit(next, companions); woven[0] = true; LiveGame.join(from(jars), ids(joined)); return null; });
             if (jars.stream().anyMatch(LiveMods::hasAssets)) LiveGame.resources();
             if (redraw) LiveGame.redraw();
@@ -209,9 +275,53 @@ public final class LiveMods {
         } catch (Throwable t) {
             LOG.info("Not joining while the game runs", t);
             undo(joined, jars, companions, woven[0]);
+            if (!woven[0] && t instanceof NeedsRestart r) for (Mod m : joined) REFUSED.put(m.box.getMetadata().getId(), r.getMessage());
             if (t instanceof NeedsRestart r) throw r;
             throw new NeedsRestart("it can't join a running game", t);
         } finally { try { pretend(false); } catch (ReflectiveOperationException ignored) { /* agent is there */ } }
+    }
+
+    /** The newer version's files win from now on; what Mixin and its class cache remember of the old one is forgotten. */
+    private static void prefer(Mod m) throws Exception {
+        Set<String> names = new HashSet<>();
+        for (Path p : m.box.getCodeSourcePaths()) {
+            Path jar = p.toRealPath();
+            try (FileSystem z = FileSystems.newFileSystem(jar); Stream<Path> s = Files.walk(z.getPath("/"))) {
+                s.filter(Files::isRegularFile).forEach(f -> { String n = f.toString().substring(1); NEWER.put(n, jar); if (n.endsWith(".class")) names.add(n.substring(0, n.length() - 6)); });
+            }
+        }
+        Map<String, Object> configs = LiveMods.<Map<String, Object>>field(null, Config.class, "allConfigs");
+        for (String c : m.box.getMetadata().getMixinConfigs(EnvType.CLIENT)) configs.remove(c);
+        Class<?> info = Class.forName("org.spongepowered.asm.mixin.transformer.ClassInfo", true, IMixinInfo.class.getClassLoader());
+        Map<String, Object> cache = LiveMods.<Map<String, Object>>field(null, info, "cache");
+        for (String n : names) if (running(n) == null) cache.remove(n);
+    }
+
+    /** Classes the old version loaded take the new version's code. */
+    private static void upgrade(Mod old, Map<String, byte[]> next, List<Fit.Companion> companions) throws Exception {
+        Set<Path> oldJars = new HashSet<>();
+        for (Path p : old.box.getCodeSourcePaths()) try { oldJars.add(p.toRealPath()); } catch (Exception gone) { oldJars.add(p.toAbsolutePath()); }
+        Map<String, Class<?>> todo = new LinkedHashMap<>();
+        ClassLoader game = FabricLauncherBase.getLauncher().getTargetClassLoader();
+        for (Class<?> c : jvm.getAllLoadedClasses()) {
+            if (c.getClassLoader() != game || c.isArray() || c.isHidden()) continue;
+            String n = c.getName().replace('.', '/');
+            if (next.containsKey(n) || !NEWER.containsKey(n + ".class")) continue;
+            Path from = source(c.getProtectionDomain());
+            if (from != null && oldJars.contains(from)) todo.put(n, c);
+        }
+        capture(todo);
+        for (Map.Entry<String, Class<?>> e : todo.entrySet()) {
+            Class<?> c = e.getValue();
+            byte[] now;
+            try { FabricLiveMixins.freshNames(c.getName()); now = (byte[]) weave.invoke(loaderClasses, c.getName(), true); }
+            catch (InvocationTargetException x) { setField(processor, "errorState", false); throw new NeedsRestart("its new version of " + c.getSimpleName() + " doesn't fit a running game", x.getCause()); }
+            if (now == null || Arrays.equals(now, RUNNING.get(e.getKey()))) continue;
+            Fit.Result r = Fit.fit(RUNNING.get(e.getKey()), now, LiveMods::live, (name, desc) -> declares(c, name, desc));
+            next.put(e.getKey(), r.bytes());
+            if (r.companion() != null) companions.add(r.companion());
+        }
+        LOG.info("{}: {} classes of the old version take the new code", old.box.getMetadata().getId(), todo.size());
     }
 
     private static void undo(List<Mod> joined, Set<Path> jars, List<Fit.Companion> companions, boolean started) {
@@ -220,7 +330,8 @@ public final class LiveMods {
             else { forget(joined); for (Fit.Companion c : companions) Fit.forget(c.name()); }
         } catch (Throwable t) { LOG.warn("Couldn't take everything back", t); }
         // half of its classes may be loaded: this session leaves it alone
-        for (Mod m : joined) { AWAY.put(m.box.getMetadata().getId(), m); AWAY_FILE.put(m.box.getMetadata().getId(), ""); }
+        // a mod that never started has nothing of its own running: the next try starts clean
+        if (started) for (Mod m : joined) { AWAY.put(m.box.getMetadata().getId(), m); AWAY_FILE.put(m.box.getMetadata().getId(), ""); }
     }
 
     private static Set<String> ids(List<Mod> mods) { Set<String> s = new HashSet<>(); for (Mod m : mods) s.add(m.box.getMetadata().getId()); return s; }
@@ -306,7 +417,7 @@ public final class LiveMods {
                     };
                 }
             }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-            if (registers[0]) throw new NeedsRestart("it adds new things to the game's lists, like blocks, items or sounds");
+            // lists it may not join stay closed: adding to them fails while it starts, and it is taken out again
         }
     }
 
@@ -613,6 +724,7 @@ public final class LiveMods {
         throw new NoSuchMethodException(c.getName() + "." + name);
     }
     @SuppressWarnings("unchecked") static <T> T field(Object o, String name) throws ReflectiveOperationException { return (T) find(o.getClass(), name).get(o); }
+    @SuppressWarnings("unchecked") static <T> T field(Object o, Class<?> c, String name) throws ReflectiveOperationException { return (T) find(c, name).get(o); }
     static void setField(Object o, String name, Object v) throws ReflectiveOperationException { find(o.getClass(), name).set(o, v); }
     static Field find(Class<?> c, String name) throws NoSuchFieldException {
         for (Class<?> k = c; k != null; k = k.getSuperclass()) try { Field f = k.getDeclaredField(name); f.setAccessible(true); return f; } catch (NoSuchFieldException up) { /* a parent may have it */ }

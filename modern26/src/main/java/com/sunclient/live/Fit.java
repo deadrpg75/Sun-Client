@@ -47,6 +47,8 @@ final class Fit {
         Set<String> faces = new LinkedHashSet<>(now.interfaces);
         faces.removeAll(old.interfaces);
         for (String f : faces) if (!live.test(f)) throw new NeedsRestart("it turns " + nice + " into something new");
+        // a running record that gains an interface breaks field reads in the classes around it
+        if (!faces.isEmpty() && "java/lang/Record".equals(old.superName)) throw new NeedsRestart("it changes the game's " + nice + " record");
         now.interfaces = old.interfaces;
         now.access = old.access;
         now.nestHostClass = old.nestHostClass; now.nestMembers = old.nestMembers;

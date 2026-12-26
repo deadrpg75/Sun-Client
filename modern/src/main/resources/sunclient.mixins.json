@@ -4,6 +4,8 @@
   "package": "com.sunclient.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "MappedRegistryAccess",
+    "HolderReferenceAccess",
     "AbstractClientPlayerMixin",
     "ChatComponentMixin",
     "CreateWorldScreenAccess",

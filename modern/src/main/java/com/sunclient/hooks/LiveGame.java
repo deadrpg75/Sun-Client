@@ -62,12 +62,26 @@ public final class LiveGame {
         forgetPackets(ids);
         joining = true;
         Object lines = debugLines();
+        List<Object> open = new ArrayList<>();
+        Map<Object, Integer> had = new HashMap<>();
         try {
             if (lines != null) { dropLines(lines, ids); field(lines.getClass(), "frozen").set(lines, false); }
+            for (Registry<?> r : BuiltInRegistries.REGISTRY) if (SOFT.contains(r.key().identifier().getPath())) {
+                dropSoft(r, ids);
+                had.put(r, r.size());
+                ((com.sunclient.mixin.MappedRegistryAccess<?>) r).sun$setFrozen(false);
+                open.add(r);
+            }
+            guiFrom = guiOpen();
             run("preLaunch", PreLaunchEntrypoint.class, ids, PreLaunchEntrypoint::onPreLaunch);
             run("main", ModInitializer.class, ids, ModInitializer::onInitialize);
             run("client", ClientModInitializer.class, ids, ClientModInitializer::onInitializeClient);
-        } finally { joining = false; if (lines != null) field(lines.getClass(), "frozen").set(lines, true); }
+        } finally {
+            joining = false;
+            guiClose(guiFrom);
+            if (lines != null) field(lines.getClass(), "frozen").set(lines, true);
+            for (Object r : open) { bindNew(r, had.get(r)); ((com.sunclient.mixin.MappedRegistryAccess<?>) r).sun$setFrozen(true); }
+        }
         addKeys();
         catchUp(mine);
     }
@@ -75,6 +89,86 @@ public final class LiveGame {
     private static <T> void run(String key, Class<T> type, Set<String> ids, Consumer<T> go) {
         for (EntrypointContainer<T> c : FabricLoader.getInstance().getEntrypointContainers(key, type))
             if (ids.contains(c.getProvider().getMetadata().getId())) go.accept(c.getEntrypoint());
+    }
+
+    private static int guiFrom = -1;
+
+    /** Fabric's special GUI drawers: open while mods start (returns how many there were, -1 when that part is missing). */
+    private static int guiOpen() {
+        try {
+            Class<?> c = Class.forName("net.fabricmc.fabric.impl.client.rendering.SpecialGuiElementRegistryImpl");
+            field(c, "frozen").set(null, false);
+            return LiveGame.<List<?>>value(null, c, "FACTORIES").size();
+        } catch (Throwable t) { return -1; }
+    }
+
+    /** The drawers added since {@link #guiOpen} are made now and handed to the running GUI renderer. */
+    @SuppressWarnings("unchecked")
+    private static void guiClose(int from) {
+        if (from < 0) return;
+        try {
+            Class<?> c = Class.forName("net.fabricmc.fabric.impl.client.rendering.SpecialGuiElementRegistryImpl");
+            field(c, "frozen").set(null, true);
+            List<Object> all = value(null, c, "FACTORIES");
+            if (all.size() <= from) return;
+            Object gui = byType(Minecraft.getInstance().gameRenderer, net.minecraft.client.gui.render.GuiRenderer.class);
+            Map<Object, Object> renderers = null;
+            for (Class<?> k = gui.getClass(); k != null && renderers == null; k = k.getSuperclass()) for (Field f : k.getDeclaredFields())
+                if (Map.class.isAssignableFrom(f.getType())) { f.setAccessible(true); if (f.get(gui) instanceof IdentityHashMap<?, ?> m) { renderers = (Map<Object, Object>) m; break; } }
+            if (renderers == null) { com.sunclient.SunClient.LOG.warn("Couldn't hand new GUI drawers to the running game"); return; }
+            List<Object> fresh = new ArrayList<>(all.subList(from, all.size())), kept = new ArrayList<>(all);
+            all.retainAll(fresh);
+            try {
+                for (java.lang.reflect.Method m : c.getDeclaredMethods()) if (m.getName().equals("onReady")) {
+                    Object[] args = new Object[m.getParameterCount()];
+                    Class<?>[] types = m.getParameterTypes();
+                    for (int i = 0; i < args.length; i++)
+                        args[i] = types[i] == Minecraft.class ? Minecraft.getInstance() : Map.class.isAssignableFrom(types[i]) ? renderers : byType(gui, types[i]);
+                    m.setAccessible(true);
+                    m.invoke(null, args);
+                }
+            } finally { all.clear(); all.addAll(kept); }
+        } catch (Throwable t) { com.sunclient.SunClient.LOG.warn("Couldn't hand new GUI drawers to the running game", t); }
+    }
+
+    private static Object byType(Object o, Class<?> type) throws IllegalAccessException {
+        for (Class<?> k = o.getClass(); k != null; k = k.getSuperclass()) for (Field f : k.getDeclaredFields())
+            if (type.isAssignableFrom(f.getType()) && !java.lang.reflect.Modifier.isStatic(f.getModifiers())) { f.setAccessible(true); Object v = f.get(o); if (v != null) return v; }
+        return null;
+    }
+
+    /** Game lists only the client reads by name: new entries can join while playing and leave again with their mod. */
+    private static final Set<String> SOFT = Set.of("mob_effect", "sound_event", "particle_type", "custom_stat");
+
+    /** What freezing would have done for entries added while the list was open. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void bindNew(Object r, int from) {
+        com.sunclient.mixin.MappedRegistryAccess a = (com.sunclient.mixin.MappedRegistryAccess) r;
+        java.util.List<net.minecraft.core.Holder.Reference> byId = a.sun$byId();
+        Map<Object, Object> byValue = a.sun$byValue();
+        for (int i = from; i < byId.size(); i++) {
+            Object h = byId.get(i);
+            for (Map.Entry<Object, Object> e : byValue.entrySet()) if (e.getValue() == h) ((com.sunclient.mixin.HolderReferenceAccess) h).sun$bindValue(e.getKey());
+            if (((com.sunclient.mixin.HolderReferenceAccess) h).sun$tags() == null) ((com.sunclient.mixin.HolderReferenceAccess) h).sun$bindTags(Set.of());
+        }
+    }
+
+    /** Takes a mod's entries out of a client-side list and numbers the rest anew. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void dropSoft(Object r, Set<String> ids) {
+        com.sunclient.mixin.MappedRegistryAccess a = (com.sunclient.mixin.MappedRegistryAccess) r;
+        Map<Identifier, Object> at = a.sun$byLocation();
+        List<Object> gone = new ArrayList<>();
+        at.entrySet().removeIf(e -> ids.contains(e.getKey().getNamespace()) && gone.add(e.getValue()));
+        if (gone.isEmpty()) return;
+        a.sun$byId().removeAll(gone);
+        a.sun$byKey().values().removeAll(gone);
+        a.sun$byValue().values().removeAll(gone);
+        ((Map<net.minecraft.resources.ResourceKey<?>, ?>) a.sun$infos()).keySet().removeIf(k -> ids.contains(k.identifier().getNamespace()));
+        it.unimi.dsi.fastutil.objects.Reference2IntMap number = a.sun$toId();
+        number.clear();
+        int n = 0;
+        for (Object h : a.sun$byId()) number.put(((net.minecraft.core.Holder<?>) h).value(), n++);
     }
 
     /** The list of F3 lines (a registry on 26.x, null before). */
@@ -139,6 +233,7 @@ public final class LiveGame {
     /** Takes the mods' listeners, HUD parts and keys away. On the game's thread. */
     public static void leave(Predicate<Object> mine, Set<String> ids) throws Exception {
         if (debugLines() != null) dropLines(debugLines(), ids);
+        for (Registry<?> r : BuiltInRegistries.REGISTRY) if (SOFT.contains(r.key().identifier().getPath())) dropSoft(r, ids);
         Minecraft mc = Minecraft.getInstance();
         if (mine.test(Screens.current())) Screens.close();
         Set<Object> events = value(null, Class.forName("net.fabricmc.fabric.impl.base.event.EventFactoryImpl"), "ARRAY_BACKED_EVENTS");
@@ -146,6 +241,14 @@ public final class LiveGame {
         Map<?, ?> roots = value(null, Class.forName("net.fabricmc.fabric.impl.client.rendering.hud.HudElementRegistryImpl"), "ROOT_ELEMENTS");
         for (Object root : roots.values()) LiveGame.<List<?>>value(root, root.getClass(), "layers").removeIf(l -> holds(l, mine, 0));
         removeKeys(mine);
+        try {
+            Class<?> c = Class.forName("net.fabricmc.fabric.impl.client.rendering.SpecialGuiElementRegistryImpl");
+            LiveGame.<List<Object>>value(null, c, "FACTORIES").removeIf(mine);
+            LiveGame.<Map<?, Object>>value(null, c, "REGISTERED_FACTORIES").values().removeIf(mine);
+            Object gui = byType(mc.gameRenderer, net.minecraft.client.gui.render.GuiRenderer.class);
+            for (Class<?> k = gui.getClass(); k != null; k = k.getSuperclass()) for (Field f : k.getDeclaredFields())
+                if (Map.class.isAssignableFrom(f.getType()) && !java.lang.reflect.Modifier.isStatic(f.getModifiers())) { f.setAccessible(true); if (f.get(gui) instanceof Map<?, ?> m) m.values().removeIf(mine); }
+        } catch (Throwable ignored) { /* that part of Fabric isn't there */ }
     }
 
     /** True when a small wrapper (a lambda, a layer) carries something of the mod's. */
@@ -263,7 +366,7 @@ public final class LiveGame {
 
     /** What these mods put in the game's fixed lists ("block", "item"...), or null. */
     public static String registered(Set<String> ids) {
-        for (Registry<?> r : BuiltInRegistries.REGISTRY) for (Identifier i : r.keySet()) if (ids.contains(i.getNamespace())) return r.key().identifier().getPath().replace('_', ' ') + "s";
+        for (Registry<?> r : BuiltInRegistries.REGISTRY) if (!SOFT.contains(r.key().identifier().getPath())) for (Identifier i : r.keySet()) if (ids.contains(i.getNamespace())) return r.key().identifier().getPath().replace('_', ' ') + "s";
         return null;
     }
 
