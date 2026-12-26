@@ -9,6 +9,7 @@
     "MixinItemModelCache",
     "MixinModelBatch",
     "MixinFontBatch",
+    "MixinArmourTexture",
     "MixinHudReplay",
     "MixinChatReplay",
     "MixinTessellatorReplay",

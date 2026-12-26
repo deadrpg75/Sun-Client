@@ -7,11 +7,8 @@ import com.sunclient.module.setting.ColorSetting;
 import com.sunclient.module.setting.NumberSetting;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderGlobal;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.IProjectile;
@@ -86,8 +83,6 @@ public class Hitboxes extends Module {
         GlStateManager.depthMask(false);
         try {
             // one GL_LINES batch per kind (each kind has its own line width): a box, eye line and arrow used to be 7 draws per entity
-            Tessellator t = Tessellator.getInstance();
-            WorldRenderer wr = t.getWorldRenderer();
             for (int k = 0; k < KINDS.length; k++) {
                 if (!show[k].on()) continue;
                 boolean open = false;
@@ -101,25 +96,25 @@ public class Hitboxes extends Module {
                     if (!open) {
                         open = true;
                         GL11.glLineWidth(width[k].getFloat());
-                        wr.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
+                        n = 0;
                     }
                     double ix = e.lastTickPosX + (e.posX - e.lastTickPosX) * pt;
                     double iy = e.lastTickPosY + (e.posY - e.lastTickPosY) * pt;
                     double iz = e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * pt;
                     double ox = ix - e.posX - cx, oy = iy - e.posY - cy, oz = iz - e.posZ - cz;
                     double x0 = bb.minX + ox, y0 = bb.minY + oy, z0 = bb.minZ + oz, x1 = bb.maxX + ox, y1 = bb.maxY + oy, z1 = bb.maxZ + oz;
-                    box(wr, x0, y0, z0, x1, y1, z1, c);
+                    box(x0, y0, z0, x1, y1, z1, c);
                     if (e instanceof EntityLivingBase) {
                         double ey = iy - cy + e.getEyeHeight();
-                        if (eyeLine.on()) box(wr, x0, ey - 0.01, z0, x1, ey + 0.01, z1, r);
+                        if (eyeLine.on()) box(x0, ey - 0.01, z0, x1, ey + 0.01, z1, r);
                         if (lookArrow.on()) {
                             Vec3 look = e.getLook(pt);
                             double sx = ix - cx, sz = iz - cz;
-                            line(wr, sx, ey, sz, sx + look.xCoord * 2, ey + look.yCoord * 2, sz + look.zCoord * 2, b);
+                            line(sx, ey, sz, sx + look.xCoord * 2, ey + look.yCoord * 2, sz + look.zCoord * 2, b);
                         }
                     }
                 }
-                if (open) t.draw();
+                if (open) drawLines();
             }
         } finally {
             GL11.glLineWidth(1f);
@@ -131,15 +126,43 @@ public class Hitboxes extends Module {
         }
     }
 
-    private static void box(WorldRenderer wr, double x0, double y0, double z0, double x1, double y1, double z1, int c) {
-        line(wr, x0, y0, z0, x1, y0, z0, c); line(wr, x1, y0, z0, x1, y0, z1, c); line(wr, x1, y0, z1, x0, y0, z1, c); line(wr, x0, y0, z1, x0, y0, z0, c);
-        line(wr, x0, y1, z0, x1, y1, z0, c); line(wr, x1, y1, z0, x1, y1, z1, c); line(wr, x1, y1, z1, x0, y1, z1, c); line(wr, x0, y1, z1, x0, y1, z0, c);
-        line(wr, x0, y0, z0, x0, y1, z0, c); line(wr, x1, y0, z0, x1, y1, z0, c); line(wr, x1, y0, z1, x1, y1, z1, c); line(wr, x0, y0, z1, x0, y1, z1, c);
+    // line vertices x y z r g b a, drawn straight from a float buffer (WorldRenderer's per-vertex calls were most of Halo's time)
+    private static float[] v = new float[7 * 2 * 1024];
+    private static int n;
+    private static java.nio.FloatBuffer buf = org.lwjgl.BufferUtils.createFloatBuffer(v.length);
+
+    private static void box(double x0, double y0, double z0, double x1, double y1, double z1, int c) {
+        line(x0, y0, z0, x1, y0, z0, c); line(x1, y0, z0, x1, y0, z1, c); line(x1, y0, z1, x0, y0, z1, c); line(x0, y0, z1, x0, y0, z0, c);
+        line(x0, y1, z0, x1, y1, z0, c); line(x1, y1, z0, x1, y1, z1, c); line(x1, y1, z1, x0, y1, z1, c); line(x0, y1, z1, x0, y1, z0, c);
+        line(x0, y0, z0, x0, y1, z0, c); line(x1, y0, z0, x1, y1, z0, c); line(x1, y0, z1, x1, y1, z1, c); line(x0, y0, z1, x0, y1, z1, c);
     }
 
-    private static void line(WorldRenderer wr, double ax, double ay, double az, double bx, double by, double bz, int c) {
-        int r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF;
-        wr.pos(ax, ay, az).color(r, g, b, 255).endVertex();
-        wr.pos(bx, by, bz).color(r, g, b, 255).endVertex();
+    private static void line(double ax, double ay, double az, double bx, double by, double bz, int c) {
+        if ((n + 2) * 7 > v.length) v = java.util.Arrays.copyOf(v, v.length * 2);
+        float r = (c >> 16 & 0xFF) / 255f, g = (c >> 8 & 0xFF) / 255f, b = (c & 0xFF) / 255f;
+        int o = n * 7;
+        v[o] = (float) ax; v[o + 1] = (float) ay; v[o + 2] = (float) az; v[o + 3] = r; v[o + 4] = g; v[o + 5] = b; v[o + 6] = 1f;
+        v[o + 7] = (float) bx; v[o + 8] = (float) by; v[o + 9] = (float) bz; v[o + 10] = r; v[o + 11] = g; v[o + 12] = b; v[o + 13] = 1f;
+        n += 2;
+    }
+
+    private static void drawLines() {
+        if (n == 0) return;
+        if (buf.capacity() < n * 7) buf = org.lwjgl.BufferUtils.createFloatBuffer(v.length);
+        buf.clear();
+        buf.put(v, 0, n * 7);
+        if (net.minecraft.client.renderer.OpenGlHelper.useVbo()) net.minecraft.client.renderer.OpenGlHelper.glBindBuffer(net.minecraft.client.renderer.OpenGlHelper.GL_ARRAY_BUFFER, 0);
+        java.nio.FloatBuffer p = buf.duplicate(), c = buf.duplicate();
+        p.position(0).limit(n * 7);
+        c.position(3).limit(n * 7);
+        GL11.glVertexPointer(3, 28, p);
+        GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+        GL11.glColorPointer(4, 28, c);
+        GL11.glEnableClientState(GL11.GL_COLOR_ARRAY);
+        GL11.glDrawArrays(GL11.GL_LINES, 0, n);
+        GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
+        GL11.glDisableClientState(GL11.GL_COLOR_ARRAY);
+        GlStateManager.resetColor();
+        n = 0;
     }
 }
