@@ -25,6 +25,7 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void sun$zoomScroll(long window, double dx, double dy, CallbackInfo ci) {
+        if (minecraft.screen == null && Modules.SKYBEAT.onScroll(dy)) { ci.cancel(); return; }
         if (minecraft.screen != null || !Modules.ZOOM.active || !Modules.ZOOM.scroll.on() || dy == 0) return;
         Modules.ZOOM.extra = Math.max(0.5, Math.min(8, Modules.ZOOM.extra * (dy > 0 ? 1.25 : 0.8)));
         ci.cancel();

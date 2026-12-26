@@ -221,8 +221,11 @@ final class SkybeatSky {
             w[2] = 0.45f * smooth(0.4f, 1f, 0.5f + 0.5f * (float) Math.cos(az + 2.6f + t * 0.02f)) * (1f - e * 0.6f);
         } else if ("Rays".equals(style)) {
             for (int i = 0; i < 3; i++) {
-                float s = sin(az * 5 + i * 2.094f + t * 0.04f);
-                w[i] = 0.8f * smooth(0.45f, 0.9f, s) * (0.35f + 0.65f * (1f - e));
+                // shafts of light hanging in the air: each ends at its own height well above the ground, drifting up and
+                // down a little, and they fade out before they could all meet in one point overhead
+                float s = sin(az * 5 + i * 2.094f + t * 0.04f + 0.7f * sin(az * 2 + i * 1.3f) + 0.35f * sin(e * 5 + i * 2 + t * 0.1f));
+                float foot = 0.33f + 0.09f * sin(az * 3 + i * 1.9f + t * 0.16f) + 0.05f * sin(az * 7 - t * 0.11f + i);
+                w[i] = 0.7f * smooth(0.25f, 1f, s) * smooth(foot, foot + 0.3f, e) * smooth(0.97f, 0.66f, e);
             }
         } else if ("Waves".equals(style)) {
             for (int i = 0; i < 3; i++) {

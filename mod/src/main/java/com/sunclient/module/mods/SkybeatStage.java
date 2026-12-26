@@ -236,6 +236,8 @@ final class SkybeatStage {
         curEl += (el - curEl) * k;
     }
 
+    boolean dragging() { return dragging; }
+
     void beginDrag() { dragging = true; }
 
     /** Ends a drag and saves the new spot. True if a drag was running (the release is then ours too). */
@@ -306,7 +308,7 @@ final class SkybeatStage {
         }
         if (dragging) {
             hovered = BODY;
-            hintText = "Release to place";
+            hintText = "Scroll to resize, release to place";
         }
 
         float s = scale();

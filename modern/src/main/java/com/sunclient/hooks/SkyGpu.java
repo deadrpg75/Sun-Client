@@ -83,4 +83,48 @@ public final class SkyGpu {
             p.drawIndexed(0, 0, count, 1);
         }
     }
+
+    /** New pixels that already are red, green, blue, alpha bytes. */
+    public void uploadRgba(int[] pixels) {
+        rgba.clear();
+        rgba.asIntBuffer().put(pixels);
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, NativeImage.Format.RGBA, 0, 0, 0, 0, w, h);
+    }
+
+    // standing in the world: in the open, behind something, and behind something as a negative of it
+    private static com.mojang.blaze3d.pipeline.RenderPipeline open, covered, negative;
+
+    private static com.mojang.blaze3d.pipeline.RenderPipeline pipeline(String name, com.mojang.blaze3d.platform.DepthTestFunction depth, com.mojang.blaze3d.pipeline.BlendFunction blend) {
+        return com.mojang.blaze3d.pipeline.RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+                .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath("sunclient", "pipeline/lyrics_" + name))
+                .withVertexShader("core/position_tex_color").withFragmentShader("core/position_tex_color").withSampler("Sampler0")
+                .withBlend(blend).withDepthTestFunction(depth).withDepthWrite(false).withCull(false)
+                .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS).build();
+    }
+
+    /** Draws it against the world's depth (colours multiplied by their opacity). mode: 0 in the open, 1 behind blocks, 2 behind blocks as a negative. */
+    public void drawInWorld(com.mojang.blaze3d.pipeline.RenderTarget to, Matrix4f modelView, int mode, float alpha) {
+        if (open == null) {
+            var normal = com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA;
+            open = pipeline("open", com.mojang.blaze3d.platform.DepthTestFunction.LEQUAL_DEPTH_TEST, normal);
+            covered = pipeline("covered", com.mojang.blaze3d.platform.DepthTestFunction.GREATER_DEPTH_TEST, normal);
+            negative = pipeline("negative", com.mojang.blaze3d.platform.DepthTestFunction.GREATER_DEPTH_TEST, new com.mojang.blaze3d.pipeline.BlendFunction(
+                    com.mojang.blaze3d.platform.SourceFactor.ONE_MINUS_DST_COLOR, com.mojang.blaze3d.platform.DestFactor.ONE_MINUS_SRC_ALPHA,
+                    com.mojang.blaze3d.platform.SourceFactor.ZERO, com.mojang.blaze3d.platform.DestFactor.ONE));
+        }
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        int count = vertices / 4 * 6;
+        GpuBuffer index = indices.getBuffer(count);
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(alpha, alpha, alpha, alpha), new Vector3f(), new Matrix4f());
+        try (RenderPass p = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sun lyrics",
+                to.getColorTextureView(), OptionalInt.empty(), to.getDepthTextureView(), OptionalDouble.empty())) {
+            p.setPipeline(mode == 0 ? open : mode == 1 ? covered : negative);
+            RenderSystem.bindDefaultUniforms(p);
+            p.setUniform("DynamicTransforms", transforms);
+            p.bindTexture("Sampler0", view, sampler);
+            p.setVertexBuffer(0, mesh);
+            p.setIndexBuffer(index, indices.type());
+            p.drawIndexed(0, 0, count, 1);
+        }
+    }
 }

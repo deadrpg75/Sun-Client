@@ -42,7 +42,7 @@ public class Skybeat extends Module {
     public final ModeSetting position = add(new ModeSetting("Position", "Overhead", "Fixed"));
     public final NumberSetting azimuth = add(new NumberSetting("Direction", 0, 0, 359, 1, "°"));
     public final NumberSetting height = add(new NumberSetting("Elevation", 90, 10, 90, 1, "°"));
-    public final NumberSetting size = add(new NumberSetting("Size", 100, 50, 160, 5, "%"));
+    public final NumberSetting size = add(new NumberSetting("Size", 100, 25, 300, 5, "%"));
     public final ModeSetting arrows = add(new ModeSetting("Arrow buttons", "Skip track", "Seek 10 s"));
     public final BoolSetting vinyl = add(new BoolSetting("Vinyl disc", false));
     public final ActionSetting reset = add(new ActionSetting("Display position", "Reset to overhead", new Runnable() {
@@ -50,6 +50,52 @@ public class Skybeat extends Module {
             position.set("Overhead");
             height.set(90.0);
         }
+    }));
+
+    // lyrics standing in the world (SkybeatLyrics)
+    public final BoolSetting lyrics = add(new BoolSetting("Lyrics", true));
+    public final ModeSetting font = add(new ModeSetting("Lyrics font", "Minecraft", "Inter", "Inter Bold", "Sora"));
+    public final NumberSetting textSize = add(new NumberSetting("Lyrics size", 100, 25, 400, 5, "%"));
+    public final NumberSetting distance = add(new NumberSetting("Lyrics distance", 24, 3, 100, 1, " blocks"));
+    public final ModeSetting place = add(new ModeSetting("Lyrics place", "Ahead", "View", "Fixed"));
+    public final NumberSetting textAzimuth = add(new NumberSetting("Lyrics direction", 0, 0, 359, 1, "°"));
+    public final NumberSetting textHeight = add(new NumberSetting("Lyrics height", 6, -60, 80, 1, "°"));
+    public final ModeSetting inside = add(new ModeSetting("Inside blocks", "Inverted", "Negative", "Dimmed", "Normal", "Hidden"));
+    public final ModeSetting highlight = add(new ModeSetting("Highlight", "Letter by letter", "Word by word", "Whole line", "Off"));
+    public final NumberSetting emphasis = add(new NumberSetting("Emphasis on held words", 100, 0, 200, 10, "%"));
+    public final NumberSetting lift = add(new NumberSetting("Letters rise", 50, 0, 200, 10, "%"));
+    public final ModeSetting entrance = add(new ModeSetting("Entrance", "Rise", "Fade", "Pop", "Typewriter", "None"));
+    public final NumberSetting wave = add(new NumberSetting("Wave", 0, 0, 100, 5, "%"));
+    public final NumberSetting before = add(new NumberSetting("Lines before", 0, 0, 2, 1, ""));
+    public final NumberSetting after = add(new NumberSetting("Lines after", 0, 0, 2, 1, ""));
+    public final BoolSetting dots = add(new BoolSetting("Dots in breaks", true));
+    public final ModeSetting textColours = add(new ModeSetting("Lyrics colours", "Custom", "Album cover", "Rainbow"));
+    public final com.sunclient.module.setting.ColorSetting sung = add(new com.sunclient.module.setting.ColorSetting("Sung colour", 0xFFFFF0D8));
+    public final com.sunclient.module.setting.ColorSetting waitingColour = add(new com.sunclient.module.setting.ColorSetting("Waiting colour", 0xFFFFF0D8));
+    public final NumberSetting waiting = add(new NumberSetting("Waiting opacity", 35, 0, 100, 5, "%"));
+    public final ModeSetting gradient = add(new ModeSetting("Gradient", "Off", "Down", "Across", "Moving"));
+    public final com.sunclient.module.setting.ColorSetting gradientColour = add(new com.sunclient.module.setting.ColorSetting("Gradient colour", 0xFFFF9A5C));
+    public final NumberSetting glow = add(new NumberSetting("Glow", 60, 0, 100, 5, "%"));
+    public final NumberSetting glowSize = add(new NumberSetting("Glow size", 40, 0, 100, 5, "%"));
+    public final BoolSetting ownGlow = add(new BoolSetting("Glow in its own colour", false));
+    public final com.sunclient.module.setting.ColorSetting glowColour = add(new com.sunclient.module.setting.ColorSetting("Glow colour", 0xFFFFE2B0));
+    public final NumberSetting shadow = add(new NumberSetting("Shadow", 40, 0, 100, 5, "%"));
+    public final NumberSetting shadowDistance = add(new NumberSetting("Shadow distance", 30, 0, 100, 5, "%"));
+    public final NumberSetting shadowBlur = add(new NumberSetting("Shadow blur", 40, 0, 100, 5, "%"));
+    public final com.sunclient.module.setting.ColorSetting shadowColour = add(new com.sunclient.module.setting.ColorSetting("Shadow colour", 0xFF000000));
+    public final NumberSetting outline = add(new NumberSetting("Outline", 0, 0, 100, 5, "%"));
+    public final com.sunclient.module.setting.ColorSetting outlineColour = add(new com.sunclient.module.setting.ColorSetting("Outline colour", 0xFF000000));
+    public final NumberSetting panel = add(new NumberSetting("Panel", 0, 0, 100, 5, "%"));
+    public final com.sunclient.module.setting.ColorSetting panelColour = add(new com.sunclient.module.setting.ColorSetting("Panel colour", 0xFF000000));
+    public final NumberSetting opacity = add(new NumberSetting("Lyrics opacity", 100, 10, 100, 5, "%"));
+    public final ModeSetting align = add(new ModeSetting("Text align", "Left", "Centre", "Right"));
+    public final NumberSetting lineWidth = add(new NumberSetting("Line width", 70, 20, 100, 5, "%"));
+    public final NumberSetting letterSpacing = add(new NumberSetting("Letter spacing", 0, -20, 100, 5, "%"));
+    public final NumberSetting lineSpacing = add(new NumberSetting("Line spacing", 25, 0, 100, 5, "%"));
+    public final BoolSetting capitals = add(new BoolSetting("Capitals", false));
+    public final NumberSetting timing = add(new NumberSetting("Lyrics timing", 0, -3, 3, 0.1, " s"));
+    public final ActionSetting lyricsFolder = add(new ActionSetting("Your own lyrics (.ttml, .lrc)", "Open folder", new Runnable() {
+        public void run() { java.io.File f = SkybeatLyrics.folder(); f.mkdirs(); com.sunclient.util.OS.openFolder(f); }
     }));
 
     // presets: four colours each (main sky colour first), 0..1 RGB
@@ -64,6 +110,7 @@ public class Skybeat extends Module {
 
     final SkybeatStage stage = new SkybeatStage(this);
     final SkybeatSky dome = new SkybeatSky(this);
+    private final SkybeatLyrics words = new SkybeatLyrics(this);
 
     // colours on screen right now; they ease toward the target palette
     final float[][] colors = new float[4][3];
@@ -242,6 +289,10 @@ public class Skybeat extends Module {
         if (s != null && s.isEnabled()) s.stage.render(partialTicks);
     }
 
+    /** The lyrics, after everything in the world (so blocks can cut into them) and before your hand. */
+    @com.sunclient.event.SubscribeEvent
+    public void onWorldLast(com.sunclient.event.RenderWorldLastEvent e) { words.render(e.partialTicks); }
+
     /**
      * Right mouse button in game. Press on a control: use it. Press elsewhere on the display: start
      * dragging it. True = handled (the click is not passed on to the game).
@@ -281,6 +332,30 @@ public class Skybeat extends Module {
                 return false;
         }
         stage.pulse(id);
+        return true;
+    }
+
+    /** The lyrics' look from the options. */
+    com.sunclient.lyrics.LyricsStyle lyricsStyle() {
+        com.sunclient.lyrics.LyricsStyle s = new com.sunclient.lyrics.LyricsStyle();
+        s.font = font.get(); s.highlight = highlight.get(); s.align = align.get(); s.entrance = entrance.get(); s.gradient = gradient.get();
+        s.colours = textColours.get(); s.behind = inside.get();
+        s.sung = sung.get(); s.unsung = waitingColour.get(); s.second = gradientColour.get();
+        s.glowColour = glowColour.get(); s.shadowColour = shadowColour.get(); s.outlineColour = outlineColour.get(); s.panelColour = panelColour.get();
+        s.ownGlow = ownGlow.on(); s.uppercase = capitals.on(); s.dots = dots.on();
+        s.opacity = opacity.getFloat() / 100; s.waiting = waiting.getFloat() / 100; s.glow = glow.getFloat() / 100; s.glowSize = glowSize.getFloat() / 100;
+        s.shadow = shadow.getFloat() / 100; s.shadowDistance = shadowDistance.getFloat() / 100; s.shadowBlur = shadowBlur.getFloat() / 100;
+        s.outline = outline.getFloat() / 100; s.panel = panel.getFloat() / 100; s.emphasis = emphasis.getFloat() / 100; s.lift = lift.getFloat() / 100;
+        s.wave = wave.getFloat() / 100; s.spacing = letterSpacing.getFloat() / 100; s.lineSpacing = lineSpacing.getFloat() / 100; s.width = lineWidth.getFloat() / 100;
+        s.before = Math.round(before.getFloat()); s.after = Math.round(after.getFloat());
+        s.album = argb(accent, 1); s.album2 = argb(accentOf(colors[1]), 1);
+        return s;
+    }
+
+    /** Scroll while holding the player in the sky: bigger or smaller. True = handled. */
+    public boolean onScroll(double d) {
+        if (d == 0 || !stage.dragging()) return false;
+        size.set(Math.max(25.0, Math.min(300.0, size.get() + (d > 0 ? 5 : -5))));
         return true;
     }
 

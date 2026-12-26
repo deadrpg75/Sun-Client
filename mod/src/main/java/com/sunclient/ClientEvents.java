@@ -108,6 +108,7 @@ public class ClientEvents {
             event.setCanceled(true);
             return;
         }
+        if (event.dwheel != 0 && sky != null && sky.onScroll(event.dwheel)) { event.setCanceled(true); return; }
         if (event.buttonstate) CpsCounter.click(event.button);
         if (event.buttonstate && event.button == 0) com.sunclient.module.mods.SunCoach.onClick();
         if (event.dwheel != 0 && SunClient.modules.zoom.onScroll(event.dwheel)) event.setCanceled(true);

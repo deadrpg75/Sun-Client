@@ -29,9 +29,92 @@ public class Skybeat extends Module {
     public final Setting.Choice position = add(new Setting.Choice("Position", "Overhead", "Overhead", "Fixed"));
     public final Setting.Num azimuth = add(new Setting.Num("Direction", 0, 0, 359, 1).suffix("°"));
     public final Setting.Num height = add(new Setting.Num("Elevation", 90, 10, 90, 1).suffix("°"));
-    public final Setting.Num size = add(new Setting.Num("Size", 100, 50, 160, 5).suffix("%"));
+    public final Setting.Num size = add(new Setting.Num("Size", 100, 25, 300, 5).suffix("%"));
     public final Setting.Choice arrows = add(new Setting.Choice("Arrow buttons", "Skip track", "Skip track", "Seek 10 s"));
     public final Setting.Bool vinyl = add(new Setting.Bool("Vinyl disc", false));
+
+    // lyrics standing in the world (SkybeatLyrics)
+    public final Setting.Bool lyrics = add(new Setting.Bool("Lyrics", true));
+    public final Setting.Choice font = add(new Setting.Choice("Lyrics font", "Minecraft", "Minecraft", "Inter", "Inter Bold", "Sora"));
+    { font.when(() -> lyrics.on()); }
+    public final Setting.Num textSize = add(new Setting.Num("Lyrics size", 100, 25, 400, 5).suffix("%"));
+    { textSize.when(() -> lyrics.on()); }
+    public final Setting.Num distance = add(new Setting.Num("Lyrics distance", 24, 3, 100, 1).suffix(" blocks"));
+    { distance.when(() -> lyrics.on()); }
+    public final Setting.Choice place = add(new Setting.Choice("Lyrics place", "Ahead", "Ahead", "View", "Fixed"));
+    { place.when(() -> lyrics.on()); }
+    public final Setting.Num textAzimuth = add(new Setting.Num("Lyrics direction", 0, 0, 359, 1).suffix("°"));
+    { textAzimuth.when(() -> lyrics.on() && place.is("Fixed")); }
+    public final Setting.Num textHeight = add(new Setting.Num("Lyrics height", 6, -60, 80, 1).suffix("°"));
+    { textHeight.when(() -> lyrics.on()); }
+    public final Setting.Choice inside = add(new Setting.Choice("Inside blocks", "Inverted", "Inverted", "Negative", "Dimmed", "Normal", "Hidden"));
+    { inside.when(() -> lyrics.on()); }
+    public final Setting.Choice highlight = add(new Setting.Choice("Highlight", "Letter by letter", "Letter by letter", "Word by word", "Whole line", "Off"));
+    { highlight.when(() -> lyrics.on()); }
+    public final Setting.Num emphasis = add(new Setting.Num("Emphasis on held words", 100, 0, 200, 10).suffix("%"));
+    { emphasis.when(() -> lyrics.on()); }
+    public final Setting.Num lift = add(new Setting.Num("Letters rise", 50, 0, 200, 10).suffix("%"));
+    { lift.when(() -> lyrics.on()); }
+    public final Setting.Choice entrance = add(new Setting.Choice("Entrance", "Rise", "Rise", "Fade", "Pop", "Typewriter", "None"));
+    { entrance.when(() -> lyrics.on()); }
+    public final Setting.Num wave = add(new Setting.Num("Wave", 0, 0, 100, 5).suffix("%"));
+    { wave.when(() -> lyrics.on()); }
+    public final Setting.Num before = add(new Setting.Num("Lines before", 0, 0, 2, 1));
+    { before.when(() -> lyrics.on()); }
+    public final Setting.Num after = add(new Setting.Num("Lines after", 0, 0, 2, 1));
+    { after.when(() -> lyrics.on()); }
+    public final Setting.Bool dots = add(new Setting.Bool("Dots in breaks", true));
+    { dots.when(() -> lyrics.on()); }
+    public final Setting.Choice textColours = add(new Setting.Choice("Lyrics colours", "Custom", "Custom", "Album cover", "Rainbow"));
+    { textColours.when(() -> lyrics.on()); }
+    public final Setting.Color sung = add(new Setting.Color("Sung colour", 0xFFFFF0D8));
+    { sung.when(() -> lyrics.on() && textColours.is("Custom")); }
+    public final Setting.Color waitingColour = add(new Setting.Color("Waiting colour", 0xFFFFF0D8));
+    { waitingColour.when(() -> lyrics.on() && textColours.is("Custom")); }
+    public final Setting.Num waiting = add(new Setting.Num("Waiting opacity", 35, 0, 100, 5).suffix("%"));
+    { waiting.when(() -> lyrics.on()); }
+    public final Setting.Choice gradient = add(new Setting.Choice("Gradient", "Off", "Off", "Down", "Across", "Moving"));
+    { gradient.when(() -> lyrics.on()); }
+    public final Setting.Color gradientColour = add(new Setting.Color("Gradient colour", 0xFFFF9A5C));
+    { gradientColour.when(() -> lyrics.on() && !gradient.is("Off") && textColours.is("Custom")); }
+    public final Setting.Num glow = add(new Setting.Num("Glow", 60, 0, 100, 5).suffix("%"));
+    { glow.when(() -> lyrics.on()); }
+    public final Setting.Num glowSize = add(new Setting.Num("Glow size", 40, 0, 100, 5).suffix("%"));
+    { glowSize.when(() -> lyrics.on() && glow.get() > 0); }
+    public final Setting.Bool ownGlow = add(new Setting.Bool("Glow in its own colour", false));
+    { ownGlow.when(() -> lyrics.on() && glow.get() > 0); }
+    public final Setting.Color glowColour = add(new Setting.Color("Glow colour", 0xFFFFE2B0));
+    { glowColour.when(() -> lyrics.on() && glow.get() > 0 && ownGlow.on()); }
+    public final Setting.Num shadow = add(new Setting.Num("Shadow", 40, 0, 100, 5).suffix("%"));
+    { shadow.when(() -> lyrics.on()); }
+    public final Setting.Num shadowDistance = add(new Setting.Num("Shadow distance", 30, 0, 100, 5).suffix("%"));
+    { shadowDistance.when(() -> lyrics.on() && shadow.get() > 0); }
+    public final Setting.Num shadowBlur = add(new Setting.Num("Shadow blur", 40, 0, 100, 5).suffix("%"));
+    { shadowBlur.when(() -> lyrics.on() && shadow.get() > 0); }
+    public final Setting.Color shadowColour = add(new Setting.Color("Shadow colour", 0xFF000000));
+    { shadowColour.when(() -> lyrics.on() && shadow.get() > 0); }
+    public final Setting.Num outline = add(new Setting.Num("Outline", 0, 0, 100, 5).suffix("%"));
+    { outline.when(() -> lyrics.on()); }
+    public final Setting.Color outlineColour = add(new Setting.Color("Outline colour", 0xFF000000));
+    { outlineColour.when(() -> lyrics.on() && outline.get() > 0); }
+    public final Setting.Num panel = add(new Setting.Num("Panel", 0, 0, 100, 5).suffix("%"));
+    { panel.when(() -> lyrics.on()); }
+    public final Setting.Color panelColour = add(new Setting.Color("Panel colour", 0xFF000000));
+    { panelColour.when(() -> lyrics.on() && panel.get() > 0); }
+    public final Setting.Num opacity = add(new Setting.Num("Lyrics opacity", 100, 10, 100, 5).suffix("%"));
+    { opacity.when(() -> lyrics.on()); }
+    public final Setting.Choice align = add(new Setting.Choice("Text align", "Left", "Left", "Centre", "Right"));
+    { align.when(() -> lyrics.on()); }
+    public final Setting.Num lineWidth = add(new Setting.Num("Line width", 70, 20, 100, 5).suffix("%"));
+    { lineWidth.when(() -> lyrics.on()); }
+    public final Setting.Num letterSpacing = add(new Setting.Num("Letter spacing", 0, -20, 100, 5).suffix("%"));
+    { letterSpacing.when(() -> lyrics.on()); }
+    public final Setting.Num lineSpacing = add(new Setting.Num("Line spacing", 25, 0, 100, 5).suffix("%"));
+    { lineSpacing.when(() -> lyrics.on()); }
+    public final Setting.Bool capitals = add(new Setting.Bool("Capitals", false));
+    { capitals.when(() -> lyrics.on()); }
+    public final Setting.Num timing = add(new Setting.Num("Lyrics timing", 0, -3, 3, 0.1).suffix(" s"));
+    { timing.when(() -> lyrics.on()); }
 
     private static final String[] PRESET_NAMES = {"Sunset", "Ocean", "Neon", "Sakura", "Midnight"};
     private static final float[][][] PRESETS = {
@@ -48,6 +131,7 @@ public class Skybeat extends Module {
     volatile float lastLight = 1f;
     private final SkybeatDome dome = new SkybeatDome(this);
     private final SkybeatCard card = new SkybeatCard(this);
+    public final SkybeatLyrics words = new SkybeatLyrics(this);
     private com.sunclient.hooks.SkyGpu domeGpu, cardGpu;
     private float amount;
     private long lastFrame;
@@ -235,6 +319,30 @@ public class Skybeat extends Module {
             default: return false;
         }
         card.pulse(id);
+        return true;
+    }
+
+    /** The lyrics' look from the options. */
+    com.sunclient.lyrics.LyricsStyle lyricsStyle() {
+        com.sunclient.lyrics.LyricsStyle s = new com.sunclient.lyrics.LyricsStyle();
+        s.font = font.get(); s.highlight = highlight.get(); s.align = align.get(); s.entrance = entrance.get(); s.gradient = gradient.get();
+        s.colours = textColours.get(); s.behind = inside.get();
+        s.sung = sung.argb(); s.unsung = waitingColour.argb(); s.second = gradientColour.argb();
+        s.glowColour = glowColour.argb(); s.shadowColour = shadowColour.argb(); s.outlineColour = outlineColour.argb(); s.panelColour = panelColour.argb();
+        s.ownGlow = ownGlow.on(); s.uppercase = capitals.on(); s.dots = dots.on();
+        s.opacity = opacity.getFloat() / 100; s.waiting = waiting.getFloat() / 100; s.glow = glow.getFloat() / 100; s.glowSize = glowSize.getFloat() / 100;
+        s.shadow = shadow.getFloat() / 100; s.shadowDistance = shadowDistance.getFloat() / 100; s.shadowBlur = shadowBlur.getFloat() / 100;
+        s.outline = outline.getFloat() / 100; s.panel = panel.getFloat() / 100; s.emphasis = emphasis.getFloat() / 100; s.lift = lift.getFloat() / 100;
+        s.wave = wave.getFloat() / 100; s.spacing = letterSpacing.getFloat() / 100; s.lineSpacing = lineSpacing.getFloat() / 100; s.width = lineWidth.getFloat() / 100;
+        s.before = Math.round(before.getFloat()); s.after = Math.round(after.getFloat());
+        s.album = argb(accent, 1); s.album2 = argb(accentOf(colors[1]), 1);
+        return s;
+    }
+
+    /** Scroll while holding the player in the sky: bigger or smaller. True = handled. */
+    public boolean onScroll(double d) {
+        if (d == 0 || !card.dragging()) return false;
+        size.set(Math.max(25.0, Math.min(300.0, size.get() + (d > 0 ? 5 : -5))));
         return true;
     }
 

@@ -80,4 +80,55 @@ public final class SkyGpu {
         p.drawIndexed(count, 1, 0, 0, 0);
         p.popDebugGroup();
     }
+
+    /** New pixels that already are red, green, blue, alpha bytes. */
+    public void uploadRgba(int[] pixels) {
+        rgba.clear();
+        rgba.asIntBuffer().put(pixels);
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, 0, 0, 0, 0, w, h);
+    }
+
+    // standing in the world: in the open, behind something, and behind something as a negative of it
+    private static com.mojang.blaze3d.pipeline.RenderPipeline open, covered, negative;
+
+    private static com.mojang.blaze3d.pipeline.RenderPipeline pipeline(String name, com.mojang.renderpearl.api.pipeline.CompareOp depth, com.mojang.renderpearl.api.pipeline.BlendFunction blend) {
+        return com.mojang.blaze3d.pipeline.RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
+                .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
+                .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.SAMPLER0)
+                .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath("sunclient", "pipeline/lyrics_" + name))
+                .withVertexShader("core/position_tex_color").withFragmentShader("core/position_tex_color")
+                .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(blend))
+                .withDepthStencilState(new com.mojang.renderpearl.api.pipeline.DepthStencilState(depth, false)).withCull(false)
+                .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR).withPrimitiveTopology(PrimitiveTopology.QUADS).build();
+    }
+
+    /**
+     * Draws it against the world's depth (colours multiplied by their opacity; near is 1 and far is 0 here).
+     * mode: 0 in the open, 1 behind blocks, 2 behind blocks as a negative.
+     */
+    public void drawInWorld(com.mojang.blaze3d.pipeline.RenderTarget to, Matrix4f modelView, int mode, float alpha) {
+        if (open == null) {
+            var normal = com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA;
+            open = pipeline("open", com.mojang.renderpearl.api.pipeline.CompareOp.GREATER_THAN_OR_EQUAL, normal);
+            covered = pipeline("covered", com.mojang.renderpearl.api.pipeline.CompareOp.LESS_THAN, normal);
+            negative = pipeline("negative", com.mojang.renderpearl.api.pipeline.CompareOp.LESS_THAN, new com.mojang.renderpearl.api.pipeline.BlendFunction(
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_DST_COLOR, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_SRC_ALPHA,
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.ZERO, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE));
+        }
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        int count = vertices / 4 * 6;
+        GpuBuffer index = indices.getBuffer(count);
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(alpha, alpha, alpha, alpha));
+        try (RenderPass p = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sun lyrics",
+                net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, to.getColorTextureView(), to.getDepthTextureView())) {
+            p.setPipeline(RenderSystem.getCompiledPipeline(mode == 0 ? open : mode == 1 ? covered : negative, p.activeSubpass()));
+            RenderSystem.bindDefaultUniforms(p);
+            p.setUniform("DynamicTransforms", transforms);
+            p.setUniform("Sampler0", view, sampler);
+            p.setVertexBuffer(0, mesh.slice());
+            p.setIndexBuffer(index, indices.type());
+            p.drawIndexed(count, 1, 0, 0, 0);
+        }
+    }
 }

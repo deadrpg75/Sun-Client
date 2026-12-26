@@ -22,6 +22,7 @@ KEEP = {
     "mixin/render/SkybeatSkyMixin.java",
     "mixin/render/SkybeatDrawMixin.java",
     "hooks/SkyGpu.java",
+    "mixin/render/SkybeatLyricsMixin.java",
     "rewind/RewindSwing.java",
     "mixin/ScrollTooltipsMixin.java",
     "mixin/render/ItemPhysicsMixin.java",

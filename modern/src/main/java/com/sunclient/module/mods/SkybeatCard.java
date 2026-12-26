@@ -123,7 +123,7 @@ final class SkybeatCard {
             if (hovered == BAR) barPointer = barFraction(p);
             if (hovered != NONE) hintText = label(hovered, t);
         }
-        if (dragging) { hovered = BODY; hintText = "Release to place"; }
+        if (dragging) { hovered = BODY; hintText = "Scroll to resize, release to place"; }
         for (int i = 0; i < hover.length; i++) {
             hover[i] = approach(hover[i], hovered == i ? 1f : 0f, 0.08f);
             pulse[i] = Math.max(0f, pulse[i] - dt * 3f);
@@ -161,6 +161,8 @@ final class SkybeatCard {
         curAz = ((curAz + d * k) % 360f + 360f) % 360f;
         curEl += (el - curEl) * k;
     }
+
+    boolean dragging() { return dragging; }
 
     void beginDrag() { dragging = true; }
 
