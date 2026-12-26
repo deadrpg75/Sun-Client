@@ -58,7 +58,10 @@ public class Skybeat extends Module {
     public final ModeSetting font = add(new ModeSetting("Lyrics font", "Minecraft", "Inter", "Inter Bold", "Sora"));
     public final NumberSetting textSize = add(new NumberSetting("Lyrics size", 100, 25, 400, 5, "%"));
     public final NumberSetting distance = add(new NumberSetting("Lyrics distance", 24, 3, 100, 1, " blocks"));
-    public final ModeSetting place = add(new ModeSetting("Lyrics place", "Ahead", "View", "Fixed"));
+    public final ModeSetting place = add(new ModeSetting("Lyrics place", "Each line", "Follow me", "View", "Fixed"));
+    public final ModeSetting side = add(new ModeSetting("Side", "Random", "Left", "Right", "Taking turns", "Centre"));
+    public final NumberSetting sideAngle = add(new NumberSetting("How far to the side", 22, 5, 60, 1, "°"));
+    public final BoolSetting walks = add(new BoolSetting("Moves with you when you walk", true));
     public final NumberSetting textAzimuth = add(new NumberSetting("Lyrics direction", 0, 0, 359, 1, "°"));
     public final NumberSetting textHeight = add(new NumberSetting("Lyrics height", 6, -60, 80, 1, "°"));
     public final ModeSetting inside = add(new ModeSetting("Inside blocks", "Inverted", "Negative", "Dimmed", "Normal", "Hidden"));
@@ -134,7 +137,7 @@ public class Skybeat extends Module {
         section(null, null, theme, hue, saturation, style, motion, strength, transition, clouds);
         section("Sky player", player, size, position, azimuth, height, arrows, vinyl, reset);
         section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing, lyricsFolder).note(() -> com.sunclient.lyrics.Lyrics.status);
-        section("Lyrics position", null, place, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
+        section("Lyrics position", null, place, side, sideAngle, walks, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
         section("Lyrics animation", null, entrance, emphasis, lift, wave, dots).when(() -> lyrics.on());
         section("Lyrics colours", null, textColours, sung, waitingColour, waiting, gradient, gradientColour).when(() -> lyrics.on());
         section("Lyrics glow and shadow", null, glow, glowSize, ownGlow, glowColour, shadow, shadowDistance, shadowBlur, shadowColour,
@@ -148,6 +151,9 @@ public class Skybeat extends Module {
         azimuth.when(() -> player.on() && position.is("Fixed"));
         for (Setting<?> s : new Setting<?>[]{highlight, font, textSize, opacity, before, after, timing, lyricsFolder}) s.when(() -> lyrics.on());
         textAzimuth.when(() -> place.is("Fixed"));
+        side.when(() -> place.is("Each line"));
+        sideAngle.when(() -> place.is("Each line") && !side.is("Centre"));
+        walks.when(() -> place.is("Each line"));
         sung.when(() -> textColours.is("Custom"));
         waitingColour.when(() -> textColours.is("Custom"));
         gradientColour.when(() -> !gradient.is("Off") && textColours.is("Custom"));
@@ -369,7 +375,7 @@ public class Skybeat extends Module {
     com.sunclient.lyrics.LyricsStyle lyricsStyle() {
         com.sunclient.lyrics.LyricsStyle s = new com.sunclient.lyrics.LyricsStyle();
         s.font = font.get(); s.highlight = highlight.get(); s.align = align.get(); s.entrance = entrance.get(); s.gradient = gradient.get();
-        s.colours = textColours.get(); s.behind = inside.get();
+        s.colours = textColours.get(); s.behind = inside.get(); s.apart = place.is("Each line");
         s.sung = sung.get(); s.unsung = waitingColour.get(); s.second = gradientColour.get();
         s.glowColour = glowColour.get(); s.shadowColour = shadowColour.get(); s.outlineColour = outlineColour.get(); s.panelColour = panelColour.get();
         s.ownGlow = ownGlow.on(); s.uppercase = capitals.on(); s.dots = dots.on();

@@ -92,8 +92,9 @@ public final class NowPlaying {
     public static Track track() { return fake != null ? fake : track; }
 
     private static volatile Track fake;
+    private static volatile long fakeSince;
     /** Test hook: pretend this is playing. */
-    public static void testTrack(Track t) { fake = t; }
+    public static void testTrack(Track t) { fake = t; fakeSince = System.currentTimeMillis(); }
 
     /** Test only: -Dsun.testtrack="title|artist|album|seconds|position" pretends that song is playing. */
     static {
@@ -102,7 +103,7 @@ public final class NowPlaying {
             Track t = new Track();
             t.app = "Music"; t.state = "playing"; t.title = p[0]; t.artist = p[1]; t.album = p[2];
             t.duration = Double.parseDouble(p[3]); t.position = Double.parseDouble(p[4]);
-            polledAt = System.currentTimeMillis();
+            fakeSince = System.currentTimeMillis();
             fake = t;
         }
     }
@@ -111,7 +112,7 @@ public final class NowPlaying {
     public static double position() {
         Track t = track();
         if (t == null) return 0;
-        double p = t.position + (t.playing() ? (System.currentTimeMillis() - polledAt) / 1000.0 : 0);
+        double p = t.position + (t.playing() ? (System.currentTimeMillis() - (t == fake ? fakeSince : polledAt)) / 1000.0 : 0);
         return Math.max(0, Math.min(t.duration, p));
     }
 

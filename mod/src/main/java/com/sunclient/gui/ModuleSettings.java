@@ -90,7 +90,7 @@ final class ModuleSettings {
         for (com.sunclient.module.Section s : m.page()) {
             if (!s.visible.getAsBoolean() || (s.master == null && options(s) == 0)) continue;
             out.add(s);
-            if (s.title == null || com.sunclient.config.ClientSettings.get().sectionOpen(s.key(m))) out.addAll(s.rows);
+            if (s.open(m)) out.addAll(s.rows);
         }
         return out;
     }
@@ -124,29 +124,36 @@ final class ModuleSettings {
         return bx - 6;
     }
 
+    /** Points right (t = 0) or down (t = 1). */
+    private static void arrow(float cx, float cy, float t, int color) {
+        double a = Math.toRadians(90 * t);
+        float c = (float) Math.cos(a), n = (float) Math.sin(a);
+        float[] p = {-1.5f, -3, 1.5f, 0, -1.5f, 3}, q = new float[6];
+        for (int i = 0; i < 6; i += 2) { q[i] = cx + p[i] * c - p[i + 1] * n; q[i + 1] = cy + p[i] * n + p[i + 1] * c; }
+        RenderUtil.poly(q, false, 1.2f, color);
+    }
+
     /** A section's line: click it to fold it open or shut; its own switch sits on the right. */
     private float drawSection(SunScreen sc, Module m, final com.sunclient.module.Section s, float x, float y, float w) {
+        final String key = s.key(m);
         if (s.title == null) {                       // the main options: just a quiet line above them
-            Text.draw("GENERAL", x + 9, y + 9, 6.5f, Text.SEMIBOLD, Theme.INK_FAINT);
+            boolean on = sc.hit(x, y, w, HEADING, new Runnable() { public void run() {
+                com.sunclient.config.ClientSettings.get().foldSection(key); } });
+            float t = sc.fade("fold" + key, s.open(m));
+            arrow(x + 11, y + 12.5f, t, on ? Theme.INK : Theme.INK_FAINT);
+            Text.draw("GENERAL", x + 20, y + 9, 6.5f, Text.SEMIBOLD, on ? Theme.INK : Theme.INK_FAINT);
             reset(sc, m, s, x + w, y + 4, HEADING - 6);
             RenderUtil.rect(x, y + HEADING - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
             return HEADING;
         }
-        final String key = s.key(m);
         int count = options(s);
-        boolean can = count > 0, open = can && com.sunclient.config.ClientSettings.get().sectionOpen(key);
+        boolean can = count > 0, open = can && s.open(m);
         float h = SECTION - 5;
         boolean over = sc.hit(x, y, w, h, can ? new Runnable() { public void run() {
             com.sunclient.config.ClientSettings.get().foldSection(key); } } : null);
         float f = sc.fade("sec" + key, over && can), t = sc.fade("fold" + key, open);
         MenuStyle.box(x, y, w, h, 5, RenderUtil.lerpColor(0x14FFFFFF, 0x2AFFFFFF, Math.max(f, t * 0.6f)), RenderUtil.lerpColor(0x1CFFFFFF, 0x40FFFFFF, f));
-        if (can) {      // the arrow turns from right to down
-            double a = Math.toRadians(90 * t);
-            float c = (float) Math.cos(a), n = (float) Math.sin(a), cx = x + 11, cy = y + h / 2f;
-            float[] p = {-1.5f, -3, 1.5f, 0, -1.5f, 3}, q = new float[6];
-            for (int i = 0; i < 6; i += 2) { q[i] = cx + p[i] * c - p[i + 1] * n; q[i + 1] = cy + p[i] * n + p[i + 1] * c; }
-            RenderUtil.poly(q, false, 1.2f, Theme.INK);
-        }
+        if (can) arrow(x + 11, y + h / 2f, t, Theme.INK);
         Text.draw(s.title, x + 20, y + (h - Text.height(8.5f)) / 2f, 8.5f, Text.SEMIBOLD, Theme.INK_STRONG);
         float right = x + w - 9;
         if (s.master != null) {

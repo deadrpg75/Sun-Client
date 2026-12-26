@@ -35,6 +35,8 @@ public final class LyricsPainter {
     public final int[] pixels = new int[W * H], inverse = new int[W * H];
     /** New pixels are ready; lock {@link #pixels} while reading them. */
     public volatile boolean fresh;
+    /** Changes with every line (and song): what the picture in {@link #pixels} is about. Read it with the pixels locked. */
+    public long line;
     /** Something is visible in the picture. */
     public volatile boolean anything;
 
@@ -142,6 +144,7 @@ public final class LyricsPainter {
             a = Math.abs(d) >= 1 ? far * (Math.abs(d) > (d < 0 ? st.before : st.after) + 0.001f ? 0 : 1)
                     : 1 + ((d < 0 ? st.before : st.after) > 0 ? 0.42f - 1 : -1) * Math.abs(d);
             a *= 1 - gone;
+            if (st.apart && i < cur && st.before == 0) a = 0;          // it fades out where it stood (LyricsPlace)
             if (i < cur && lines.get(i + 1).start - lines.get(i).end > 5) a = 0;      // it already left during the break
             if (a < 0.01f) continue;
             float y = mid + (centre[i - first] - at) * zoom, scale = zoom;
@@ -209,6 +212,7 @@ public final class LyricsPainter {
                 pixels[i] = a << 24 | r << red | gr << 8 | b << blue;
                 inverse[i] = a << 24 | Math.max(0, a - r) << red | Math.max(0, a - gr) << 8 | Math.max(0, a - b) << blue;
             }
+            line = ((long) System.identityHashCode(song) << 32) + cur;
             fresh = true;
         }
         anything = !ink.isEmpty();

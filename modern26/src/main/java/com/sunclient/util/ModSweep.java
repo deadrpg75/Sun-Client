@@ -30,6 +30,7 @@ public final class ModSweep {
     private ModSweep() {}
 
     public static final boolean ON = Boolean.getBoolean("sun.modsweep");
+    private static int lookTicks;
     private static final Map<String, String> ERRORS = new LinkedHashMap<>();
 
     /** A mod threw: remembered for the report. */
@@ -272,7 +273,12 @@ public final class ModSweep {
                 Module m = mods.get(index);
                 String s = sceneOf(m);
                 if (s.equals("spin")) mc.player.setYRot(mc.player.getYRot() + 6);
-                if (!after(System.getProperty("sun.testtrack") != null && m.id.equals("skybeat") ? 140 : momentTicks(s) + (s.equals("world") || s.equals("back") ? 14 : 0))) return;
+                if (System.getProperty("sun.testtrack") != null && m.id.equals("skybeat") && lookTicks % 40 == 30) {
+                    SunClient.LOG.info("[lyrics] picture {} at {}s", lookTicks, (float) com.sunclient.util.NowPlaying.position());
+                    grab(mc, "lyrics-" + lookTicks, NativeImage::close);
+                }
+                if (System.getProperty("sun.testtrack") != null && m.id.equals("skybeat") && ++lookTicks == 70) mc.player.setYRot(90);      // lyrics test: the next line has to come along
+                if (!after(System.getProperty("sun.testtrack") != null && m.id.equals("skybeat") ? 240 : momentTicks(s) + (s.equals("world") || s.equals("back") ? 14 : 0))) return;
                 if (s.equals("sort")) {
                     var inv = mc.player.getInventory();
                     boolean ok = inv.getItem(0).is(net.minecraft.world.item.Items.DIAMOND_SWORD) && inv.getItem(1).is(net.minecraft.world.item.Items.ENDER_PEARL)

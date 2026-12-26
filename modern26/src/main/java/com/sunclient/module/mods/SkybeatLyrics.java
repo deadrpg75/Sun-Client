@@ -33,7 +33,8 @@ public final class SkybeatLyrics {
             }
         }
     }, true);
-    private SkyGpu normal, inverse;
+    private SkyGpu normal, inverse, oldNormal, oldInverse;           // old = the line before, while it fades out
+    private long line = Long.MIN_VALUE;
     private LyricsStyle style;
     private long styleAt;
 
@@ -59,21 +60,43 @@ public final class SkybeatLyrics {
             float[] quad = {-1, 1, 0, 0, 0, -1, -1, 0, 0, 1, 1, -1, 0, 1, 1, 1, 1, 0, 1, 0};
             normal = new SkyGpu("Sun lyrics", LyricsPainter.W, LyricsPainter.H, false, quad, 1);
             inverse = new SkyGpu("Sun lyrics inverted", LyricsPainter.W, LyricsPainter.H, false, quad, 1);
+            oldNormal = new SkyGpu("Sun lyrics before", LyricsPainter.W, LyricsPainter.H, false, quad, 1);
+            oldInverse = new SkyGpu("Sun lyrics before inverted", LyricsPainter.W, LyricsPainter.H, false, quad, 1);
         }
+        net.minecraft.client.Camera camera = mc.gameRenderer.mainCamera();
+        net.minecraft.world.phys.Vec3 eye = camera.position();
         if (painter.fresh) synchronized (painter.pixels) {
+            if (painter.line != line) {
+                line = painter.line;
+                if (style.apart) {          // the new line goes where you look; the picture of the old one stays and fades
+                    SkyGpu n = normal, i = inverse;
+                    normal = oldNormal; inverse = oldInverse; oldNormal = n; oldInverse = i;
+                    place.jump(camera.yRot(), camera.xRot(), mod.textHeight.getFloat(), mod.side.get(), mod.sideAngle.getFloat(), eye.x, eye.y, eye.z);
+                    if (System.getProperty("sun.testtrack") != null)
+                        com.sunclient.SunClient.LOG.info("[lyrics] line {} at {}s: looking {} / {}, placed {} / {}", (int) line, (float) NowPlaying.position(), camera.yRot(), camera.xRot(), place.azimuth - 180, place.elevation);
+                }
+            }
             normal.uploadRgba(painter.pixels);
             if (turned) inverse.uploadRgba(painter.inverse);
             painter.fresh = false;
         }
 
-        net.minecraft.client.Camera camera = mc.gameRenderer.mainCamera();
         place.frame(mod.place.get(), camera.yRot(), camera.xRot(), mod.textAzimuth.getFloat(), mod.textHeight.getFloat());
+        boolean stays = style.apart && !mod.walks.on();
+        float leaving = style.apart ? place.leaving() : 0;
+        if (leaving > 0) draw(target, camera, oldNormal, turned ? oldInverse : oldNormal, place.oldAzimuth, place.oldElevation, leaving,
+                stays ? place.oldX - eye.x : 0, stays ? place.oldY - eye.y : 0, stays ? place.oldZ - eye.z : 0);
+        draw(target, camera, normal, turned ? inverse : normal, place.azimuth, place.elevation, 1, stays ? place.x - eye.x : 0, stays ? place.y - eye.y : 0, stays ? place.z - eye.z : 0);
+    }
+
+    private void draw(com.mojang.blaze3d.pipeline.RenderTarget target, net.minecraft.client.Camera camera, SkyGpu open, SkyGpu behind,
+                      float azimuth, float elevation, float alpha, double dx, double dy, double dz) {
         float d = mod.distance.getFloat(), w = d * mod.textSize.getFloat() / 100f * 0.85f;
-        Matrix4f m = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf()))
-                .rotateY((float) Math.toRadians(-place.azimuth)).rotateX((float) Math.toRadians(place.elevation))
+        Matrix4f m = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf())).translate((float) dx, (float) dy, (float) dz)
+                .rotateY((float) Math.toRadians(-azimuth)).rotateX((float) Math.toRadians(elevation))
                 .translate(0, 0, -d).scale(w, w * LyricsPainter.H / LyricsPainter.W, 1);
-        normal.drawInWorld(target, m, 0, 1f);
+        open.drawInWorld(target, m, 0, alpha);
         if (!style.behind.equals("Hidden"))
-            (turned ? inverse : normal).drawInWorld(target, m, style.behind.equals("Negative") ? 2 : 1, style.behind.equals("Dimmed") ? 0.3f : 1f);
+            behind.drawInWorld(target, m, style.behind.equals("Negative") ? 2 : 1, style.behind.equals("Dimmed") ? 0.3f * alpha : alpha);
     }
 }

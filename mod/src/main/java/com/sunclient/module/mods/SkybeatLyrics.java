@@ -39,7 +39,8 @@ final class SkybeatLyrics {
             try { return javax.imageio.ImageIO.read(in); } finally { in.close(); }
         }
     }, false);
-    private int normal = -1, inverse = -1;
+    private int normal = -1, inverse = -1, oldNormal, oldInverse;           // old = the line before, while it fades out
+    private long line = Long.MIN_VALUE;
     private IntBuffer buffer;
     private LyricsStyle style;
     private long styleAt;
@@ -61,22 +62,40 @@ final class SkybeatLyrics {
         if (!painter.anything) return;
 
         boolean turned = style.behind.equals("Inverted");
-        if (normal < 0) { normal = texture(); inverse = texture(); buffer = BufferUtils.createIntBuffer(LyricsPainter.W * LyricsPainter.H); }
+        if (normal < 0) { normal = texture(); inverse = texture(); oldNormal = texture(); oldInverse = texture(); buffer = BufferUtils.createIntBuffer(LyricsPainter.W * LyricsPainter.H); }
+        float yaw = view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * partial;
+        float pitch = view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * partial;
+        double x = view.lastTickPosX + (view.posX - view.lastTickPosX) * partial, y = view.lastTickPosY + (view.posY - view.lastTickPosY) * partial,
+                z = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * partial;
         if (painter.fresh) synchronized (painter.pixels) {
+            if (painter.line != line) {
+                line = painter.line;
+                if (style.apart) {          // the new line goes where you look; the picture of the old one stays and fades
+                    int n = normal, i = inverse;
+                    normal = oldNormal; inverse = oldInverse; oldNormal = n; oldInverse = i;
+                    place.jump(yaw, pitch, mod.textHeight.getFloat(), mod.side.get(), mod.sideAngle.getFloat(), x, y, z);
+                }
+            }
             upload(normal, painter.pixels);
             if (turned) upload(inverse, painter.inverse);
             painter.fresh = false;
         }
 
-        float yaw = view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * partial;
-        float pitch = view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * partial;
         place.frame(mod.place.get(), yaw, pitch, mod.textAzimuth.getFloat(), mod.textHeight.getFloat());
+        boolean stays = style.apart && !mod.walks.on();
+        float leaving = style.apart ? place.leaving() : 0;
+        if (leaving > 0) draw(view, oldNormal, turned ? oldInverse : oldNormal, place.oldAzimuth, place.oldElevation, leaving,
+                stays ? place.oldX - x : 0, stays ? place.oldY - y : 0, stays ? place.oldZ - z : 0);
+        draw(view, normal, turned ? inverse : normal, place.azimuth, place.elevation, 1, stays ? place.x - x : 0, stays ? place.y - y : 0, stays ? place.z - z : 0);
+    }
+
+    private void draw(Entity view, int open, int behind, float azimuth, float elevation, float alpha, double dx, double dy, double dz) {
         float d = mod.distance.getFloat(), w = d * mod.textSize.getFloat() / 100f * 0.85f, h = w * LyricsPainter.H / LyricsPainter.W;
 
         GlStateManager.pushMatrix();
-        GlStateManager.translate(0, view.getEyeHeight(), 0);
-        GlStateManager.rotate(-place.azimuth, 0, 1, 0);
-        GlStateManager.rotate(place.elevation, 1, 0, 0);
+        GlStateManager.translate(dx, dy + view.getEyeHeight(), dz);
+        GlStateManager.rotate(-azimuth, 0, 1, 0);
+        GlStateManager.rotate(elevation, 1, 0, 0);
         GlStateManager.translate(0, 0, -d);
         GlStateManager.disableFog();
         GlStateManager.disableLighting();
@@ -90,12 +109,12 @@ final class SkybeatLyrics {
         GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         try {
             GlStateManager.depthFunc(GL11.GL_LEQUAL);
-            quad(normal, w, h, 1f);
+            quad(open, w, h, alpha);
             if (!style.behind.equals("Hidden")) {
                 GlStateManager.depthFunc(GL11.GL_GREATER);
                 if (style.behind.equals("Negative"))       // what is behind the letters, with its colours turned round
                     GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE_MINUS_DST_COLOR, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
-                quad(turned ? inverse : normal, w, h, style.behind.equals("Dimmed") ? 0.3f : 1f);
+                quad(behind, w, h, style.behind.equals("Dimmed") ? 0.3f * alpha : alpha);
             }
         } finally {
             GlStateManager.depthFunc(GL11.GL_LEQUAL);

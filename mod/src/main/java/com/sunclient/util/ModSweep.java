@@ -152,6 +152,8 @@ public final class ModSweep {
         mc.thePlayer.prevRotationYaw = 0;
         mc.thePlayer.prevRotationPitch = pitch;
         if (PICS && phase == 3) hold();
+        // lyrics test: look elsewhere, the next line has to come along
+        if (System.getProperty("sun.testtrack") != null && "skybeat".equals(current) && !optOpen && ms() > 3500) mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = 90;
     }
 
     private void addError(String e) {
@@ -270,7 +272,7 @@ public final class ModSweep {
                 }
                 frames++;
                 if (!optOpen) {
-                    if (ms() < (System.getProperty("sun.testtrack") != null && m.getId().equals("skybeat") ? 7000 : PICS ? 900 : 3000)) return;              // warm up (textures, caches; Forge renders a burst of empty frames after a menu closes)
+                    if (ms() < (System.getProperty("sun.testtrack") != null && m.getId().equals("skybeat") ? 12000 : PICS ? 900 : 3000)) return;              // warm up (textures, caches; Forge renders a burst of empty frames after a menu closes)
                     if (!PICS && !measure()) return;
                     if (PICS && !said && in(m.getId(), "chat_timestamps", "chat_tweaks")) { said = true; mc.thePlayer.sendChatMessage("sent with the mod on"); since = System.nanoTime(); return; }
                     said = false;

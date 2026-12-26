@@ -8,7 +8,7 @@ import java.util.List;
 
 /** A group of options that folds open and shut on a mod's options page (mods with many options). */
 public final class Section {
-    /** Null = the mod's main options: no box, always open. */
+    /** Null = the mod's main options: no box, open unless you shut them. */
     public final String title;
     /** Switch shown on the section's own line (null = none). */
     public final BoolSetting master;
@@ -43,6 +43,8 @@ public final class Section {
 
     public void reset() { for (Setting<?> s : rows) if (resets(s)) s.reset(); }
 
-    /** Name in ClientSettings.openSections. */
-    public String key(Module m) { return m.getId() + ":" + title.toLowerCase(java.util.Locale.ROOT); }
+    /** Name in ClientSettings.openSections; the main options are open by default, so for them it means "shut". */
+    public String key(Module m) { return m.getId() + ":" + (title == null ? "general shut" : title.toLowerCase(java.util.Locale.ROOT)); }
+
+    public boolean open(Module m) { return com.sunclient.config.ClientSettings.get().sectionOpen(key(m)) != (title == null); }
 }
