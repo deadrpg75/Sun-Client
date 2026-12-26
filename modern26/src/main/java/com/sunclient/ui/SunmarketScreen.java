@@ -61,7 +61,8 @@ public class SunmarketScreen extends SunScreen {
     private final ClientSettings s = ClientSettings.get();
     private int cat;
     private Store.Item picked, hovered;
-    private float rowScroll, rowTarget, rowMax, spin;
+    private float rowScroll, rowTarget, rowMax;
+    private final Turntable turn = new Turntable();
     private long last = System.nanoTime();
     private String toast;
     private long toastAt;
@@ -275,13 +276,10 @@ public class SunmarketScreen extends SunScreen {
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
-        boolean over = hover(x, y, w, h);
-        spin += dt * (over ? 0 : 18);
+        float yaw = turn.frame(hover(x, y, w, h), mouseDown, mx, dt);
         String cape = it == null ? "" : it.part("cape");
         Identifier tex = cape.isEmpty() ? null : Cosmetics.capeTexture(cape);
         String move = it == null ? null : !it.part("emote").isEmpty() ? it.part("emote") : "pose".equals(it.kind) ? it.name.toLowerCase(java.util.Locale.ROOT) : null;
-        // with a cape the player turns all the way round so you see it on the back
-        float look = over ? Math.max(-40, Math.min(40, (mx - (x + w / 2f)) * 0.6f)) * (tex != null ? 4.5f : 1) : tex != null ? spin * 2.2f % 360 : (float) Math.sin(spin / 30f) * 25;
         if (wide == null) {
             wide = new Model.Simple(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER), net.minecraft.client.renderer.rendertype.RenderTypes::entityTranslucent);
             slim = new Model.Simple(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM), net.minecraft.client.renderer.rendertype.RenderTypes::entityTranslucent);
@@ -298,10 +296,10 @@ public class SunmarketScreen extends SunScreen {
             RenderUtil.G.pose().pushMatrix();
             RenderUtil.G.pose().identity();
             int x0 = (int) realX(px), y0 = (int) realY(py), x1 = (int) realX(px + pw), y1 = (int) realY(py + ph);
-            RenderUtil.G.skin(model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, -5, look, -1.0625f, x0, y0, x1, y1);
+            RenderUtil.G.skin(model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, -5, yaw, -1.0625f, x0, y0, x1, y1);
             RenderUtil.G.pose().popMatrix();
         }
-        Text.centered(over ? "Move to turn" : "Hover to turn", x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
+        Text.centered(turn.hint(), x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
     }
 
     @Override

@@ -52,7 +52,8 @@ public class SunmarketScreen extends SunScreen {
     private final ClientSettings s = ClientSettings.get();
     private int cat;
     private Store.Item picked, hovered;
-    private float rowScroll, rowTarget, rowMax, spin;
+    private float rowScroll, rowTarget, rowMax;
+    private final Turntable turn = new Turntable();
     private long last = System.nanoTime();
     private String toast;
     private long toastAt;
@@ -270,9 +271,7 @@ public class SunmarketScreen extends SunScreen {
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
-        boolean over = hover(x, y, w, h);
-        if (!over) spin += dt * 40;
-        float yaw = over ? Math.max(-60, Math.min(60, (mx - (x + w / 2f)) * 0.8f)) : spin % 360f;
+        float yaw = turn.frame(hover(x, y, w, h), mouseDown, mx, dt);
         String cape = it == null || it.part("cape").isEmpty() ? s.cape : it.part("cape");
         com.sunclient.emote.Emote emote = null;
         if (it != null && !it.part("emote").isEmpty())
@@ -296,14 +295,14 @@ public class SunmarketScreen extends SunScreen {
             float pt = petEmote >= 0 ? ((System.currentTimeMillis() % (long) ((len + 0.7f) * 1000)) / 1000f) : 0;
             PlayerPreview.drawPet(x + w / 2f, fy + fh * 0.8f, fh * 0.75f, yaw, pet, petEmote, Math.min(len, pt));
         } else {
-            PlayerPreview.drawLook(x + w / 2f, fy + fh, fh, emote != null ? 0 : yaw, pose, cape, emote, (System.currentTimeMillis() % 4000) / 1000f, null, fit);
+            PlayerPreview.drawLook(x + w / 2f, fy + fh, fh, yaw, pose, cape, emote, (System.currentTimeMillis() % 4000) / 1000f, null, fit);
         }
         net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
         net.minecraft.client.renderer.GlStateManager.disableDepth();
         net.minecraft.client.renderer.GlStateManager.disableLighting();
         net.minecraft.client.renderer.GlStateManager.enableBlend();
         net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
-        Text.centered(over ? "Move to turn" : "Hover to turn", x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
+        Text.centered(turn.hint(), x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
     }
 
     @Override

@@ -20,7 +20,7 @@ import net.minecraft.world.entity.player.PlayerSkin;
 public class CosmeticsScreen extends SunSettingsScreen {
     private final ClientSettings s = ClientSettings.get();
     private static Model.Simple wide, slim;
-    private float spin;
+    private final Turntable turn = new Turntable();
     private long last = System.nanoTime();
 
     public CosmeticsScreen(Screen parent) { super(parent, true); }
@@ -250,11 +250,8 @@ public class CosmeticsScreen extends SunSettingsScreen {
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
-        boolean over = hover(x, y, w, h);
-        spin += dt * (over ? 0 : 18);
+        float yaw = turn.frame(hover(x, y, w, h), mouseDown, mx, dt);
         Identifier cape = Cosmetics.capeTexture(focus != null ? focus : s.cape);
-        // with a cape the player turns all the way round so you see it on the back
-        float look = over ? Math.max(-40, Math.min(40, (mx - (x + w / 2f)) * 0.6f)) * (cape != null ? 4.5f : 1) : cape != null ? spin * 2.2f % 360 : (float) Math.sin(spin / 30f) * 25;
 
         String name = mc.getUser().getName();
         float tagY = y + 10;
@@ -276,10 +273,10 @@ public class CosmeticsScreen extends SunSettingsScreen {
             RenderUtil.G.pose().pushMatrix();
             RenderUtil.G.pose().identity();
             int x0 = (int) realX(px), y0 = (int) realY(py), x1 = (int) realX(px + pw), y1 = (int) realY(py + ph);
-            RenderUtil.G.skin(model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, -5, look, -1.0625f, x0, y0, x1, y1);
+            RenderUtil.G.skin(model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, -5, yaw, -1.0625f, x0, y0, x1, y1);
             RenderUtil.G.pose().popMatrix();
         }
-        Text.centered(over ? "Move to turn" : "Hover to turn", x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
+        Text.centered(turn.hint(), x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
     }
 
     /** The back of a cape texture (10 x 16 at 12, 1 in the 64 x 32 layout), drawn h tall. */

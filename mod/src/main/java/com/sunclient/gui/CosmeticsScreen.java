@@ -19,7 +19,7 @@ import net.minecraft.util.ResourceLocation;
  */
 public class CosmeticsScreen extends SunSettingsScreen {
     private final ClientSettings s = ClientSettings.get();
-    private float spin;
+    private final Turntable turn = new Turntable();
     private long last = System.nanoTime();
 
     public CosmeticsScreen(GuiScreen parent) { super(parent, true); }
@@ -218,9 +218,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
-        boolean over = hover(x, y, w, h);
-        if (!over) spin += dt * 40;
-        float yaw = over ? Math.max(-60, Math.min(60, (mx - (x + w / 2f)) * 0.8f)) : spin % 360f;
+        float yaw = turn.frame(hover(x, y, w, h), mouseDown, mx, dt);
 
         String name = mc.getSession().getUsername();
         float tagY = y + 10;
@@ -233,7 +231,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
         Shape.box(x + w / 2f - fh * 0.22f, fy + fh - 2, fh * 0.44f, 4, 2, 0x40000000);
         PlayerPreview.drawLook(x + w / 2f, fy + fh, fh, yaw, Looks.Pose.STAND, focus != null ? focus : s.cape, null, 0, null, com.sunclient.cosmetic.Catalog.mine());
         ClientEventsReset.gui();
-        Text.centered(over ? "Move to turn" : "Hover to turn", x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
+        Text.centered(turn.hint(), x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);
     }
 
     /** The outside of a cape texture (10 x 16 at 1, 1 in the 64 x 32 layout: what others see), drawn h tall. */
