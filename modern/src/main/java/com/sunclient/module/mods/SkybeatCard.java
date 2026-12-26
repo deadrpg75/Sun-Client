@@ -32,8 +32,12 @@ final class SkybeatCard {
 
     static final float W = 330, H = 120, D = 100, M = 24;
     private static final float AX = 14, AY = 14, ART = 92, ART_R = 9;
-    private static final float COL = 152, COL_R = W - 16, COL_W = COL_R - COL;
-    private static final float BAR_Y = 74, CY = 101, CX = COL + COL_W / 2f, GAP = 32;
+    private static final float COL_R = W - 16, DISC_R = ART / 2f - 3f, LABEL_R = 17;
+    /** How far the playing disc slides out: its whole label clears the cover, so you can see it spin. */
+    private static final float DISC_OUT = ART / 2f + LABEL_R + 1;
+    private static final float BAR_Y = 74, CY = 101, GAP = 32;
+    /** Where the text beside the cover starts (further right with the disc on), its width and its middle. */
+    private float colX = 152, colW = COL_R - colX, midX = colX + colW / 2f;
     private static final float UNIT = 0.24f;            // blocks per layout unit at 100% size
     /** Texture pixels per layout unit. */
     static final int K = 3;
@@ -103,6 +107,9 @@ final class SkybeatCard {
         artFade = Math.min(1f, artFade + dt / 1.1f);
 
         boolean playing = t != null && t.playing();
+        colX = mod.vinyl.on() && t != null ? AX + ART / 2f + DISC_OUT + DISC_R + 11 : 152;
+        colW = COL_R - colX;
+        midX = colX + colW / 2f;
         discOut = approach(discOut, playing ? 1f : 0.25f, 0.45f);
         discSpeed = approach(discSpeed, playing ? 1f : 0f, 0.6f);
         discAngle = (discAngle + discSpeed * dt * 200f) % 360f;
@@ -198,15 +205,15 @@ final class SkybeatCard {
     int hit(float[] p) {
         if (p == null) return NONE;
         float x = p[0], y = p[1];
-        if (dist(x, y, CX, CY) <= 14) return PLAY;
-        if (dist(x, y, CX - GAP, CY) <= 12) return PREV;
-        if (dist(x, y, CX + GAP, CY) <= 12) return NEXT;
-        if (x >= COL - 3 && x <= COL_R + 3 && y >= BAR_Y - 6 && y <= BAR_Y + 8) return BAR;
+        if (dist(x, y, midX, CY) <= 14) return PLAY;
+        if (dist(x, y, midX - GAP, CY) <= 12) return PREV;
+        if (dist(x, y, midX + GAP, CY) <= 12) return NEXT;
+        if (x >= colX - 3 && x <= COL_R + 3 && y >= BAR_Y - 6 && y <= BAR_Y + 8) return BAR;
         if (x >= AX - 6 && x <= COL_R + 6 && y >= AY - 6 && y <= AY + ART + 6) return BODY;
         return NONE;
     }
 
-    float barFraction(float[] p) { return p == null ? 0 : Skybeat.clamp((p[0] - COL) / COL_W, 0, 1); }
+    float barFraction(float[] p) { return p == null ? 0 : Skybeat.clamp((p[0] - colX) / colW, 0, 1); }
 
     private static float dist(float x, float y, float cx, float cy) {
         return (float) Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
@@ -269,7 +276,7 @@ final class SkybeatCard {
 
     private void draw(NowPlaying.Track t) {
         float a = alpha;
-        if (mod.vinyl.on()) drawDisc(AX + ART / 2f + discOut * 28f, AY + ART / 2f, ART / 2f - 3f, a);
+        if (mod.vinyl.on()) drawDisc(AX + ART / 2f + discOut * DISC_OUT, AY + ART / 2f, DISC_R, a);
         for (int i = 3; i >= 1; i--) {
             float gg = i * 1.6f;
             fillRounded(AX - gg + 1, AY - gg + 2.5f, ART + gg * 2, ART + gg * 2, ART_R + gg, Skybeat.argb(new float[]{0, 0, 0}, 0.1f * a));
@@ -300,28 +307,28 @@ final class SkybeatCard {
         boolean mac = System.getProperty("os.name", "").toLowerCase().contains("mac");
         boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
         if (t == null && !mac && !win) {
-            txt("Music needs macOS for now", COL, 30, 13, 3, white(a));
-            txt("Now playing reads Spotify / Apple Music on a Mac", COL, 48, 7.5f, 1, white(0.85f * a));
+            txt("Music needs macOS for now", colX, 30, 13, 3, white(a));
+            txt("Now playing reads Spotify / Apple Music on a Mac", colX, 48, 7.5f, 1, white(0.85f * a));
             return;
         }
         if (t == null && win) {
-            txt("Nothing playing", COL, 30, 13, 3, white(a));
-            txt("Play something in Spotify, a browser or any player", COL, 48, 7.5f, 1, white(0.85f * a));
+            txt("Nothing playing", colX, 30, 13, 3, white(a));
+            txt("Play something in Spotify, a browser or any player", colX, 48, 7.5f, 1, white(0.85f * a));
             return;
         }
         if (t == null) {
-            txt("Allow music control", COL, 30, 13, 3, white(a));
-            txt("System Settings → Privacy & Security", COL, 48, 7.5f, 1, white(0.85f * a));
-            txt("→ Automation → Sun Client → Spotify / Music", COL, 59, 7.5f, 1, white(0.85f * a));
+            txt("Allow music control", colX, 30, 13, 3, white(a));
+            txt("System Settings → Privacy & Security", colX, 48, 7.5f, 1, white(0.85f * a));
+            txt("→ Automation → Sun Client → Spotify / Music", colX, 59, 7.5f, 1, white(0.85f * a));
             return;
         }
         boolean playing = t.playing();
         int accA = Skybeat.argb(acc, a);
         for (int i = 0; i < eq.length; i++) {
             float bh = 1.5f + 6.5f * eq[i];
-            rect(COL + i * 3.1f, 23.2f - bh, 1.9f, bh, accA);
+            rect(colX + i * 3.1f, 23.2f - bh, 1.9f, bh, accA);
         }
-        spaced(playing ? "NOW PLAYING" : "PAUSED", COL + 15, 16.6f, 6.2f, 3, accA, 0.9f);
+        spaced(playing ? "NOW PLAYING" : "PAUSED", colX + 15, 16.6f, 6.2f, 3, accA, 0.9f);
         String app = "Music".equals(t.app) ? "APPLE MUSIC" : t.app.toUpperCase();
         float aw = spacedWidth(app, 5.6f, 2, 0.8f);
         spaced(app, COL_R - aw, 16.6f, 5.6f, 2, white(0.6f * a), 0.8f);
@@ -334,11 +341,11 @@ final class SkybeatCard {
         float frac = t.duration > 0 ? (float) Math.min(1, pos / t.duration) : 0;
         float hb = hover[BAR];
         float bh = 2.4f + hb * 0.8f;
-        fillRounded(COL, BAR_Y, COL_W, bh, bh / 2f, white(0.3f * a));
-        if (hb > 0.01f && barPointer > frac) fillRounded(COL, BAR_Y, COL_W * barPointer, bh, bh / 2f, white(0.25f * hb * a));
-        fillRounded(COL, BAR_Y, Math.max(bh, COL_W * frac), bh, bh / 2f, accA);
-        disk(COL + COL_W * frac, BAR_Y + bh / 2f, 2.3f + 1.6f * hb, white(a));
-        txt(clock(pos), COL, BAR_Y + 6, 6.3f, 1, white(0.75f * a));
+        fillRounded(colX, BAR_Y, colW, bh, bh / 2f, white(0.3f * a));
+        if (hb > 0.01f && barPointer > frac) fillRounded(colX, BAR_Y, colW * barPointer, bh, bh / 2f, white(0.25f * hb * a));
+        fillRounded(colX, BAR_Y, Math.max(bh, colW * frac), bh, bh / 2f, accA);
+        disk(colX + colW * frac, BAR_Y + bh / 2f, 2.3f + 1.6f * hb, white(a));
+        txt(clock(pos), colX, BAR_Y + 6, 6.3f, 1, white(0.75f * a));
         String left = "-" + clock(Math.max(0, t.duration - pos));
         txt(left, COL_R - width(left, 6.3f, 1), BAR_Y + 6, 6.3f, 1, white(0.75f * a));
         drawControls(playing, a);
@@ -346,26 +353,26 @@ final class SkybeatCard {
 
     private void textBlock(String[] s, float dy, float a) {
         if (a <= 0.01f || s[0].isEmpty()) return;
-        txt(trim(s[0], COL_W, 15, 3), COL, 27 + dy, 15, 3, white(a));
-        txt(trim(s[1], COL_W, 9.5f, 1), COL, 46.5f + dy, 9.5f, 1, white(0.9f * a));
-        txt(trim(s[2], COL_W, 7.2f, 0), COL, 58.5f + dy, 7.2f, 0, white(0.7f * a));
+        txt(trim(s[0], colW, 15, 3), colX, 27 + dy, 15, 3, white(a));
+        txt(trim(s[1], colW, 9.5f, 1), colX, 46.5f + dy, 9.5f, 1, white(0.9f * a));
+        txt(trim(s[2], colW, 7.2f, 0), colX, 58.5f + dy, 7.2f, 0, white(0.7f * a));
     }
 
     private void drawControls(boolean playing, float a) {
         float[] acc = mod.accent;
         int ink = Skybeat.argb(Skybeat.mix(acc, new float[]{0, 0, 0}, 0.82f), a);
         float hp = hover[PLAY], r = 11.5f + 1.3f * hp + 2.2f * pulse[PLAY];
-        if (hp > 0.01f) ring(CX, CY, r + 3.2f, 1f, 0, 360, Skybeat.argb(acc, 0.7f * hp * a));
-        disk(CX, CY, r, white(a));
+        if (hp > 0.01f) ring(midX, CY, r + 3.2f, 1f, 0, 360, Skybeat.argb(acc, 0.7f * hp * a));
+        disk(midX, CY, r, white(a));
         if (playing) {
-            rect(CX - 4.3f, CY - 4.6f, 2.8f, 9.2f, ink);
-            rect(CX + 1.5f, CY - 4.6f, 2.8f, 9.2f, ink);
-        } else tri(CX - 3f, CY - 5.4f, CX - 3f, CY + 5.4f, CX + 5.8f, CY, ink);
+            rect(midX - 4.3f, CY - 4.6f, 2.8f, 9.2f, ink);
+            rect(midX + 1.5f, CY - 4.6f, 2.8f, 9.2f, ink);
+        } else tri(midX - 3f, CY - 5.4f, midX - 3f, CY + 5.4f, midX + 5.8f, CY, ink);
 
         boolean seek = mod.arrows.is("Seek 10 s");
         for (int side = -1; side <= 1; side += 2) {
             int id = side < 0 ? PREV : NEXT;
-            float x = CX + side * GAP, h = hover[id];
+            float x = midX + side * GAP, h = hover[id];
             if (h > 0.01f || pulse[id] > 0.01f) disk(x, CY, 10.5f + pulse[id] * 2f, white((0.14f * h + 0.25f * pulse[id]) * a));
             int c = white((0.72f + 0.28f * h) * a);
             float d = side;
@@ -381,15 +388,18 @@ final class SkybeatCard {
 
     private void drawDisc(float cx, float cy, float r, float a) {
         disk(cx, cy, r, Skybeat.argb(new float[]{0.045f, 0.045f, 0.055f}, a));
-        for (float gg = r - 3; gg > 15; gg -= 3.6f) ring(cx, cy, gg, 0.45f, 0, 360, white(0.055f * a));
+        for (float gg = r - 3; gg > LABEL_R + 1; gg -= 3.6f) ring(cx, cy, gg, 0.45f, 0, 360, white(0.055f * a));
         ring(cx, cy, r - 0.4f, 0.8f, 0, 360, white(0.09f * a));
-        ring(cx, cy, r * 0.66f, r * 0.42f, discAngle, 32, white(0.05f * a));
-        ring(cx, cy, r * 0.66f, r * 0.42f, discAngle + 180, 32, white(0.05f * a));
-        disk(cx, cy, 13.5f, Skybeat.argb(mod.accent, a));
-        ring(cx, cy, 9f, 0.6f, 0, 360, Skybeat.argb(Skybeat.mix(mod.accent, new float[]{0, 0, 0}, 0.4f), a));
-        disk(cx + 6f * (float) Math.cos(Math.toRadians(discAngle)), cy + 6f * (float) Math.sin(Math.toRadians(discAngle)),
-                1.1f, Skybeat.argb(Skybeat.mix(mod.accent, new float[]{1, 1, 1}, 0.6f), a));
-        disk(cx, cy, 1.8f, Skybeat.argb(new float[]{0.02f, 0.02f, 0.02f}, a));
+        // light streaks and the label turn with the record
+        float mid = (r + LABEL_R) / 2f, band = r - LABEL_R - 3;
+        for (int i = 0; i < 2; i++) {
+            ring(cx, cy, mid, band, discAngle + i * 180, 34, white(0.07f * a));
+            ring(cx, cy, mid, band, discAngle + 9 + i * 180, 16, white(0.10f * a));
+        }
+        disk(cx, cy, LABEL_R, Skybeat.argb(mod.accent, a));
+        if (cover != null) label(cover, cx, cy, LABEL_R - 1, a);
+        disk(cx, cy, 3.4f, Skybeat.argb(new float[]{0.045f, 0.045f, 0.055f}, a));
+        disk(cx, cy, 1.5f, white(0.75f * a));
     }
 
     private void placeholder(float a) {
@@ -446,6 +456,23 @@ final class SkybeatCard {
         g.clip(new RoundRectangle2D.Float(AX, AY, ART, ART, ART_R * 2, ART_R * 2));
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Skybeat.clamp(a, 0, 1)));
         g.drawImage(img, Math.round(AX), Math.round(AY), Math.round(ART), Math.round(ART), null);
+        g.setComposite(comp);
+        g.setClip(clip);
+    }
+
+    /** The cover as the record's round label, turned with it. */
+    private void label(BufferedImage img, float cx, float cy, float r, float a) {
+        if (a <= 0.01f || shadow) return;
+        java.awt.Shape clip = g.getClip();
+        java.awt.Composite comp = g.getComposite();
+        java.awt.geom.AffineTransform at = g.getTransform();
+        g.clip(new java.awt.geom.Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2));
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Skybeat.clamp(a, 0, 1)));
+        g.rotate(Math.toRadians(discAngle), cx, cy);
+        g.translate(cx - r, cy - r);
+        g.scale(r * 2 / img.getWidth(), r * 2 / img.getHeight());
+        g.drawImage(img, 0, 0, null);
+        g.setTransform(at);
         g.setComposite(comp);
         g.setClip(clip);
     }
