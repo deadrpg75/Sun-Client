@@ -583,15 +583,31 @@ public final class Extras {
 
     /** FOV without the in-game slider's limits, and how much sprinting / speed widens it. */
     public static final class FovChanger extends Module {
-        public final Setting.Num fov = add(new Setting.Num("FOV", 90, 30, 140, 1));
+        public static final float MAX = 110;
+        public final Setting.Num fov = add(new Setting.Num("FOV", 90, 30, MAX, 1));
         public final Setting.Bool dynamic = add(new Setting.Bool("Sprint FOV change", true));
+        public final Setting.Num sprint = add(new Setting.Num("FOV while sprinting (0 = game)", 0, 0, MAX, 1));
+        public final Setting.Num speed1 = add(new Setting.Num("FOV with Speed I (0 = game)", 0, 0, MAX, 1));
+        public final Setting.Num speed2 = add(new Setting.Num("FOV with Speed II+ (0 = game)", 0, 0, MAX, 1));
+        public final Setting.Num slow = add(new Setting.Num("FOV with Slowness (0 = game)", 0, 0, MAX, 1));
+        public final Setting.Num flying = add(new Setting.Num("FOV while flying (0 = game)", 0, 0, MAX, 1));
         public FovChanger() { super("fov_changer", "FOV Changer", "Wider or narrower view", Category.VISUAL, false); }
 
-        /** Applied to the base FOV (before zoom); returns the new value. */
+        /** Applied to the base FOV (before zoom); returns the new value, never above 110. */
         public float apply(float vanilla, float setting) {
             if (!on()) return vanilla;
             float effect = setting <= 0 ? 1 : vanilla / setting;                // what sprinting/speed did
-            return fov.get().floatValue() * (dynamic.on() ? effect : 1);
+            net.minecraft.world.entity.player.Player p = net.minecraft.client.Minecraft.getInstance().player;
+            float own = 0;
+            if (p != null && !p.isInWater() && !p.isUsingItem()) {
+                if (p.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)) own = slow.getFloat();
+                else if (p.hasEffect(net.minecraft.world.effect.MobEffects.SPEED))
+                    own = (p.getEffect(net.minecraft.world.effect.MobEffects.SPEED).getAmplifier() >= 1 ? speed2 : speed1).getFloat();
+                if (own <= 0 && p.getAbilities().flying) own = flying.getFloat();
+                if (own <= 0 && p.isSprinting()) own = sprint.getFloat();
+            }
+            float out = own > 0 ? own : fov.get().floatValue() * (dynamic.on() ? effect : 1);
+            return Math.max(1, Math.min(MAX, out));
         }
     }
 }
