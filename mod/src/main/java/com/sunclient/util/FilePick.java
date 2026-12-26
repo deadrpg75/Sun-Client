@@ -26,7 +26,7 @@ public final class FilePick {
             } else {
                 pb = new ProcessBuilder("zenity", "--file-selection", "--title=" + title, "--file-filter=*." + ext);
             }
-            Process p = pb.start();
+            Process p = com.sunclient.net.NoLeftovers.helper(pb.start());
             ByteArrayOutputStream buf = new ByteArrayOutputStream();
             InputStream in = p.getInputStream();
             byte[] b = new byte[4096];

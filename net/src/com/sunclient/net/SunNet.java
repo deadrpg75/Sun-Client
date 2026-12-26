@@ -58,6 +58,7 @@ public final class SunNet {
     private static SunNet instance;
 
     public static synchronized SunNet get(File dataDir) {
+        NoLeftovers.guard();
         if (instance == null) instance = new SunNet(dataDir);
         return instance;
     }

@@ -337,8 +337,12 @@ final class GameLauncher {
         return start(paths, command(paths, install, s, instance), s, instance, log, onStarted);
     }
 
+    /** The game that runs now, null when none does. */
+    static volatile Process game;
+
     private static int start(Paths paths, List<String> cmd, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
         Progress.stage("Starting the game", 1, 1);
+        game = null;
         if (s.syncSettings && !instance.ownSettings) SettingsSync.pull(paths, instance, log);
         java.util.Map<String, byte[]> before = s.modSweep ? SettingsSync.snapshot(instance) : null;
         instance.lastPlayed = System.currentTimeMillis();
@@ -352,6 +356,8 @@ final class GameLauncher {
                     : "GpuPreference=1;".equals(gpu) ? "power saving (integrated GPU)" : "chosen by Windows"));
         }
         Process p = new ProcessBuilder(cmd).directory(instance.dir).redirectErrorStream(true).start();
+        game = p;
+        GameSession.began(paths, instance, p);
         if (onStarted != null) onStarted.run();
         Stats stats = Stats.get(paths);
         stats.begin(instance);
@@ -370,6 +376,7 @@ final class GameLauncher {
             }
             code = p.waitFor();
         } finally {
+            game = null;
             stats.end(instance);
         }
         log.line("Game exited with code " + code);
@@ -382,6 +389,7 @@ final class GameLauncher {
             if (shots != null) for (File f : shots) if (f.getName().startsWith("sweep-")) f.delete();
         }
         if (s.syncSettings && !instance.ownSettings) SettingsSync.push(paths, instance);
+        GameSession.ended(paths);
         return code;
     }
 

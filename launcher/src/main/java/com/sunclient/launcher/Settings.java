@@ -9,7 +9,6 @@ final class Settings {
     String javaPath = "";
     boolean hideWhilePlaying = true;
     /** While the game runs: clicking Sun Client (Dock, taskbar, tray) or opening it again shows the launcher. */
-    boolean openWhilePlaying = true;
     String selectedInstance = "";
     String backgroundImage = "";
     String curseforgeKey = "";
@@ -109,7 +108,6 @@ final class Settings {
             memoryMb = Integer.parseInt(p.getProperty("memoryMb", String.valueOf(memoryMb)));
             javaPath = p.getProperty("javaPath", javaPath);
             hideWhilePlaying = Boolean.parseBoolean(p.getProperty("hideWhilePlaying", String.valueOf(hideWhilePlaying)));
-            openWhilePlaying = Boolean.parseBoolean(p.getProperty("openWhilePlaying", String.valueOf(openWhilePlaying)));
             selectedInstance = p.getProperty("selectedInstance", selectedInstance);
             backgroundImage = p.getProperty("backgroundImage", backgroundImage);
             curseforgeKey = p.getProperty("curseforgeKey", curseforgeKey);
@@ -156,7 +154,6 @@ final class Settings {
         p.setProperty("memoryMb", String.valueOf(memoryMb));
         p.setProperty("javaPath", javaPath);
         p.setProperty("hideWhilePlaying", String.valueOf(hideWhilePlaying));
-        p.setProperty("openWhilePlaying", String.valueOf(openWhilePlaying));
         p.setProperty("selectedInstance", selectedInstance);
         p.setProperty("backgroundImage", backgroundImage);
         p.setProperty("curseforgeKey", curseforgeKey);

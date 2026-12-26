@@ -76,8 +76,16 @@ Add `--nogui` to skip the window.
   - **Install OptiFine**: opens OptiFine's official download page for 1.8.9 HD U M5, and as soon as the browser saves the jar to Downloads, the launcher puts it in the instance.
   - Shaders go to `shaderpacks/` (they need OptiFine). Maps come from CurseForge (Modrinth has none) and are unpacked into `saves/`. Data packs only exist from Minecraft 1.13, so that tab explains why it is empty.
 - **Browse:** mods, modpacks, resource packs, shaders, maps and data packs from Modrinth or CurseForge (API key in Settings), filtered to 1.8.9.
-- **Settings:** theme, username, CurseForge key, Java 8 with auto-detect, memory, native Apple Silicon, settings sync, hide while playing.
+- **Settings:** theme, username, CurseForge key, Java 8 with auto-detect, memory, native Apple Silicon, settings sync, minimise while playing.
 - **Console:** full launcher and game log, with a Copy button.
+
+## Nothing runs in the background
+- Closing the launcher quits it completely, also while you play; the game goes on by itself. While you play, an open launcher is minimised in the Dock or taskbar, never hidden (Settings, Minimise while playing).
+- Sun Client installs no service and no login or startup item. It only runs when you open it.
+- Some features use a small helper program while they are on: reading the current song, keeping the display awake, file pickers. They end together with the launcher or the game (`net/src/com/sunclient/net/NoLeftovers.java`).
+- If closing ever hangs, the launcher ends itself after 10 seconds and the game after 60.
+- The one exception is an update: a short script waits for the launcher to close, swaps the app, opens the new version and ends.
+- Check it yourself: close everything and look in Activity Monitor (macOS) or Task Manager (Windows).
 
 ## In game
 - **Lobby:** you stand in a little 3D world in front of the Cherry Grove scene of your theme, with your party beside you and blossoms falling. Tabs: Horizon (play), Solarium (skin, poses like sitting on a log or sleeping in a bed, spawn-in styles, capes, emotes), Solstice Pass, Sunmarket, Constellations (friends) and Solar Settings.

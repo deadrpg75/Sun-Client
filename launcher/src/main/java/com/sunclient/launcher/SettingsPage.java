@@ -202,12 +202,8 @@ final class SettingsPage extends JPanel {
         c.add(row("Desktop icons", "One double-click straight into an instance, a world or a server.", desk[0]));
         c.add(row("Keep mods up to date", "Before Play, mods move to the newest version made for their Minecraft version. Versions you picked yourself and modpacks stay.",
                 new Ui.Toggle(app.settings.updateMods, on -> { app.settings.updateMods = on; app.settings.save(); })));
-        c.add(row("Hide while playing", "Hide the launcher while the game is running.", new Ui.Toggle(app.settings.hideWhilePlaying, new Consumer<Boolean>() {
-            public void accept(Boolean on) { app.settings.hideWhilePlaying = on; app.settings.save(); }
-        })));
-        c.add(row("Open while playing", (Platform.isMac() ? "Click Sun Client in the Dock" : "Click the Sun Client icon in the system tray")
-                + " or open Sun Client again to bring the launcher back while the game runs. Off: it stays hidden until the game closes.",
-                new Ui.Toggle(app.settings.openWhilePlaying, on -> { app.settings.openWhilePlaying = on; app.settings.save(); app.playingTray(); })));
+        c.add(row("Minimise while playing", "The launcher waits in the " + (Platform.isMac() ? "Dock" : "taskbar") + " while the game runs. Closing it always quits it completely; the game goes on.",
+                new Ui.Toggle(app.settings.hideWhilePlaying, on -> { app.settings.hideWhilePlaying = on; app.settings.save(); })));
 
         Ui.Row bg = new Ui.Row(8);
         bg.add(new Ui.Button("Choose image…", Icons.IMAGE.size(15), Ui.Button.SECONDARY, 34, new Runnable() {

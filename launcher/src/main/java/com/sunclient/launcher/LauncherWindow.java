@@ -188,17 +188,24 @@ final class LauncherWindow {
         rp.putClientProperty("apple.awt.transparentTitleBar", Boolean.TRUE);
         rp.putClientProperty("apple.awt.windowTitleVisible", Boolean.FALSE);
         rp.putClientProperty("apple.awt.fullscreenable", Boolean.TRUE);      // the green button / ⌃⌘F make it full screen
-        // closing while the game runs only hides the launcher, so the game keeps its log and stats; otherwise quit
+        // closing always quits, also while you play: Sun Client never stays behind without a window. The game goes on by
+        // itself, and the next start does what's left (GameSession).
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent e) {
-                if (running || launching) { frame.setVisible(false); playingTray(); }
-                else System.exit(0);
+                Process test = GameLauncher.game;
+                if (running && test != null && (settings.modSweep || settings.findFps)) {      // a test run: end it and put your settings back first
+                    closing = true;
+                    setStatus("Ending the test…", Ui.MUTED);
+                    test.destroy();
+                } else System.exit(0);
             }
         });
         SingleInstance.listen(paths, t -> SwingUtilities.invokeLater(() -> { reopen(); if (t != null) openTarget(t); }));
         onDockReopen(() -> SwingUtilities.invokeLater(this::reopen));
-        Runtime.getRuntime().addShutdownHook(new Thread(this::stopKeepAwake));      // never leave caffeinate running
+        com.sunclient.net.NoLeftovers.patienceMs = 10_000;
+        com.sunclient.net.NoLeftovers.guard();
+        GameSession.finish(paths, settings, instances, log);
         frame.getContentPane().setBackground(Ui.BG);
         frame.setContentPane(root);
         frame.setMinimumSize(new Dimension(1080, 680));
@@ -329,7 +336,7 @@ final class LauncherWindow {
     void openTarget(String s) {
         Shortcuts.Target t = Shortcuts.Target.of(s, instances);
         if (t == null) { setStatus("What that desktop icon opens no longer exists.", Ui.RED); return; }
-        if (running || launching) { setStatus("Close the game that's open first, then use the icon again.", Ui.RED); return; }
+        if (gameOpen()) { setStatus("Close the game that's open first, then use the icon again.", Ui.RED); return; }
         openedTarget = s;
         if (t.server != null) { quickPlay(t.server); return; }
         if (!t.instance.id.equals(settings.selectedInstance)) {
@@ -417,7 +424,7 @@ final class LauncherWindow {
                 return;
             }
             if (status != null) status.accept("Sun Client " + r.version + " is available.");
-            if ((Updater.canInstall() || dryRun()) && !running && !launching) {   // installed builds update themselves, no questions
+            if ((Updater.canInstall() || dryRun()) && !gameOpen()) {   // installed builds update themselves, no questions
                 autoUpdate(r, wantedPlay, status);
                 return;
             }
@@ -449,7 +456,7 @@ final class LauncherWindow {
             return;
         }
         if (!inPlace) { openUrl(r.page); return; }
-        if (running || launching) {
+        if (gameOpen()) {
             JOptionPane.showMessageDialog(frame, "Minecraft is running from this launcher. Quit the game, then update from Settings → Updates.", "Close the game first", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -581,7 +588,7 @@ final class LauncherWindow {
 
     /** "Update mods now" on an instance's Settings tab. */
     void updateMods(final Instance in) {
-        if (launching || running) { setStatus("Close the game first.", Ui.RED); return; }
+        if (gameOpen()) { setStatus("Close the game first.", Ui.RED); return; }
         launching = true;                                      // no Play while files are being swapped
         refreshPlayButtons();
         setStatus("Checking " + in.name + "'s mods…", Ui.MUTED);
@@ -935,8 +942,7 @@ final class LauncherWindow {
         opening = false;
         if (openingGiveUp != null) openingGiveUp.stop();
         refreshPlayButtons();
-        if (settings.hideWhilePlaying && frame != null) frame.setVisible(false);
-        playingTray();
+        if (settings.hideWhilePlaying && frame != null) frame.setExtendedState(frame.getExtendedState() | Frame.ICONIFIED);     // in the Dock / taskbar, never hidden
     }
 
     private void onLog(String s) {
@@ -960,8 +966,15 @@ final class LauncherWindow {
 
     // ------------------------------------------------------------------ actions
 
+    /** A game is open or starting, also one started before the launcher was closed and opened again. */
+    boolean gameOpen() { return running || launching || GameSession.open(paths); }
+
+    /** The window was closed during a test run: quit as soon as your settings are back. */
+    private volatile boolean closing;
+
     void play() {
         if (launching || running) return;
+        if (gameOpen()) { setStatus("Close the game that's open first.", Ui.RED); return; }
         if (updateText != null) { playAfterUpdate = true; setStatus("Sun Client is updating; the game starts right after.", Ui.MUTED); return; }
         if (required != null) { offerUpdate(required, null); return; }          // updates are mandatory
         if ((updatesRequired() || dryRun()) && !updateChecked) {                           // wait for the check, then play
@@ -1040,6 +1053,7 @@ final class LauncherWindow {
                     settings.findFps = false;
                     settings.modSweep = false;
                 }
+                if (closing) System.exit(0);
                 instances.pickUp();
                 final int exit = code;
                 final Restart again = Restart.take(paths);
@@ -1059,9 +1073,8 @@ final class LauncherWindow {
                             play();
                             if (launching) return;                        // the window stays as it was
                         }
-                        if (frame != null) { frame.setVisible(true); frame.toFront(); }
-                        playingTray();
-                        if (sweep) {
+                        if (frame != null) { frame.setVisible(true); frame.setExtendedState(frame.getExtendedState() & ~Frame.ICONIFIED); frame.toFront(); }
+                                        if (sweep) {
                             if (findReport != null) {
                                 log.line("Mod test results for " + instance.name + ":");
                                 for (String l : findReport.split("\n")) log.line(l);
@@ -1276,12 +1289,12 @@ final class LauncherWindow {
         }
         if (!"yes".equals(settings.caffeinate) || caffeinate != null) return;
         try {
-            if (Platform.isMac()) caffeinate = new ProcessBuilder("/usr/bin/caffeinate", "-d", "-i").start();
+            if (Platform.isMac()) caffeinate = com.sunclient.net.NoLeftovers.helper(new ProcessBuilder("/usr/bin/caffeinate", "-d", "-i", "-w", String.valueOf(com.sunclient.net.NoLeftovers.pid())).start());     // -w: ends with the launcher, even after a crash
             else if (Platform.isWindows()) {
                 // ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED, held by this helper until it is stopped
                 String ps = "Add-Type -Name P -Namespace W -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);';"
-                        + "[void][W.P]::SetThreadExecutionState(0x80000003); while ($true) { Start-Sleep -Seconds 30 }";
-                caffeinate = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps).start();
+                        + "[void][W.P]::SetThreadExecutionState(0x80000003); while (Get-Process -Id " + com.sunclient.net.NoLeftovers.pid() + " -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 5 }";
+                caffeinate = com.sunclient.net.NoLeftovers.helper(new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps).start());
             }
         }
         catch (Exception e) { log.line("Couldn't keep the display awake: " + e.getMessage()); }
@@ -1569,17 +1582,14 @@ final class LauncherWindow {
     }
 
     /**
-     * Shows the launcher when asked from outside (Dock click, a second launch, the tray icon). While the game runs
-     * this only happens with Settings → Open while playing on.
+     * Shows the launcher when asked from outside (Dock click, a second launch).
      */
     void reopen() {
         if (frame == null) return;
-        if ((running || launching) && !settings.openWhilePlaying) return;
         frame.setVisible(true);
         frame.setState(Frame.NORMAL);
         frame.toFront();
         frame.requestFocus();
-        playingTray();
     }
 
     /** macOS: clicking the Dock icon of a running app with no window shown (java.awt.desktop, Java 9+; by reflection). */
@@ -1593,34 +1603,6 @@ final class LauncherWindow {
             Class<?> sys = Class.forName("java.awt.desktop.SystemEventListener");
             Desktop.class.getMethod("addAppEventListener", sys).invoke(Desktop.getDesktop(), proxy);
         } catch (Throwable ignored) {}              // Java 8: no Dock events (the bundled app runs on 17)
-    }
-
-    private java.awt.TrayIcon playTray;
-
-    /**
-     * Windows / Linux: while the game runs and the launcher is hidden, a tray icon brings it back (macOS uses the Dock).
-     * Removed again when the launcher shows, the game ends or the setting is off.
-     */
-    void playingTray() {
-        if (Platform.isMac()) return;
-        boolean want = (running || launching) && settings.openWhilePlaying && frame != null && !frame.isVisible();
-        try {
-            if (!java.awt.SystemTray.isSupported()) return;
-            if (want && playTray == null) {
-                playTray = new java.awt.TrayIcon(renderIcon(64, "Sunrise".equals(wantedIcon())), "Sun Client: click to open the launcher");
-                playTray.setImageAutoSize(true);
-                playTray.addActionListener(e -> SwingUtilities.invokeLater(this::reopen));
-                playTray.addMouseListener(new java.awt.event.MouseAdapter() {
-                    @Override public void mouseClicked(java.awt.event.MouseEvent e) {
-                        if (e.getButton() == java.awt.event.MouseEvent.BUTTON1) SwingUtilities.invokeLater(LauncherWindow.this::reopen);
-                    }
-                });
-                java.awt.SystemTray.getSystemTray().add(playTray);
-            } else if (!want && playTray != null) {
-                java.awt.SystemTray.getSystemTray().remove(playTray);
-                playTray = null;
-            }
-        } catch (Exception ignored) {}
     }
 
     private java.awt.TrayIcon tray;

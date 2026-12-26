@@ -206,7 +206,7 @@ public final class NowPlaying {
 
     private static String osascript(String script) {
         try {
-            Process p = new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start();
+            Process p = com.sunclient.net.NoLeftovers.helper(new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start());
             BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
             StringBuilder b = new StringBuilder();
             String line;

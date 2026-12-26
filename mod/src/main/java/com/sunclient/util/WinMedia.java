@@ -34,7 +34,7 @@ final class WinMedia {
             "$R=[Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]\n" +
             "$dir='" + dir + "'; New-Item -ItemType Directory -Force -Path $dir|Out-Null\n" +
             "$last=''; $art=''; $n=0\n" +
-            "while($true){\n" +
+            "while(Get-Process -Id " + com.sunclient.net.NoLeftovers.pid() + "){\n" +
             " $out='N'\n" +
             " $s=$mgr.GetCurrentSession()\n" +
             " if($s){\n" +
@@ -66,7 +66,7 @@ final class WinMedia {
     /** Runs the poller; calls {@code sink} with each parsed track (null = nothing playing). Blocks until stopped. */
     static void run(File artDir, Sink sink) {
         try {
-            Process p = powershell(pollScript(artDir));
+            Process p = com.sunclient.net.NoLeftovers.helper(powershell(pollScript(artDir)));
             synchronized (WinMedia.class) { proc = p; }
             BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
             String line, artFor = "";
@@ -111,7 +111,7 @@ final class WinMedia {
         else if ("previous".equals(what)) call = "TrySkipPreviousAsync()";
         else call = "TryChangePlaybackPositionAsync([long](" + String.format(java.util.Locale.ROOT, "%.3f", seconds) + "*10000000))";
         try {
-            Process p = powershell(PRELUDE + "$s=$mgr.GetCurrentSession(); if($s){Await ($s." + call + ") ([bool])|Out-Null}\n");
+            Process p = com.sunclient.net.NoLeftovers.helper(powershell(PRELUDE + "$s=$mgr.GetCurrentSession(); if($s){Await ($s." + call + ") ([bool])|Out-Null}\n"));
             p.getInputStream().close();
             p.waitFor();
         } catch (Exception e) {
