@@ -33,6 +33,11 @@ public abstract class Setting<T> {
 
     public void reset() { set(defaultValue); }
 
+    public boolean isDefault() {
+        if (defaultValue instanceof Number && get() instanceof Number) return Math.abs(((Number) (Object) defaultValue).doubleValue() - ((Number) (Object) get()).doubleValue()) < 1e-6;
+        return defaultValue == null ? get() == null : defaultValue.equals(get());
+    }
+
     public abstract void save(JsonObject o);
 
     public abstract void load(JsonObject o);

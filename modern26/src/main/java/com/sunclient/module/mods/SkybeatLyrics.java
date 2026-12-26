@@ -68,7 +68,7 @@ public final class SkybeatLyrics {
 
         net.minecraft.client.Camera camera = mc.gameRenderer.mainCamera();
         place.frame(mod.place.get(), camera.yRot(), camera.xRot(), mod.textAzimuth.getFloat(), mod.textHeight.getFloat());
-        float d = mod.distance.getFloat(), w = d * mod.textSize.getFloat() / 100f / 2f;
+        float d = mod.distance.getFloat(), w = d * mod.textSize.getFloat() / 100f * 0.85f;
         Matrix4f m = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf()))
                 .rotateY((float) Math.toRadians(-place.azimuth)).rotateX((float) Math.toRadians(place.elevation))
                 .translate(0, 0, -d).scale(w, w * LyricsPainter.H / LyricsPainter.W, 1);

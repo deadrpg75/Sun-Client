@@ -32,6 +32,11 @@ public abstract class Module {
     /** Foldable groups of the options page; empty = one plain list. */
     public final List<Section> sections = new ArrayList<>();
 
+    /** The options page: the main options first, then the folding groups (module/Sections). */
+    private List<Section> page;
+
+    public List<Section> page() { return page != null ? page : (page = Sections.of(this)); }
+
     protected Section section(String title, com.sunclient.module.setting.BoolSetting master, Setting<?>... rows) {
         Section s = new Section(title, master, rows);
         sections.add(s);

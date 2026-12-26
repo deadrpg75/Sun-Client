@@ -130,9 +130,10 @@ public class Skybeat extends Module {
 
     public Skybeat() {
         super("Skybeat", "Album cover paints the sky", Category.MODS, true);
-        section("Sky", null, theme, hue, saturation, style, motion, strength, transition, clouds);
+        com.sunclient.event.EventBus.register(this);          // draws the lyrics
+        section(null, null, theme, hue, saturation, style, motion, strength, transition, clouds);
         section("Sky player", player, size, position, azimuth, height, arrows, vinyl, reset);
-        section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing, lyricsFolder);
+        section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing, lyricsFolder).note(() -> com.sunclient.lyrics.Lyrics.status);
         section("Lyrics position", null, place, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
         section("Lyrics animation", null, entrance, emphasis, lift, wave, dots).when(() -> lyrics.on());
         section("Lyrics colours", null, textColours, sung, waitingColour, waiting, gradient, gradientColour).when(() -> lyrics.on());

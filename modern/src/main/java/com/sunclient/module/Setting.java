@@ -35,6 +35,10 @@ public abstract class Setting<T> {
     }
 
     public void reset() { set(def); }
+    public boolean isDefault() {
+        if (def instanceof Number && get() instanceof Number) return Math.abs(((Number) (Object) def).doubleValue() - ((Number) (Object) get()).doubleValue()) < 1e-6;
+        return def.equals(get());
+    }
 
     public abstract JsonElement save();
     public abstract void load(JsonElement e);
@@ -144,6 +148,7 @@ public abstract class Setting<T> {
             if (mc.options != null) mc.options.save();
         }
         public void unbind() { bind(com.mojang.blaze3d.platform.InputConstants.UNKNOWN); }
+        @Override public boolean isDefault() { net.minecraft.client.KeyMapping k = mapping.get(); return k == null || k.isDefault(); }
         @Override public void reset() { net.minecraft.client.KeyMapping k = mapping.get(); if (k != null) bind(k.getDefaultKey()); }
         public boolean unbound() { net.minecraft.client.KeyMapping k = mapping.get(); return k == null || k.isUnbound(); }
         /** "C", "Right Shift", "Mouse 4", or "None". */

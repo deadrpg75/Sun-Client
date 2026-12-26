@@ -71,7 +71,7 @@ final class SkybeatLyrics {
         float yaw = view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * partial;
         float pitch = view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * partial;
         place.frame(mod.place.get(), yaw, pitch, mod.textAzimuth.getFloat(), mod.textHeight.getFloat());
-        float d = mod.distance.getFloat(), w = d * mod.textSize.getFloat() / 100f / 2f, h = w * LyricsPainter.H / LyricsPainter.W;
+        float d = mod.distance.getFloat(), w = d * mod.textSize.getFloat() / 100f * 0.85f, h = w * LyricsPainter.H / LyricsPainter.W;
 
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, view.getEyeHeight(), 0);

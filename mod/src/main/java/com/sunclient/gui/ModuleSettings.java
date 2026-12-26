@@ -19,7 +19,7 @@ final class ModuleSettings {
 
     static final float ROW = 26;
     /** Height of a text-box row: the label line plus the box. */
-    static final float TEMPLATE_ROW = 42;
+    static final float TEMPLATE_ROW = 50;
 
     /** The wording box being typed into, if any (one at a time, across every screen). */
     private static TemplateSetting focused;
@@ -29,22 +29,16 @@ final class ModuleSettings {
     /** Height the rows for {@code m} need. */
     static float height(Module m) {
         float h = 0;
-        boolean style = false;
         for (Object item : items(m)) {
-            if (item instanceof com.sunclient.module.Section) { h += SECTION; continue; }
+            if (item instanceof com.sunclient.module.Section) { h += sectionHeight((com.sunclient.module.Section) item); continue; }
             Setting<?> s = (Setting<?>) item;
-            if (!style && isStyleRow(m, s)) { h += HEADING; style = true; }
             h += rowHeight(s);
         }
         return h;
     }
 
-    /** Height of a "Style" heading above the shared style rows. */
+    /** Height of the line above the main options. */
     static final float HEADING = 22;
-
-    private static boolean isStyleRow(Module m, Setting<?> s) {
-        return m instanceof com.sunclient.module.TextHud && ((com.sunclient.module.TextHud) m).isStyle(s);
-    }
 
     private static float rowHeight(Setting<?> s) {
         if (!s.visible.getAsBoolean()) return 0;
@@ -90,24 +84,56 @@ final class ModuleSettings {
     /** Height of a section's line, with the gap below it. */
     static final float SECTION = 28;
 
-    /** What the page shows, top to bottom: options, or folding sections with the options of the open ones. */
+    /** What the page shows, top to bottom: the main options, then the folding groups with the options of the open ones. */
     private static java.util.List<Object> items(Module m) {
-        java.util.List<Object> out = new java.util.ArrayList<Object>(m.getSettings());
-        if (m.sections.isEmpty()) return out;
-        for (com.sunclient.module.Section s : m.sections) { out.removeAll(s.rows); out.remove(s.master); }
-        for (com.sunclient.module.Section s : m.sections) {
-            if (!s.visible.getAsBoolean()) continue;
+        java.util.List<Object> out = new java.util.ArrayList<Object>();
+        for (com.sunclient.module.Section s : m.page()) {
+            if (!s.visible.getAsBoolean() || (s.master == null && options(s) == 0)) continue;
             out.add(s);
-            if (com.sunclient.config.ClientSettings.get().sectionOpen(s.key(m))) out.addAll(s.rows);
+            if (s.title == null || com.sunclient.config.ClientSettings.get().sectionOpen(s.key(m))) out.addAll(s.rows);
         }
         return out;
     }
 
+    private static int options(com.sunclient.module.Section s) {
+        int n = 0;
+        for (Setting<?> r : s.rows) if (rowHeight(r) > 0) n++;
+        return n;
+    }
+
+    private static float sectionHeight(com.sunclient.module.Section s) { return s.title == null ? HEADING : SECTION; }
+
+    /** The Reset that was clicked once and waits for the second click. */
+    private static com.sunclient.module.Section sure;
+    private static long sureAt;
+
+    /** "Reset" at the right end of a group's line; the second click does it. Returns the x left of it. */
+    private float reset(SunScreen sc, Module m, final com.sunclient.module.Section s, float right, float y, float h) {
+        if (!s.canReset()) return right;
+        if (sure == s && System.currentTimeMillis() - sureAt > 3000) sure = null;
+        final boolean asked = sure == s, same = s.isDefault();
+        String label = asked ? "Sure?" : "Reset";
+        float w = Text.width("Reset", 6.5f, Text.SEMIBOLD) + 14, bh = 13, by = y + (h - bh) / 2f, bx = right - w;
+        boolean over = sc.hit(bx, by, w, bh, new Runnable() { public void run() {
+            if (same) return;
+            if (asked) { sure = null; s.reset(); } else { sure = s; sureAt = System.currentTimeMillis(); }
+        } });
+        float f = sc.fade("rst" + m.getId() + s.title, (over && !same) || asked);
+        if (f > 0.01f) RenderUtil.roundedRect(bx, by, w, bh, 5, Theme.alpha(Theme.ACCENT, Math.round((asked ? 0xB0 : 0x50) * f)));
+        Text.centered(label, bx + w / 2f, by + (bh - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, same ? Theme.alpha(Theme.INK_FAINT, 0x70) : asked ? 0xFFFFFFFF : Theme.INK);
+        return bx - 6;
+    }
+
     /** A section's line: click it to fold it open or shut; its own switch sits on the right. */
     private float drawSection(SunScreen sc, Module m, final com.sunclient.module.Section s, float x, float y, float w) {
+        if (s.title == null) {                       // the main options: just a quiet line above them
+            Text.draw("GENERAL", x + 9, y + 9, 6.5f, Text.SEMIBOLD, Theme.INK_FAINT);
+            reset(sc, m, s, x + w, y + 4, HEADING - 6);
+            RenderUtil.rect(x, y + HEADING - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
+            return HEADING;
+        }
         final String key = s.key(m);
-        int count = 0;
-        for (Setting<?> r : s.rows) if (rowHeight(r) > 0) count++;
+        int count = options(s);
         boolean can = count > 0, open = can && com.sunclient.config.ClientSettings.get().sectionOpen(key);
         float h = SECTION - 5;
         boolean over = sc.hit(x, y, w, h, can ? new Runnable() { public void run() {
@@ -128,7 +154,10 @@ final class ModuleSettings {
             Theme.toggle(right - 18, y + (h - 10) / 2f, s.master.on(), sc.fade("b" + m.getId() + s.master.getId(), s.master.on()));
             right -= 28;
         }
-        if (can && !open) Text.right(count == 1 ? "1 option" : count + " options", right, y + (h - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.INK_FAINT);
+        if (open || (over && can)) right = reset(sc, m, s, right, y, h);
+        String note = s.note == null || (s.master != null && !s.master.on()) ? "" : s.note.get();
+        if (note.isEmpty() && can && !open) note = count == 1 ? "1 option" : count + " options";
+        if (!note.isEmpty()) Text.right(Text.trim(note, right - x - 30 - Text.width(s.title, 8.5f, Text.SEMIBOLD), 6.5f, Text.MEDIUM), right, y + (h - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.INK_FAINT);
         return SECTION;
     }
 
@@ -141,16 +170,9 @@ final class ModuleSettings {
             if (!Mouse.isButtonDown(0)) dragging = null;
             else dragging.setFraction(Math.max(0, Math.min(1, (sc.mx - dragX) / dragW)));
         }
-        boolean style = false;
         for (Object item : items(m)) {
             if (item instanceof com.sunclient.module.Section) { y += drawSection(sc, m, (com.sunclient.module.Section) item, x, y, w); continue; }
             final Setting<?> s = (Setting<?>) item;
-            if (!style && isStyleRow(m, s)) {
-                style = true;
-                Text.draw("STYLE", x + 9, y + 9, 6.5f, Text.SEMIBOLD, Theme.INK_FAINT);
-                RenderUtil.rect(x, y + HEADING - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
-                y += HEADING;
-            }
             float rh = rowHeight(s);
             if (rh == 0) continue;
             RenderUtil.rect(x, y + rh - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));

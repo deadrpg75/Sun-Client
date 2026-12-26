@@ -223,6 +223,7 @@ public final class ModSweep {
             case 1 -> {
                 if (!after(60)) return;
                 cmd(mc, "tick freeze");
+                for (String bad : com.sunclient.module.Sections.mistakes(Modules.all())) report.append("SECTIONS ").append(bad).append('\n');
                 report.append("mod\tname\tscene\tnoise %\tchanged %\tresult\n");
                 phase = 2;
             }
@@ -260,6 +261,7 @@ public final class ModSweep {
                 if (!after(s.equals("hurt") || s.equals("hitmob") || s.equals("totem") ? 45 : 4)) return;
                 if (s.equals("zoom")) com.sunclient.SunClient.ZOOM.setDown(false);
                 grab(mc, null, img -> { noise = diff(off, img); img.close(); });
+                if (m instanceof com.sunclient.module.mods.Skybeat k && System.getProperty("sun.testtrack") != null) k.lyrics.set(true);
                 try { tweak(m); m.setEnabled(true); } catch (RuntimeException x) { error(m, x); SunClient.LOG.error("[modsweep] enabling {}", m.id, x); }
                 if (s.equals("chat")) mc.setScreen(new ChatScreen("", false));
                 moment(mc, s);
@@ -270,7 +272,7 @@ public final class ModSweep {
                 Module m = mods.get(index);
                 String s = sceneOf(m);
                 if (s.equals("spin")) mc.player.setYRot(mc.player.getYRot() + 6);
-                if (!after(momentTicks(s) + (s.equals("world") || s.equals("back") ? 14 : 0))) return;
+                if (!after(System.getProperty("sun.testtrack") != null && m.id.equals("skybeat") ? 140 : momentTicks(s) + (s.equals("world") || s.equals("back") ? 14 : 0))) return;
                 if (s.equals("sort")) {
                     var inv = mc.player.getInventory();
                     boolean ok = inv.getItem(0).is(net.minecraft.world.item.Items.DIAMOND_SWORD) && inv.getItem(1).is(net.minecraft.world.item.Items.ENDER_PEARL)

@@ -231,6 +231,7 @@ public final class ModSweep {
                 baseline = lastFps;
                 shot("baseline");
                 line(String.format("baseline (all Solar mods off): %.0f FPS", baseline));
+                for (String bad : com.sunclient.module.Sections.mistakes(SunClient.modules.all())) line("SECTIONS " + bad);
                 line("mod\tname\tFPS\tvs baseline\terrors");
                 phase = 3; index = 0; restart();
                 return;
@@ -262,13 +263,14 @@ public final class ModSweep {
                     if (m instanceof com.sunclient.module.mods.Skybeat) {      // no music in a test run: a fixed palette
                         ((com.sunclient.module.mods.Skybeat) m).theme.set("Sunset");
                         ((com.sunclient.module.mods.Skybeat) m).style.set("Aurora");
+                        if (System.getProperty("sun.testtrack") != null) ((com.sunclient.module.mods.Skybeat) m).lyrics.set(true);
                     }
                     try { m.setEnabled(true); }
                     catch (RuntimeException x) { addError("enable: " + x); SunClient.LOG.error("ModSweep: enabling " + current, x); }
                 }
                 frames++;
                 if (!optOpen) {
-                    if (ms() < (PICS ? 900 : 3000)) return;              // warm up (textures, caches; Forge renders a burst of empty frames after a menu closes)
+                    if (ms() < (System.getProperty("sun.testtrack") != null && m.getId().equals("skybeat") ? 7000 : PICS ? 900 : 3000)) return;              // warm up (textures, caches; Forge renders a burst of empty frames after a menu closes)
                     if (!PICS && !measure()) return;
                     if (PICS && !said && in(m.getId(), "chat_timestamps", "chat_tweaks")) { said = true; mc.thePlayer.sendChatMessage("sent with the mod on"); since = System.nanoTime(); return; }
                     said = false;

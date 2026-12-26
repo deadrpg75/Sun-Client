@@ -22,7 +22,7 @@ public final class MenuTest {
     private static final String[] PATH = System.getProperty("sun.menutest.path",
             "Options,Video Settings,Fullscreen?,Clouds,hub,Music,hub,Skin,hub,Chat Settings,hub,hub,hub").split(",");
     private int ticks, step = -1, wait, shot, frames;
-    private long clicked, last;
+    private long clicked, last, settled;
     private float worst, sum;
     private StringBuilder slow = new StringBuilder();
 
@@ -71,8 +71,10 @@ public final class MenuTest {
                 return;
             }
             if (mc.thePlayer == null || mc.currentScreen != null && !(mc.currentScreen instanceof com.sunclient.gui.PauseRadial)) { wait = 100; return; }
-            if (wait-- > 0) return;
+            if (settled == 0) settled = System.nanoTime() + 8000000000L;      // the world has to be loaded and drawn smoothly
+            if (System.nanoTime() < settled) return;
             mc.displayInGameMenu();
+            clicked = System.nanoTime(); last = 0; shot = 0;
             step = 0; wait = 20;
             return;
         }
@@ -103,6 +105,6 @@ public final class MenuTest {
         if (at > 450) return;
         if (last != 0) { float ms = (now - last) / 1e6f; frames++; sum += ms; if (ms > 17) slow.append(String.format(" %.0f@%.0f", ms, at)); worst = Math.max(worst, ms); }
         last = now;
-        if (Boolean.getBoolean("sun.menutest.motion") && shot < 3 && at > 40 + shot * 90) { picture("menu-" + (step < 10 ? "0" : "") + step + "-" + shot++ + ".png"); last = 0; }
+        if (Boolean.getBoolean("sun.menutest.motion") && shot < 5 && at > Integer.getInteger("sun.menutest.at", 40) + shot * 40) { picture("menu-" + (step < 10 ? "0" : "") + step + "-" + shot++ + ".png"); last = 0; }
     }
 }

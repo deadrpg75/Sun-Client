@@ -94,11 +94,25 @@ public final class NowPlaying {
     }
 
     /** Current track, or null. */
-    public static Track track() { return track; }
+    public static Track track() { return fake != null ? fake : track; }
+
+    private static volatile Track fake;
+    /** Test only: -Dsun.testtrack="title|artist|album|seconds|position" pretends that song is playing. */
+    static {
+        String[] p = System.getProperty("sun.testtrack", "").split("\\|");
+        if (p.length == 5) {
+            Track t = new Track();
+            t.app = "Music"; t.state = "playing"; t.title = p[0]; t.artist = p[1]; t.album = p[2];
+            t.duration = Double.parseDouble(p[3]); t.position = Double.parseDouble(p[4]);
+            polledAt = System.currentTimeMillis();
+            fake = t;
+        }
+    }
+
 
     /** Playback position now, counting forward from the last poll while playing. */
     public static double position() {
-        Track t = track;
+        Track t = track();
         if (t == null) return 0;
         double p = t.position + (t.playing() ? (System.currentTimeMillis() - polledAt) / 1000.0 : 0);
         return Math.max(0, Math.min(t.duration, p));

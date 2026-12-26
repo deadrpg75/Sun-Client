@@ -54,7 +54,9 @@ public final class Radial {
     /** What was on screen when a menu was left, fading out behind the next one. */
     private static final class Ghost { String label; float x, y, w, h, slider; boolean enabled; }
 
-    private static final float MOVE_MS = 340f, FADE_MS = 110f;
+    private static final float MOVE_MS = 240f, PAUSE_MS = 150f, FADE_MS = 80f;
+    /** Frames until the clock of the entry starts. */
+    private static int fresh;
 
     private static GuiScreen screen;
     private static final List<Node> nodes = new ArrayList<Node>(), left = new ArrayList<Node>(), right = new ArrayList<Node>(),
@@ -300,7 +302,7 @@ public final class Radial {
             else origin = null;
         }
         title = clean(titleOf(s));
-        since = now;
+        since = now; fresh = 2;
         scroll = scrollTo = 0;
         held = null;
         built.clear();
@@ -330,12 +332,14 @@ public final class Radial {
         build(s);
         screen = s;
         float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
+        if (fresh > 0) { fresh--; since = now; }             // the first frame can be slow (fonts, glass): the motion starts after it
         lastFrame = now;
         scroll += (scrollTo - scroll) * Math.min(1, dt * 16);
         if (nodes.isEmpty()) return;
         place(s);
         boolean linked = origin != null || folding != null;
-        float t = (now - since) / MOVE_MS, e = cubic(t);
+        boolean pause = s instanceof GuiIngameMenu;
+        float t = (now - since) / (pause ? PAUSE_MS : MOVE_MS), e = cubic(t);
         float shade = linked ? 1 : e;
 
         if (mc.theWorld == null) Theme.backdrop(s.width, s.height);
@@ -354,6 +358,9 @@ public final class Radial {
         float hw = hubW, hh = hubH, hx = cx, hy = cy, ha = 1;
         if (origin != null && t < 1) {
             hx = mix(origin[0], cx, e); hy = mix(origin[1], cy, e); hw = mix(origin[2], hubW, e); hh = mix(origin[3], hubH, e);
+        } else if (pause) {                                    // the Esc menu grows out of the middle of the screen as one
+            float k = mix(0.55f, 1, e);
+            hx = mix(s.width / 2f, cx, k); hy = mix(s.height / 2f, cy, k); hw *= k; hh *= k; ha = e;
         } else if (origin == null) { ha = e; hw *= mix(0.8f, 1, e); hh *= mix(0.8f, 1, e); }
 
         if (!(s instanceof GuiIngameMenu)) for (Node n : nodes) if (n.w > 0) branch(n, hx, hy, hw, hh, cubic(t * 1.25f - 0.15f) * ha);
@@ -368,6 +375,9 @@ public final class Radial {
             float tx = n.x + n.w / 2f, ty = n.y + n.h / 2f, x, y, w = n.w, h = n.h;
             if (folding != null && t < 1 && clean(n.b.displayString).equals(folding)) {      // the old hub becomes this button again
                 x = mix(cx, tx, e); y = mix(cy, ty, e); w = mix(hubW, w, e); h = mix(hubH, h, e); a = 1;
+            } else if (pause) {
+                float k = mix(0.55f, 1, e);
+                x = mix(s.width / 2f, tx, k); y = mix(s.height / 2f, ty, k); w *= k; h *= k; a = e;
             } else {
                 float sx = cx + Math.signum(tx - cx) * Math.min(Math.abs(tx - cx), hubW * 0.35f), sy = mix(cy, ty, 0.55f);
                 x = mix(sx, tx, p); y = mix(sy, ty, p); w *= mix(0.6f, 1, p); h *= mix(0.6f, 1, p);

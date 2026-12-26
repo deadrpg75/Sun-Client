@@ -28,6 +28,8 @@ public class KeySetting extends Setting<Integer> {
         if (mc.gameSettings != null) mc.gameSettings.saveOptions();
     }
 
+    @Override public boolean isDefault() { return binding.getKeyCode() == binding.getKeyCodeDefault(); }
+
     @Override public void reset() { set(binding.getKeyCodeDefault()); }
 
     /** "C", "Right Shift", "Button 4", or "None". */
