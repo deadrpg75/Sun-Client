@@ -107,6 +107,12 @@ final class HomePage extends JPanel {
         private String lastGlowSize = "";
 
         /** Before the theme changes: keep the present look to fade from. False when no video is on screen. */
+        /** The video is playing on screen: a theme switch can show it live through the growing circle. */
+        boolean liveVideo() {
+            return playingVideo() && isShowing() && ready >= 0 && washLayer != null && app.frame != null
+                    && (app.frame.isActive() || System.getProperty("sun.shots") != null || Boolean.getBoolean("sun.perf"));
+        }
+
         boolean fadeTheme() {
             if (!playingVideo() || !isShowing() || ready < 0 || washLayer == null || app.frame == null || !app.frame.isActive() && System.getProperty("sun.shots") == null && !Boolean.getBoolean("sun.perf")) return false;
             long now = System.currentTimeMillis(), gone = now - fadeAt;

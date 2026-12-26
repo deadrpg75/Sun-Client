@@ -286,6 +286,7 @@ final class LauncherWindow {
             settings.save();
             new javax.swing.Timer(700, e -> { ((javax.swing.Timer) e.getSource()).stop(); if (after.isEmpty()) play(); else openTarget(after); }).start();
         }
+        MacMenu.install(new Runnable() { public void run() { checkFromMenu(); } });
         if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(updatesRequired() || dryRun() ? 600 : 4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
         if (Platform.isWindows() && Shortcuts.appPath() != null) startMenu();
         if (settings.tourDone && !settings.keysAsked) new javax.swing.Timer(1500, e -> { ((javax.swing.Timer) e.getSource()).stop(); askKeys(); }).start();
@@ -382,6 +383,15 @@ final class LauncherWindow {
      * Looks for a newer launcher on GitHub. manual = from Settings (always asks, reports "up to date"); otherwise a
      * quiet check on start that skips the version the user said to skip. status gets short texts for Settings.
      */
+    /** Sun Client menu → Check for Updates…: says how it went when there is nothing to install. */
+    void checkFromMenu() {
+        if (updating) { setStatus("Already checking for updates…", Ui.GOLD); return; }
+        checkForUpdates(true, t -> {
+            if (t.startsWith("You're on the latest") || t.startsWith("Couldn't"))
+                javax.swing.SwingUtilities.invokeLater(() -> Dialogs.confirm(frame, t.startsWith("Couldn't") ? "Couldn't check for updates" : "No update", t, "OK"));
+        });
+    }
+
     void checkForUpdates(final boolean manual, final java.util.function.Consumer<String> status) {
         if (updating) return;
         updating = true;
@@ -783,9 +793,9 @@ final class LauncherWindow {
     /** Switches to Sunrise or Sunset: the new look spreads out in a circle from the switch. */
     void switchTheme(String theme) {
         if (theme.equals(Ui.theme)) { if (pill != null) pill.sync(); return; }
-        // on Home the video keeps playing and only its colours fade over; the sidebar fades with it
-        final boolean live = frame != null && frame.isShowing() && page.equals("home") && home.hero.fadeTheme();
-        final Rectangle all = live ? new Rectangle(0, 0, Math.max(1, sidebar.getWidth()), root.getHeight()) : new Rectangle(0, 0, root.getWidth(), root.getHeight());
+        // on Home the video keeps playing: the new theme shows live through the growing circle, the old picture stays outside it
+        final boolean live = frame != null && frame.isShowing() && page.equals("home") && home.hero.liveVideo();
+        final Rectangle all = new Rectangle(0, 0, root.getWidth(), root.getHeight());
         long q0 = System.nanoTime();
         final BufferedImage before = frame != null && frame.isShowing() && all.width > 0 ? snapshotArea(all) : null;
         long q1 = System.nanoTime();
@@ -800,21 +810,8 @@ final class LauncherWindow {
         if (before == null) return;
         root.validate();
         // the new look, rendered once; each frame fills a growing circle with it (one textured fill, no clip masks)
-        final BufferedImage after = snapshotArea(all);
+        final BufferedImage after = live ? null : snapshotArea(all);
         if (Anim.PERF_LOG) System.out.println(String.format("  theme switch: before=%.1f refresh=%.1f icon=%.1f after=%.1f ms", (q1 - q0) / 1e6, (q2 - q1) / 1e6, (q3 - q2) / 1e6, (System.nanoTime() - q3) / 1e6));
-        if (live) {
-            final Overlay side = new Overlay(root, all);
-            final long[] from = {0};
-            side.painter = g2 -> {
-                long now = System.currentTimeMillis();
-                if (from[0] == 0) from[0] = now;
-                Ui.blit(g2, before, 0, 0);
-                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1, Anim.inOutCubic((now - from[0]) / 450f))));
-                Ui.blit(g2, after, 0, 0);
-            };
-            side.run(470);
-            return;
-        }
         Point o = pill != null && pill.isVisible()
                 ? SwingUtilities.convertPoint(pill, pill.getWidth() / 2, pill.getHeight() / 2, root)
                 : new Point(root.getWidth() / 2, root.getHeight() / 2);
@@ -827,13 +824,22 @@ final class LauncherWindow {
             if (start[0] == 0) start[0] = now;
             float t = Anim.inOutCubic((now - start[0]) / 650f);
             double r = maxR * t;
-            Ui.blit(g2, before, 0, 0);
             AffineTransform keep = g2.getTransform();
             double sc = keep.getScaleX();
-            g2.setTransform(AffineTransform.getTranslateInstance(Math.round(keep.getTranslateX()), Math.round(keep.getTranslateY())));
-            g2.setPaint(new TexturePaint(after, new Rectangle2D.Double(0, 0, after.getWidth(), after.getHeight())));
-            g2.fill(new Ellipse2D.Double((origin.x - r) * sc, (origin.y - r) * sc, r * 2 * sc, r * 2 * sc));
-            g2.setTransform(keep);
+            if (live) {                                  // the old look everywhere but the circle; the live page shows through it
+                g2.setTransform(AffineTransform.getTranslateInstance(Math.round(keep.getTranslateX()), Math.round(keep.getTranslateY())));
+                java.awt.geom.Area outside = new java.awt.geom.Area(new Rectangle2D.Double(0, 0, before.getWidth(), before.getHeight()));
+                outside.subtract(new java.awt.geom.Area(new Ellipse2D.Double((origin.x - r) * sc, (origin.y - r) * sc, r * 2 * sc, r * 2 * sc)));
+                g2.setPaint(new TexturePaint(before, new Rectangle2D.Double(0, 0, before.getWidth(), before.getHeight())));
+                g2.fill(outside);
+                g2.setTransform(keep);
+            } else {
+                Ui.blit(g2, before, 0, 0);
+                g2.setTransform(AffineTransform.getTranslateInstance(Math.round(keep.getTranslateX()), Math.round(keep.getTranslateY())));
+                g2.setPaint(new TexturePaint(after, new Rectangle2D.Double(0, 0, after.getWidth(), after.getHeight())));
+                g2.fill(new Ellipse2D.Double((origin.x - r) * sc, (origin.y - r) * sc, r * 2 * sc, r * 2 * sc));
+                g2.setTransform(keep);
+            }
             g2.setColor(Ui.alpha(Ui.ACCENT, (int) (120 * (1 - t))));
             g2.setStroke(new BasicStroke(2f));
             g2.draw(new Ellipse2D.Double(origin.x - r, origin.y - r, r * 2, r * 2));

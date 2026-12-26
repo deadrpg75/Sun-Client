@@ -179,8 +179,10 @@ public final class SunLobby extends SunScreen {
             RenderUtil.roundedRect(cx - sw / 2, feet - sh / 2, sw, sh, sh / 2, (0x22 + 0x10 * (3 - i)) << 24);
         }
         float scale = 0.97f * r[3] / 2.125f;
+        // a turned model with a cape or wings is wider than it stands: the box must not cut it
+        float half = Math.max(r[2], r[3]) / 2f;
         g.submitSkinRenderState(model, skin.body().texturePath(), scale, -5, yaw, -1.0625f,
-                (int) r[0], (int) r[1], (int) (r[0] + r[2]), (int) (r[1] + r[3]));
+                (int) (cx - half), (int) r[1], (int) (cx + half), (int) (r[1] + r[3]));
     }
 
     /** Name tags over you and your party, and the gold "+" badges in empty party slots. */

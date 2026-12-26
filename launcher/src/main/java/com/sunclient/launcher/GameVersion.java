@@ -149,13 +149,15 @@ final class GameVersion {
 
     /**
      * The three versions on Home, Instances and the pickers. Settings.mainVersions can swap any of them for another
-     * version; "latest" (the first slot by default) always means the newest Sun Client version, so a launcher update
+     * version; "latest" (the last slot by default, 1.8.9 the first) always means the newest Sun Client version, so a launcher update
      * that brings a new Minecraft moves it along by itself.
      */
-    private static volatile String[] slots = {"latest", MODERN.id, LEGACY.id};
+    private static volatile String[] slots = {LEGACY.id, MODERN.id, "latest"};
 
     static void setMain(String csv) {
-        String[] def = {"latest", MODERN.id, LEGACY.id};
+        String[] def = {LEGACY.id, MODERN.id, "latest"};
+        // the old order (newest first) as it was saved: oldest on the left from now on
+        if (csv != null && csv.replace(" ", "").equals("latest," + MODERN.id + "," + LEGACY.id)) csv = "";
         String[] parts = csv == null || csv.trim().isEmpty() ? new String[0] : csv.split(",");
         for (int i = 0; i < def.length && i < parts.length; i++) if (!parts[i].trim().isEmpty()) def[i] = parts[i].trim();
         slots = def;

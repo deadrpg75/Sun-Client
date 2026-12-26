@@ -42,6 +42,7 @@
     "MainTargetAccess",
     "render.WorldScaleMixin",
     "gui.AbstractButtonMixin",
+    "gui.PipDepthMixin",
     "gui.AbstractSliderButtonMixin",
     "gui.EditBoxMixin",
     "gui.SelectionListMixin",
