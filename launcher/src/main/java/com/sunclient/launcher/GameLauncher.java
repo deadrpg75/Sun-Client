@@ -160,6 +160,8 @@ final class GameLauncher {
         String[] join = server(s.joinServer);
         if (join != null) { cmd.add("--quickPlayMultiplayer"); cmd.add(join[0] + ":" + join[1]); }
         else if (s.openWorld != null) { cmd.add("--quickPlaySingleplayer"); cmd.add(s.openWorld); }   // 1.20+ Quick Play
+        // test hook: extra game arguments (e.g. "--width|1470|--height|923" to bench at a real window size)
+        for (String a : System.getProperty("sun.gameArgs", "").split("\\|")) if (!a.trim().isEmpty()) cmd.add(a.trim());
         return cmd;
     }
 

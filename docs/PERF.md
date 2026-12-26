@@ -292,6 +292,14 @@ saves on Apple GPUs), a streaming VBO for the model batch (no consistent differe
 What's left with 16 players: the batched model and armour draws (~half the frame: the driver copies each
 client-array draw), buffer swap (~a third). The per-player cost is ~40 µs, mostly driver work per draw.
 
+### World resolution (1.8.9, Solar Flare, 100% = off)
+
+The world is drawn into a smaller buffer (util/WorldResolution: a window-sized viewport and binding the main
+framebuffer are redirected while EntityRenderer.renderWorld runs, so it also works with OptiFine's own frame code)
+and stretched before the HUD, which stays sharp; name tags are part of the world and get softer too. For built-in
+graphics on big screens (the Windows Intel UHD report). On the M4 it changes nothing (1012 at 50%: CPU/driver
+bound, not pixels). Works with framebuffers on and off, Forge and Legacy Fabric. Test: -Dsun.worldres=N.
+
 ### 1.21.11, 854x480, render distance 8, owner's mods (Xaero's Minimap, Iris installed, shaders off)
 
 | | FPS |
@@ -304,6 +312,12 @@ refresh limit (mixin/render/PipRateMixin on PictureInPictureRenderer.textureIsRe
 texture between refreshes; inventories and other screens still redraw every frame. Afterglow (recorder) now only
 copies the mapped frame on the render thread; the RGBA → BGRA swap and 2x halving run on its worker (was ~9%).
 Left: buffer swap / GPU wait (~28%), the owner's always-on F3 hitboxes (~6%), Sodium terrain (~8%).
+At the real window size (`-Dsun.gameArgs=--width|1470|--height|923`, works for modern versions now): owner's
+copy 582; a fresh copy of the Max FPS 1.21.11 instance (same mods incl. Xaero) 240-366, 812 at 854x480. At
+1470x923 each minimap refresh costs ~2.4 ms (14% of the frame at 60 refreshes/s); 60 stays the default because a
+turning minimap visibly stutters below that.
+Careful: a copied instance without "ownSettings": true syncs its settings back into shared-settings-<version>
+on exit (a test once reset Sodium's has_seen_donation_prompt there; restored). Set ownSettings on test copies.
 
 ### 26.4.1 (owner's instance copy, Vulkan through MoltenVK)
 
