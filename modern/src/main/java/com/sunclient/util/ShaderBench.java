@@ -48,7 +48,8 @@ public final class ShaderBench {
                 return;
             }
             if (sets == null) {
-                sets = new ArrayList<>(Files.readAllLines(new File(mc.gameDirectory, "shaderbench.txt").toPath()));
+                File list = new File(mc.gameDirectory, System.getProperty("sun.shaderbench.file", "shaderbench.txt"));
+                sets = list.exists() ? new ArrayList<>(Files.readAllLines(list.toPath())) : new ArrayList<>(List.of("base: OFF"));
                 sets.removeIf(l -> l.isBlank() || l.startsWith("#"));
                 mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
                 if (mc.player.isDeadOrDying()) mc.player.respawn();
@@ -118,6 +119,19 @@ public final class ShaderBench {
         });
     }
 
+    /** "key=value": writes the line into options.txt and lets Minecraft load it again (any vanilla option). */
+    private static void setOption(Minecraft mc, String kv) throws Exception {
+        String[] p = kv.split("=", 2);
+        java.nio.file.Path f = new File(mc.gameDirectory, "options.txt").toPath();
+        mc.options.save();
+        List<String> lines = new ArrayList<>(Files.readAllLines(f));
+        lines.removeIf(l -> l.startsWith(p[0] + ":"));
+        lines.add(p[0] + ":" + p[1]);
+        Files.write(f, lines);
+        mc.options.load();
+        mc.levelRenderer.allChanged();
+    }
+
     private static String name() { return sets.get(set).split(":", 2)[0].trim(); }
 
     private static void next(Minecraft mc) throws Exception {
@@ -136,7 +150,25 @@ public final class ShaderBench {
         if (at.find()) { size = at.group(1); opts = at.replaceAll("").trim(); }
         com.sunclient.module.Modules.FPS_BOOST.setEnabled(true);
         com.sunclient.module.Modules.FPS_BOOST.shaderResolution.set(size);
-        Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+        // game settings for this line: rd=N (render distance), sim=N, mod:<id>=on|off, opt:<name>=<value> (options.txt key)
+        StringBuilder rest = new StringBuilder();
+        for (String tok : opts.split("\\s+")) {
+            if (tok.isEmpty()) continue;
+            if (tok.startsWith("rd=")) { mc.options.renderDistance().set(Integer.parseInt(tok.substring(3))); continue; }
+            if (tok.startsWith("sim=")) { mc.options.simulationDistance().set(Integer.parseInt(tok.substring(4))); continue; }
+            if (tok.startsWith("mod:")) {
+                String[] kv = tok.substring(4).split("=", 2);
+                for (com.sunclient.module.Module m : com.sunclient.module.Modules.all())
+                    if (m.id.equals(kv[0])) m.setEnabled(!"off".equals(kv[1]));
+                continue;
+            }
+            if (tok.startsWith("opt:")) { setOption(mc, tok.substring(4)); continue; }
+            rest.append(rest.length() == 0 ? "" : " ").append(tok);
+        }
+        opts = rest.toString();
+        if (opts.isEmpty()) opts = "OFF";
+        Class<?> iris;
+        try { iris = Class.forName("net.irisshaders.iris.Iris"); } catch (ClassNotFoundException e) { since = System.currentTimeMillis(); return; }
         Object config = iris.getMethod("getIrisConfig").invoke(null);
         boolean off = opts.equals("OFF");
         config.getClass().getMethod("setShadersEnabled", boolean.class).invoke(config, !off);

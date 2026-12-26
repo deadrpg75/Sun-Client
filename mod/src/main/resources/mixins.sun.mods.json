@@ -6,6 +6,12 @@
   "compatibilityLevel": "JAVA_8",
   "client": [
     "MixinCoachChat",
+    "MixinItemModelCache",
+    "MixinModelBatch",
+    "MixinModelBatchCalls",
+    "MixinModelBatchArmour",
+    "AccessorModelBox",
+    "AccessorTexturedQuad",
     "MixinCoachPackets",
     "AccessorEntityPlayerSP",
     "MixinEntityRendererMods",

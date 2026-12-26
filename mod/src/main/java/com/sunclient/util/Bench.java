@@ -38,6 +38,10 @@ public final class Bench {
     private int toggles;
     /** "Forward with some elements in sight": houses, trees, walls, water and a few armored players in front. */
     private static final boolean SCENE = Boolean.getBoolean("sun.bench.scene");
+    /** -Dsun.bench.bedwars=true: a void Bedwars map (team islands, bridges, generators with holograms and items, mid),
+     *  16 players in team armour fighting and moving, a sidebar scoreboard and chat; views "bw" (looking at mid) and
+     *  "bw-turn" (turning like in a fight). */
+    private static final boolean BEDWARS = Boolean.getBoolean("sun.bench.bedwars");
     /**
      * -Dsun.bench.ab=id,id: A/B inside one run, so both sides see the same machine load and temperature. Rounds
      * alternate between the Solar mods as configured ("A") and these module ids switched off ("B"); the report has a
@@ -102,6 +106,120 @@ public final class Bench {
         return c;
     }
 
+    private boolean built;
+
+    private void holdPlayer() {
+        mc.thePlayer.capabilities.isFlying = false;
+        if (mc.thePlayer.posY < 60 || mc.thePlayer.posZ < 3) mc.thePlayer.setPosition(0.5, 69, 4.5);
+    }
+
+    private void buildBedwars() {
+        mc.thePlayer.capabilities.isFlying = true;
+        mc.thePlayer.setPosition(0.5, 69, 4.5);
+        for (String cmd : bedwarsCommands()) mc.thePlayer.sendChatMessage(cmd);
+    }
+
+    /** Island at (x, z): team wool, a clay rim, bed, generator with an item pile and a hologram. */
+    private static void island(java.util.List<String> c, int x, int z, int wool) {
+        c.add(String.format("/fill %d 67 %d %d 68 %d stained_hardened_clay %d", x - 5, z - 5, x + 5, z + 5, wool));
+        c.add(String.format("/fill %d 68 %d %d 68 %d wool %d", x - 4, z - 4, x + 4, z + 4, wool));
+        c.add(String.format("/fill %d 66 %d %d 66 %d end_stone", x - 3, z - 3, x + 3, z + 3));
+        c.add(String.format("/setblock %d 69 %d bed 2", x, z - 1));            // bed behind, defended with obsidian
+        c.add(String.format("/setblock %d 69 %d bed 10", x, z - 2));
+        c.add(String.format("/fill %d 69 %d %d 70 %d obsidian", x - 1, z - 3, x + 1, z - 3));
+        c.add(String.format("/setblock %d 69 %d chest", x + 3, z - 2));
+        c.add(String.format("/setblock %d 69 %d ender_chest", x - 3, z - 2));
+        for (int i = 0; i < 4; i++)
+            c.add(String.format(java.util.Locale.ROOT, "/summon Item %.1f 69.2 %.1f {Item:{id:%s,Count:%d},Age:-32768,PickupDelay:32767}",
+                    x + 3.5 + (i % 2) * 0.4, z + 3.5 + (i / 2) * 0.4, i < 3 ? "iron_ingot" : "gold_ingot", 8 + i));
+    }
+
+    static java.util.List<String> bedwarsCommands() {
+        java.util.List<String> c = new java.util.ArrayList<String>();
+        int[][] islands = {{0, 0, 14}, {-42, 42, 11}, {42, 42, 5}, {-42, 84, 4}, {42, 84, 10}, {0, 104, 1}, {-80, 84, 2}, {80, 42, 6}};
+        for (int[] i : islands) island(c, i[0], i[1], i[2]);
+        c.add("/fill -7 66 40 7 68 54 end_stone");                    // mid
+        c.add("/fill -3 69 44 3 72 50 stone 0 hollow");
+        c.add("/fill -2 73 45 2 73 49 glowstone");
+        c.add("/fill -1 69 52 1 69 52 emerald_block");
+        for (int sx = -1; sx <= 1; sx += 2) {                         // diamond islands
+            c.add(String.format("/fill %d 66 %d %d 68 %d stone 6", sx * 24 - 3, 20, sx * 24 + 3, 26));
+            c.add(String.format("/setblock %d 69 %d diamond_block", sx * 24, 23));
+            c.add(String.format(java.util.Locale.ROOT, "/summon ArmorStand %d.5 70.8 23.5 {Invisible:1,NoGravity:1,Marker:1,CustomName:\"Diamond II\",CustomNameVisible:1}", sx * 24));
+            c.add(String.format(java.util.Locale.ROOT, "/summon ArmorStand %d.5 70.5 23.5 {Invisible:1,NoGravity:1,Marker:1,CustomName:\"Spawns in 23 seconds\",CustomNameVisible:1}", sx * 24));
+        }
+        c.add("/summon ArmorStand 0.5 71.3 52.5 {Invisible:1,NoGravity:1,Marker:1,CustomName:\"Emerald II\",CustomNameVisible:1}");
+        c.add("/summon ArmorStand 0.5 71.0 52.5 {Invisible:1,NoGravity:1,Marker:1,CustomName:\"Spawns in 41 seconds\",CustomNameVisible:1}");
+        c.add("/fill 0 68 6 0 68 39 wool 14");                         // bridges
+        c.add("/fill -36 68 42 -8 68 42 wool 11");
+        c.add("/fill 8 68 46 36 68 46 wool 5");
+        c.add("/fill -1 68 55 -1 68 98 wool 4");
+        c.add("/fill 2 68 8 9 68 8 wool 14");
+        c.add("/scoreboard objectives add bw dummy BED WARS");
+        c.add("/scoreboard objectives setdisplay sidebar bw");
+        String[] lines = {"Red", "Blue", "Green", "Yellow", "Aqua", "White", "Pink", "Gray", "Diamond_II_4:12", "Kills_7", "Final_Kills_3", "Beds_Broken_1"};
+        for (int i = 0; i < lines.length; i++) c.add("/scoreboard players set " + lines[i] + " bw " + (lines.length - i));
+        c.add("/gamerule doDaylightCycle false");
+        c.add("/time set 6000");
+        return c;
+    }
+
+    private static final int[] TEAM_RGB = {0xB02E26, 0x3C44AA, 0x5E7C16, 0xFED83D};
+    private final List<double[]> paths = new ArrayList<double[]>();
+
+    private void spawnBedwarsPlayers() {
+        net.minecraft.client.multiplayer.WorldClient w = mc.theWorld;
+        // x, z, team, move kind (0 = still, 1 = strafe, 2 = walk along the bridge)
+        double[][] spots = {{-2, 44, 0, 1}, {2, 45, 1, 1}, {-4, 48, 2, 1}, {4, 49, 3, 1}, {0, 42, 1, 1}, {1, 51, 0, 1},
+                {0.5, 20, 0, 2}, {0.5, 30, 1, 2}, {1.5, 10, 1, 1}, {-0.5, 12, 0, 1}, {-20, 42.5, 2, 2}, {22, 46.5, 3, 2},
+                {-42, 42, 2, 0}, {42, 42, 3, 0}, {-24, 23, 1, 1}, {24, 23, 3, 1}, {-1, 70, 0, 2}, {-42, 92, 1, 0}};
+        int n = 0;
+        int limit = Integer.getInteger("sun.bench.bwPlayers", spots.length);
+        for (double[] sp : spots) {
+            if (n >= limit) break;
+            com.mojang.authlib.GameProfile gp = new com.mojang.authlib.GameProfile(
+                    java.util.UUID.nameUUIDFromBytes(("SunBedwars" + n).getBytes()), "Bedwars" + n);
+            net.minecraft.client.entity.EntityOtherPlayerMP p = new net.minecraft.client.entity.EntityOtherPlayerMP(w, gp);
+            p.setPositionAndRotation(sp[0], 69, sp[1], 180, 0);
+            int team = (int) sp[2];
+            p.setCurrentItemOrArmor(0, n % 3 == 0 ? ench(net.minecraft.init.Items.diamond_sword, net.minecraft.enchantment.Enchantment.sharpness, 1)
+                    : new net.minecraft.item.ItemStack(n % 3 == 1 ? net.minecraft.init.Items.iron_sword : net.minecraft.init.Items.stone_sword));
+            p.setCurrentItemOrArmor(1, n % 2 == 0 ? new net.minecraft.item.ItemStack(net.minecraft.init.Items.iron_boots) : leather(net.minecraft.init.Items.leather_boots, team));
+            p.setCurrentItemOrArmor(2, n % 2 == 0 ? new net.minecraft.item.ItemStack(net.minecraft.init.Items.iron_leggings) : leather(net.minecraft.init.Items.leather_leggings, team));
+            p.setCurrentItemOrArmor(3, leather(net.minecraft.init.Items.leather_chestplate, team));
+            p.setCurrentItemOrArmor(4, leather(net.minecraft.init.Items.leather_helmet, team));
+            w.addEntityToWorld(-2000 - n, p);
+            fakes.add(p);
+            paths.add(sp);
+            n++;
+        }
+    }
+
+    private static net.minecraft.item.ItemStack leather(net.minecraft.item.Item item, int team) {
+        net.minecraft.item.ItemStack s = new net.minecraft.item.ItemStack(item);
+        ((net.minecraft.item.ItemArmor) item).setColor(s, TEAM_RGB[team]);
+        return s;
+    }
+
+    private long lastMove;
+    /** Server-like movement updates (every 50 ms, interpolated by the client) and swings, like a fight. */
+    private void moveBedwars(long now) {
+        if (now - lastMove < 50 || fakes.isEmpty()) return;
+        lastMove = now;
+        double t = now / 1000.0;
+        for (int i = 0; i < fakes.size(); i++) {
+            net.minecraft.client.entity.EntityOtherPlayerMP p = fakes.get(i);
+            double[] sp = paths.get(i);
+            double x = sp[0], z = sp[1];
+            if (sp[3] == 1) { x += Math.sin(t * 2.1 + i) * 1.6; z += Math.cos(t * 1.7 + i) * 1.2; }
+            if (sp[3] == 2) { if (sp[0] == 0.5 || sp[0] == -1) z += Math.sin(t * 0.6 + i) * 8; else x += Math.sin(t * 0.6 + i) * 8; }
+            float yaw = (float) ((t * 90 + i * 40) % 360) - 180;
+            p.setPositionAndRotation2(x, 69, z, yaw, 0, 3, false);
+            p.rotationYawHead = yaw;
+            if ((i + (int) (t * 4)) % 3 == 0 && sp[3] == 1) p.swingItem();
+        }
+    }
+
     private void spawnCrowd() {
         String armor = "Equipment:[{id:diamond_sword,tag:{ench:[{id:16,lvl:5}]}},{id:diamond_boots,tag:{ench:[{id:0,lvl:4}]}},"
                 + "{id:diamond_leggings,tag:{ench:[{id:0,lvl:4}]}},{id:diamond_chestplate,tag:{ench:[{id:0,lvl:4}]}},{id:diamond_helmet,tag:{ench:[{id:0,lvl:4}]}}]";
@@ -157,9 +275,9 @@ public final class Bench {
     private static final long VIEW_MS = Long.getLong("sun.bench.viewMs", 11000L);
     private static final long CROWD_MS = Long.getLong("sun.bench.crowdMs", 30000L);
     private long lastSample;
-    private static final String[] VIEWS = PLAYERS ? new String[]{"players"} : CROWD ? new String[]{"crowd"}
+    private static final String[] VIEWS = BEDWARS ? System.getProperty("sun.bench.views", "bw,bw-turn").split(",") : PLAYERS ? new String[]{"players"} : CROWD ? new String[]{"crowd"}
             : System.getProperty("sun.bench.views", "forward,ground,sky").split(",");
-    private static float pitch(String view) { return "ground".equals(view) ? 90 : "sky".equals(view) ? -90 : 0; }
+    private static float pitch(String view) { return "ground".equals(view) ? 90 : "sky".equals(view) ? -90 : view.startsWith("bw") ? 8 : 0; }
 
     /** Every frame's time in ms while a view is measured. */
     private float[] frames = new float[1 << 16];
@@ -185,7 +303,7 @@ public final class Bench {
                         "\u00a77[\u00a7bVIP\u00a77] \u00a7aPlayer" + (chatLine % 97) + "\u00a7f: \u00a7eGG \u00a7cWP \u00a76Line " + (chatLine++)));
         }
     }
-    private static final int CHAT = Integer.getInteger("sun.bench.chat", 0);
+    private static final int CHAT = Integer.getInteger("sun.bench.chat", BEDWARS ? 3 : 0);
     private double chatDebt;
     private int chatLine;
 
@@ -215,7 +333,8 @@ public final class Bench {
             net.minecraft.world.WorldSettings ws = new net.minecraft.world.WorldSettings(4242L,
                     net.minecraft.world.WorldSettings.GameType.CREATIVE, false, false, net.minecraft.world.WorldType.FLAT);
             ws.enableCommands();
-            mc.launchIntegratedServer(PLAYERS ? "sun-bench-players" : CROWD ? "sun-bench-crowd" : SCENE ? "sun-bench-scene" : "sun-bench", "Sun Bench", ws);
+            if (BEDWARS) ws.setWorldName("2;0;1;");          // void superflat, like a Bedwars map
+            mc.launchIntegratedServer(BEDWARS ? "sun-bench-bedwars" : PLAYERS ? "sun-bench-players" : CROWD ? "sun-bench-crowd" : SCENE ? "sun-bench-scene" : "sun-bench", "Sun Bench", ws);
             return;
         }
         if (mc.theWorld == null || mc.thePlayer == null) return;
@@ -225,6 +344,7 @@ public final class Bench {
             if (CROWD) spawnCrowd();
             if (PLAYERS) spawnPlayers();
             if (SCENE) buildScene();
+            if (BEDWARS) { mc.thePlayer.capabilities.isFlying = true; mc.thePlayer.sendChatMessage("/tp @p 0.5 69 0.5"); mc.thePlayer.sendChatMessage("/setworldspawn 0 69 0"); }
             for (int v = 0; v < VIEWS.length; v++) results.add(new ArrayList<Result>());
             return;
         }
@@ -239,12 +359,17 @@ public final class Bench {
         }
         if (phase == 1) {                                            // warm up: let chunks build
             mc.thePlayer.rotationPitch = 0;
+            if (BEDWARS) {
+                if (!built && now - phaseStart > 2500) { built = true; buildBedwars(); }     // chunks around 0,0 have loaded by now
+                if (built) holdPlayer();
+                if (fakes.isEmpty() && now - phaseStart > 4000) spawnBedwarsPlayers();
+            }
             if (now - phaseStart > 12000) { phase = 2; phaseStart = now; reset(); applySide(0); }
             return;
         }
         int step = phase - 2, view = step % VIEWS.length, round = step / VIEWS.length;
         if (round >= ROUNDS) return;
-        mc.thePlayer.rotationYaw = 0;
+        mc.thePlayer.rotationYaw = "bw-turn".equals(VIEWS[view]) ? (float) (Math.sin(now / 900.0) * 75) : 0;
         mc.thePlayer.rotationPitch = pitch(VIEWS[view]);
         mc.thePlayer.prevRotationPitch = pitch(VIEWS[view]);
         if (!measuring && now - phaseStart > SETTLE_MS) {           // settle per view, then count every frame
@@ -253,6 +378,7 @@ public final class Bench {
             gc.start();
             allocStart = allocatedBytes();
         }
+        if (BEDWARS) { holdPlayer(); moveBedwars(now); }
         if (PLAYERS && now - lastSwing > 250) {                     // PvP: a few of them swing every 250 ms
             lastSwing = now;
             for (int i = (int) (now / 250 % 3); i < fakes.size(); i += 3) fakes.get(i).swingItem();
@@ -264,6 +390,9 @@ public final class Bench {
             samples.add(fps);
         }
         if (now - phaseStart > (CROWD || PLAYERS ? CROWD_MS : VIEW_MS)) {
+            if (Boolean.getBoolean("sun.bench.shot"))         // a picture per view and side (needs fboEnable in a hidden window)
+                net.minecraft.util.ScreenShotHelper.saveScreenshot(mc.mcDataDir, "bench-" + VIEWS[view] + "-r" + (round + 1) + side(round) + ".png",
+                        mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
             Result r = summarise(VIEWS[view], round, nowNs);
             results.get(view).add(r);
             String line = r.line();

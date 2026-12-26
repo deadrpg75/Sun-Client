@@ -20,6 +20,8 @@ public class Performance extends Module {
     public final NumberSetting unfocusedFps = add(new NumberSetting("FPS when tabbed out", 15, 0, 60, 5, "").zeroLabel("Unlimited"));
     public final BoolSetting skipGlErrorChecks = add(new BoolSetting("Skip GL error checks", true));
     public final BoolSetting hudCache = add(new BoolSetting("HUD caching", true));
+    public final BoolSetting itemCache = add(new BoolSetting("Cache item models", true));
+    public final BoolSetting batchModels = add(new BoolSetting("Batch player models", true));
     public final NumberSetting hudRefresh = add(new NumberSetting("HUD refresh rate", 60, 20, 240, 10, " fps"));
     public final ActionSetting competitive = add(new ActionSetting("Competitive video settings", "Apply", new Runnable() {
         public void run() { applyCompetitiveSettings(); }
