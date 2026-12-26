@@ -24,4 +24,8 @@ public abstract class SkybeatDrawMixin {
         try { Modules.SKYBEAT.drawSky(null, new Matrix4f(RenderSystem.getModelViewStack()).mul(poseStack.last().pose())); }
         catch (RuntimeException | LinkageError x) { Modules.failed(Modules.SKYBEAT, x); }
     }
+
+    /** The Rays sky has its own sun. */
+    @Inject(method = "renderSun", at = @At("HEAD"), cancellable = true, require = 0)
+    private void sun$noSecondSun(float alpha, PoseStack pose, CallbackInfo ci) { if (Modules.SKYBEAT.ownSun()) ci.cancel(); }
 }

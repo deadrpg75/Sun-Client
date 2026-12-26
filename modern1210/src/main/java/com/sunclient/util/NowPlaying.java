@@ -96,7 +96,7 @@ public final class NowPlaying {
     /** Test hook: pretend this is playing. */
     public static void testTrack(Track t) { fake = t; fakeSince = System.currentTimeMillis(); }
 
-    /** Test only: -Dsun.testtrack="title|artist|album|seconds|position" pretends that song is playing. */
+    /** Test only: -Dsun.testart=<picture> and -Dsun.testtrack="title|artist|album|seconds|position" pretends that song is playing. */
     static {
         String[] p = System.getProperty("sun.testtrack", "").split("\\|");
         if (p.length == 5) {
@@ -106,6 +106,8 @@ public final class NowPlaying {
             fakeSince = System.currentTimeMillis();
             fake = t;
         }
+        String cover = System.getProperty("sun.testart");             // and its cover, a picture file
+        if (cover != null) try { art = javax.imageio.ImageIO.read(new java.io.File(cover)); artVersion = 1; } catch (Exception ignored) {}
     }
 
     /** Playback position now, counting forward from the last poll while playing. */
@@ -206,7 +208,7 @@ public final class NowPlaying {
 
     private static String osascript(String script) {
         try {
-            Process p = new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start();
+            Process p = com.sunclient.net.NoLeftovers.helper(new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start());
             BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
             StringBuilder b = new StringBuilder();
             String line;
