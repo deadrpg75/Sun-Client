@@ -292,6 +292,24 @@ saves on Apple GPUs), a streaming VBO for the model batch (no consistent differe
 What's left with 16 players: the batched model and armour draws (~half the frame: the driver copies each
 client-array draw), buffer swap (~a third). The per-player cost is ~40 µs, mostly driver work per draw.
 
+### Group armour of all players (1.8.9, Solar Flare, on by default)
+
+Every leather chestplate in a match uses the same texture, yet each armour piece (and overlay, and glint pass) of
+each player was its own draw call. Inside RenderGlobal.renderEntities (between the "entities" and "blockentities"
+profiler sections) ModelBatch now queues armour instead of drawing it: one group per texture with colour and the
+entity's light per vertex (lightmap texture coordinates on unit 1), the glint's per-entity texture matrix baked
+into its texture coordinates. At the end of the loop: bases, overlays (insertion order keeps overlays after
+their base), then every glint with depth EQUAL. Hurt / dying entities (red tint is texture state), OptiFine
+custom enchantment textures (their own glint path) and everything outside the entity loop draw as before.
+A/B in one run, 16 players, 1470x923, owner's settings:
+
+| | Forge + OptiFine | Legacy Fabric |
+|---|---|---|
+| plain armour | 1056 → 1257 (+19%) | |
+| half the teams with enchanted armour (-Dsun.bench.bwEnchanted=true) | 843 → 1061 (+26%) | 895 → 1171 (+31%) |
+
+Screenshots compared: colours, overlays, shading and glints match.
+
 ### World resolution (1.8.9, Solar Flare, 100% = off)
 
 The world is drawn into a smaller buffer (util/WorldResolution: a window-sized viewport and binding the main
@@ -299,6 +317,9 @@ framebuffer are redirected while EntityRenderer.renderWorld runs, so it also wor
 and stretched before the HUD, which stays sharp; name tags are part of the world and get softer too. For built-in
 graphics on big screens (the Windows Intel UHD report). On the M4 it changes nothing (1012 at 50%: CPU/driver
 bound, not pixels). Works with framebuffers on and off, Forge and Legacy Fabric. Test: -Dsun.worldres=N.
+
+Also tried and dropped: leaving out model faces whose texture area is fully transparent (most hat / overlay
+faces; alpha map read back per texture): 16 players 1021 → 1032, noise. Vertex count isn't the cost, draws are.
 
 ### 1.21.11, 854x480, render distance 8, owner's mods (Xaero's Minimap, Iris installed, shaders off)
 

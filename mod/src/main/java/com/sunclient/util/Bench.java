@@ -190,6 +190,8 @@ public final class Bench {
             p.setCurrentItemOrArmor(2, n % 2 == 0 ? new net.minecraft.item.ItemStack(net.minecraft.init.Items.iron_leggings) : leather(net.minecraft.init.Items.leather_leggings, team));
             p.setCurrentItemOrArmor(3, leather(net.minecraft.init.Items.leather_chestplate, team));
             p.setCurrentItemOrArmor(4, leather(net.minecraft.init.Items.leather_helmet, team));
+            if (Boolean.getBoolean("sun.bench.bwEnchanted") && team % 2 == 1)   // a team with the armour upgrade
+                for (int slot = 1; slot <= 4; slot++) p.getEquipmentInSlot(slot).addEnchantment(net.minecraft.enchantment.Enchantment.protection, 1);
             w.addEntityToWorld(-2000 - n, p);
             fakes.add(p);
             paths.add(sp);

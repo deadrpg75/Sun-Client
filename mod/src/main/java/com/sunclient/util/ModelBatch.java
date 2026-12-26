@@ -69,7 +69,188 @@ public final class ModelBatch {
     }
 
     public static void end() {
-        if (--depth == 0) flush();
+        if (--depth == 0) { flush(); deferKind = 0; }
+    }
+
+    // ------------------------------------------------------------------ armour of every entity, grouped
+    //
+    // Every leather chestplate in a match uses the same texture, so while the world's entities are drawn the armour
+    // pieces (and their glints) are queued instead of drawn: per texture one group with colour and light per vertex,
+    // and the glint's moving texture matrix baked into its texture coordinates. When the entity loop ends the groups
+    // are drawn: bases, then overlays (in the order their textures first showed up, so a leather overlay always
+    // follows its base), then all glints, which test equal depth against the armour drawn just before them.
+    // Skipped (drawn at once, as before): hurt or dying entities (their red tint is texture state), OptiFine custom
+    // enchantment textures, outlines, and anything drawn outside the entity loop (inventory, previews, replays).
+
+    private static boolean deferOpen;
+    private static int deferKind;                 // 0 = draw now, 1 = armour, 2 = glint
+    private static float lmX = 240, lmY = 240;
+    private static final int F = 14;              // x y z u v nx ny nz lu lv r g b a
+    private static final class Group { int tex; boolean glint; FloatBuffer buf = BufferUtils.createFloatBuffer(F * 2048); int verts; }
+    private static final java.util.LinkedHashMap<Integer, Group> GROUPS = new java.util.LinkedHashMap<Integer, Group>();
+    private static final FloatBuffer COLOR = BufferUtils.createFloatBuffer(16), TM = BufferUtils.createFloatBuffer(16);
+    private static final float[] tm = new float[16];
+    private static long groupCheckAt;
+    private static boolean groupAllowed, loggedGroups;
+
+    /** OpenGlHelper.setLightmapTextureCoords for the lightmap unit (the entity's light). */
+    public static void lightmap(float x, float y) { lmX = x; lmY = y; }
+
+    /** RenderGlobal: the world's entities start / stop being drawn. */
+    public static void openGroups() {
+        long now = System.currentTimeMillis();
+        if (now - groupCheckAt > 500) {
+            groupCheckAt = now;
+            com.sunclient.module.mods.Performance p = com.sunclient.module.mods.Performance.INSTANCE;
+            groupAllowed = p != null && p.isEnabled() && p.groupArmour.get() && !customGlints() && !Boolean.getBoolean("sun.nogroup");
+        }
+        deferOpen = groupAllowed && depth == 0;
+    }
+
+    public static void closeGroups() {
+        deferOpen = false;
+        drawGroups();
+    }
+
+    /** An armour piece (glint = its glint pass) of e; false = draw the usual way. */
+    public static boolean beginArmour(net.minecraft.entity.Entity e, boolean glint) {
+        if (depth == 0) {
+            if (!on()) return false;
+            deferKind = 0;
+            if (deferOpen && e instanceof net.minecraft.entity.EntityLivingBase) {
+                net.minecraft.entity.EntityLivingBase l = (net.minecraft.entity.EntityLivingBase) e;
+                if (l.hurtTime <= 0 && l.deathTime <= 0) deferKind = glint ? 2 : 1;
+            }
+        }
+        depth++;
+        return true;
+    }
+
+    private static void queue() {
+        int n = verts;
+        verts = 0;
+        int tex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        COLOR.clear();
+        GL11.glGetFloat(GL11.GL_CURRENT_COLOR, COLOR);
+        float r = COLOR.get(0), g = COLOR.get(1), b = COLOR.get(2), a = COLOR.get(3);
+        boolean glint = deferKind == 2;
+        if (glint) { TM.clear(); GL11.glGetFloat(GL11.GL_TEXTURE_MATRIX, TM); TM.get(tm); }
+        Integer key = glint ? ~tex : tex;
+        Group gr = GROUPS.get(key);
+        if (gr == null) {
+            if (GROUPS.size() > 96) { drawGroups(); GROUPS.clear(); }
+            gr = new Group(); gr.tex = tex; gr.glint = glint; GROUPS.put(key, gr);
+        }
+        if ((gr.verts + n) * F > gr.buf.capacity()) {
+            FloatBuffer bigger = BufferUtils.createFloatBuffer(Math.max(gr.buf.capacity() * 2, (gr.verts + n) * F));
+            gr.buf.position(0).limit(gr.verts * F);
+            bigger.put(gr.buf);
+            gr.buf = bigger;
+        }
+        FloatBuffer o = gr.buf;
+        o.limit(o.capacity());
+        o.position(gr.verts * F);
+        for (int i = 0; i < n * 8; i += 8) {
+            o.put(out.get(i)).put(out.get(i + 1)).put(out.get(i + 2));
+            float u = out.get(i + 3), v = out.get(i + 4);
+            if (glint) { float u2 = tm[0] * u + tm[4] * v + tm[12], v2 = tm[1] * u + tm[5] * v + tm[13]; u = u2; v = v2; }
+            o.put(u).put(v);
+            o.put(out.get(i + 5)).put(out.get(i + 6)).put(out.get(i + 7));
+            o.put(lmX).put(lmY);
+            o.put(r).put(g).put(b).put(a);
+        }
+        gr.verts += n;
+    }
+
+    private static void drawGroups() {
+        boolean any = false;
+        for (Group g : GROUPS.values()) if (g.verts > 0) { any = true; break; }
+        if (!any) return;
+        if (!loggedGroups) { loggedGroups = true; int v = 0; for (Group g : GROUPS.values()) v += g.verts; com.sunclient.SunClient.LOG.info("Grouped armour: " + GROUPS.size() + " groups, " + v + " vertices"); }
+        if (OpenGlHelper.useVbo()) OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, 0);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        GL11.glLoadIdentity();
+        net.minecraft.client.renderer.GlStateManager.enableTexture2D();
+        net.minecraft.client.renderer.GlStateManager.enableDepth();
+        net.minecraft.client.renderer.GlStateManager.disableCull();
+        net.minecraft.client.renderer.GlStateManager.enableAlpha();
+        net.minecraft.client.renderer.GlStateManager.enableColorMaterial();
+        net.minecraft.client.renderer.GlStateManager.disableBlend();
+        net.minecraft.client.renderer.GlStateManager.depthMask(true);
+        net.minecraft.client.renderer.GlStateManager.depthFunc(515);
+        try {
+            GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+            GL11.glEnableClientState(GL11.GL_NORMAL_ARRAY);
+            GL11.glEnableClientState(GL11.GL_COLOR_ARRAY);
+            OpenGlHelper.setClientActiveTexture(OpenGlHelper.lightmapTexUnit);
+            GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+            GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            for (int pass = 0; pass < 2; pass++) {
+                if (pass == 0) net.minecraft.client.renderer.GlStateManager.enableLighting();
+                else {
+                    net.minecraft.client.renderer.GlStateManager.disableLighting();
+                    net.minecraft.client.renderer.GlStateManager.enableBlend();
+                    net.minecraft.client.renderer.GlStateManager.blendFunc(768, 1);
+                    net.minecraft.client.renderer.GlStateManager.depthFunc(514);
+                    net.minecraft.client.renderer.GlStateManager.depthMask(false);
+                }
+                for (Group g : GROUPS.values()) {
+                    if (g.verts == 0 || g.glint != (pass == 1)) continue;
+                    net.minecraft.client.renderer.GlStateManager.bindTexture(g.tex);
+                    FloatBuffer b = g.buf;
+                    int n = g.verts;
+                    g.verts = 0;
+                    b.limit(n * F);
+                    b.position(0); GL11.glVertexPointer(3, F * 4, b.slice());
+                    b.position(3); GL11.glTexCoordPointer(2, F * 4, b.slice());
+                    b.position(5); GL11.glNormalPointer(F * 4, b.slice());
+                    b.position(10); GL11.glColorPointer(4, F * 4, b.slice());
+                    OpenGlHelper.setClientActiveTexture(OpenGlHelper.lightmapTexUnit);
+                    b.position(8); GL11.glTexCoordPointer(2, F * 4, b.slice());
+                    OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+                    if (!QuadIndex.draw(GL11.GL_QUADS, 0, n)) GL11.glDrawArrays(GL11.GL_QUADS, 0, n);
+                }
+            }
+        } finally {
+            for (Group g : GROUPS.values()) g.verts = 0;
+            OpenGlHelper.setClientActiveTexture(OpenGlHelper.lightmapTexUnit);
+            GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+            GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
+            GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY);
+            GL11.glDisableClientState(GL11.GL_COLOR_ARRAY);
+            net.minecraft.client.renderer.GlStateManager.resetColor();
+            net.minecraft.client.renderer.GlStateManager.enableLighting();
+            net.minecraft.client.renderer.GlStateManager.depthMask(true);
+            net.minecraft.client.renderer.GlStateManager.depthFunc(515);
+            net.minecraft.client.renderer.GlStateManager.disableBlend();
+            net.minecraft.client.renderer.GlStateManager.blendFunc(770, 771);
+            net.minecraft.client.renderer.GlStateManager.enableCull();
+            GL11.glPopMatrix();
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lmX, lmY);
+        }
+    }
+
+    private static java.lang.reflect.Field enchantProps;
+    private static java.lang.reflect.Method customItemsOn;
+    private static boolean glintLooked;
+    /** OptiFine custom enchantment textures draw armour glints their own way, which needs the armour drawn first. */
+    private static boolean customGlints() {
+        try {
+            if (!glintLooked) {
+                glintLooked = true;
+                try {
+                    enchantProps = Class.forName("net.optifine.CustomItems").getDeclaredField("enchantmentProperties");
+                    enchantProps.setAccessible(true);
+                    customItemsOn = Class.forName("Config").getMethod("isCustomItems");
+                } catch (Throwable ignored) { enchantProps = null; }
+            }
+            if (enchantProps == null) return false;
+            return enchantProps.get(null) != null && Boolean.TRUE.equals(customItemsOn.invoke(null));
+        } catch (Throwable t) { return true; }
     }
 
     /** ModelRenderer.render(scale) while batching: true = added to the batch (skip the original). */
@@ -140,6 +321,7 @@ public final class ModelBatch {
 
     private static void flush() {
         if (verts == 0) return;
+        if (deferKind != 0) { queue(); return; }
         int n = verts;
         verts = 0;
         if (OpenGlHelper.useVbo()) OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, 0);
