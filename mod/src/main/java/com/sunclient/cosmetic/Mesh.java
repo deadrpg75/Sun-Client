@@ -23,12 +23,30 @@ public final class Mesh {
     private static WorldRenderer wr;
     private static float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
     private static final Map<String, Integer> LISTS = new HashMap<String, Integer>();
+    private static final Map<String, com.sunclient.util.GpuMesh> BUFFERS = new HashMap<String, com.sunclient.util.GpuMesh>();
     private static final FloatBuffer MAT = BufferUtils.createFloatBuffer(16);
 
     public interface Build { void build(); }
 
     /** Draws the shapes {@code b} makes, compiled the first time under {@code key}. */
     public static void list(String key, Build b) {
+        com.sunclient.util.GpuMesh m = BUFFERS.get(key);
+        if (m != null) { m.draw(); return; }
+        if (!LISTS.containsKey(key) && net.minecraft.client.renderer.OpenGlHelper.useVbo()) {
+            // a vertex buffer: Apple's OpenGL replays display lists of Tessellator vertices far slower
+            begin();
+            b.build();
+            Tessellator t = Tessellator.getInstance();
+            t.getWorldRenderer().finishDrawing();
+            m = com.sunclient.util.GpuMesh.of(t.getWorldRenderer());
+            if (m != null) {
+                t.getWorldRenderer().reset();
+                BUFFERS.put(key, m);
+                m.draw();
+                return;
+            }
+            t.getWorldRenderer().reset();                          // not possible: the display list below draws it
+        }
         Integer id = LISTS.get(key);
         if (id == null) {
             id = GLAllocation.generateDisplayLists(1);

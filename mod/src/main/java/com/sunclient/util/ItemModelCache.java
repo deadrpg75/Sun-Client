@@ -35,12 +35,12 @@ public final class ItemModelCache {
         @Override public int hashCode() { return System.identityHashCode(model) * 31 + colour; }
     }
 
-    private static final class Slot { int hits; int vbo; int count; int mode; net.minecraft.client.renderer.vertex.VertexFormat format; boolean tinted; boolean noCache; int maxTint; }
+    private static final class Slot { int hits; GpuMesh mesh; boolean tinted; boolean noCache; int maxTint; }
 
     private static final Map<Key, Slot> CACHE = new LinkedHashMap<Key, Slot>(256, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<Key, Slot> e) {
             if (size() <= MAX) return false;
-            if (e.getValue().vbo > 0) OpenGlHelper.glDeleteBuffers(e.getValue().vbo);
+            if (e.getValue().mesh != null) e.getValue().mesh.delete();
             return true;
         }
     };
@@ -85,7 +85,7 @@ public final class ItemModelCache {
             CACHE.put(new Key(model, colour), e);
         }
         if (e.noCache || (e.tinted && stack != null && !white(e, colour, stack))) { skipped++; return 0; }
-        if (e.vbo > 0) { replayed++; draw(e); return 1; }
+        if (e.mesh != null) { replayed++; e.mesh.draw(); return 1; }
         if (++e.hits < COMPILE_AFTER) return 0;
         recording = e;
         return 2;
@@ -98,19 +98,12 @@ public final class ItemModelCache {
         recording = null;
         WorldRenderer wr = t.getWorldRenderer();
         wr.finishDrawing();
-        VertexFormat f = wr.getVertexFormat();
-        int n = wr.getVertexCount();
-        if (n == 0 || !supported(f)) { e.noCache = true; drawAndReset(t, wr); return true; }
-        java.nio.ByteBuffer data = wr.getByteBuffer().duplicate();
-        data.position(0).limit(n * f.getNextOffset());
-        int vbo = OpenGlHelper.glGenBuffers();
-        OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, vbo);
-        OpenGlHelper.glBufferData(OpenGlHelper.GL_ARRAY_BUFFER, data, OpenGlHelper.GL_STATIC_DRAW);
-        OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, 0);
-        e.vbo = vbo; e.count = n; e.mode = wr.getDrawMode(); e.format = f;
+        GpuMesh m = GpuMesh.of(wr);
+        if (m == null) { e.noCache = true; drawAndReset(t, wr); return true; }
+        e.mesh = m;
         wr.reset();
         compiled++;
-        draw(e);
+        m.draw();
         return true;
     }
 
@@ -121,56 +114,9 @@ public final class ItemModelCache {
         new net.minecraft.client.renderer.WorldVertexBufferUploader().draw(wr);   // what Tessellator.draw() does after finishDrawing
     }
 
-    private static boolean supported(VertexFormat f) {
-        for (VertexFormatElement el : f.getElements()) {
-            switch (el.getUsage()) {
-                case POSITION: case COLOR: case NORMAL: case PADDING: break;
-                case UV: if (el.getIndex() != 0) return false; break;
-                default: return false;
-            }
-        }
-        return true;
-    }
-
-    private static void draw(Slot e) {
-        VertexFormat f = e.format;
-        int stride = f.getNextOffset();
-        OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, e.vbo);
-        java.util.List<VertexFormatElement> els = f.getElements();
-        boolean colour = false;
-        for (int i = 0; i < els.size(); i++) {
-            VertexFormatElement el = els.get(i);
-            long off = f.getOffset(i);
-            int type = el.getType().getGlConstant(), size = el.getElementCount();
-            switch (el.getUsage()) {
-                case POSITION: GL11.glVertexPointer(size, type, stride, off); GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY); break;
-                case COLOR: GL11.glColorPointer(size, type, stride, off); GL11.glEnableClientState(GL11.GL_COLOR_ARRAY); colour = true; break;
-                case NORMAL: GL11.glNormalPointer(type, stride, off); GL11.glEnableClientState(GL11.GL_NORMAL_ARRAY); break;
-                case UV:
-                    OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
-                    GL11.glTexCoordPointer(size, type, stride, off);
-                    GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
-                    break;
-                default: break;
-            }
-        }
-        GL11.glDrawArrays(e.mode, 0, e.count);
-        for (VertexFormatElement el : els) {
-            switch (el.getUsage()) {
-                case POSITION: GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY); break;
-                case COLOR: GL11.glDisableClientState(GL11.GL_COLOR_ARRAY); break;
-                case NORMAL: GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY); break;
-                case UV: OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit); GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY); break;
-                default: break;
-            }
-        }
-        OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, 0);
-        if (colour) GlStateManager.resetColor();             // what the vanilla uploader does after a colour array
-    }
-
     /** Resource reload (new models, new atlas): drop everything. */
     public static void clear() {
-        for (Slot e : CACHE.values()) if (e.vbo > 0) OpenGlHelper.glDeleteBuffers(e.vbo);
+        for (Slot e : CACHE.values()) if (e.mesh != null) e.mesh.delete();
         CACHE.clear();
     }
 
