@@ -115,6 +115,34 @@ final class Shots {
                     }
                     System.exit(0);
                 }
+                if (Boolean.getBoolean("sun.shots.menus")) {             // instance menu and New instance, for a version without Solar mods too
+                    final Instance[] old = new Instance[1];
+                    on(() -> { old[0] = app.instances.create("Old version", GameVersion.fabricOf("26.3")); app.select(old[0]); app.show("home"); app.home.testMode("instance"); });
+                    for (String theme : new String[]{"Sunset", "Sunrise"}) {
+                        on(() -> { app.settings.theme = theme; app.switchTheme(theme); });
+                        pause(3000);
+                        on(() -> {                                       // drawn without opening it: a popup would jump onto the screen
+                            JPopupMenu m = app.instanceMenu(app.home.hero, app.home.target("chip"));
+                            m.setSize(m.getPreferredSize());
+                            layout(m);
+                            BufferedImage img = new BufferedImage(m.getWidth() * 2, m.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
+                            Graphics2D g = img.createGraphics();
+                            g.scale(2, 2);
+                            m.paint(g);
+                            g.dispose();
+                            try { ImageIO.write(img, "png", new File(dir, theme + "-menus-1-instances.png")); } catch (Exception e) { throw new RuntimeException(e); }
+                        });
+                        on(app::createInstance);
+                        pause(1200);
+                        shot(app, dir, theme + "-menus-2-new");
+                        on(() -> app.dialog.pickVersion("26.3"));
+                        pause(1200);
+                        shot(app, dir, theme + "-menus-3-new-plain");
+                        on(() -> app.dialog.close());
+                        pause(500);
+                    }
+                    System.exit(0);
+                }
                 if (Boolean.getBoolean("sun.shots.new")) {               // character, icons, first start, instance page
                     app.settings.skinName = System.getProperty("sun.shots.skin", "");
                     for (String theme : new String[]{"Sunset", "Sunrise"}) {
@@ -259,6 +287,11 @@ final class Shots {
         }, "shots");
         t.setDaemon(true);
         t.start();
+    }
+
+    private static void layout(Container c) {
+        c.doLayout();
+        for (Component k : c.getComponents()) if (k instanceof Container) layout((Container) k);
     }
 
     private static void on(Runnable r) throws Exception { SwingUtilities.invokeAndWait(r); }

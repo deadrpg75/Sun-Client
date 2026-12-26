@@ -471,7 +471,7 @@ final class Widgets {
         InstanceCard(LauncherWindow app, Instance in) {
             this.app = app;
             this.in = in;
-            setToolTipText(in.recommended
+            setToolTipText(in.showRecommended()
                     ? "Recommended for max FPS: OptiFine, Entity Culling, Phosphor and competitive video settings. Click to select · double-click to manage"
                     : "Click to select · hover for Play and the gear (mods, packs, settings)");
             addMouseListener(new MouseAdapter() {
@@ -529,7 +529,7 @@ final class Widgets {
             g2.setFont(Ui.font(Ui.REGULAR, 12.5f));
             g2.setColor(Ui.MUTED);
             g2.drawString(Ui.ellipsize(in.modCount() + " mods  ·  " + Ui.relativeTime(in.lastPlayed), g2.getFontMetrics(), w - 32), 16, h - 12);
-            if (in.recommended) {                       // "MAX FPS · RECOMMENDED" badge, top left
+            if (in.showRecommended()) {                       // "MAX FPS · RECOMMENDED" badge, top left
                 g2.setFont(Ui.font(Ui.BOLD, 10f));
                 String badge = "MAX FPS · RECOMMENDED";
                 int bw = g2.getFontMetrics().stringWidth(badge) + 16;

@@ -88,6 +88,9 @@ final class NewInstanceDialog extends JComponent {
 
     int step() { return step; }
 
+    /** Picks the Minecraft version (picture test). */
+    void pickVersion(String id) { version = GameVersion.of(id); presetIndex = 0; showStep(0); }
+
     /** Jumps to a step (0 how, 1 presets, 2 empty). */
     void choose(int s) { showStep(s); }
 
@@ -109,7 +112,7 @@ final class NewInstanceDialog extends JComponent {
         String[] names = new String[GameVersion.main().length + 1];
         for (int i = 0; i < GameVersion.main().length; i++) { names[i] = GameVersion.main()[i].id; if (GameVersion.main()[i] == version) vsel = i; }
         // the last segment: any other release from Mojang's list (vanilla), like the vanilla launcher's version picker
-        names[GameVersion.main().length] = version.plain() ? version.id + " ▾" : "More ▾";
+        names[GameVersion.main().length] = version.plain() ? version.id + Segmented.MORE : "More" + Segmented.MORE;
         final Segmented[] seg = new Segmented[1];
         seg[0] = new Segmented(names, vsel, i -> {
             if (i < GameVersion.main().length) { version = GameVersion.main()[i]; presetIndex = 0; showStep(0); return; }
@@ -231,7 +234,7 @@ final class NewInstanceDialog extends JComponent {
         Container p = getParent();
         if (p != null && (getWidth() != p.getWidth() || getHeight() != p.getHeight())) setBounds(0, 0, p.getWidth(), p.getHeight());
         int cw = Math.min(step == 1 && presets().size() > 5 ? 940 : 860, getWidth() - 80);
-        int ch = Math.min(step == 1 ? (presets().size() > 5 ? 640 : 560) : step == 2 ? 400 : 530, getHeight() - 60);
+        int ch = Math.min(step == 1 ? (presets().size() > 5 ? 640 : 560) : step == 2 ? 400 : version.plain() ? 380 : 530, getHeight() - 60);
         card.setBounds((getWidth() - cw) / 2, (getHeight() - ch) / 2, cw, ch);
         content.setBounds(0, 0, cw, ch);
         int pad = 40, x = pad, w = cw - pad * 2, y = pad;
@@ -249,9 +252,12 @@ final class NewInstanceDialog extends JComponent {
         }
         y += 84;
         if (step == 0) {
-            int tw = (w - 16) / 2, th = (ch - y - pad - 16) / 2;
-            String[] ids = {"preset", "modrinth", "curseforge", "empty"};
-            for (int i = 0; i < 4; i++) find(ids[i]).setBounds(x + (i % 2) * (tw + 16), y + (i / 2) * (th + 16), tw, th);
+            java.util.List<Component> tiles = new java.util.ArrayList<Component>();
+            for (Component c : content.getComponents()) if (c instanceof Choice) tiles.add(c);
+            if (tiles.isEmpty()) return;
+            int cols = Math.min(2, tiles.size()), rows = (tiles.size() + 1) / 2;
+            int tw = (w - 16 * (cols - 1)) / cols, th = (ch - y - pad - 16 * (rows - 1)) / rows;
+            for (int i = 0; i < tiles.size(); i++) tiles.get(i).setBounds(x + (i % cols) * (tw + 16), y + (i / cols) * (th + 16), tw, th);
             return;
         }
         if (step == 1) {

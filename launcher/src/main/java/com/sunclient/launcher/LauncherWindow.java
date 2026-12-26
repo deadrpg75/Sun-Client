@@ -260,6 +260,11 @@ final class LauncherWindow {
         }, "sun-theme-watch");
         watch.setDaemon(true);
         watch.start();
+        if (Boolean.getBoolean("sun.hidden")) {                 // picture tests: never over what you are doing
+            frame.setAutoRequestFocus(false);
+            frame.setFocusableWindowState(false);
+            frame.setLocation(20000, 100);
+        }
         frame.setVisible(true);
         place.run();
         Progress.changed = () -> SwingUtilities.invokeLater(() -> { home.repaint(); instancePage.refreshPlay(); });
@@ -1368,6 +1373,14 @@ final class LauncherWindow {
 
     /** The list under Home's instance chip: switch instance, make one, or manage them. */
     void showInstancePicker(Component c, Rectangle r) {
+        JPopupMenu menu = instanceMenu(c, r);
+        if (tour != null) tour.event("picker");
+        Dimension d = menu.getPreferredSize();
+        boolean below = r.y + r.height + 8 + d.height <= c.getHeight();     // Home's Play card sits at the bottom: open upwards
+        menu.show(c, r.x + (r.width - d.width) / 2, below ? r.y + r.height + 8 : r.y - d.height - 8);
+    }
+
+    JPopupMenu instanceMenu(Component c, Rectangle r) {
         final JPopupMenu menu = Ui.popup();
         final GameVersion cur = version();
         // the selected instance's loader, as one clean switch: Vanilla | Fabric (Forge | Legacy Fabric on 1.8.9)
@@ -1383,7 +1396,8 @@ final class LauncherWindow {
                 Segmented seg = new Segmented(opts, on, i -> { menu.setVisible(false); setLoader(sel, i == 1); });
                 JPanel wrap = new JPanel(new BorderLayout());
                 wrap.setOpaque(false);
-                wrap.setBorder(new EmptyBorder(2, 12, 8, 12));
+                wrap.setAlignmentX(0f);                          // like the rows: another alignment pushes them all to the right
+                wrap.setBorder(new EmptyBorder(2, 8, 8, 8));
                 seg.setPreferredSize(new Dimension(260, 34));
                 wrap.add(seg, BorderLayout.CENTER);
                 menu.add(wrap);
@@ -1411,13 +1425,9 @@ final class LauncherWindow {
         menu.add(Ui.menuDivider());
         menu.add(new Ui.MenuRow("Other Minecraft versions…", false, () -> { menu.setVisible(false); showVersionPicker(c, r); }));
         menu.add(new Ui.MenuRow("New instance…", false, () -> { menu.setVisible(false); createInstance(); }));
-        if (tour != null) tour.event("picker");
-        menu.pack();
-        int w = Math.max(menu.getPreferredSize().width, r.width);
-        int mh = menu.getPreferredSize().height;
-        menu.setPopupSize(w, mh);
-        boolean below = r.y + r.height + 8 + mh <= c.getHeight();     // Home's Play card sits at the bottom: open upwards
-        menu.show(c, r.x + (r.width - w) / 2, below ? r.y + r.height + 8 : r.y - mh - 8);
+        Dimension d = menu.getPreferredSize();
+        menu.setPopupSize(Math.max(d.width, r.width), d.height);
+        return menu;
     }
 
     /** Switches an instance's loader: Legacy Fabric / Forge on 1.8.9, Fabric / vanilla elsewhere. */

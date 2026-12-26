@@ -12,6 +12,7 @@ DST = os.path.join(ROOT, 'modern26/src/main/java/com/sunclient')
 
 # files that were ported by hand for 26.x (mixins on changed classes, SDL input, window): never overwritten
 KEEP = {
+    'mixin/HolderReferenceAccess.java',
     'ui/WebImage.java', 'mixin/gui/TextBoxMixin.java', 'util/BrowseTest.java',
     "hooks/AfterglowGrab.java",
     "hooks/AfterglowToast.java",

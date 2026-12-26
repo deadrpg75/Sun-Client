@@ -7,6 +7,9 @@ import java.util.function.IntConsumer;
 
 /** A rounded two-or-more way switch with a knob that slides to the picked side. */
 final class Segmented extends JComponent {
+    /** Ends an item that opens a list: shown as a small arrow. */
+    static final String MORE = " \u25BE";
+
     private final String[] items;
     private int selected, hover = -1;
     private final IntConsumer onSelect;
@@ -35,7 +38,10 @@ final class Segmented extends JComponent {
         addMouseMotionListener(m);
     }
 
-    private int cell() {
+    /** One item's width: what its text needs, or an equal share when the switch is wider than that. */
+    private int cell() { return Math.max(natural(), (getWidth() - 8) / items.length); }
+
+    private int natural() {
         FontMetrics fm = getFontMetrics(f);
         int w = 0;
         for (String s : items) w = Math.max(w, fm.stringWidth(s));
@@ -44,7 +50,7 @@ final class Segmented extends JComponent {
 
     private int at(int x) { int i = (x - 4) / cell(); return i >= 0 && i < items.length ? i : -1; }
 
-    @Override public Dimension getPreferredSize() { return new Dimension(cell() * items.length + 8, 38); }
+    @Override public Dimension getPreferredSize() { return new Dimension(natural() * items.length + 8, 38); }
 
     @Override protected void paintComponent(Graphics g) {
         Graphics2D g2 = Ui.smooth(g);
@@ -59,7 +65,15 @@ final class Segmented extends JComponent {
         for (int i = 0; i < items.length; i++) {
             float near = 1 - Math.min(1, Math.abs(knob.get() - i));
             g2.setColor(Ui.mix(i == hover ? Ui.TEXT : Ui.MUTED, new Color(0x1A1208), near));
-            Ui.textCentered(g2, items[i], 4 + i * c + c / 2f, h / 2f);
+            float mid = 4 + i * c + c / 2f;
+            if (!items[i].endsWith(MORE)) { Ui.textCentered(g2, items[i], mid, h / 2f); continue; }
+            // the arrow is drawn: the font has no such sign
+            String t = items[i].substring(0, items[i].length() - MORE.length());
+            Ui.textCentered(g2, t, mid - 7, h / 2f);
+            float ax = mid - 7 + g2.getFontMetrics().stringWidth(t) / 2f + 7, ay = h / 2f - 2;
+            java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
+            p.moveTo(ax, ay); p.lineTo(ax + 8, ay); p.lineTo(ax + 4, ay + 5); p.closePath();
+            g2.fill(p);
         }
         g2.dispose();
     }

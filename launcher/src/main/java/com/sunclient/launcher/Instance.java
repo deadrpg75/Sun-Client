@@ -37,6 +37,8 @@ final class Instance {
     String packProjectId = "", packVersion = "";
     /** The default "Max FPS" instance (see Instances.createDefault): shown with a "Recommended" badge and guide. */
     boolean recommended;
+    /** Whether to say so: not for a Minecraft version Sun Client's own mod doesn't support (any more). */
+    boolean showRecommended() { return recommended && game().solar(); }
     /** Its mods still have to be installed (done in the background once the launcher window is up). */
     boolean setupPending;
     /** Keeps its own video / Solar settings instead of the shared ones (Solar presets). */

@@ -696,10 +696,10 @@ final class HomePage extends JPanel {
             if (sel != null && !serverMode()) {
                 g2.setFont(Ui.font(Ui.MEDIUM, 11.5f));
                 fm = g2.getFontMetrics();
-                String tip = sel.recommended ? "Recommended for max FPS"
+                String tip = sel.showRecommended() ? "Recommended for max FPS"
                         : !sel.modern() && Addons.optifine(sel.mods()) == null ? "Tip: add OptiFine for the biggest FPS boost (Instances → Mods)" : null;
                 if (tip != null) {
-                    g2.setColor(sel.recommended ? gold : soft);
+                    g2.setColor(sel.showRecommended() ? gold : soft);
                     g2.drawString(tip, w / 2f - fm.stringWidth(tip) / 2f, cy + 14 + up);
                 }
             }
@@ -980,7 +980,7 @@ final class HomePage extends JPanel {
                 g2.setFont(Ui.font(Ui.MEDIUM, 12f));
                 g2.setColor(soft);
                 if (in != null && !in.modern()) loaderPill(g2, in, x + 18 + is + 14, ty + 31, clickable);
-                else g2.drawString(in == null ? "Make one in Instances" : in.game().label() + (in.recommended ? "  ·  Recommended" : ""), x + 18 + is + 14, ty + 45);
+                else g2.drawString(in == null ? "Make one in Instances" : in.game().label() + (in.showRecommended() ? "  ·  Recommended" : ""), x + 18 + is + 14, ty + 45);
                 Stats st = Stats.get(app.paths);
                 Stats.Inst si = in == null ? new Stats.Inst() : st.inst(in.id);
                 String top = si.topServer();
