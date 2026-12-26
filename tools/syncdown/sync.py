@@ -24,6 +24,7 @@ SUBS_1210 = [
     (r'\.getIdentifier\(\)', '.getLocation()'),
     (r'debugEntries\.isOverlayVisible\(\)', 'debugEntries.isF3Visible()'),
     (r'debugEntries\.setOverlayVisible\(', 'debugEntries.setF3Visible('),
+    (r'\bm\.init\(at\.width, at\.height\)', 'm.init(net.minecraft.client.Minecraft.getInstance(), at.width, at.height)'),
     (r'parent\.init\(width, height\)', 'parent.init(net.minecraft.client.Minecraft.getInstance(), width, height)'),
     (r'TextureSetup\.singleTexture\(([\w.]+)\.getTextureView\(\), \1\.getSampler\(\)\)', r'TextureSetup.singleTexture(\1.getTextureView())'),
 ]

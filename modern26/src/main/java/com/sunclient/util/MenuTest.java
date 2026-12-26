@@ -34,6 +34,7 @@ public final class MenuTest {
         if (frames > 0) com.sunclient.SunClient.LOG.info("MENUTEST {} {} frames, average {} ms, longest {} ms", PATH[at - 1], frames, sum / frames, worst);
         AutoTest.shot(mc, String.format("menu_%02d", at));
         if (at >= PATH.length || mc.gui.screen() == null) return true;
+        if (PATH[at].startsWith("?")) { Radial.type(PATH[at].substring(1)); at++; wait = 0; return false; }      // ?text = typed into the search
         int[] p = Radial.find(PATH[at]);
         if (p == null) com.sunclient.SunClient.LOG.info("MENUTEST no button {}", PATH[at]);
         else Radial.press(mc.gui.screen(), new MouseButtonEvent(p[0], p[1], new MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)));

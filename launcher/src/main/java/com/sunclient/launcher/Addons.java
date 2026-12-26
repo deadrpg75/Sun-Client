@@ -94,7 +94,15 @@ final class Addons {
             return;
         }
         // the version's Solar build, downloaded from GitHub and SHA-256 checked (SolarJars); none for vanilla versions
-        File solar = SolarJars.get(paths, instance, log);
+        File solar;
+        try {
+            solar = SolarJars.get(paths, instance, log);
+        } catch (SolarJars.NotOut e) {
+            // no release carries this version's build yet: the game still starts (with the one it has, or without)
+            log.line(target.isFile() ? "No newer Sun Client mod for Minecraft " + instance.version + "; keeping the one that's installed."
+                    : "Sun Client's features for Minecraft " + instance.version + " aren't out yet; it starts without them.");
+            return;
+        }
         if (solar == null) {
             if (target.delete()) log.line("Minecraft " + instance.version + " has no Solar build; playing vanilla.");
             return;

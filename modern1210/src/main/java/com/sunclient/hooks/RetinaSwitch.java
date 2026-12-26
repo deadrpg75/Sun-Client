@@ -76,7 +76,7 @@ public final class RetinaSwitch {
     private static int[] held;
     /** The surface's size was set by hand (macOS didn't follow the window); undone when the window changes. */
     private static boolean fixed;
-    /** Tests: 1 = the surface is broken once and can be repaired, 2 = it stays broken, 3 / 4 = the same, but too small. */
+    /** Tests: 1 = the surface is broken once and can be repaired, 2 = it stays broken, 3 / 4 = the same, but too small, 5 = too big once (like after leaving fullscreen). */
     private static final int TEST = Integer.getInteger("sun.test.surface", 0);
 
     private static void check(Minecraft mc) {
@@ -98,7 +98,8 @@ public final class RetinaSwitch {
         for (int c : CHECKS) due |= c == since;
         if (!due || applied == null || win.isMinimized() || w[0] < 64 || h[0] < 64) return;
         if (TEST > 0 && forced == null && (since == CHECKS[0] && wrong == 0 || TEST == 2 || TEST == 4)) {
-            if (TEST < 3) surface(win.handle(), applied);
+            if (TEST == 5) { if (wrong == 0) backing(win.getWidth() * 3 / 2, win.getHeight() * 3 / 2); }
+            else if (TEST < 3) surface(win.handle(), applied);
             else if (held == null) backing(w[0] * 3 / 5, h[0] / 2);
         }
         int fw = win.getWidth(), fh = win.getHeight();
@@ -106,11 +107,13 @@ public final class RetinaSwitch {
         try {
             // the game's far corner must exist, and at 1x there must be nothing beyond it
             small = !drawsAt(fw - 4, fh - 4);
-            ok = !small && (big || !drawsAt(fw + fw / 4, fh + fh / 4));
+            // nothing beyond it either, at 2x too: leaving fullscreen can keep the fullscreen-sized surface, and the game
+            // then sits in its bottom-left part with the old picture around it
+            ok = !small && !drawsAt(fw + fw / 4, fh + fh / 4);
         } catch (RuntimeException e) { return; }
         if (TEST > 0) com.sunclient.SunClient.LOG.info("Surface check: game {}x{}, window {}x{}, ok {}", fw, fh, w[0], h[0], ok);
         if (ok || held != null || (forced != null && !small)) return;
-        if (++wrong <= (small ? 3 : 2)) {
+        if (++wrong <= 3) {
             com.sunclient.SunClient.LOG.warn("The window's surface isn't the {} the game draws at ({}x{}, window {}x{}): making it again", big ? "2x" : "1x", fw, fh, w[0], h[0]);
             if (wrong == 1) surface(win.handle(), !big);            // setting the same value again does nothing
             surface(win.handle(), big);

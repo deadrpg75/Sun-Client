@@ -4,6 +4,7 @@ import com.sunclient.config.ClientSettings;
 import com.sunclient.hooks.MenuTheme;
 import com.sunclient.mixin.gui.SliderAccess;
 import com.sunclient.mixin.gui.WidgetAccess;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -341,6 +342,7 @@ public final class Radial {
     private static void draw(Screen s, int mouseX, int mouseY) {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
+        if (now - lastFrame > 400) { query = ""; everywhere = false; }     // came from outside the option menus: a new search
         if (s != screen || now - lastFrame > 400) enter(s, now);
         build(s);
         screen = s;
@@ -395,12 +397,14 @@ public final class Radial {
                 float sx = cx + Math.signum(tx - cx) * Math.min(Math.abs(tx - cx), hubW * 0.35f), sy = mix(cy, ty, 0.55f);
                 x = mix(sx, tx, p); y = mix(sy, ty, p); w *= mix(0.6f, 1, p); h *= mix(0.6f, 1, p);
             }
+            if (!matches(n.b)) a *= 0.18f;
             if (a <= 0.01f) continue;
             float value = slider(n.b);
             bar(x - w / 2f, y - h / 2f, w, h, n.b.getMessage().getString(), value, n.b.active, opens(n.b), n.hover, a);
             if (n.side != null) lock(n.side, mouseX, mouseY, a);
         }
         if (scrollMax > 0) scrollHint(s);
+        if (searchable(s)) searchBar(s, mouseX, mouseY);
         tooltips(mouseX, mouseY);
     }
 
@@ -530,7 +534,7 @@ public final class Radial {
     private static boolean overHub(int mx, int my) { return Math.abs(mx - cx) < hubW / 2f && Math.abs(my - cy) < hubH / 2f; }
 
     private static Node pointed(int mx, int my) {
-        for (Node n : nodes) if (n.w > 0 && n.b.active && RenderUtil.inside(mx, my, n.x, n.y, n.w, n.h)) return n;
+        for (Node n : nodes) if (n.w > 0 && n.b.active && matches(n.b) && RenderUtil.inside(mx, my, n.x, n.y, n.w, n.h)) return n;
         return null;
     }
 
@@ -538,6 +542,7 @@ public final class Radial {
     public static void press(Screen s, MouseButtonEvent e) {
         if (s != screen || nodes.isEmpty() || System.currentTimeMillis() - since < 60) return;
         int mx = (int) e.x(), my = (int) e.y();
+        if (searchClick(s, mx, my)) return;
         if (overHub(mx, my)) {
             remember(null);
             UiSound.click();
@@ -584,14 +589,144 @@ public final class Radial {
         return true;
     }
 
+    // ------------------------------------------------------------------ search
+
+    /** What you look for in the option menus; "All settings" looks in every one of them. */
+    private static String query = "";
+    private static boolean everywhere;
+    private static float sx, sy, sw, sh, tx, tw;
+    /** label, menu title, which menu: every option of every menu, read once. */
+    private static List<Object[]> index;
+    private static final List<Object[]> found = new ArrayList<Object[]>();
+    private static final List<float[]> foundAt = new ArrayList<float[]>();
+    private static final int[] LETTERS = {InputConstants.KEY_A, InputConstants.KEY_B, InputConstants.KEY_C, InputConstants.KEY_D, InputConstants.KEY_E, InputConstants.KEY_F, InputConstants.KEY_G, InputConstants.KEY_H, InputConstants.KEY_I, InputConstants.KEY_J, InputConstants.KEY_K, InputConstants.KEY_L, InputConstants.KEY_M, InputConstants.KEY_N, InputConstants.KEY_O, InputConstants.KEY_P, InputConstants.KEY_Q, InputConstants.KEY_R, InputConstants.KEY_S, InputConstants.KEY_T, InputConstants.KEY_U, InputConstants.KEY_V, InputConstants.KEY_W, InputConstants.KEY_X, InputConstants.KEY_Y, InputConstants.KEY_Z};
+    private static final int[] DIGITS = {InputConstants.KEY_0, InputConstants.KEY_1, InputConstants.KEY_2, InputConstants.KEY_3, InputConstants.KEY_4, InputConstants.KEY_5, InputConstants.KEY_6, InputConstants.KEY_7, InputConstants.KEY_8, InputConstants.KEY_9};
+
+    private static boolean searchable(Screen s) { return !(s instanceof PauseScreen); }
+    private static boolean matches(AbstractWidget b) {
+        return query.isEmpty() || !everywhere && clean(label(b)).toLowerCase().contains(query.toLowerCase());
+    }
+
+    /** Typing in an option menu goes to the search. False = the key was used. */
+    public static boolean key(Screen s, int key) {
+        if (!searchable(s)) return true;
+        if (key == InputConstants.KEY_ESCAPE) { if (query.isEmpty()) return true; query = ""; return false; }
+        if (key == InputConstants.KEY_BACKSPACE) { if (!query.isEmpty()) query = query.substring(0, query.length() - 1); return false; }
+        if (query.length() >= 32) return true;
+        if (key == InputConstants.KEY_SPACE) { if (!query.isEmpty()) query += " "; return false; }
+        for (int i = 0; i < LETTERS.length; i++) if (key == LETTERS[i]) { query += (char) ('a' + i); scrollTo = 0; return false; }
+        for (int i = 0; i < DIGITS.length; i++) if (key == DIGITS[i]) { query += (char) ('0' + i); return false; }
+        return true;
+    }
+
+    private static void searchBar(Screen s, int mx, int my) {
+        sh = 18;
+        tw = width("All settings", 7, Text.SEMIBOLD) + 22;
+        sw = Math.min(220, s.width - tw - 40);
+        sx = (s.width - sw - tw - 6) / 2f; sy = 6; tx = sx + sw + 6;
+        glass(sx, sy, sw, sh, sh / 2f, RenderUtil.inside(mx, my, sx, sy, sw, sh) ? 0.5f : 0, 1);
+        Icons.search(sx + 11, sy + sh / 2f, Theme.INK_SOFT);
+        float ty = sy + (sh - height(7.5f)) / 2f;
+        String place = "Search " + (everywhere ? "all settings" : title);
+        float qw = query.isEmpty() ? 0 : width(query, 7.5f, Text.MEDIUM);
+        if (query.isEmpty()) text(Text.trim(place, sw - 30, 7.5f, Text.REGULAR), sx + 22, ty, 7.5f, Text.REGULAR, 0, 0x99FFFFFF);
+        else text(query, sx + 22, ty, 7.5f, Text.MEDIUM, 0, 0xFFFFFFFF);
+        if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(sx + 23 + qw, sy + 4, 0.8f, sh - 8, 0xFFFFFFFF);
+        boolean over = RenderUtil.inside(mx, my, tx, sy, tw, sh);
+        RenderUtil.roundedRect(tx, sy, tw, sh, sh / 2f, everywhere ? Theme.ACCENT : over ? 0x40FFFFFF : 0x26FFFFFF);
+        text("All settings", tx + tw / 2f, ty, 7, Text.SEMIBOLD, 0.5f, 0xFFFFFFFF);
+        if (!everywhere || query.isEmpty()) return;
+
+        // every menu's options that match, under the bar
+        if (index == null) index = readAll(s);
+        found.clear(); foundAt.clear();
+        String q = query.toLowerCase();
+        for (Object[] o : index) if (((String) o[0]).toLowerCase().contains(q) || ((String) o[1]).toLowerCase().contains(q)) found.add(o);
+        float ly = sy + sh + 6, lw = sw + tw + 6, rh = 18;
+        int shown = Math.min(found.size(), Math.max(1, (int) ((s.height - ly - 10) / rh)));
+        glass(sx, ly, lw, Math.max(1, shown) * rh + 6, 8, 0, 1);
+        if (found.isEmpty()) { text("Nothing called \"" + query + "\"", sx + lw / 2f, ly + (rh + 6 - height(7.5f)) / 2f, 7.5f, Text.REGULAR, 0.5f, 0xCCFFFFFF); return; }
+        for (int i = 0; i < shown; i++) {
+            Object[] o = found.get(i);
+            float ry = ly + 3 + i * rh;
+            if (RenderUtil.inside(mx, my, sx, ry, lw, rh)) RenderUtil.roundedRect(sx + 3, ry, lw - 6, rh, 6, 0x30FFFFFF);
+            text(Text.trim((String) o[0], lw * 0.62f, 7.5f, Text.SEMIBOLD), sx + 12, ry + (rh - height(7.5f)) / 2f, 7.5f, Text.SEMIBOLD, 0, 0xFFFFFFFF);
+            text((String) o[1], sx + lw - 12, ry + (rh - height(7)) / 2f, 7, Text.REGULAR, 1, 0xAAFFFFFF);
+            foundAt.add(new float[]{sx, ry, lw, rh});
+        }
+    }
+
+    /** Clicks on the bar, the toggle or a result. True = used. */
+    private static boolean searchClick(Screen s, int mx, int my) {
+        if (!searchable(s)) return false;
+        if (RenderUtil.inside(mx, my, tx, sy, tw, sh)) { everywhere = !everywhere; UiSound.click(); return true; }
+        if (RenderUtil.inside(mx, my, sx, sy, sw, sh)) return true;
+        if (!everywhere || query.isEmpty()) return false;
+        for (int i = 0; i < foundAt.size(); i++) {
+            float[] a = foundAt.get(i);
+            if (!RenderUtil.inside(mx, my, a[0], a[1], a[2], a[3])) continue;
+            Object[] o = found.get(i);
+            Screen next = open((Class<?>) o[2], s);
+            if (next == null) return true;
+            query = clean((String) o[0]).replaceAll(":.*$", "").toLowerCase().trim();
+            everywhere = false;
+            UiSound.click();
+            Minecraft.getInstance().gui.setScreen(next);
+            return true;
+        }
+        return foundAt.isEmpty() ? false : RenderUtil.inside(mx, my, sx, foundAt.get(0)[1], foundAt.get(0)[2], foundAt.size() * foundAt.get(0)[3]);
+    }
+
+    private static final Class<?>[] MENUS = {VideoSettingsScreen.class, SoundOptionsScreen.class, ControlsScreen.class, MouseSettingsScreen.class,
+            ChatOptionsScreen.class, SkinCustomizationScreen.class, AccessibilityOptionsScreen.class, OptionsScreen.class};
+
+    private static Screen open(Class<?> c, Screen parent) {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            for (java.lang.reflect.Constructor<?> k : c.getConstructors()) {
+                Class<?>[] t = k.getParameterTypes();
+                Object[] a = new Object[t.length];
+                for (int i = 0; i < t.length; i++)
+                    a[i] = t[i] == Screen.class ? parent : t[i] == Minecraft.class ? mc : t[i] == net.minecraft.client.Options.class ? mc.options : t[i] == boolean.class ? (Object) (mc.level != null) : null;
+                if (java.util.Arrays.asList(a).contains(null)) continue;
+                return (Screen) k.newInstance(a);
+            }
+        } catch (Throwable e) { com.sunclient.SunClient.LOG.warn("Couldn't open {} for the search: {}", c.getSimpleName(), e.toString()); }
+        return null;
+    }
+
+    /** Builds every option menu once, out of sight, and notes its buttons. */
+    private static List<Object[]> readAll(Screen at) {
+        List<Object[]> all = new ArrayList<Object[]>();
+        for (Class<?> c : MENUS) {
+            Screen m = open(c, at);
+            if (m == null) continue;
+            try {
+                m.init(at.width, at.height);
+                String t = clean(m.getTitle().getString());
+                for (AbstractWidget b : buttons(m, new ArrayList<AbstractWidget>())) {
+                    String l = clean(label(b));
+                    if (!l.isEmpty() && !l.equals(net.minecraft.network.chat.CommonComponents.GUI_DONE.getString())) all.add(new Object[]{l, t, c});
+                }
+                m.removed();
+            } catch (Throwable e) { com.sunclient.SunClient.LOG.warn("Couldn't read {} for the search: {}", c.getSimpleName(), e.toString()); }
+        }
+        return all;
+    }
+
     // ------------------------------------------------------------------ tests
 
     /** Centre of the button with this label (or the hub for "hub"), for the hidden test; null = not there. */
     public static int[] find(String label) {
         if ("hub".equals(label)) return new int[]{Math.round(cx), Math.round(cy)};
+        if ("all settings".equals(label)) return new int[]{Math.round(tx + tw / 2f), Math.round(sy + sh / 2f)};
+        if ("result".equals(label)) return foundAt.isEmpty() ? null : new int[]{Math.round(foundAt.get(0)[0] + 20), Math.round(foundAt.get(0)[1] + foundAt.get(0)[3] / 2f)};
         for (Node n : nodes) if (n.w > 0 && clean(n.b.getMessage().getString()).toLowerCase().startsWith(label.toLowerCase())) return new int[]{Math.round(n.x + n.w / 2f), Math.round(n.y + n.h / 2f)};
         return null;
     }
+
+    /** Test: types this into the search. */
+    public static void type(String text) { query = text; }
 
     public static String describe() {
         StringBuilder b = new StringBuilder(title + " | ");

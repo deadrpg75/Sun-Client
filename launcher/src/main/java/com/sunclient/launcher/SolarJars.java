@@ -17,6 +17,9 @@ import java.util.*;
  * that off). Test hooks: -Dsun.solar.api=file:releases.json.
  */
 final class SolarJars {
+    /** No release carries the file. */
+    static final class NotOut extends IOException { NotOut(String m) { super(m); } }
+
     private SolarJars() {}
 
     private static List<Object> releases;
@@ -80,12 +83,13 @@ final class SolarJars {
                 return f;
             }
         }
+        if (failure instanceof NotOut) throw failure;
         throw new IOException("Couldn't get the Solar mod for Minecraft " + in.game().id + ": " + failure.getMessage());
     }
 
     private static File download(Paths paths, String asset, Installer.Log log) throws IOException {
         String[] found = find(asset);                     // {tag, url, sha256}
-        if (found == null) throw new IOException("No Sun Client release has " + asset + " yet.");
+        if (found == null) throw new NotOut("No Sun Client release has " + asset + " yet.");
         File dest = new File(paths.cache, "solar/" + found[0] + "/" + asset);
         if (dest.isFile() && found[2].equals(Updater.sha256(dest))) return dest;
         log.line("Downloading the Solar mod (" + asset + ", " + found[0] + ")…");

@@ -38,6 +38,10 @@ public final class MacFullscreen {
             if (!asked) follow(mc, is);                          // the green button, or a swipe
         }
         if (now < until) return false;
+        if (until != 0) {                                        // macOS is done: the surface follows the window's new size
+            until = 0;
+            RetinaSwitch.surface(win.handle(), !RetinaSwitch.oneX());
+        }
         if (win.isFullscreen() == is) { asked = false; tries = 0; return true; }
         if (frames < 30 || now < next) return true;              // macOS ignores it before the window is on screen
         if (tries++ >= 3) { tries = 0; asked = false; follow(mc, is); return true; }

@@ -119,6 +119,7 @@ public final class SunClient implements ClientModInitializer {
                     return false;
                 });
                 net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseRelease(screen).register((s, e) -> { com.sunclient.ui.Radial.letGo(); return true; });
+                net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(screen).register((s, e) -> com.sunclient.ui.Radial.key(s, e.key()));
                 net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, sx, sy) -> { com.sunclient.ui.Radial.wheel(s, sy); return false; });
             }
             if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) {
