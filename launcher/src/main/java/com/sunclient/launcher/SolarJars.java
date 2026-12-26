@@ -13,6 +13,9 @@ import java.util.*;
  * release that has the asset. Every download must match the SHA-256 GitHub lists for the asset ("digest"), or a
  * "&lt;asset&gt;.sha256" file next to it; otherwise it is refused. Verified jars are kept in cache/solar/&lt;tag&gt;/.
  *
+ * Files the launcher doesn't carry (1.21.9 / 1.21.10) come from the repository's branch "solar-files" instead:
+ * solar-files.properties lists their SHA-256, and only exactly that file is accepted.
+ *
  * Until releases carry these assets, the jar bundled in the launcher is the fallback (sun.solar.bundled=false turns
  * that off). Test hooks: -Dsun.solar.api=file:releases.json.
  */
@@ -111,6 +114,9 @@ final class SolarJars {
 
     /** {tag, download url, sha256} of the best release with this asset, or null. */
     private static String[] find(String asset) throws IOException {
+        String sha0 = listed(asset);
+        if (sha0 != null) return new String[]{sha0.substring(0, 12), System.getProperty("sun.solar.files",
+                "https://raw.githubusercontent.com/" + Updater.REPO + "/solar-files/") + sha0 + ".jar", sha0};
         String[] best = null;
         for (Object o : list()) {
             Map<String, Object> r = Json.obj(o);
@@ -136,6 +142,16 @@ final class SolarJars {
             if (best == null) best = cand;                                       // GitHub lists newest first
         }
         return best;
+    }
+
+    /** SHA-256 of a file on the repository's "solar-files" branch, as listed in this launcher (tools/solar-files), or null. */
+    private static String listed(String asset) throws IOException {
+        InputStream in = SolarJars.class.getResourceAsStream("/solar-files.properties");
+        if (in == null) return null;
+        Properties p = new Properties();
+        try { p.load(in); } finally { in.close(); }
+        String sha = p.getProperty(asset, "").trim();
+        return sha.matches("[0-9a-f]{64}") ? sha : null;
     }
 
     private static synchronized List<Object> list() throws IOException {
