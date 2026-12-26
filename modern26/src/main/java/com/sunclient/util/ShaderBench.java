@@ -66,7 +66,7 @@ public final class ShaderBench {
             mc.player.setYRot(v[0] + (System.currentTimeMillis() - since) * 0.02f);
             mc.player.setXRot(v[1]);
             long ms = System.currentTimeMillis() - since;
-            if (!mc.isWindowActive()) unfocused = true;
+            if (!mc.isWindowActive() && !Boolean.getBoolean("sun.hidden")) unfocused = true;
             if (!measuring) {
                 if (ms > (view == 0 ? SETTLE : 700)) { measuring = true; since = System.currentTimeMillis(); }
                 return;

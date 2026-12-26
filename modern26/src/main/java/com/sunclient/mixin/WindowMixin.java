@@ -67,4 +67,34 @@ public abstract class WindowMixin implements RetinaSwitch.Duck {
     private com.mojang.blaze3d.platform.VideoMode sun$desktopMode(com.mojang.blaze3d.platform.Monitor monitor, java.util.Optional<com.mojang.blaze3d.platform.VideoMode> wanted) {
         return monitor.getPreferredVideoMode(System.getProperty("os.name", "").startsWith("Mac") ? java.util.Optional.empty() : wanted);
     }
+
+    /**
+     * Unattended test (-Dsun.hidden=true): the window is shown fully see-through, behind every other window and never
+     * active. A window that is never shown only gets frames taken at a fixed rate on macOS, which hid the real FPS.
+     */
+    @Inject(method = "show", at = @At("HEAD"), require = 0)
+    private void sun$seeThrough(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (Boolean.getBoolean("sun.hidden")) org.lwjgl.sdl.SDLVideo.SDL_SetWindowOpacity(handle(), 0f);
+    }
+
+    @Inject(method = "show", at = @At("TAIL"), require = 0)
+    private void sun$behind(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (!Boolean.getBoolean("sun.hidden") || !RetinaSwitch.mac()) return;
+        try {
+            long win = org.lwjgl.sdl.SDLProperties.SDL_GetPointerProperty(org.lwjgl.sdl.SDLVideo.SDL_GetWindowProperties(handle()),
+                    org.lwjgl.sdl.SDLVideo.SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, 0L);
+            long fn = org.lwjgl.system.macosx.ObjCRuntime.getLibrary().getFunctionAddress("objc_msgSend");
+            if (win == 0 || fn == 0) return;
+            org.lwjgl.system.JNI.invokePPPV(win, org.lwjgl.system.macosx.ObjCRuntime.sel_getUid("setIgnoresMouseEvents:"), 1L, fn);
+            org.lwjgl.system.JNI.invokePPPV(win, org.lwjgl.system.macosx.ObjCRuntime.sel_getUid("orderBack:"), 0L, fn);
+        } catch (Throwable t) { com.sunclient.SunClient.LOG.warn("Test window stays in front: {}", t.toString()); }
+    }
+
+    @Shadow private boolean fullscreenRequested;
+
+    /** Unattended test: never fullscreen, so it can't take over the screen of whoever is using the computer. */
+    @Inject(method = "setMode", at = @At("HEAD"), require = 0)
+    private void sun$testWindowed(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (Boolean.getBoolean("sun.hidden")) fullscreenRequested = false;
+    }
 }

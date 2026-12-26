@@ -183,11 +183,30 @@ public final class Afterglow {
     private static boolean firstFrame = true;
     public static void frame(ByteBuffer src, int w, int h, long ns) {
         if (firstFrame) { firstFrame = false; com.sunclient.SunClient.LOG.info("Afterglow: first frame {}x{}", w, h); }
+        // the render thread only copies the mapped pixels; turning them into BGRA (and halving 2x frames) happens on
+        // the encoder thread, which was ~9% of a frame on the render thread
+        int size = w * h * 4;
+        ByteBuffer raw = rawPool.poll();
+        if (raw == null || raw.capacity() != size) raw = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN);
+        raw.clear();
+        ByteBuffer in = src.duplicate();
+        in.limit(Math.min(in.limit(), in.position() + size));
+        raw.put(in);
+        waiting.incrementAndGet();
+        queue.add(new Object[]{raw, w, ns, h, Boolean.TRUE});
+        startWorker();
+    }
+
+    private static final ArrayBlockingQueue<ByteBuffer> rawPool = new ArrayBlockingQueue<>(4);
+
+    /** Raw RGBA from the GPU to the BGRA frame the encoder takes (at the recording size). */
+    private static Object[] convert(Object[] f) {
+        ByteBuffer src = ((ByteBuffer) f[0]).duplicate().order(ByteOrder.LITTLE_ENDIAN);
+        int w = (Integer) f[1], h = (Integer) f[3];
         int[] to = size(w, h);
         int tw = to[0], th = to[1], size = tw * th * 4;
         ByteBuffer dst = pool.poll();
         if (dst == null || dst.capacity() != size) dst = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN);
-        src = src.duplicate().order(ByteOrder.LITTLE_ENDIAN);
         dst.clear();
         if (tw == w) {
             for (int i = 0; i < size; i += 4) dst.putInt(i, bgra(src.getInt(i)));
@@ -196,9 +215,8 @@ public final class Afterglow {
             for (int y = 0, i = 0; y < th; y++) for (int x = 0, a = y * 2 * row; x < tw; x++, a += 8, i += 4)
                 dst.putInt(i, bgra(mid(mid(src.getInt(a), src.getInt(a + 4)), mid(src.getInt(a + row), src.getInt(a + row + 4)))));
         }
-        waiting.incrementAndGet();
-        queue.add(new Object[]{dst, tw, ns, th});
-        startWorker();
+        rawPool.offer((ByteBuffer) f[0]);
+        return new Object[]{dst, tw, f[2], th};
     }
 
     /** 0xAABBGGRR to 0xAARRGGBB, opaque. */
@@ -221,6 +239,10 @@ public final class Afterglow {
         while (true) {
             try {
                 Object next = queue.poll(500, TimeUnit.MILLISECONDS);
+                // pixels are converted before taking the lock (the render thread takes it to start / stop recordings)
+                if (next instanceof Object[] raw && raw.length > 4) {
+                    try { next = convert(raw); } catch (Throwable t) { waiting.decrementAndGet(); rawPool.offer((ByteBuffer) raw[0]); throw t; }
+                }
                 synchronized (Afterglow.class) {
                     if (next instanceof Runnable job) job.run();
                     else if (next != null) encode((Object[]) next);

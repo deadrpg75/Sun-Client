@@ -126,6 +126,9 @@ final class GameLauncher {
         Platform.preferDedicatedGpu(Platform.gameJava(java), s.dedicatedGpu);
         cmd.add("-Xms" + Math.min(memory, 2048) + "M");
         cmd.add("-Xmx" + memory + "M");
+        // test hook: extra JVM flags for the game only (see the 1.8.9 command)
+        String extraArgs = System.getProperty("sun.jvmArgs", "").trim();
+        if (!extraArgs.isEmpty()) for (String x : extraArgs.split("[\\s|]+")) cmd.add(x);
         cmd.add("-XX:+UseG1GC");
         cmd.add("-XX:+ParallelRefProcEnabled");
         cmd.add("-XX:MaxGCPauseMillis=40");

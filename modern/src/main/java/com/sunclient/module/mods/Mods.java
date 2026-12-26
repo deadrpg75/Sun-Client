@@ -256,11 +256,13 @@ public final class Mods {
         /** The world's resolution while a shader pack is on (WorldScale); the HUD always stays sharp. */
         public final Setting.Choice shaderResolution = add(new Setting.Choice("Shader resolution", "Auto", "Auto", "100%", "90%", "80%", "70%", "60%", "50%"));
         public final Setting.Num shaderFps = add(new Setting.Num("Auto holds", 60, 30, 120, 5).suffix(" FPS"));
+        /** Minimap mods draw their map into a texture every frame; more often than the screen shows is wasted (PipRate). */
+        public final Setting.Num minimapRate = add(new Setting.Num("Minimap refresh rate", 60, 20, 250, 10).suffix(" FPS"));
         private Integer limitBefore;
         public SolarFlare() { super("fps_boost", "Solar Flare", "Extra FPS savings", Category.UTILITY, true); }
         @Override public void tick() {
             Minecraft mc = Minecraft.getInstance();
-            boolean focused = mc.isWindowActive();
+            boolean focused = mc.isWindowActive() || Boolean.getBoolean("sun.hidden");   // unattended tests run unfocused
             if (!focused && limitBefore == null) { limitBefore = mc.options.framerateLimit().get(); mc.options.framerateLimit().set(background.i()); }
             else if (focused && limitBefore != null) { mc.options.framerateLimit().set(limitBefore); limitBefore = null; }
             if (fewerParticles.on() && mc.options.particles().get() == net.minecraft.server.level.ParticleStatus.ALL)
