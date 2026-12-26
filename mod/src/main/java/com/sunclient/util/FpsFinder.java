@@ -118,6 +118,10 @@ public final class FpsFinder {
             gs.renderDistanceChunks = on ? d : rd;
             reloadRenderers();
         }, true));
+        if (perf != null && perf.worldResolution.getInt() >= 100) {   // a softer world for more FPS: your call, so report only
+            for (final int pct : new int[]{75, 50}) steps.add(new Step("World resolution " + pct + "% (for the report)",
+                    on -> perf.worldResolution.set(on ? (double) pct : 100.0), true));
+        }
     }
 
     // ------------------------------------------------------------------ measuring
