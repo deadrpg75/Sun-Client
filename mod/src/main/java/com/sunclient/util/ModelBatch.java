@@ -156,7 +156,7 @@ public final class ModelBatch {
         GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
         GL11.glNormalPointer(32, outNormal);
         GL11.glEnableClientState(GL11.GL_NORMAL_ARRAY);
-        GL11.glDrawArrays(GL11.GL_QUADS, 0, n);
+        if (!QuadIndex.draw(GL11.GL_QUADS, 0, n)) GL11.glDrawArrays(GL11.GL_QUADS, 0, n);
         GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
         GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
         GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY);

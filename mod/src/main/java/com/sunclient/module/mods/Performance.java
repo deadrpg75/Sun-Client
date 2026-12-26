@@ -23,6 +23,7 @@ public class Performance extends Module {
     public final BoolSetting itemCache = add(new BoolSetting("Cache item models", true));
     public final BoolSetting batchModels = add(new BoolSetting("Batch player models", true));
     public final BoolSetting batchText = add(new BoolSetting("Batch text", true));
+    public final BoolSetting quadTriangles = add(new BoolSetting("Draw chunks as triangles", true));
     public final BoolSetting replayHud = add(new BoolSetting("Reuse scoreboard and chat", true));
     public final NumberSetting hudRefresh = add(new NumberSetting("HUD refresh rate", 60, 20, 240, 10, " fps"));
     public final ActionSetting competitive = add(new ActionSetting("Competitive video settings", "Apply", new Runnable() {

@@ -161,6 +161,8 @@ public final class Bench {
         for (int i = 0; i < lines.length; i++) c.add("/scoreboard players set " + lines[i] + " bw " + (lines.length - i));
         c.add("/gamerule doDaylightCycle false");
         c.add("/time set 6000");
+        c.add("/gamerule doMobSpawning false");                     // a Bedwars map has no wild mobs
+        c.add("/difficulty peaceful");
         return c;
     }
 

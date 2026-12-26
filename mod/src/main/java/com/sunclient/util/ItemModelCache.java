@@ -142,6 +142,14 @@ public final class ItemModelCache {
 
     private static java.lang.reflect.Method shaders, emissive, multiTexture;
     private static boolean looked;
+    /** OptiFine shader pack on (they draw chunks their own way). */
+    static boolean optiFineShaders() {
+        try {
+            if (!looked) optiFineBlocks();
+            return shaders != null && (Boolean) shaders.invoke(null);
+        } catch (Throwable t) { return true; }
+    }
+
     static boolean optiFineBlocks() {
         try {
             if (!looked) {
