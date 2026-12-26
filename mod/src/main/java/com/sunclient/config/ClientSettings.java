@@ -49,6 +49,19 @@ public final class ClientSettings {
     public java.util.List<Member> friends = new java.util.ArrayList<Member>();
     /** Cosmetics won in minigames (e.g. "wings"), and best minigame scores. */
     public java.util.List<String> unlocked = new java.util.ArrayList<String>();
+    /** Open sections of the mods' options pages: "skybeat:sky,skybeat:lyrics" (module/Section). */
+    public String openSections = "";
+
+    public boolean sectionOpen(String key) { return ("," + openSections + ",").contains("," + key + ","); }
+
+    public void foldSection(String key) {
+        if (sectionOpen(key)) {
+            String s = ("," + openSections + ",").replace("," + key + ",", ",");
+            openSections = s.length() <= 1 ? "" : s.substring(1, s.length() - 1);
+        } else openSections = openSections.isEmpty() ? key : openSections + "," + key;
+        save();
+    }
+
     /** Worn cosmetics besides the cape: "wings:luna,halo:gilded,pet:fox" (cosmetic/Fit). */
     public String outfit = "";
     public java.util.Map<String, Integer> best = new java.util.HashMap<String, Integer>();
@@ -144,6 +157,7 @@ public final class ClientSettings {
         if (party == null) party = new java.util.ArrayList<Member>();
         if (unlocked == null) unlocked = new java.util.ArrayList<String>();
         if (outfit == null) outfit = "";
+        if (openSections == null) openSections = "";
         if (best == null) best = new java.util.HashMap<String, Integer>();
         if (friends == null) friends = new java.util.ArrayList<Member>();
         if (skinName == null) skinName = "";

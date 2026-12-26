@@ -29,6 +29,15 @@ public abstract class Module {
         return setting;
     }
 
+    /** Foldable groups of the options page; empty = one plain list. */
+    public final List<Section> sections = new ArrayList<>();
+
+    protected Section section(String title, com.sunclient.module.setting.BoolSetting master, Setting<?>... rows) {
+        Section s = new Section(title, master, rows);
+        sections.add(s);
+        return s;
+    }
+
     /** Moves these settings to the end of the options page (shared style rows go after the mod's own options). */
     protected void moveLast(Setting<?>... list) {
         for (Setting<?> s : list) if (settings.remove(s)) settings.add(s);

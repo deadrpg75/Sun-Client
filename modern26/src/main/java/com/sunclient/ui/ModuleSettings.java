@@ -21,7 +21,9 @@ final class ModuleSettings {
     static float height(Module m) {
         float h = 0;
         boolean style = false;
-        for (Setting<?> s : ordered(m)) {
+        for (Object item : items(m)) {
+            if (item instanceof com.sunclient.module.Section) { h += SECTION; continue; }
+            Setting<?> s = (Setting<?>) item;
             float rh = rowHeight(s);
             if (rh > 0 && !style && isStyle(m, s)) { h += HEADING; style = true; }
             h += rh;
@@ -50,6 +52,51 @@ final class ModuleSettings {
         return s instanceof Setting.Color ? ROW + 14 : ROW;
     }
 
+    /** Height of a section's line, with the gap below it. */
+    static final float SECTION = 28;
+
+    /** What the page shows, top to bottom: options, or folding sections with the options of the open ones. */
+    private static java.util.List<Object> items(Module m) {
+        java.util.List<Object> out = new java.util.ArrayList<Object>(ordered(m));
+        if (m.sections.isEmpty()) return out;
+        for (com.sunclient.module.Section s : m.sections) { out.removeAll(s.rows); out.remove(s.master); }
+        for (com.sunclient.module.Section s : m.sections) {
+            if (!s.visible.getAsBoolean()) continue;
+            out.add(s);
+            if (com.sunclient.config.ClientSettings.get().sectionOpen(s.key(m))) out.addAll(s.rows);
+        }
+        return out;
+    }
+
+    /** A section's line: click it to fold it open or shut; its own switch sits on the right. */
+    private float drawSection(SunScreen sc, Module m, final com.sunclient.module.Section s, float x, float y, float w) {
+        final String key = s.key(m);
+        int count = 0;
+        for (Setting<?> r : s.rows) if (rowHeight(r) > 0) count++;
+        boolean can = count > 0, open = can && com.sunclient.config.ClientSettings.get().sectionOpen(key);
+        float h = SECTION - 5;
+        boolean over = sc.hit(x, y, w, h, can ? new Runnable() { public void run() {
+            com.sunclient.config.ClientSettings.get().foldSection(key); } } : null);
+        float f = sc.fade("sec" + key, over && can), t = sc.fade("fold" + key, open);
+        MenuStyle.box(x, y, w, h, 5, RenderUtil.lerpColor(0x14FFFFFF, 0x2AFFFFFF, Math.max(f, t * 0.6f)), RenderUtil.lerpColor(0x1CFFFFFF, 0x40FFFFFF, f));
+        if (can) {      // the arrow turns from right to down
+            double a = Math.toRadians(90 * t);
+            float c = (float) Math.cos(a), n = (float) Math.sin(a), cx = x + 11, cy = y + h / 2f;
+            float[] p = {-1.5f, -3, 1.5f, 0, -1.5f, 3}, q = new float[6];
+            for (int i = 0; i < 6; i += 2) { q[i] = cx + p[i] * c - p[i + 1] * n; q[i + 1] = cy + p[i] * n + p[i + 1] * c; }
+            RenderUtil.poly(q, false, 1.2f, Theme.INK);
+        }
+        Text.draw(s.title, x + 20, y + (h - Text.height(8.5f)) / 2f, 8.5f, Text.SEMIBOLD, Theme.INK_STRONG);
+        float right = x + w - 9;
+        if (s.master != null) {
+            sc.hit(right - 24, y + 2, 30, h - 4, new Runnable() { public void run() { s.master.toggle(); } });
+            Theme.toggle(right - 18, y + (h - 10) / 2f, s.master.on(), sc.fade("b" + m.getId() + s.master.getId(), s.master.on()));
+            right -= 28;
+        }
+        if (can && !open) Text.right(count == 1 ? "1 option" : count + " options", right, y + (h - Text.height(6.5f)) / 2f, 6.5f, Text.MEDIUM, Theme.INK_FAINT);
+        return SECTION;
+    }
+
     /** Draws the rows from y; returns the y after the last row. */
     float draw(final SunScreen sc, Module m, float x, float y, float w) {
         if (dragging != null) {
@@ -57,7 +104,9 @@ final class ModuleSettings {
             else dragging.setFraction(Math.max(0, Math.min(1, (sc.mx - dragX) / dragW)));
         }
         boolean style = false;
-        for (final Setting<?> s : ordered(m)) {
+        for (Object item : items(m)) {
+            if (item instanceof com.sunclient.module.Section) { y += drawSection(sc, m, (com.sunclient.module.Section) item, x, y, w); continue; }
+            final Setting<?> s = (Setting<?>) item;
             float rh = rowHeight(s);
             if (rh == 0) continue;
             if (!style && isStyle(m, s)) {

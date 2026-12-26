@@ -76,6 +76,19 @@ public final class ClientSettings {
     /** Worn cosmetics besides the cape ("wings:luna,halo:gilded,pet:fox") and what you own from the Sunmarket ("wings:seraph,..."). */
     public String outfit = "", unlocked = "";
 
+    /** Open sections of the mods' options pages: "skybeat:sky,skybeat:lyrics" (module/Section). */
+    public String openSections = "";
+
+    public boolean sectionOpen(String key) { return ("," + openSections + ",").contains("," + key + ","); }
+
+    public void foldSection(String key) {
+        if (sectionOpen(key)) {
+            String s = ("," + openSections + ",").replace("," + key + ",", ",");
+            openSections = s.length() <= 1 ? "" : s.substring(1, s.length() - 1);
+        } else openSections = openSections.isEmpty() ? key : openSections + "," + key;
+        persist();
+    }
+
     public boolean isUnlocked(String key) {
         for (String k : unlocked.split(",")) if (k.equals(key)) return true;
         return false;

@@ -7,6 +7,7 @@ import com.sunclient.module.setting.ActionSetting;
 import com.sunclient.module.setting.BoolSetting;
 import com.sunclient.module.setting.ModeSetting;
 import com.sunclient.module.setting.NumberSetting;
+import com.sunclient.module.setting.Setting;
 import com.sunclient.util.NowPlaying;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
@@ -129,6 +130,34 @@ public class Skybeat extends Module {
 
     public Skybeat() {
         super("Skybeat", "Album cover paints the sky", Category.MODS, true);
+        section("Sky", null, theme, hue, saturation, style, motion, strength, transition, clouds);
+        section("Sky player", player, size, position, azimuth, height, arrows, vinyl, reset);
+        section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing, lyricsFolder);
+        section("Lyrics position", null, place, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
+        section("Lyrics animation", null, entrance, emphasis, lift, wave, dots).when(() -> lyrics.on());
+        section("Lyrics colours", null, textColours, sung, waitingColour, waiting, gradient, gradientColour).when(() -> lyrics.on());
+        section("Lyrics glow and shadow", null, glow, glowSize, ownGlow, glowColour, shadow, shadowDistance, shadowBlur, shadowColour,
+                outline, outlineColour, panel, panelColour).when(() -> lyrics.on());
+        section("Lyrics layout", null, align, lineWidth, letterSpacing, lineSpacing, capitals).when(() -> lyrics.on());
+        // options that would do nothing right now stay hidden
+        hue.when(() -> theme.is("Custom"));
+        saturation.when(() -> theme.is("Custom"));
+        for (Setting<?> s : new Setting<?>[]{style, motion, strength, transition, clouds}) s.when(() -> !theme.is("Vanilla"));
+        for (Setting<?> s : new Setting<?>[]{size, position, height, arrows, vinyl, reset}) s.when(() -> player.on());
+        azimuth.when(() -> player.on() && position.is("Fixed"));
+        for (Setting<?> s : new Setting<?>[]{highlight, font, textSize, opacity, before, after, timing, lyricsFolder}) s.when(() -> lyrics.on());
+        textAzimuth.when(() -> place.is("Fixed"));
+        sung.when(() -> textColours.is("Custom"));
+        waitingColour.when(() -> textColours.is("Custom"));
+        gradientColour.when(() -> !gradient.is("Off") && textColours.is("Custom"));
+        glowSize.when(() -> glow.getFloat() > 0);
+        ownGlow.when(() -> glow.getFloat() > 0);
+        glowColour.when(() -> glow.getFloat() > 0 && ownGlow.on());
+        shadowDistance.when(() -> shadow.getFloat() > 0);
+        shadowBlur.when(() -> shadow.getFloat() > 0);
+        shadowColour.when(() -> shadow.getFloat() > 0);
+        outlineColour.when(() -> outline.getFloat() > 0);
+        panelColour.when(() -> panel.getFloat() > 0);
         INSTANCE = this;
     }
 

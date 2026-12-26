@@ -138,7 +138,23 @@ public class Skybeat extends Module {
     private float[][] album;
     private int artVersion = -1;
 
-    public Skybeat() { super("skybeat", "Skybeat", "Album cover paints the sky", Category.VISUAL, false); }
+    public Skybeat() { super("skybeat", "Skybeat", "Album cover paints the sky", Category.VISUAL, false);
+        section("Sky", null, theme, hue, saturation, style, motion, strength, transition, fog);
+        section("Sky player", player, size, position, azimuth, height, arrows, vinyl);
+        section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing);
+        section("Lyrics position", null, place, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
+        section("Lyrics animation", null, entrance, emphasis, lift, wave, dots).when(() -> lyrics.on());
+        section("Lyrics colours", null, textColours, sung, waitingColour, waiting, gradient, gradientColour).when(() -> lyrics.on());
+        section("Lyrics glow and shadow", null, glow, glowSize, ownGlow, glowColour, shadow, shadowDistance, shadowBlur, shadowColour,
+                outline, outlineColour, panel, panelColour).when(() -> lyrics.on());
+        section("Lyrics layout", null, align, lineWidth, letterSpacing, lineSpacing, capitals).when(() -> lyrics.on());
+        // options that would do nothing right now stay hidden
+        hue.when(() -> theme.is("Custom"));
+        saturation.when(() -> theme.is("Custom"));
+        for (Setting<?> s : new Setting<?>[]{style, motion, strength, transition, fog}) s.when(() -> !theme.is("Vanilla"));
+        for (Setting<?> s : new Setting<?>[]{size, position, height, arrows, vinyl}) s.when(() -> player.on());
+        azimuth.when(() -> player.on() && position.is("Fixed"));
+    }
 
     @Override protected void onEnable() { NowPlaying.start(); }
     @Override protected void onDisable() { NowPlaying.stop(); amount = 0; card.reset(); }

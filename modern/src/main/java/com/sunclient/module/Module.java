@@ -35,6 +35,15 @@ public abstract class Module {
 
     protected <S extends Setting<?>> S add(S s) { settings.add(s); return s; }
 
+    /** Foldable groups of the options page; empty = one plain list. */
+    public final List<Section> sections = new ArrayList<>();
+
+    protected Section section(String title, Setting.Bool master, Setting<?>... rows) {
+        Section s = new Section(title, master, rows);
+        sections.add(s);
+        return s;
+    }
+
     /** Threw an error this session (Modules.failed): stays off until the next start. */
     public boolean broken;
 
