@@ -9,14 +9,24 @@ public class TimeChanger extends Module {
     public static TimeChanger INSTANCE;
     public final ModeSetting time = add(new ModeSetting("Time", "Day", "Sunrise", "Noon", "Sunset", "Night", "Midnight", "Exact", "Cycle"));
     /** "Exact": hour of the day on a 24-hour clock (6 = sunrise, 12 = noon, 18 = sunset, 0 = midnight). */
-    public final com.sunclient.module.setting.NumberSetting exact = add(new com.sunclient.module.setting.NumberSetting("Exact time (hour, with Time: Exact)", 12, 0, 24, 0.25, " h"));
-    public final com.sunclient.module.setting.NumberSetting cycleMinutes = add(new com.sunclient.module.setting.NumberSetting("Day length (with Time: Cycle)", 2, 0.5, 20, 0.5, " min"));
+    public final com.sunclient.module.setting.NumberSetting exact = add(slider("Exact", "Exact time (hour, with Time: Exact)", 12, 0, 24, 0.25, " h"));
+    public final com.sunclient.module.setting.NumberSetting cycleMinutes = add(slider("Cycle", "Day length (with Time: Cycle)", 2, 0.5, 20, 0.5, " min"));
     private long saved = -1;
 
     public TimeChanger() {
         super("Golden Hour", "Your own time of day", Category.MODS, false);
         withId("time_changer");
         INSTANCE = this;
+    }
+
+    /** A slider that also picks the kind of time it belongs to when you move it. */
+    private com.sunclient.module.setting.NumberSetting slider(final String kind, String name, double def, double min, double max, double step, String suffix) {
+        return new com.sunclient.module.setting.NumberSetting(name, def, min, max, step, suffix) {
+            @Override public void setFraction(double f) {
+                super.setFraction(f);
+                if (!time.is(kind)) time.set(kind);
+            }
+        };
     }
 
     private long target() {

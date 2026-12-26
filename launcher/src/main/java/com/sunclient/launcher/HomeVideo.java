@@ -61,6 +61,8 @@ final class HomeVideo {
     private volatile int shown = -1;            // which image holds the newest frame (-1 = none yet)
     private volatile boolean active, running = true;
     private final Runnable changed;
+    /** Where the video is, in ms (design checks). */
+    static volatile long at;
 
     private HomeVideo(long handle, Runnable changed) {
         this.handle = handle;
@@ -131,6 +133,7 @@ final class HomeVideo {
                 else if (pts < lastPts) start += lastPts + frameMs;              // looped: carry on seamlessly
                 else if (pts > lastPts) frameMs = pts - lastPts;
                 lastPts = pts;
+                at = pts;
                 wasActive = true;
                 long wait = start + pts - now;
                 if (wait > 0) Thread.sleep(wait);

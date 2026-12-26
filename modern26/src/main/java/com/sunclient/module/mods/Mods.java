@@ -101,10 +101,11 @@ public final class Mods {
     /** Your own time of day. */
     public static final class GoldenHour extends Module {
         public final Setting.Choice time = add(new Setting.Choice("Time", "Sunset", "Sunrise", "Day", "Noon", "Sunset", "Night", "Midnight", "Exact"));
-        public final Setting.Num exact = add(new Setting.Num("Exact time", 12500, 0, 24000, 100));
+        public final Setting.Num exact = add(new Setting.Num("Exact time", 12500, 0, 24000, 100) {
+            @Override public void setFraction(double f) { super.setFraction(f); time.set("Exact"); }     // moving it picks Exact
+        });
         public GoldenHour() {
             super("time_changer", "Golden Hour", "Your own time of day", Category.VISUAL, false);
-            exact.when(() -> time.is("Exact"));
         }
         public long dayTime() {
             switch (time.get()) {

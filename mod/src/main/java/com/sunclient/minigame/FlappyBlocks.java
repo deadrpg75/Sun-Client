@@ -30,7 +30,8 @@ public class FlappyBlocks extends GuiScreen {
     private final int level;
     private final Random rnd = new Random();
     private final List<float[]> pillars = new ArrayList<float[]>();   // x, gapCentre, passed(0/1), style
-    private float y = 6, vy, tilt, travelled, flapAnim, deadAt = -1;
+    private float y = 6, vy, tilt, travelled, flapAnim;
+    private long deadAt = -1;                 // not a float: those are off by up to a minute at clock times
     private int score, state;                  // 0 ready, 1 flying, 2 crashed
     private long last = System.currentTimeMillis();
     private boolean won;

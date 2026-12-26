@@ -26,28 +26,30 @@ public class SunClient {
     public static final String VERSION = "0.4.0";
     public static final Logger LOG = LogManager.getLogger(NAME);
 
+    // no colons in these names: Minecraft splits the lines of options.txt at every one and never finds the key again
     public static final KeyBinding OPEN_MENU = new KeyBinding("Open mod menu", Keyboard.KEY_RSHIFT, NAME);
     public static final KeyBinding ZOOM = new KeyBinding("Zoom", Keyboard.KEY_C, NAME);
-    public static final KeyBinding MUSIC_PLAY = new KeyBinding("Music: play / pause", Keyboard.KEY_NONE, NAME);
-    public static final KeyBinding MUSIC_NEXT = new KeyBinding("Music: next song", Keyboard.KEY_NONE, NAME);
-    public static final KeyBinding MUSIC_PREV = new KeyBinding("Music: previous song", Keyboard.KEY_NONE, NAME);
-    public static final KeyBinding AFTERGLOW_RECORD = new KeyBinding("Afterglow: start / stop recording", Keyboard.KEY_F9, NAME);
-    public static final KeyBinding AFTERGLOW_SAVE = new KeyBinding("Afterglow: save the last seconds", Keyboard.KEY_F10, NAME);
-    public static final KeyBinding REWIND = new KeyBinding("Rewind: open replay", Keyboard.KEY_R, NAME);
+    public static final KeyBinding MUSIC_PLAY = new KeyBinding("Music - play / pause", Keyboard.KEY_NONE, NAME);
+    public static final KeyBinding MUSIC_NEXT = new KeyBinding("Music - next song", Keyboard.KEY_NONE, NAME);
+    public static final KeyBinding MUSIC_PREV = new KeyBinding("Music - previous song", Keyboard.KEY_NONE, NAME);
+    public static final KeyBinding AFTERGLOW_RECORD = new KeyBinding("Afterglow - start / stop recording", Keyboard.KEY_F9, NAME);
+    public static final KeyBinding AFTERGLOW_SAVE = new KeyBinding("Afterglow - save the last seconds", Keyboard.KEY_F10, NAME);
+    public static final KeyBinding REWIND = new KeyBinding("Rewind - open replay", Keyboard.KEY_R, NAME);
     public static final KeyBinding MINIGAMES = new KeyBinding("Minigames", Keyboard.KEY_G, NAME);
     public static final KeyBinding EMOTES = new KeyBinding("Emote wheel (hold)", Keyboard.KEY_B, NAME);
-    public static final KeyBinding INVENTORY_HUD = new KeyBinding("Inventory HUD: show / hide", Keyboard.KEY_I, NAME);
-    public static final KeyBinding INVITE_ACCEPT = new KeyBinding("Party invite: accept", Keyboard.KEY_Y, NAME);
-    public static final KeyBinding INVITE_REJECT = new KeyBinding("Party invite: reject", Keyboard.KEY_N, NAME);
-    public static final KeyBinding ADD_WAYPOINT = new KeyBinding("Waypoints: add one here", Keyboard.KEY_J, NAME);
-    public static final KeyBinding SOL_AI = new KeyBinding("Sol AI: open", Keyboard.KEY_K, NAME);
-    public static final KeyBinding SORT_HOTBAR = new KeyBinding("Sundial: sort hotbar (inventory open)", Keyboard.KEY_NONE, NAME);
+    public static final KeyBinding INVENTORY_HUD = new KeyBinding("Inventory HUD - show / hide", Keyboard.KEY_I, NAME);
+    public static final KeyBinding INVITE_ACCEPT = new KeyBinding("Party invite - accept", Keyboard.KEY_Y, NAME);
+    public static final KeyBinding INVITE_REJECT = new KeyBinding("Party invite - reject", Keyboard.KEY_N, NAME);
+    public static final KeyBinding ADD_WAYPOINT = new KeyBinding("Waypoints - add one here", Keyboard.KEY_J, NAME);
+    public static final KeyBinding SOL_AI = new KeyBinding("Sol AI - open", Keyboard.KEY_K, NAME);
+    public static final KeyBinding SORT_HOTBAR = new KeyBinding("Sundial - sort hotbar (inventory open)", Keyboard.KEY_NONE, NAME);
 
     public static ModuleManager modules;
     public static Config config;
 
     public void init() {
         Platform platform = Platform.get();
+        keepOldKeys(MUSIC_PLAY, MUSIC_NEXT, MUSIC_PREV, AFTERGLOW_RECORD, AFTERGLOW_SAVE, REWIND, INVENTORY_HUD, INVITE_ACCEPT, INVITE_REJECT, ADD_WAYPOINT, SOL_AI, SORT_HOTBAR);
         platform.registerKey(OPEN_MENU);
         platform.registerKey(ZOOM);
         platform.registerKey(MUSIC_PLAY);
@@ -166,5 +168,25 @@ public class SunClient {
             File a = new File(dir, m[0]), b = new File(dir, m[1]);
             if (a.exists() && !b.exists()) a.renameTo(b);
         }
+    }
+
+    /** Up to 0.8.6 these names had a colon, so Minecraft saved your choice but never read it back: take it over once. */
+    private static void keepOldKeys(KeyBinding... keys) {
+        File f = new File(Minecraft.getMinecraft().mcDataDir, "options.txt");
+        if (!f.isFile()) return;
+        java.util.List<String> lines;
+        try { lines = java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8); }
+        catch (java.io.IOException e) { return; }
+        for (KeyBinding k : keys) {
+            String now = "key_" + k.getKeyDescription() + ":", old = now.replace(" - ", ": "), code = null;
+            boolean known = false;
+            for (String l : lines) {
+                if (l.startsWith(now)) known = true;
+                else if (l.startsWith(old)) code = l.substring(old.length()).trim();
+            }
+            if (known || code == null) continue;
+            try { k.setKeyCode(Integer.parseInt(code)); LOG.info("Kept your key for {}", k.getKeyDescription()); } catch (NumberFormatException ignored) {}
+        }
+        KeyBinding.resetKeyBindingArrayAndHash();
     }
 }

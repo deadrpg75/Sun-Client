@@ -13,10 +13,13 @@ import java.io.InputStream;
  */
 final class SprintArt {
     static final int GRAVEL = 0, GRASS = 1, PLANKS = 2, RAIL = 3, LOG = 4, LOG_TOP = 5, LEAVES = 6, TNT = 7, TNT_TOP = 8, INGOT = 9,
-            TALL_GRASS = 10, POPPY = 11, DANDELION = 12, DAISY = 13, LAVA = 14, WHITE = 15, SHADOW = 16;
+            TALL_GRASS = 10, POPPY = 11, DANDELION = 12, DAISY = 13, LAVA = 14, WHITE = 15, SHADOW = 16, EXPLOSION = 17, SMOKE = 25;
     private static final String[] FILES = {"block/gravel", "block/grass_block_top", "block/oak_planks", "block/rail", "block/oak_log",
             "block/oak_log_top", "block/oak_leaves", "block/tnt_side", "block/tnt_top", "item/gold_ingot", "block/short_grass", "block/poppy",
-            "block/dandelion", "block/oxeye_daisy", "block/lava_still", null, null};
+            "block/dandelion", "block/oxeye_daisy", "block/lava_still", null, null,
+            "particle/explosion_0", "particle/explosion_2", "particle/explosion_4", "particle/explosion_6", "particle/explosion_8",
+            "particle/explosion_10", "particle/explosion_12", "particle/explosion_14",
+            "particle/generic_7", "particle/generic_5", "particle/generic_3", "particle/generic_1"};
     private static final int COLS = 32, ROWS = 4, CELL = 16, GREEN = 0x7DB84F, LEAF = 0x5E9E3A;
     private static final Identifier SHEET = Identifier.fromNamespaceAndPath("sunclient", "game/sprint");
 
@@ -198,6 +201,13 @@ final class SprintArt {
         put(tile, focal * px / depth(z) * s, q, 0, 0, 1, 1, grey(0.95f, 1 - fog(z)));
     }
 
+    /** A particle facing you, turned by {@code turn}; (u, v, part) = the piece of the picture it shows. */
+    void sprite(int tile, float x, float y, float z, float s, float turn, float u, float v, float part, int c) {
+        if (z > NEAR - 0.8f) return;
+        float k = focal / depth(z) * s / 2, a = (float) Math.cos(turn) * k, b = (float) Math.sin(turn) * k, mx = sx(x, z), my = sy(y, z);
+        cell(tile, 0, new float[]{mx - a + b, my - b - a, mx - a - b, my - b + a, mx + a - b, my + b + a, mx + a + b, my + b - a}, u, v, u + part, v + part, c);
+    }
+
     void shadow(float x, float z, float s, float alpha) {
         if (z > NEAR - 0.6f) return;
         float a = z - s / 2, b = z + s / 2, y = 0.02f;
@@ -227,13 +237,13 @@ final class SprintArt {
     // ------------------------------------------------------------------ you
 
     /** Your player from behind. {@code run} = walk cycle, {@code slide} 0..1 = sitting low, {@code fall} = tipped over in radians. */
-    void player(Identifier skin, boolean slim, float x, float y, float run, float swing, float slide, float fall) {
+    void player(Identifier skin, boolean slim, float x, float y, float z, float run, float swing, float slide, float fall) {
         RenderUtil.Tex t = new RenderUtil.Tex(skin);
         float s = (float) Math.sin(run) * swing, legs = 1.4f * slide;
         float right = s * 1.05f, left = -s * 1.05f;                  // right leg; the arms go the other way
         int aw = slim ? 3 : 4;
         float ax = 4 + aw / 2f;
-        float[] at = {x, y - 0.5f * slide, fall};
+        float[] at = {x, y - 0.5f * slide, fall, z};
         boolean rf = right > left;                                   // the limb in front is further from the camera
         for (int i = 0; i < 2; i++) {
             boolean r = (i == 0) == rf;
@@ -268,7 +278,7 @@ final class SprintArt {
         for (int i = 0; i < 8; i++) {
             float x = (i & 1) == 0 ? x0 : x1, y = (i & 2) == 0 ? y0 : y1, z = (i & 4) == 0 ? z0 : z1;
             float yy = jy + y * c - z * n, zz = jz + y * n + z * c;                       // swing, then tip over from the feet
-            p[i] = new float[]{at[0] + (jx + x) * k, at[1] + (yy * fc + zz * fn) * k, (zz * fc - yy * fn) * k};
+            p[i] = new float[]{at[0] + (jx + x) * k, at[1] + (yy * fc + zz * fn) * k, at[3] + (zz * fc - yy * fn) * k};
         }
         // corners top left, bottom left, bottom right, top right as seen from outside; you face away (-z), your right is +x
         side(t, p[2], p[0], p[4], p[6], u + d + w, v + d, d, h, 0.62f);                       // left

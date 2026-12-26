@@ -330,7 +330,8 @@ public final class AutoTest {
                 if (after(90)) { shot(mc, "32_sprint_running"); sprintTest.testBlast(); step = 84; }
                 break;
             case 84:
-                if (after(10)) { shot(mc, "33_sprint_blast"); step = 85; }
+                if (wait == 3 || wait == 7 || wait == 12) shot(mc, "33_sprint_blast_" + wait);
+                if (after(18)) { shot(mc, "33_sprint_blast_18"); step = 85; }
                 break;
             case 85:
                 if (after(90)) { shot(mc, "34_sprint_after"); mc.stop(); }

@@ -20,6 +20,7 @@ public final class BrowseTest {
     }
 
     private static void tick(Minecraft mc) {
+        if (Boolean.getBoolean("sun.gametest")) { games(mc); return; }
         switch (t++) {
             case 0: mc.displayGuiScreen(new com.sunclient.gui.BrowseScreen(new com.sunclient.gui.SunMainMenu())); break;
             case 80: shot(mc, "list"); install(0); break;
@@ -33,6 +34,22 @@ public final class BrowseTest {
             case 380: mc.shutdown(); break;
             default:
         }
+    }
+
+    private static com.sunclient.minigame.SolarSprint sprint;
+    /** -Dsun.gametest=true: Solar Sprint (the start, a run, a blast), then Flappy Blocks lost and started again. */
+    private static void games(Minecraft mc) {
+        int n = t++;
+        if (n == 0) mc.displayGuiScreen(sprint = new com.sunclient.minigame.SolarSprint(null));
+        if (n == 20) { shot(mc, "sprint_ready"); sprint.testStart(); }
+        if (n == 26) { shot(mc, "sprint_run"); sprint.testBlast(); }
+        if (n >= 27 && n <= 47 && (n - 27) % 4 == 0) shot(mc, "blast_" + (n - 26));
+        if (n == 60) { shot(mc, "sprint_after"); mc.displayGuiScreen(new com.sunclient.minigame.FlappyBlocks(null, 0)); }
+        if (n == 62) flap(mc);
+        if (n == 125) shot(mc, "flappy_lost");
+        if (n == 126) flap(mc);
+        if (n == 135) { shot(mc, "flappy_again"); mc.gameSettings.saveOptions(); }
+        if (n == 137) mc.shutdown();
     }
 
     private static final class Flow implements com.sunclient.net.BrowseFlow.Host {

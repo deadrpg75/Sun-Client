@@ -4,6 +4,7 @@ import com.sunclient.config.ClientSettings;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWNativeCocoa;
+import org.lwjgl.opengl.CGL;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.system.JNI;
 import org.lwjgl.system.MemoryStack;
@@ -63,14 +64,19 @@ public final class RetinaSwitch {
     /**
      * Some Macs give the window a surface of the other size when it goes fullscreen, whatever AppKit reports: the game
      * draws at 2x and only its bottom-left quarter shows (or it sits small in that corner). So after every change of size
-     * the back buffer itself is asked, a few times, as macOS can change it a little later.
+     * the back buffer itself is asked, a few times, as macOS can change it a little later. The surface can also keep the
+     * size the window had before fullscreen: then only a corner of the game shows, blown up over the screen.
      */
-    private static final int[] CHECKS = {2, 6, 12, 24, 50, 100};
+    private static final int[] CHECKS = {2, 6, 12, 24, 50, 100, 200, 400};
     private static int since = Integer.MAX_VALUE / 2, wrong;
     private static long seen;
     /** The surface stayed like this whatever was tried (true = 2x): the game follows it until the window changes. */
     private static Boolean forced;
-    /** Tests: 1 = the surface is broken once and can be repaired, 2 = it stays broken. */
+    /** The surface stayed smaller than the game: the size it really has, which the game then draws at. */
+    private static int[] held;
+    /** The surface's size was set by hand (macOS didn't follow the window); undone when the window changes. */
+    private static boolean fixed;
+    /** Tests: 1 = the surface is broken once and can be repaired, 2 = it stays broken, 3 / 4 = the same, but too small. */
     private static final int TEST = Integer.getInteger("sun.test.surface", 0);
 
     private static void check(Minecraft mc) {
@@ -82,6 +88,8 @@ public final class RetinaSwitch {
             seen = now;
             since = 0;
             wrong = 0;
+            if (fixed) { fixed = false; backing(0, 0); }
+            if (held != null) { held = null; applied = null; return; }
             if (forced != null) { forced = null; applied = null; return; }      // another window size: try the wanted one again
         }
         if (since > CHECKS[CHECKS.length - 1]) return;
@@ -89,26 +97,60 @@ public final class RetinaSwitch {
         boolean due = false;
         for (int c : CHECKS) due |= c == since;
         if (!due || applied == null || win.isMinimized() || w[0] < 64 || h[0] < 64) return;
-        if (TEST > 0 && forced == null && (since == CHECKS[0] && wrong == 0 || TEST == 2)) surface(win.handle(), applied);
+        if (TEST > 0 && forced == null && (since == CHECKS[0] && wrong == 0 || TEST == 2 || TEST == 4)) {
+            if (TEST < 3) surface(win.handle(), applied);
+            else if (held == null) backing(w[0] * 3 / 5, h[0] / 2);
+        }
         int fw = win.getWidth(), fh = win.getHeight();
-        boolean big = fw > w[0] * 1.3f, ok;
+        boolean big = fw > w[0] * 1.3f, small, ok;
         try {
-            // 2x: the game's far corner must exist. 1x: there must be nothing beyond it.
-            ok = big ? drawsAt(fw - 4, fh - 4) : !drawsAt(fw + fw / 4, fh + fh / 4);
+            // the game's far corner must exist, and at 1x there must be nothing beyond it
+            small = !drawsAt(fw - 4, fh - 4);
+            ok = !small && (big || !drawsAt(fw + fw / 4, fh + fh / 4));
         } catch (RuntimeException e) { return; }
         if (TEST > 0) com.sunclient.SunClient.LOG.info("Surface check: game {}x{}, window {}x{}, ok {}", fw, fh, w[0], h[0], ok);
-        if (ok || forced != null) return;
-        if (++wrong <= 2) {
+        if (ok || held != null || (forced != null && !small)) return;
+        if (++wrong <= (small ? 3 : 2)) {
             com.sunclient.SunClient.LOG.warn("The window's surface isn't the {} the game draws at ({}x{}, window {}x{}): making it again", big ? "2x" : "1x", fw, fh, w[0], h[0]);
             if (wrong == 1) surface(win.handle(), !big);            // setting the same value again does nothing
             surface(win.handle(), big);
             if (wrong == 2) reattach(win.handle());
+            if (wrong == 3) { fixed = true; backing(fw, fh); }
             since = 0;
+            return;
+        }
+        if (small && !big) {
+            held = new int[]{reach(fw, true), reach(fh, false)};
+            if (held[0] < 64 || held[1] < 64) { held = null; since = Integer.MAX_VALUE / 2; return; }
+            com.sunclient.SunClient.LOG.warn("The window's surface stays {}x{}: the game draws at that size", held[0], held[1]);
+            applied = null;
             return;
         }
         com.sunclient.SunClient.LOG.warn("The window's surface stays {}: the game uses that size", big ? "1x" : "2x");
         forced = !big;
         applied = null;
+    }
+
+    /** The most the framebuffer may be wide / high, given the window's size in points (WindowMixin). */
+    public static int limit(int points, boolean width) { return held == null ? points : Math.min(points, held[width ? 0 : 1]); }
+
+    /** How far the back buffer goes in one direction. */
+    private static int reach(int max, boolean across) {
+        int lo = 0, hi = max;
+        while (hi - lo > 1) {
+            int m = (lo + hi) / 2;
+            if (across ? drawsAt(m - 1, 2) : drawsAt(2, m - 1)) lo = m; else hi = m;
+        }
+        return lo;
+    }
+
+    /** Sets the size of the GL surface itself instead of leaving it to the window; 0 = the window's again. */
+    private static void backing(int w, int h) {
+        long ctx = CGL.CGLGetCurrentContext();
+        if (ctx == 0) return;
+        if (w > 0) CGL.CGLSetParameter(ctx, 304, new int[]{w, h});          // kCGLCPSurfaceBackingSize
+        if (w > 0) CGL.CGLEnable(ctx, 305); else CGL.CGLDisable(ctx, 305);     // kCGLCESurfaceBackingSize
+        CGL.CGLUpdateContext(ctx);
     }
 
     /** Whether the window's back buffer has a pixel at (x, y): writes two colours there and reads them back. */

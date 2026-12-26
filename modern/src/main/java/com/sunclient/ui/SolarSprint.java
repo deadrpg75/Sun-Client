@@ -19,17 +19,17 @@ import java.util.Random;
  */
 public class SolarSprint extends SunScreen {
     private static final float LANE = 1.6f, START_SPEED = 9f, MAX_SPEED = 23f, JUMP = 8.5f, GRAVITY = 26f;
-    private static final float BOOM_TIME = 1.1f;
+    private static final float BOOM_TIME = 1.3f;
     private static final int FENCE = 0, BEAM = 1, TNT = 2, INGOT = 3;
 
     private final Random rnd = new Random();
     private final List<float[]> things = new ArrayList<>();   // lane, z, kind, taken (0 = live, 1 = collected, 2 = blown up)
     private final List<float[]> trees = new ArrayList<>();    // x, z
-    private final List<float[]> debris = new ArrayList<>();   // x, y, z, vx, vy, vz, spin, kind
+    private Blast blast = new Blast();
     private int lane = 1, state, ingots, streak;              // state: 0 ready, 1 running, 2 crashed
     private float laneX, y, vy, slide, speed = START_SPEED, run, distance, nextSpawn = 30, crashT, got = 9;     // got: seconds since the last ingot
     private boolean boom;                                     // a TNT blast is playing
-    private float boomT, boomX, boomZ;
+    private float boomT, boomZ;
     private final SprintArt art = new SprintArt();
     private long last = System.currentTimeMillis();
 
@@ -39,10 +39,14 @@ public class SolarSprint extends SunScreen {
     }
 
     private void reset() {
-        things.clear(); trees.clear(); debris.clear();
+        things.clear(); trees.clear(); blast = new Blast();
         for (int i = 0; i < 26; i++) trees.add(new float[]{(rnd.nextBoolean() ? -1 : 1) * (5 + rnd.nextFloat() * 6), -i * 4.5f - rnd.nextFloat() * 3});
         lane = 1; laneX = 0; y = 0; vy = 0; slide = 0; speed = START_SPEED; distance = 0; ingots = 0; streak = 0; got = 9; state = 0;
-        nextSpawn = 26; crashT = 0; boom = false; boomT = 0;
+        crashT = 0; boom = false; boomT = 0;
+        // the track is already full when you start: the first row is a second and a half away
+        float z = -14;
+        for (; z > -60; z -= gap()) spawnRow(z);
+        nextSpawn = -60 - z;
     }
 
     @Override protected void drawBackdrop() {}   // the sky is part of the scene
@@ -68,6 +72,9 @@ public class SolarSprint extends SunScreen {
         if (lane != from && state == 1) GameSound.play("lane", 0.5f, 1.5f);
     }
 
+    /** Metres to the next row: closer together the faster you are. */
+    private float gap() { return Math.max(9, 17 - speed * 0.35f) + rnd.nextFloat() * 6; }
+
     private void spawnRow(float z) {
         int kinds = rnd.nextInt(10);
         int free = rnd.nextInt(3);                     // always leave one lane passable
@@ -78,6 +85,7 @@ public class SolarSprint extends SunScreen {
             }
             float r = rnd.nextFloat();
             int kind = r < 0.4f ? FENCE : r < 0.7f ? BEAM : r < 0.92f ? TNT : INGOT;
+            if (l == free && kind == TNT) kind = FENCE;     // TNT in all three lanes would be a dead end
             things.add(new float[]{l, z, kind, 0});
         }
     }
@@ -86,14 +94,7 @@ public class SolarSprint extends SunScreen {
         if (state == 2) {
             crashT += dt;
             if (y > 0) { vy -= GRAVITY * dt; y = Math.max(0, y + Math.min(0, vy) * dt); }     // hit in mid-air: drop to the ground
-            if (boom) {
-                boomT += dt;
-                for (float[] d : debris) {
-                    d[0] += d[3] * dt; d[1] += d[4] * dt; d[2] += d[5] * dt;
-                    d[4] -= 14 * dt;
-                    if (d[1] < 0) { d[1] = 0; d[4] = -d[4] * 0.35f; d[3] *= 0.6f; d[5] *= 0.6f; }
-                }
-            }
+            if (boom) { boomT += dt; blast.step(dt); }
             return;
         }
         laneX += ((lane - 1) * LANE - laneX) * Math.min(1, dt * 14);
@@ -115,7 +116,7 @@ public class SolarSprint extends SunScreen {
             if (t[1] > 8) { t[1] -= 26 * 4.5f; t[0] = (rnd.nextBoolean() ? -1 : 1) * (5 + rnd.nextFloat() * 6); }
         }
         nextSpawn -= dz;
-        if (nextSpawn <= 0) { spawnRow(-60); nextSpawn = Math.max(9, 17 - speed * 0.35f) + rnd.nextFloat() * 6; }
+        if (nextSpawn <= 0) { spawnRow(-60); nextSpawn = gap(); }
         for (int i = things.size() - 1; i >= 0; i--) {
             float[] t = things.get(i);
             if (t[1] > 6) { things.remove(i); continue; }
@@ -134,15 +135,15 @@ public class SolarSprint extends SunScreen {
     }
 
     private void explode(float lane0, float z) {
-        boomX = (lane0 - 1) * LANE;
-        boomZ = z;
         boom = true;
         boomT = 0;
-        debris.clear();
-        for (int i = 0; i < 14; i++) {
-            double a = rnd.nextDouble() * Math.PI * 2, up = 0.4 + rnd.nextDouble() * 0.9;
-            float sp = 5 + rnd.nextFloat() * 6;
-            debris.add(new float[]{boomX, 0.5f, boomZ, (float) (Math.cos(a) * sp * 0.6), (float) (up * sp), (float) (Math.sin(a) * sp), rnd.nextFloat() * 10, i % 3});
+        boomZ = z;
+        blast = new Blast();
+        blast.add((lane0 - 1) * LANE, z, 0);
+        for (float[] t : things) {                         // the TNT beside it goes off too
+            if ((int) t[2] != TNT || t[3] != 0 || Math.abs(t[1] - z) > 1.5f) continue;
+            t[3] = 2;
+            blast.add((t[0] - 1) * LANE, t[1], 0.12f + 0.1f * Math.abs(t[0] - lane0));
         }
         crash();
     }
@@ -159,7 +160,7 @@ public class SolarSprint extends SunScreen {
 
     /** Test hooks (AutoTest): start running, and blow up a TNT block in the middle lane. */
     public void testStart() { state = 1; }
-    public void testBlast() { explode(1, 0f); }
+    public void testBlast() { things.clear(); things.add(new float[]{2, -0.4f, TNT, 0}); explode(1, -0.4f); }
 
     private int score() { return (int) distance + ingots * 10; }
 
@@ -203,7 +204,7 @@ public class SolarSprint extends SunScreen {
     private void drawScene(float w, float h) {
         boolean day = Theme.LIGHT;
         int haze = day ? 0xFFCFE2FF : 0xFFEFA184;
-        float shake = boom && boomT < 0.8f ? (float) Math.sin(boomT * 90) * 0.35f * (1 - boomT / 0.8f) : 0;
+        float shake = boom && boomT < 0.5f ? ((float) Math.sin(boomT * 70) + (float) Math.sin(boomT * 113)) * 0.12f * (1 - boomT / 0.5f) : 0;
         art.begin(w, h, laneX * 0.55f + shake, haze);
         sky(w, h, haze);
 
@@ -252,11 +253,11 @@ public class SolarSprint extends SunScreen {
             add(order, draws, z, () -> drawThing(kind, cx, z));
         }
         add(order, draws, 0.1f, this::drawPlayer);
-        if (boom) add(order, draws, boomZ + 0.6f, this::drawBlast);
+        if (boom) add(order, draws, boomZ + 2, this::drawBlast);
         order.sort(Comparator.comparingDouble(a -> a[0]));
         for (float[] o : order) draws.get((int) o[1]).run();
         art.flush();
-        if (boom && boomT < 0.35f) RenderUtil.rect(0, 0, w, h, ((int) (Math.max(0, 1 - boomT / 0.35f) * 200) << 24) | 0xFFF2B0);
+        if (boom && boomT < 0.14f) RenderUtil.rect(0, 0, w, h, ((int) (Math.max(0, 1 - boomT / 0.14f) * 170) << 24) | 0xFFFFFF);
     }
 
     private static void add(List<float[]> order, List<Runnable> draws, float z, Runnable r) { order.add(new float[]{z, draws.size()}); draws.add(r); }
@@ -288,24 +289,29 @@ public class SolarSprint extends SunScreen {
 
     /** You, in your own skin, running away from the camera. */
     private void drawPlayer() {
-        if (boom && boomT >= 0.12f) return;                         // the blast throws you out of sight
+        if (boom) {                                                // thrown up and onto your back
+            float fly = Math.min(1, boomT / 0.75f);
+            PlayerSkin mine = Skins.mine();
+            art.shadow(laneX, 0.5f * fly, 1.1f, 0.5f);
+            art.flush();
+            art.player(mine.body().texturePath(), mine.model() == PlayerModelType.SLIM, laneX, 2.1f * 4 * fly * (1 - fly) + 0.15f * fly, 0.5f * fly, run, 1, 0, -1.5f * Math.min(1, fly * 1.25f));
+            return;
+        }
         art.shadow(laneX, 0, 1.1f, Math.max(0.25f, 1 - y * 0.4f));
         art.flush();
         PlayerSkin skin = Skins.mine();
         float fall = state == 2 ? Math.min(1, crashT * 3) * 1.25f : 0, bob = state == 1 && y <= 0 ? (float) Math.abs(Math.sin(run)) * 0.05f : 0;
-        art.player(skin.body().texturePath(), skin.model() == PlayerModelType.SLIM, laneX, y + bob + fall * 0.1f, run, state == 1 ? 1 : 0, Math.min(1, slide * 4), fall);
+        art.player(skin.body().texturePath(), skin.model() == PlayerModelType.SLIM, laneX, y + bob + fall * 0.1f, 0, run, state == 1 ? 1 : 0, Math.min(1, slide * 4), fall);
     }
 
-    /** The blast: cubes of lava and TNT bursting out of the middle, and pieces flying off. */
     private void drawBlast() {
-        float t = Math.min(1, boomT / BOOM_TIME), grow = 0.6f + Math.min(boomT, 0.6f) * 4.5f;
-        for (int i = 0; i < 6; i++) {
-            float a = i * 1.05f + boomT * 1.5f, x = boomX + (float) Math.cos(a) * grow * 0.35f, z = boomZ + (float) Math.sin(a) * grow * 0.2f;
-            float r = Math.max(0.03f, grow * (0.4f - t * 0.36f)), y0 = 0.5f + grow * 0.25f + (float) Math.sin(a * 2) * 0.2f;
-            int tile = i % 2 == 0 ? SprintArt.LAVA : SprintArt.TNT;
-            art.box(x - r, x + r, y0 - r, y0 + r, z - r, z + r, tile, tile, false);
+        for (Blast.Bit b : blast.bits) {
+            if (!blast.on(b)) continue;
+            int c = (int) (b.alpha * 255) << 24 | b.colour;
+            if (b.kind == Blast.CHIP) art.sprite(SprintArt.TNT, b.x, b.y, b.z, b.size, b.turn, b.u, b.v, 0.25f, c);
+            else if (b.kind == Blast.SMOKE) art.sprite(SprintArt.SMOKE + Math.min(3, (int) (b.age * 4)), b.x, b.y, b.z, b.size, 0, 0, 0, 1, c);
+            else art.sprite(SprintArt.EXPLOSION + Math.min(7, (int) (b.age * 8)), b.x, b.y, b.z, b.size, 0, 0, 0, 1, c);
         }
-        for (float[] d : debris) art.box(d[0] - 0.12f, d[0] + 0.12f, d[1], d[1] + 0.24f, d[2] - 0.12f, d[2] + 0.12f, d[7] == 0 ? SprintArt.TNT : SprintArt.PLANKS, SprintArt.TNT_TOP, false);
     }
 
     private void drawHud(float w, float h) {

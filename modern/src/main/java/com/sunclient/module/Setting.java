@@ -54,7 +54,7 @@ public abstract class Setting<T> {
         @Override public void load(JsonElement e) { if (e != null && e.isJsonPrimitive()) value = e.getAsBoolean(); }
     }
 
-    public static final class Num extends Setting<Double> {
+    public static class Num extends Setting<Double> {
         public final double min, max, step;
         public String suffix = "";
         public Num(String name, double def, double min, double max, double step) {

@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.util.glu.Project;
 
@@ -108,6 +109,49 @@ final class Render3D {
             wr.pos(a, y, b).tex(s.getMinU(), s.getMinV()).color(shade, shade, shade, 255).endVertex();
         }
         tess.draw();
+    }
+
+    private static final ResourceLocation EXPLOSION = new ResourceLocation("textures/entity/explosion.png"),
+            PARTICLES = new ResourceLocation("textures/particle/particles.png");
+
+    /** An explosion with Minecraft's own pictures, each one facing the camera ({@code pitch} = how far it looks down). */
+    static void blast(Blast blast, float pitch) {
+        float uy = (float) Math.cos(Math.toRadians(pitch)), uz = -(float) Math.sin(Math.toRadians(pitch));
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
+        GlStateManager.disableCull();
+        TextureAtlasSprite tnt = mc.getTextureMapBlocks().getAtlasSprite("minecraft:blocks/tnt_side");
+        for (int kind : new int[]{Blast.CHIP, Blast.SMOKE, Blast.PUFF}) {
+            mc.getTextureManager().bindTexture(kind == Blast.CHIP ? TextureMap.locationBlocksTexture : kind == Blast.SMOKE ? PARTICLES : EXPLOSION);
+            GlStateManager.depthMask(kind == Blast.CHIP);
+            Tessellator tess = Tessellator.getInstance();
+            WorldRenderer wr = tess.getWorldRenderer();
+            wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+            for (Blast.Bit b : blast.bits) {
+                if (b.kind != kind || !blast.on(b)) continue;
+                float u0, v0, u1, v1;
+                if (kind == Blast.CHIP) {
+                    u0 = tnt.getInterpolatedU(b.u * 16); u1 = tnt.getInterpolatedU(b.u * 16 + 4);
+                    v0 = tnt.getInterpolatedV(b.v * 16); v1 = tnt.getInterpolatedV(b.v * 16 + 4);
+                } else if (kind == Blast.SMOKE) {
+                    int f = 7 - Math.min(7, (int) (b.age * 8));
+                    u0 = f / 16f; u1 = u0 + 1 / 16f; v0 = 0; v1 = 1 / 16f;
+                } else {
+                    int f = Math.min(15, (int) (b.age * 16));
+                    u0 = f % 4 / 4f; u1 = u0 + 0.25f; v0 = f / 4 / 4f; v1 = v0 + 0.25f;
+                }
+                float h = b.size / 2, c = (float) Math.cos(b.turn) * h, s = (float) Math.sin(b.turn) * h;
+                int r = b.colour >> 16 & 255, g = b.colour >> 8 & 255, bl = b.colour & 255, a = (int) (b.alpha * 255);
+                float[] q = {-c + s, -s - c, c + s, s - c, c - s, s + c, -c - s, -s + c};     // bottom left, bottom right, top right, top left
+                for (int i = 0; i < 4; i++) {
+                    float x = q[i * 2], y = q[i * 2 + 1];
+                    wr.pos(b.x + x, b.y + y * uy, b.z + y * uz).tex(i == 0 || i == 3 ? u0 : u1, i < 2 ? v1 : v0).color(r, g, bl, a).endVertex();
+                }
+            }
+            tess.draw();
+        }
+        GlStateManager.depthMask(true);
+        GlStateManager.enableCull();
     }
 
     /**

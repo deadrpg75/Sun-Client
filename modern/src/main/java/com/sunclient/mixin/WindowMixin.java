@@ -47,7 +47,7 @@ public abstract class WindowMixin implements com.sunclient.hooks.RetinaSwitch.Du
         if (!sun$oneX()) return;
         int[] w = new int[1], h = new int[1];
         GLFW.glfwGetWindowSize(handle(), w, h);
-        if (w[0] > 0 && h[0] > 0) { framebufferWidth = Math.min(framebufferWidth, w[0]); framebufferHeight = Math.min(framebufferHeight, h[0]); }
+        if (w[0] > 0 && h[0] > 0) { framebufferWidth = Math.min(framebufferWidth, com.sunclient.hooks.RetinaSwitch.limit(w[0], true)); framebufferHeight = Math.min(framebufferHeight, com.sunclient.hooks.RetinaSwitch.limit(h[0], false)); }
     }
 
     @ModifyVariable(method = "onFramebufferResize", at = @At("HEAD"), argsOnly = true, ordinal = 0)
@@ -55,7 +55,7 @@ public abstract class WindowMixin implements com.sunclient.hooks.RetinaSwitch.Du
         if (!sun$oneX()) return width;
         int[] w = new int[1], h = new int[1];
         GLFW.glfwGetWindowSize(handle(), w, h);
-        return w[0] > 0 ? Math.min(width, w[0]) : width;
+        return w[0] > 0 ? Math.min(width, com.sunclient.hooks.RetinaSwitch.limit(w[0], true)) : width;
     }
 
     @ModifyVariable(method = "onFramebufferResize", at = @At("HEAD"), argsOnly = true, ordinal = 1)
@@ -63,7 +63,7 @@ public abstract class WindowMixin implements com.sunclient.hooks.RetinaSwitch.Du
         if (!sun$oneX()) return height;
         int[] w = new int[1], h = new int[1];
         GLFW.glfwGetWindowSize(handle(), w, h);
-        return h[0] > 0 ? Math.min(height, h[0]) : height;
+        return h[0] > 0 ? Math.min(height, com.sunclient.hooks.RetinaSwitch.limit(h[0], false)) : height;
     }
 
     /** A hidden test can't be closed by a Cmd+Q meant for another app; it ends by itself. */

@@ -28,6 +28,7 @@ final class ModUpdates {
     private static final class Step {
         File old, fresh;                       // fresh = downloaded next to the backup, not in mods/ yet
         String title, key, versionId, versionName, url, sha1, filename;
+        long size;
         List<Object> dependencies = new ArrayList<Object>();
     }
 
@@ -74,6 +75,9 @@ final class ModUpdates {
 
         File fresh = new File(folder(in), "new");
         clear(fresh);
+        long bytes = 0;
+        for (Step s : steps) bytes += s.size;
+        Progress.mods(bytes);
         for (Iterator<Step> it = steps.iterator(); it.hasNext(); ) {
             Step s = it.next();
             say("Updating " + s.title + "…");
@@ -86,6 +90,7 @@ final class ModUpdates {
                 it.remove();
             }
         }
+        Progress.modsDone();
         addNeeded(in, steps, log);
         if (v != GameVersion.LEGACY) fit(in, steps, log);
         swap(in, steps, state, log);
@@ -111,6 +116,7 @@ final class ModUpdates {
                     s.filename = new File(Json.str(file.get("fileName"))).getName();
                     s.url = CurseForge.downloadUrl(file, c.title);
                     s.sha1 = CurseForge.sha1(file);
+                    s.size = Json.num(file.get("fileLength"));
                     out.add(s);
                 } catch (IOException e) { log.line("Kept " + c.title + ": " + e.getMessage()); }
             } else byHash.put(Http.sha1(f), f);
@@ -147,6 +153,7 @@ final class ModUpdates {
             s.filename = new File(Json.str(file.get("filename"))).getName();
             s.url = Json.str(file.get("url"));
             s.sha1 = hashes == null ? null : Json.str(hashes.get("sha1"));
+            s.size = Json.num(file.get("size"));
             s.dependencies = Json.arr(next.get("dependencies"));
             out.add(s);
         }

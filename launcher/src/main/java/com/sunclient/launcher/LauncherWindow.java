@@ -778,7 +778,9 @@ final class LauncherWindow {
     /** Switches to Sunrise or Sunset: the new look spreads out in a circle from the switch. */
     void switchTheme(String theme) {
         if (theme.equals(Ui.theme)) { if (pill != null) pill.sync(); return; }
-        final Rectangle all = new Rectangle(0, 0, root.getWidth(), root.getHeight());
+        // on Home the video keeps playing and only its colours fade over; the sidebar fades with it
+        final boolean live = frame != null && frame.isShowing() && page.equals("home") && home.hero.fadeTheme();
+        final Rectangle all = live ? new Rectangle(0, 0, Math.max(1, sidebar.getWidth()), root.getHeight()) : new Rectangle(0, 0, root.getWidth(), root.getHeight());
         long q0 = System.nanoTime();
         final BufferedImage before = frame != null && frame.isShowing() && all.width > 0 ? snapshotArea(all) : null;
         long q1 = System.nanoTime();
@@ -795,6 +797,19 @@ final class LauncherWindow {
         // the new look, rendered once; each frame fills a growing circle with it (one textured fill, no clip masks)
         final BufferedImage after = snapshotArea(all);
         if (Anim.PERF_LOG) System.out.println(String.format("  theme switch: before=%.1f refresh=%.1f icon=%.1f after=%.1f ms", (q1 - q0) / 1e6, (q2 - q1) / 1e6, (q3 - q2) / 1e6, (System.nanoTime() - q3) / 1e6));
+        if (live) {
+            final Overlay side = new Overlay(root, all);
+            final long[] from = {0};
+            side.painter = g2 -> {
+                long now = System.currentTimeMillis();
+                if (from[0] == 0) from[0] = now;
+                Ui.blit(g2, before, 0, 0);
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1, Anim.inOutCubic((now - from[0]) / 450f))));
+                Ui.blit(g2, after, 0, 0);
+            };
+            side.run(470);
+            return;
+        }
         Point o = pill != null && pill.isVisible()
                 ? SwingUtilities.convertPoint(pill, pill.getWidth() / 2, pill.getHeight() / 2, root)
                 : new Point(root.getWidth() / 2, root.getHeight() / 2);

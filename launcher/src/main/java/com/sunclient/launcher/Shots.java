@@ -56,6 +56,24 @@ final class Shots {
         Thread t = new Thread(() -> {
             try {
                 dir.mkdirs();
+                if (Boolean.getBoolean("sun.shots.theme")) {          // Sunrise <-> Sunset while the video plays
+                    on(() -> app.show("home"));
+                    pause(3500);
+                    for (String th : new String[]{"Sunrise", "Sunset", "Sunrise"}) {
+                        long v0 = HomeVideo.at, t0 = System.nanoTime(), last = v0, seen = t0, gap = 0;
+                        on(() -> app.switchTheme(th));
+                        System.out.println("THEME " + th + ": switch took " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+                        for (int i = 0; System.nanoTime() - t0 < 900_000_000L; i++) {
+                            if (HomeVideo.at != last) { last = HomeVideo.at; seen = System.nanoTime(); }
+                            gap = Math.max(gap, System.nanoTime() - seen);
+                            if (i % 40 == 20 && i < 200) shot(app, dir, "theme-" + th + "-" + i / 40);
+                            pause(3);
+                        }
+                        System.out.println("THEME " + th + ": video " + v0 + " -> " + HomeVideo.at + " ms in " + (System.nanoTime() - t0) / 1_000_000 + " ms, longest pause " + gap / 1_000_000 + " ms");
+                        pause(700);
+                    }
+                    System.exit(0);
+                }
                 if (Boolean.getBoolean("sun.shots.manage")) {
                     on(() -> { app.createInstanceQuiet("Bedwars"); app.createInstanceQuiet("Duels"); app.show("instances"); });
                     pause(1500);

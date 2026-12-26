@@ -35,7 +35,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * The Esc menu and the option menus inside it, drawn as one branching menu (as on 1.8.9). A hub in the middle names the
+ * The option menus inside the Esc menu, drawn as one branching menu (as on 1.8.9). (The Esc menu itself is a grid like Minecraft's.) A hub in the middle names the
  * menu; its buttons branch off to the sides they have in Minecraft, in the same order, and Done / Quit is the bar below.
  * Clicking a button that opens another menu turns that button into the next hub and its own buttons grow out of it;
  * going back folds the hub into the button again.
@@ -61,6 +61,8 @@ public final class Radial {
     private static Screen screen;
     private static final List<Node> nodes = new ArrayList<Node>(), left = new ArrayList<Node>(), right = new ArrayList<Node>(),
             top = new ArrayList<Node>(), bottom = new ArrayList<Node>();
+    /** The Esc menu's rows between Back to Game and Quit: two buttons, or one across. */
+    private static final List<Node[]> grid = new ArrayList<Node[]>();
     private static final List<AbstractWidget> built = new ArrayList<AbstractWidget>();
     private static final Map<AbstractWidget, float[]> vanilla = new WeakHashMap<AbstractWidget, float[]>();
     private static Node back;
@@ -92,7 +94,7 @@ public final class Radial {
     }
 
     private static String titleOf(Screen s) {
-        return s instanceof PauseScreen ? "Paused" : s.getTitle().getString();
+        return s instanceof PauseScreen ? net.minecraft.network.chat.Component.translatable("menu.returnToGame").getString() : s.getTitle().getString();
     }
 
     // ------------------------------------------------------------------ layout
@@ -134,7 +136,7 @@ public final class Radial {
         built.addAll(all);
         java.util.Set<String> seen = new java.util.HashSet<String>();
         for (AbstractWidget b : rows) if (!seen.add(label(b))) all.remove(b);       // a mod that adds the same option to every section
-        nodes.clear(); left.clear(); right.clear(); top.clear(); bottom.clear();
+        nodes.clear(); left.clear(); right.clear(); top.clear(); bottom.clear(); grid.clear();
         back = null;
         List<Node> small = new ArrayList<Node>();
         float minX = 1e9f, maxX = -1e9f, maxY = -1e9f, minY = 1e9f;
@@ -164,24 +166,38 @@ public final class Radial {
             String l = label(n.b).toLowerCase();
             if (n == back) continue;
             if (n.vy > maxY - 4 && maxY > minY) bottom.add(n);
-            else if (pause && top.size() < 2 && (l.contains("solar mods") || options(n))) top.add(n);
             else if (!pause && n.vw > 220 && n.vy < minY + 4) top.add(n);                          // the master volume slider
             else rest.add(n);
         }
         if (back != null) nodes.remove(back);
         Comparator<Node> across = new Comparator<Node>() { public int compare(Node a, Node b) { return Float.compare(a.vx, b.vx); } };
         Collections.sort(bottom, across);
-        if (pause) Collections.sort(top, new Comparator<Node>() { public int compare(Node a, Node b) { return (options(a) ? 1 : 0) - (options(b) ? 1 : 0); } });
-        else Collections.sort(top, across);
+        Collections.sort(top, across);
         Collections.sort(rest, new Comparator<Node>() { public int compare(Node a, Node b) { return a.vy != b.vy ? Float.compare(a.vy, b.vy) : Float.compare(a.vx, b.vx); } });
+        if (pause) {                                 // Minecraft's order, with Options and the button beside it last
+            Node options = null;
+            for (Node n : rest) if (options(n)) options = n;
+            if (options != null) {
+                List<Node> last = new ArrayList<Node>();
+                last.add(options);
+                for (Node n : rest) if (n != options && last.size() < 2 && Math.abs(n.vy - options.vy) < 4) last.add(n);
+                rest.removeAll(last);
+                rest.addAll(last);
+            }
+            Node wide = null;                        // an odd one out goes across, Solar Mods if it's there
+            if (rest.size() % 2 == 1) for (Node n : rest) if (wide == null || label(n.b).toLowerCase().contains("solar mods")) wide = n;
+            for (int i = 0; i < rest.size(); i++) {
+                Node n = rest.get(i);
+                if (n == wide) { grid.add(new Node[]{n}); continue; }
+                Node m = null;
+                while (++i < rest.size()) { if (rest.get(i) == wide) { grid.add(new Node[]{wide}); continue; } m = rest.get(i); break; }
+                grid.add(m == null ? new Node[]{n} : new Node[]{n, m});
+            }
+            return;
+        }
         for (Node n : rest) {                        // each button keeps its side; full-width ones go to the shorter column
             boolean l = n.vx < mid - 4 || (Math.abs(n.vx - mid) <= 4 && left.size() <= right.size());
             (l ? left : right).add(n);
-        }
-        // the small icon buttons of the pause menu can go to either side
-        for (int i = rest.size() - 1; pause && i >= 0 && Math.abs(left.size() - right.size()) > 1; i--) {
-            List<Node> many = left.size() > right.size() ? left : right, few = many == left ? right : left;
-            if (rest.get(i).vw <= 24 && many.remove(rest.get(i))) few.add(few.size() > 1 ? 1 : few.size(), rest.get(i));
         }
     }
 
@@ -197,8 +213,8 @@ public final class Radial {
     /** Moves the real buttons to their branches. */
     private static void place(Screen s) {
         int w = s.width, h = s.height, rows = Math.max(1, Math.max(left.size(), right.size()));
-        boolean pause = s instanceof PauseScreen;
-        float bwf = pause ? 10.5f : 13.5f, extra = (top.isEmpty() ? 0 : pause ? 1.6f : 1.4f) + (bottom.isEmpty() ? 0 : 1.6f);
+        if (s instanceof PauseScreen) { placeGrid(s); return; }
+        float bwf = 13.5f, extra = (top.isEmpty() ? 0 : 1.4f) + (bottom.isEmpty() ? 0 : 1.6f);
         ls = Math.min(Math.min(h, w * 0.62f) * 0.024f, w * 0.94f / (bwf * 2 + 19f));
         float fit = h * 0.93f / ((Math.max(rows, 2.4f) + extra) * 3.1f);
         ls = Math.max(Math.max(5.5f, ls * 0.76f), Math.min(ls, fit));      // long menus scroll before they get hard to read
@@ -211,20 +227,38 @@ public final class Radial {
         cx = w / 2f;
         float colH = Math.max(shown * step - gap, hubH);
         float total = colH + (top.isEmpty() ? 0 : bh + gap * 2.2f) + (bottom.isEmpty() ? 0 : bh + gap * 2.2f);
-        if (pause && !top.isEmpty()) total = Math.max(total, hubH + 2 * (bh + gap * 2.2f));
         cy = h / 2f + ((top.isEmpty() ? 0 : 1) - (bottom.isEmpty() ? 0 : 1)) * (bh + gap * 2.2f) / 2f;
         float colX = hubW / 2f + ls * 3f + bw / 2f;
         float bend = ls * 2.4f * Math.max(0, Math.min(1, (shown - 3) / 3f));
         column(left, -1, colX, bw, bh, step, bend, shown);
         column(right, 1, colX, bw, bh, step, bend, shown);
         float edge = Math.max(colH, hubH) / 2f + gap * 2.2f + bh / 2f;
-        float topY = cy - (pause && rows <= 3 ? Math.max(hubH, colH) / 2f + gap * 2.2f + bh / 2f : edge);
+        float topY = cy - edge;
         for (int i = 0; i < top.size(); i++) {
-            float tw = pause ? bw : colX * 2 + bw - bend * 2;
-            spot(top.get(i), cx + (i - (top.size() - 1) / 2f) * (tw + gap * 2), topY, top.size() == 1 && !pause ? tw : Math.min(tw, bw), bh);
+            float tw = colX * 2 + bw - bend * 2;
+            spot(top.get(i), cx + (i - (top.size() - 1) / 2f) * (tw + gap * 2), topY, top.size() == 1 ? tw : Math.min(tw, bw), bh);
         }
-        float barW = Math.min(bw * (pause ? 1.35f : 1.5f), (colX * 2 + bw - bend * 2 - gap * (bottom.size() - 1)) / Math.max(1, bottom.size()));
+        float barW = Math.min(bw * 1.5f, (colX * 2 + bw - bend * 2 - gap * (bottom.size() - 1)) / Math.max(1, bottom.size()));
         for (int i = 0; i < bottom.size(); i++) spot(bottom.get(i), cx + (i - (bottom.size() - 1) / 2f) * (barW + gap), cy + edge, barW, bh);
+    }
+
+    /** The Esc menu, laid out like Minecraft's: Back to Game across the top, pairs of buttons under it, Quit across the bottom. */
+    private static void placeGrid(Screen s) {
+        int w = s.width, h = s.height, rows = grid.size() + (bottom.isEmpty() ? 1 : 2);
+        ls = Math.min(Math.min(Math.min(h, w * 0.62f) * 0.031f, w * 0.94f / 26f), h * 0.94f / (rows * 3.1f));
+        float bh = ls * 2.4f, gap = ls * 0.7f, step = bh + gap, full = ls * 26f, half = (full - gap) / 2f;
+        scrollMax = 0;
+        cx = w / 2f;
+        cy = h / 2f - (rows * step - gap) / 2f + bh / 2f;
+        hubW = full; hubH = bh;
+        float y = cy;
+        for (Node[] r : grid) {
+            y += step;
+            if (r.length == 1) spot(r[0], cx, y, full, bh);
+            else for (int i = 0; i < 2; i++) spot(r[i], cx + (i * 2 - 1) * (half + gap) / 2f, y, half, bh);
+        }
+        float bar = (full - gap * (bottom.size() - 1)) / Math.max(1, bottom.size());
+        for (int i = 0; i < bottom.size(); i++) spot(bottom.get(i), cx + (i - (bottom.size() - 1) / 2f) * (bar + gap), y + step, bar, bh);
     }
 
     private static void column(List<Node> col, int side, float colX, float bw, float bh, float step, float bend, int shown) {
@@ -331,7 +365,7 @@ public final class Radial {
             hx = mix(origin[0], cx, e); hy = mix(origin[1], cy, e); hw = mix(origin[2], hubW, e); hh = mix(origin[3], hubH, e);
         } else if (origin == null) { ha = e; hw *= mix(0.8f, 1, e); hh *= mix(0.8f, 1, e); }
 
-        for (Node n : nodes) if (n.w > 0) branch(n, hx, hy, hw, hh, cubic(t * 1.25f - 0.15f) * ha);
+        if (!(s instanceof PauseScreen)) for (Node n : nodes) if (n.w > 0) branch(n, hx, hy, hw, hh, cubic(t * 1.25f - 0.15f) * ha);
         hub(hx, hy, hw, hh, overHub, ha, mix(origin == null ? 1 : 0.35f, 1, e));
 
         drag(mouseX, mouseY);
@@ -369,7 +403,8 @@ public final class Radial {
     }
 
     private static void hub(float x, float y, float w, float h, boolean over, float a, float text) {
-        float r = h * 0.36f, l = x - w / 2f, t = y - h / 2f;
+        boolean bar = screen instanceof PauseScreen;        // the Esc menu's Back to Game is a plain wide button
+        float r = h * (bar ? 0.42f : 0.36f), l = x - w / 2f, t = y - h / 2f;
         Shape.shadow(l, t + ls * 0.3f, w, h, r, ls * 1.1f, Theme.alpha(0x000000, Math.round(0x60 * a)));
         if (over) Shape.shadow(l, t, w, h, r, ls * 0.8f, Theme.alpha(Look.hi(), Math.round(0x60 * a)));
         Shape.box(l, t, w, h, r, Theme.alpha(RenderUtil.lerpColor(Look.hi(), 0xFFFFFFFF, over ? 0.5f : 0.35f), Math.round(255 * a)),
@@ -377,7 +412,12 @@ public final class Radial {
         float fs = ls * 1.15f, max = w - ls * 1.2f;
         fs *= Math.min(1f, max / Math.max(1, width(title, fs, Text.DISPLAY)));
         int ink = Look.ink();
-        String sub = screen instanceof PauseScreen ? "Back to game" : trail.isEmpty() ? "Done" : "Back";
+        if (bar) {
+            fs = ls * 0.96f;
+            text(title, x, y - height(fs) / 2f, fs, Text.SEMIBOLD, 0.5f, Theme.alpha(ink, Math.round(255 * a * text)));
+            return;
+        }
+        String sub = trail.isEmpty() ? "Done" : "Back";
         text(title, x, y - height(fs) * 0.95f, fs, Text.DISPLAY, 0.5f, Theme.alpha(ink, Math.round(255 * a * text)));
         text(sub, x, y + ls * 0.55f, ls * 0.78f, Text.SEMIBOLD, 0.5f, Theme.alpha(ink, Math.round((over ? 0xF0 : 0xA0) * a * text)));
     }

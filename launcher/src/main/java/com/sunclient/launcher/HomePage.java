@@ -99,6 +99,25 @@ final class HomePage extends JPanel {
         private volatile int ready = -1;
         private volatile String readyKey = "";
 
+        // Sunrise <-> Sunset: the video plays on and only its colour wash fades over (see LauncherWindow.switchTheme)
+        private static final long FADE = 450;
+        private volatile BufferedImage oldWash;
+        private volatile long fadeAt;
+        private HeroMotion.Patch lastGlow;
+        private String lastGlowSize = "";
+
+        /** Before the theme changes: keep the present look to fade from. False when no video is on screen. */
+        boolean fadeTheme() {
+            if (!playingVideo() || !isShowing() || ready < 0 || washLayer == null || app.frame == null || !app.frame.isActive() && System.getProperty("sun.shots") == null && !Boolean.getBoolean("sun.perf")) return false;
+            long now = System.currentTimeMillis(), gone = now - fadeAt;
+            oldWash = washLayer;
+            fadeAt = gone < FADE ? now - (FADE - gone) : now;      // switched back half way: turn round from here
+            return true;
+        }
+
+        /** Same window size and scale, whatever the theme. */
+        private String sizeOf(String key) { return key.replace(":Sunrise:", ":").replace(":Sunset:", ":"); }
+
         /**
          * On the video thread, once per new frame: draws it scaled, with the washes and the glow, into the back
          * buffer. Painting then only copies that one image (scaling the frame on every repaint cost 15-20 ms).
@@ -118,7 +137,19 @@ final class HomePage extends JPanel {
             g.scale(sp.ps * motion.base.getWidth() / video.width, sp.ps * motion.base.getHeight() / video.height);
             g.drawImage(frame, 0, 0, null);
             g.setTransform(new AffineTransform());
-            g.drawImage(sp.wash, 0, 0, null);
+            BufferedImage old = oldWash;
+            float t = (System.currentTimeMillis() - fadeAt) / (float) FADE;
+            if (old != null && t < 1 && old.getWidth() == sp.wash.getWidth() && old.getHeight() == sp.wash.getHeight()) {
+                t = Anim.inOutCubic(Math.max(0, t));
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1 - t));
+                g.drawImage(old, 0, 0, null);
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, t));
+                g.drawImage(sp.wash, 0, 0, null);
+                g.setComposite(AlphaComposite.SrcOver);
+            } else {
+                if (old != null && t >= 1) oldWash = null;
+                g.drawImage(sp.wash, 0, 0, null);
+            }
             if (sp.glow != null) g.drawImage(sp.glow.img, sp.glow.dx, sp.glow.dy, null);
             g.dispose();
             readyKey = sp.key;
@@ -473,10 +504,13 @@ final class HomePage extends JPanel {
             BufferedImage frame = playingVideo() ? video.frame() : null;
             if (bg != null && frame != null) {
                 BufferedImage wash = washLayer(w, h);
-                spec = new Spec(bgKey, bg.getWidth(), bg.getHeight(), Ui.scale(this), photoX, photoY, photoS, wash, motion.glow());
+                HeroMotion.Patch glow = motion.glow();                 // made again per theme: until then the one before
+                if (glow != null) { lastGlow = glow; lastGlowSize = sizeOf(bgKey); }
+                else if (lastGlowSize.equals(sizeOf(bgKey))) glow = lastGlow;
+                spec = new Spec(bgKey, bg.getWidth(), bg.getHeight(), Ui.scale(this), photoX, photoY, photoS, wash, glow);
             }
             int r = ready;
-            if (bg != null && frame != null && r >= 0 && bgKey.equals(readyKey) && composed[r] != null) {
+            if (bg != null && frame != null && r >= 0 && (bgKey.equals(readyKey) || now - fadeAt < FADE + 400 && sizeOf(bgKey).equals(sizeOf(readyKey))) && composed[r] != null) {
                 Ui.blit(g2, composed[r], bgX, bgY);   // the newest frame, already composed by the video thread
             } else if (bg != null && frame != null) {       // the video, drawn exactly where the photo is, then the washes and the sun's glow
                 AffineTransform keep = g2.getTransform();
