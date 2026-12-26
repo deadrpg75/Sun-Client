@@ -3,8 +3,9 @@ package com.sunclient.util;
 import com.sunclient.module.mods.Performance;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL15;
+import net.minecraft.client.renderer.OpenGlHelper;
 
+import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
 /**
@@ -15,6 +16,7 @@ import java.nio.IntBuffer;
 public final class QuadIndex {
     private QuadIndex() {}
 
+    private static final int ELEMENTS = 0x8893;   // GL_ELEMENT_ARRAY_BUFFER (same value for the ARB version)
     private static int ibo, quads;
     private static long checkAt;
     private static boolean allowed;
@@ -32,25 +34,25 @@ public final class QuadIndex {
 
     /** glDrawArrays of quads (from a vertex buffer or client arrays): true = drawn here as triangles. */
     public static boolean draw(int mode, int first, int count) {
-        if (mode != GL11.GL_QUADS || first != 0 || count < 4 || !on()) return false;
+        if (mode != GL11.GL_QUADS || first != 0 || count < 4 || !OpenGlHelper.vboSupported || !on()) return false;
         int n = count >> 2;
         if (n > quads && !grow(n)) return false;
-        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ibo);
+        OpenGlHelper.glBindBuffer(ELEMENTS, ibo);
         GL11.glDrawElements(GL11.GL_TRIANGLES, n * 6, GL11.GL_UNSIGNED_INT, 0L);
-        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, 0);
+        OpenGlHelper.glBindBuffer(ELEMENTS, 0);
         return true;
     }
 
     private static boolean grow(int need) {
         int n = Math.max(need, Math.max(quads * 2, 16384));
         if (n > 4_000_000) return false;
-        IntBuffer b = BufferUtils.createIntBuffer(n * 6);
+        ByteBuffer bytes = BufferUtils.createByteBuffer(n * 6 * 4);
+        IntBuffer b = bytes.asIntBuffer();
         for (int q = 0, v = 0; q < n; q++, v += 4) b.put(v).put(v + 1).put(v + 2).put(v + 2).put(v + 3).put(v);
-        b.flip();
-        if (ibo == 0) ibo = GL15.glGenBuffers();
-        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ibo);
-        GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, b, GL15.GL_STATIC_DRAW);
-        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, 0);
+        if (ibo == 0) ibo = OpenGlHelper.glGenBuffers();
+        OpenGlHelper.glBindBuffer(ELEMENTS, ibo);
+        OpenGlHelper.glBufferData(ELEMENTS, bytes, 0x88E4);   // GL_STATIC_DRAW
+        OpenGlHelper.glBindBuffer(ELEMENTS, 0);
         quads = n;
         return true;
     }

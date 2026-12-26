@@ -255,3 +255,63 @@ OptiFine does, and Apple GL caps it), an SDL3 window layer (rejected earlier: co
 - Every size change makes the pack rebuild its buffers and lighting (looks like a reload), so Auto changes rarely: it goes down only after four slow seconds in a row, with room to spare, goes up only on entering a world or opening a menu, and remembers the width per pack and FPS (ClientSettings.shaderWidth). Bliss, 1470x956, 50 s: 100% → 65% → 50%, then steady.
 - Pack options tried one at a time (flat field) gave little: volumetric clouds off +28%, shadows 1024 / 80 blocks +7%, everything else within noise. The packs are left as they are.
 - Measure: `-Dsunclient.autotest=true -Dsun.shaderbench=true` with shaderbench.txt in the instance (util/ShaderBench).
+
+## Bedwars and normal-world FPS push (2026-12-27, MacBook Air M4, owner's settings, hidden window)
+
+How: `-Dsun.bench=true -Dsun.bench.bedwars=true` builds a Bedwars map (8 islands, mid, diamond/emerald holograms,
+wool bridges, a 12-line sidebar, chat at 3 lines/s, no wild mobs) with `-Dsun.bench.bwPlayers=N` armoured players
+that strafe and bridge (16 by default). `-Dsun.bench.ab=fps_boost.<setting id>` alternates rounds with that
+setting on/off; only in-run A/B results are used to decide (separate runs swing ±15-20% on the fanless Air).
+Modern versions: `tools/test-modern/run.sh <instance>` with `-Dsun.shaderbench=true -Dsun.hidden=true`
+(world "Sun Client Bench", normal terrain, forest), JFR through `-Dsun.jvmArgs=...` (both 1.8.9 and modern now).
+
+### 1.8.9 Forge + OptiFine, 1470x923, render distance 8 (owner's settings)
+
+| Players in view | Before tonight | Now |
+|---|---|---|
+| 0 (empty map, islands, holograms) | 1442 | 2895 |
+| 4 | – | 1444 |
+| 8 | 961 (with 8, old) | 1205 |
+| 16 | 374-378 | 980-1040 |
+
+Legacy Fabric, same instance and settings, 16 players: 1123.
+
+What did it (in-run A/B, each change on top of the earlier ones):
+- Cache item models (held items and armour icons drawn from a GPU buffer, util/ItemModelCache + GpuMesh): 392 → 646.
+- Batch player models (every model part transformed on the CPU, one draw per model, util/ModelBatch): 402 → 604.
+- Batch text (one draw per string, util/FontBatch): 657 → 832.
+- Cosmetic meshes from GPU buffers (cosmetic/Mesh): empty map 1442 → 1787 (separate runs).
+- Reuse scoreboard and chat (recorded at the HUD refresh rate, replayed as one draw per state, util/HudReplay):
+  empty map 2299 → 3053.
+- Draw chunks as triangles (one shared quad index buffer for chunk / sky VBOs and batched models,
+  util/QuadIndex): empty map 2747 → 2895, 16 players 959 → 982. Routing text, HUD replay and cached items through
+  it as well gave nothing and was left out.
+- Halo hitbox lines from one float buffer per kind; armour textures from an array on Forge.
+Tried and dropped: caching the scoreboard / chat in an FBO (switching framebuffers mid-frame costs more than it
+saves on Apple GPUs), a streaming VBO for the model batch (no consistent difference).
+What's left with 16 players: the batched model and armour draws (~half the frame: the driver copies each
+client-array draw), buffer swap (~a third). The per-player cost is ~40 µs, mostly driver work per draw.
+
+### 1.21.11, 854x480, render distance 8, owner's mods (Xaero's Minimap, Iris installed, shaders off)
+
+| | FPS |
+|---|---|
+| Before (minimap redrawn every frame) | 216-314 |
+| Now (Solar Flare → Minimap refresh rate 60) | 631-845 |
+
+Xaero's Minimap rendered its whole map into its HUD texture on every frame (37% of the render thread). The
+refresh limit (mixin/render/PipRateMixin on PictureInPictureRenderer.textureIsReadyToBlit) keeps the last
+texture between refreshes; inventories and other screens still redraw every frame. Afterglow (recorder) now only
+copies the mapped frame on the render thread; the RGBA → BGRA swap and 2x halving run on its worker (was ~9%).
+Left: buffer swap / GPU wait (~28%), the owner's always-on F3 hitboxes (~6%), Sodium terrain (~8%).
+
+### 26.4.1 (owner's instance copy, Vulkan through MoltenVK)
+
+Vulkan in a window: exactly 120 FPS at 2940x1846, 1708x960 and 854x480, with render distance 18 and 8. The
+render thread waits in vkQueueSubmit for a drawable: the 60 Hz screen hands back at most two per refresh. Not a
+GPU limit (OpenGL isn't capped). OpenGL on 26.4: 85-96 at 2x, 141-167 at 854x480 rd 8; its GL path emulates
+direct state access, which Apple's GL 4.1 lacks, so it's ~5x slower than 1.21.11's GL in the same scene.
+Removing Iris, Shield Fixes and WalksyLib made no difference. Not measured: true fullscreen (would take over the
+screen); macOS may let a fullscreen Metal layer present faster.
+Test fixes: hidden 26.4 test windows are now shown see-through behind every window and never fullscreen (a never
+shown window got frames taken at a fixed rate), Solar Flare's tabbed-out limit is skipped in hidden tests.

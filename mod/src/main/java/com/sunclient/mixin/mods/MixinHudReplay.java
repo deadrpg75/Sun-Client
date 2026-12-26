@@ -20,8 +20,7 @@ public abstract class MixinHudReplay {
         ci.cancel();
         sun$inside = true;
         try {
-            final AccessorScoreboardDraw self = (AccessorScoreboardDraw) (Object) this;
-            HudReplay.SCOREBOARD.draw(new Runnable() { public void run() { self.sun$renderScoreboard(objective, sr); } });
+            HudReplay.SCOREBOARD.draw(new com.sunclient.util.ScoreboardDraw((GuiIngame) (Object) this, objective, sr));
         } finally { sun$inside = false; }
     }
 }
