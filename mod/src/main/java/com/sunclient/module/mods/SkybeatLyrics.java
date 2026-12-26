@@ -67,6 +67,7 @@ final class SkybeatLyrics {
         float pitch = view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * partial;
         double x = view.lastTickPosX + (view.posX - view.lastTickPosX) * partial, y = view.lastTickPosY + (view.posY - view.lastTickPosY) * partial,
                 z = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * partial;
+        place.me(yaw, pitch, x, y, z);
         if (painter.fresh) synchronized (painter.pixels) {
             if (painter.line != line) {
                 line = painter.line;

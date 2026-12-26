@@ -65,6 +65,7 @@ public final class SkybeatLyrics {
         }
         net.minecraft.client.Camera camera = mc.gameRenderer.getMainCamera();
         net.minecraft.world.phys.Vec3 eye = camera.position();
+        place.me(camera.yRot(), camera.xRot(), eye.x, eye.y, eye.z);
         if (painter.fresh) synchronized (painter.pixels) {
             if (painter.line != line) {
                 line = painter.line;
