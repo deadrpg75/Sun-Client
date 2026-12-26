@@ -25,7 +25,9 @@ final class SolarJars {
     static String assetName(Instance in) {
         GameVersion v = in.game();
         String loader = v == GameVersion.LEGACY ? (in.legacyFabric() ? "legacyfabric" : "forge") : "fabric";
-        return "SunClient-solar-" + v.id + "-" + loader + ".jar";
+        // one jar covers a whole family (sun-client-1.21.10.jar = 1.21.9 and 1.21.10): named after its newest version
+        String id = v.familyBuild ? v.modResource.replace("sun-client-", "").replace(".jar", "") : v.id;
+        return "SunClient-solar-" + id + "-" + loader + ".jar";
     }
 
     /** The bundled copy for this instance inside the launcher jar (resource name), or null. */

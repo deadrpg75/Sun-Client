@@ -57,7 +57,8 @@ val buildModern26 = tasks.register<Exec>("buildModern26") {
     outputs.dir(modern26Dir.resolve("build/libs"))
 }
 
-// Older Fabric releases ported down from modern/ by tools/syncdown/sync.py (modern1210/ = 1.21.9 and 1.21.10)
+// Older Fabric releases ported down from modern/ by tools/syncdown/sync.py (modern1210/ = 1.21.9 and 1.21.10).
+// Not bundled (owner: keep the launcher small): SolarJars downloads them; solarAssets builds the release files.
 val familyDirs = listOf("modern1210")
 val buildFamilies = tasks.register("buildFamilies")
 for (name in familyDirs) {
@@ -109,7 +110,7 @@ val agentJar = tasks.register<Jar>("agentJar") {
 
 tasks.processResources {
     from(agentJar)
-    dependsOn(modJar, buildModern, buildModern26, buildLegacyFabric, buildFamilies)
+    dependsOn(modJar, buildModern, buildModern26, buildLegacyFabric)
     if (!bundleSolar) exclude("sun-client.jar", "sun-client-legacyfabric.jar", "sun-client-modern.jar", "sun-client-26.jar", "sun-client-1.*.jar")
     from(modJar) {
         rename { "sun-client.jar" }
@@ -129,12 +130,6 @@ tasks.processResources {
         exclude("*-sources.jar")
         rename { "sun-client-26.jar" }
     }
-    // each family jar keeps its name: sun-client-<newest version it covers>.jar (GameVersion.FAMILIES)
-    for (name in familyDirs) from(rootProject.file(name).resolve("build/libs")) {
-        include("sun-client-1.*.jar")
-        exclude("*-sources.jar")
-        rename { it.replace(Regex("-[0-9.]+\\.jar$"), ".jar") }
-    }
 }
 
 // ./gradlew :launcher:solarAssets  ->  build/release/SunClient-solar-<mc>-<loader>.jar (+ .sha256) for every version
@@ -142,7 +137,7 @@ tasks.processResources {
 tasks.register("solarAssets") {
     group = "distribution"
     description = "Per-version Solar mod jars for a GitHub release"
-    dependsOn(tasks.processResources)
+    dependsOn(tasks.processResources, buildFamilies)
     doLast {
         val res = layout.buildDirectory.dir("resources/main").get().asFile
         val out = layout.buildDirectory.dir("release").get().asFile
@@ -151,6 +146,15 @@ tasks.register("solarAssets") {
                 "sun-client-legacyfabric.jar" to "SunClient-solar-1.8.9-legacyfabric.jar",
                 "sun-client-modern.jar" to "SunClient-solar-1.21.11-fabric.jar",
                 "sun-client-26.jar" to "SunClient-solar-26.4-fabric.jar")
+        // the older Fabric families are never inside the launcher: built here only for the download
+        for (name in familyDirs) {
+            val jar = rootProject.file(name).resolve("build/libs").listFiles { f -> f.name.matches(Regex("sun-client-1\\..*\\.jar")) && !f.name.endsWith("-sources.jar") }?.firstOrNull()
+                ?: throw GradleException("Build " + name + " first (./gradlew :launcher:buildFamilies)")
+            val id = jar.name.removePrefix("sun-client-").replace(Regex("-[0-9.]+\\.jar$"), "")
+            val dest = out.resolve("SunClient-solar-" + id + "-fabric.jar")
+            jar.copyTo(dest, overwrite = true)
+            dest.resolveSibling(dest.name + ".sha256").writeText(MessageDigest.getInstance("SHA-256").digest(dest.readBytes()).joinToString("") { "%02x".format(it) } + "  " + dest.name + "\n")
+        }
         for ((from, to) in names) {
             val src = res.resolve(from)
             if (!src.isFile) throw GradleException("Missing " + src + " (build without -PnoBundledSolar)")
