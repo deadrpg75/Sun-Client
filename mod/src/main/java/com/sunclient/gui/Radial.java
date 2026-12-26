@@ -473,7 +473,7 @@ public final class Radial {
         glass(x, y, w, h, r, hover, a);
         if (slider >= 0) {
             float k = Math.max(0, Math.min(1, slider)), kx = x + r * 0.8f + k * (w - r * 1.6f);
-            Shape.box(x, y, Math.max(h * 0.84f, kx - x + r * 0.5f), h, r, Theme.alpha(Look.hi(), Math.round(0x58 * a)), Theme.alpha(Look.lo(), Math.round(0x58 * a)), 0, 0);
+            Shape.box(x, y, Math.max(h * 0.84f, k >= 0.995f ? w : kx - x + r * 0.5f), h, r, Theme.alpha(Look.hi(), Math.round(0x58 * a)), Theme.alpha(Look.lo(), Math.round(0x58 * a)), 0, 0);
             Shape.box(kx - h * 0.07f, y + h * 0.2f, h * 0.14f, h * 0.6f, h * 0.07f, Theme.alpha(0xFFFFFF, Math.round((0xC0 + 0x3F * hover) * a)));
         }
         String s = clean(text), value = "";
