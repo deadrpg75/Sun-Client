@@ -147,9 +147,13 @@ final class Updater {
         return best;
     }
 
-    /** "v0.6.0-windows" → "0.6.0"; null when the tag isn't a version. */
+    /** Versions started again at 0.1.0. Apps from before (up to 0.8.8) only take a higher number, so one release named
+     *  "v0.9.0-bridge" holds the newest app for them; apps from 0.1.0 on never look at it. */
+    static final String BRIDGE = "-bridge";
+
+    /** "v0.6.0-windows" → "0.6.0"; null when the tag isn't a version (or is only for apps from before 0.1.0). */
     static String versionOf(String tag) {
-        if (tag == null) return null;
+        if (tag == null || tag.endsWith(BRIDGE)) return null;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^v?(\\d+(?:\\.\\d+)*)").matcher(tag.trim());
         return m.find() ? m.group(1) : null;
     }

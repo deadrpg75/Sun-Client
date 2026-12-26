@@ -67,15 +67,23 @@ public final class LyricsPlace {
      *
      * @param below the text's bottom edge below its middle, as a share of its distance
      */
-    public void size(float below) { lowest = Math.min(60, Math.max(LOWEST, (float) Math.toDegrees(Math.atan(Math.max(0, below))) + 2)); }
+    public void size(float below) {
+        halfTall = (float) Math.toDegrees(Math.atan(Math.max(0, below)));
+        lowest = Math.min(60, Math.max(LOWEST, halfTall + 2));
+    }
 
-    /** Every frame while the lyrics hang on the player (or the sun): they keep their place beside it. */
-    public void lock(float az, float el, float across, float up) {
+    /** Half the text's height, degrees. */
+    private float halfTall;
+
+    /** Every frame while the lyrics hang on the player (or the sun): they keep their place beside it, {@code clear} degrees away from its middle. */
+    public void lock(float az, float el, float across, float up, float clear) {
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
         baseAzimuth = az; baseElevation = el;
         if (dragging) return;
+        float away = clear + halfTall;                        // tall lines and a big sun must not touch
+        if (clear > 0 && Math.abs(across) < clear && Math.abs(up) < away) up = up > 0 ? away : -away;
         if (el + up < lowest && up < 0) up = -up;             // no room under it: above it
         if (!locked || !placed) { locked = placed = true; azimuth = across; elevation = up; return; }
         float k = 1 - (float) Math.exp(-dt / 0.2f);

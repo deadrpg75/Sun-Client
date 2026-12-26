@@ -196,7 +196,7 @@ final class SkybeatCard {
 
     // ------------------------------------------------------------------ placement + hit testing
 
-    float scale() { return UNIT * mod.size.get().floatValue() / 100f; }
+    float scale() { return UNIT * mod.size.get().floatValue() / 100f * (mod.sunSky() ? 1.5f : 1f); }
 
     /** Where a look direction meets the card, in layout units, or null if it points away. */
     float[] toPanel(Vec3 look) {

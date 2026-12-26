@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.8.8";
+    static final String VERSION = "0.1.0";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -206,6 +206,7 @@ final class LauncherWindow {
         com.sunclient.net.NoLeftovers.patienceMs = 10_000;
         com.sunclient.net.NoLeftovers.guard();
         GameSession.finish(paths, settings, instances, log);
+        if (SettingsReset.run(paths, settings, instances)) log.line("Settings are back to neutral defaults; the old ones are in " + SettingsReset.backup(paths));
         frame.getContentPane().setBackground(Ui.BG);
         frame.setContentPane(root);
         frame.setMinimumSize(new Dimension(1080, 680));
@@ -296,7 +297,8 @@ final class LauncherWindow {
         MacMenu.install(new Runnable() { public void run() { checkFromMenu(); } });
         if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(updatesRequired() || dryRun() ? 600 : 4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
         if (Platform.isWindows() && Shortcuts.appPath() != null) startMenu();
-        if (settings.tourDone && !settings.keysAsked) new javax.swing.Timer(1500, e -> { ((javax.swing.Timer) e.getSource()).stop(); askKeys(); }).start();
+        if (SettingsReset.untold(paths)) new javax.swing.Timer(1200, e -> { ((javax.swing.Timer) e.getSource()).stop(); tellReset(); }).start();
+        else if (settings.tourDone && !settings.keysAsked) new javax.swing.Timer(1500, e -> { ((javax.swing.Timer) e.getSource()).stop(); askKeys(); }).start();
         if (!settings.tourDone) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
     }
 
@@ -348,6 +350,21 @@ final class LauncherWindow {
     }
 
     private String openedTarget;
+
+    /** Once, after the settings were reset: say so, and offer the old ones. */
+    private void tellReset() {
+        if (running || launching || updating) return;               // next start then
+        int pick = Dialogs.choose(frame, "Fresh settings",
+                "Early versions of Sun Client came with someone else's personal settings. With 0.1.0 everyone starts clean: video, controls and "
+                + "mod options are back to neutral defaults.\n\nYour account, worlds, mods, packs, skin and friends are as they were. "
+                + "If you liked your old settings, bring them back now.",
+                "Keep the fresh ones", "Bring mine back");
+        if (pick < 0) return;
+        if (pick == 1) {
+            try { SettingsReset.undo(paths); setStatus("Your old settings are back.", Ui.ACCENT); }
+            catch (java.io.IOException ex) { setStatus("Couldn't bring the old settings back: " + ex.getMessage(), Ui.RED); return; }
+        } else SettingsReset.told(paths);
+    }
 
     /** Once: keys that came with an early version instead of being chosen here. */
     private void askKeys() {

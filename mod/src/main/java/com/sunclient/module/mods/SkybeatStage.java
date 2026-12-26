@@ -271,7 +271,7 @@ final class SkybeatStage {
 
     // ------------------------------------------------------------------ placement + hit testing
 
-    private float scale() { return UNIT * mod.size.getFloat() / 100f; }
+    private float scale() { return UNIT * mod.size.getFloat() / 100f * (mod.sunSky() ? 1.5f : 1f); }
 
     float azimuth() { return curAz; }
 

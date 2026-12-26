@@ -37,7 +37,7 @@ public class Skybeat extends Module {
     /** The lyrics hang on the player, or on the sun with the Rays sky, and move with it. */
     public final Setting.Bool joined = add(new Setting.Bool("Lyrics stay with the player / sun", false));
     public final Setting.Num across = add(new Setting.Num("Lyrics to the side of it", 0, -90, 90, 1).suffix("°"));
-    public final Setting.Num up = add(new Setting.Num("Lyrics above it", -20, -90, 90, 1).suffix("°"));
+    public final Setting.Num up = add(new Setting.Num("Lyrics above it", -25, -90, 90, 1).suffix("°"));
 
     // lyrics standing in the world (SkybeatLyrics)
     public final Setting.Bool lyrics = add(new Setting.Bool("Lyrics", true));
@@ -317,7 +317,7 @@ public class Skybeat extends Module {
     public void drawDome(Object pass, org.joml.Matrix4f view) {
         if (pass == null) prepareSky();
         if (domeWanted && domeGpu != null) domeGpu.draw(pass, new org.joml.Matrix4f(view).rotateY((float) Math.toRadians(90)), 1f);
-        if (raysWanted && raysGpu != null) raysGpu.draw(pass, new org.joml.Matrix4f(view).rotateY((float) Math.toRadians(90 - card.curAz))
+        if (raysWanted && raysGpu != null) raysGpu.draw(pass, new org.joml.Matrix4f(view).rotateY((float) Math.toRadians(-card.curAz))
                 .rotateX((float) Math.toRadians(card.curEl)).rotateZ((float) Math.toRadians(-card.curAz)), card.alpha() * Math.min(1, amount));
     }
 
@@ -345,6 +345,17 @@ public class Skybeat extends Module {
 
     float playerAzimuth() { return card.curAz; }
     float playerElevation() { return card.curEl; }
+    float sunSize() { return card.sunRadius(); }
+
+    /** Test only: -Dsun.test.sky="style|direction|elevation|size|vinyl|lyrics place|song and progress bar". */
+    public void testSky() {
+        String[] p = System.getProperty("sun.test.sky", "").split("\\|");
+        if (p.length < 7) return;
+        style.set(p[0]); position.set("Fixed"); azimuth.set(Double.parseDouble(p[1])); height.set(Double.parseDouble(p[2])); size.set(Double.parseDouble(p[3]));
+        vinyl.set(p[4].equals("true")); joined.set(p[5].equals("Player"));
+        if (!joined.on()) place.set(p[5]);
+        folds.set(p[6]);
+    }
 
     void savePosition(float az, float el) {
         position.set("Fixed");

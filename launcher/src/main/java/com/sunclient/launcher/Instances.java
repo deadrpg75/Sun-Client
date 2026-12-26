@@ -117,6 +117,21 @@ final class Instances {
         } catch (Exception ignored) {}
         Instance in = create(customName != null && !customName.trim().isEmpty() ? customName : name, v);
         in.preset = "";
+        writeTemplate(paths, in);
+        if (Platform.isMac() && (preset == null || preset.name.equals(MaxFps.NAME))) MaxFps.retina(in.dir, v.modern(), false);
+        if (preset != null) {
+            preset.apply(in.dir);
+            in.preset = preset.name;
+            in.ownSettings = true;
+        } else in.recommended = true;
+        in.setupPending = true;
+        in.save();
+        return in;
+    }
+
+    /** The neutral default settings of the instance's version, written into its folder. */
+    static void writeTemplate(Paths paths, Instance in) {
+        GameVersion v = in.game();
         for (String rel : template(v)) {
             try {
                 String data = resource(v, rel);
@@ -135,15 +150,6 @@ final class Instances {
             SolarPresets.patchOptions(new File(in.dir, "optionsof.txt"), hw.optifineOptions());
             in.hardwareProfile = hw.id;
         }
-        if (Platform.isMac() && (preset == null || preset.name.equals(MaxFps.NAME))) MaxFps.retina(in.dir, v.modern(), false);
-        if (preset != null) {
-            preset.apply(in.dir);
-            in.preset = preset.name;
-            in.ownSettings = true;
-        } else in.recommended = true;
-        in.setupPending = true;
-        in.save();
-        return in;
     }
 
     /** The default template's mods: [projectId, slug, title] ("optifine" = OptiFine's own installer). */

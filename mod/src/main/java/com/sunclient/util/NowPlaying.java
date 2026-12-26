@@ -98,7 +98,7 @@ public final class NowPlaying {
 
     private static volatile Track fake;
     private static volatile long fakeSince;
-    /** Test only: -Dsun.testtrack="title|artist|album|seconds|position" pretends that song is playing. */
+    /** Test only: -Dsun.testart=<picture> and -Dsun.testtrack="title|artist|album|seconds|position" pretends that song is playing. */
     static {
         String[] p = System.getProperty("sun.testtrack", "").split("\\|");
         if (p.length == 5) {
@@ -108,6 +108,8 @@ public final class NowPlaying {
             fakeSince = System.currentTimeMillis();
             fake = t;
         }
+        String cover = System.getProperty("sun.testart");             // and its cover, a picture file
+        if (cover != null) try { art = javax.imageio.ImageIO.read(new java.io.File(cover)); artVersion = 1; } catch (Exception ignored) {}
     }
 
 

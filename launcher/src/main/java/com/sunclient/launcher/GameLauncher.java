@@ -200,6 +200,7 @@ final class GameLauncher {
         Restart.take(paths);                                         // an old note must not restart this game
         Modrinth.removeLeftovers(instance.mods());
         Removal.finish(instance, log);
+        SettingsReset.run(paths, s, new Instances(paths));
         MaxFps.updateOld(paths, new Instances(paths), s);
         Addons.installBundledMod(paths, instance, log);
         if (s.updateMods && !s.findFps && !s.modSweep) {

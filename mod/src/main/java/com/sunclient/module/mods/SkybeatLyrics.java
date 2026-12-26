@@ -136,7 +136,7 @@ final class SkybeatLyrics {
         }
         held += ((place.dragging() ? 0.55f : takeable() ? 0.35f : 0) - held) * (1 - (float) Math.exp(-dt / 0.1f));
         if (held < 0.01f) held = 0;
-        if (mod.lyricsPlace().equals("Player")) place.lock(mod.stage.azimuth(), mod.stage.elevation(), mod.across.getFloat(), mod.up.getFloat());
+        if (mod.lyricsPlace().equals("Player")) place.lock(mod.stage.azimuth(), mod.stage.elevation(), mod.across.getFloat(), mod.up.getFloat(), mod.sunSky() ? mod.stage.sunRadius() * 1.35f : 0);
         else place.frame(mod.place.get(), yaw, pitch, mod.textAzimuth.getFloat(), mod.textHeight.getFloat());
     }
 

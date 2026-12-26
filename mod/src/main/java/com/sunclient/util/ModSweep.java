@@ -265,7 +265,10 @@ public final class ModSweep {
                     if (m instanceof com.sunclient.module.mods.Skybeat) {      // no music in a test run: a fixed palette
                         ((com.sunclient.module.mods.Skybeat) m).theme.set("Sunset");
                         ((com.sunclient.module.mods.Skybeat) m).style.set("Aurora");
-                        if (System.getProperty("sun.testtrack") != null) ((com.sunclient.module.mods.Skybeat) m).lyrics.set(true);
+                        if (System.getProperty("sun.testtrack") != null) {
+                            ((com.sunclient.module.mods.Skybeat) m).lyrics.set(true);
+                            ((com.sunclient.module.mods.Skybeat) m).testSky();
+                        }
                     }
                     try { m.setEnabled(true); }
                     catch (RuntimeException x) { addError("enable: " + x); SunClient.LOG.error("ModSweep: enabling " + current, x); }

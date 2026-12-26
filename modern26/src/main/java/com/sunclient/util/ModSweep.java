@@ -262,7 +262,7 @@ public final class ModSweep {
                 if (!after(s.equals("hurt") || s.equals("hitmob") || s.equals("totem") ? 45 : 4)) return;
                 if (s.equals("zoom")) com.sunclient.SunClient.ZOOM.setDown(false);
                 grab(mc, null, img -> { noise = diff(off, img); img.close(); });
-                if (m instanceof com.sunclient.module.mods.Skybeat k && System.getProperty("sun.testtrack") != null) k.lyrics.set(true);
+                if (m instanceof com.sunclient.module.mods.Skybeat k && System.getProperty("sun.testtrack") != null) { k.lyrics.set(true); k.testSky(); }
                 try { tweak(m); m.setEnabled(true); } catch (RuntimeException x) { error(m, x); SunClient.LOG.error("[modsweep] enabling {}", m.id, x); }
                 if (s.equals("chat")) mc.gui.setScreen(new ChatScreen("", false));
                 moment(mc, s);

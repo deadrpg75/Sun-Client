@@ -21,6 +21,7 @@ import java.io.InputStream;
  */
 public final class SkybeatLyrics {
     private final Skybeat mod;
+    private final Minecraft mc = Minecraft.getInstance();
     private final LyricsPlace place = new LyricsPlace();
     private final LyricsPainter painter = new LyricsPainter(new LyricsPainter.Files() {
         public InputStream font(String name) {
@@ -44,7 +45,7 @@ public final class SkybeatLyrics {
 
     /** After the world, before the hand: {@code target} holds the world's picture and depth. */
     public void render(com.mojang.blaze3d.pipeline.RenderTarget target) {
-        Minecraft mc = Minecraft.getInstance();
+
         if (!mod.on() || !mod.lyrics.on() || mc.level == null) return;
         NowPlaying.Track t = NowPlaying.track();
         if (t == null) return;
@@ -138,7 +139,7 @@ public final class SkybeatLyrics {
         }
         held += ((place.dragging() ? 0.55f : takeable() ? 0.35f : 0) - held) * (1 - (float) Math.exp(-dt / 0.1f));
         if (held < 0.01f) held = 0;
-        if (mod.lyricsPlace().equals("Player")) place.lock(mod.playerAzimuth(), mod.playerElevation(), mod.across.getFloat(), mod.up.getFloat());
+        if (mod.lyricsPlace().equals("Player")) place.lock(mod.playerAzimuth(), mod.playerElevation(), mod.across.getFloat(), mod.up.getFloat(), mod.sunSky() ? mod.sunSize() * 1.35f : 0);
         else place.frame(mod.place.get(), yaw, pitch, mod.textAzimuth.getFloat(), mod.textHeight.getFloat());
     }
 

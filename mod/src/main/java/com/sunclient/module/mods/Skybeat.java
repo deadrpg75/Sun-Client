@@ -51,7 +51,7 @@ public class Skybeat extends Module {
     /** The lyrics hang on the player, or on the sun with the Rays sky, and move with it. */
     public final BoolSetting joined = add(new BoolSetting("Lyrics stay with the player / sun", false));
     public final NumberSetting across = add(new NumberSetting("Lyrics to the side of it", 0, -90, 90, 1, "°"));
-    public final NumberSetting up = add(new NumberSetting("Lyrics above it", -20, -90, 90, 1, "°"));
+    public final NumberSetting up = add(new NumberSetting("Lyrics above it", -25, -90, 90, 1, "°"));
     public final ActionSetting reset = add(new ActionSetting("Display position", "Reset to overhead", new Runnable() {
         public void run() {
             position.set("Overhead");
@@ -215,6 +215,16 @@ public class Skybeat extends Module {
         if (lyricsPlace().equals("Player")) { across.set((double) Math.round(az)); up.set((double) Math.round(el)); }
         else { textAzimuth.set((double) Math.round(((az % 360) + 360) % 360) % 360); textHeight.set((double) Math.round(el)); }
         SunClient.config.save(SunClient.modules);
+    }
+
+    /** Test only: -Dsun.test.sky="style|direction|elevation|size|vinyl|lyrics place|song and progress bar". */
+    public void testSky() {
+        String[] p = System.getProperty("sun.test.sky", "").split("\\|");
+        if (p.length < 7) return;
+        style.set(p[0]); position.set("Fixed"); azimuth.set(Double.parseDouble(p[1])); height.set(Double.parseDouble(p[2])); size.set(Double.parseDouble(p[3]));
+        vinyl.set(p[4].equals("true")); joined.set(p[5].equals("Player"));
+        if (!joined.on()) place.set(p[5]);
+        folds.set(p[6]);
     }
 
     void savePosition(float az, float el) {
