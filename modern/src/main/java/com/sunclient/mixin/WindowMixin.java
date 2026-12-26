@@ -77,4 +77,14 @@ public abstract class WindowMixin implements com.sunclient.hooks.RetinaSwitch.Du
         }
         cir.setReturnValue(false);
     }
+
+    /**
+     * macOS: fullscreen always uses the screen's current resolution. A "Fullscreen Resolution" from the video
+     * settings would switch the whole Mac's display mode while the game runs (other apps and the desktop too).
+     */
+    @org.spongepowered.asm.mixin.injection.Redirect(method = {"<init>", "setMode"}, require = 0, at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/platform/Monitor;getPreferredVidMode(Ljava/util/Optional;)Lcom/mojang/blaze3d/platform/VideoMode;"))
+    private com.mojang.blaze3d.platform.VideoMode sun$desktopMode(com.mojang.blaze3d.platform.Monitor monitor, java.util.Optional<com.mojang.blaze3d.platform.VideoMode> wanted) {
+        return monitor.getPreferredVidMode(MAC ? java.util.Optional.empty() : wanted);
+    }
 }
