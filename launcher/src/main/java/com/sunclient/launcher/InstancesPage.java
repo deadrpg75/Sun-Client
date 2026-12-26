@@ -139,6 +139,7 @@ final class InstancesPage extends JPanel {
         Ui.Row r = new Ui.Row(8);
         if (picked == null) {
             r.add(new Ui.Button("Select", Icons.CHECK.size(13), Ui.Button.SECONDARY, 34, () -> { picked = new java.util.LinkedHashSet<String>(); rebuild(); }));
+            r.add(new Ui.Button("Free up space", Icons.TRASH.size(13), Ui.Button.SECONDARY, 34, () -> FreeSpace.open(app, app.version(), null)));
             return r;
         }
         final java.util.List<Instance> all = app.instances.of(app.version());
@@ -154,6 +155,9 @@ final class InstancesPage extends JPanel {
         Ui.Button delete = new Ui.Button("Delete" + (sel.isEmpty() ? "" : " " + sel.size()), Icons.TRASH.size(13), Ui.Button.DANGER, 34, () -> delete(sel));
         left.setEnabled(!sel.isEmpty()); right.setEnabled(!sel.isEmpty()); rename.setEnabled(!sel.isEmpty()); delete.setEnabled(!sel.isEmpty());
         r.add(left); r.add(right); r.add(rename); r.add(delete);
+        Ui.Button free = new Ui.Button("Free up space", null, Ui.Button.SECONDARY, 34, () -> FreeSpace.open(app, app.version(), sel));
+        free.setEnabled(!sel.isEmpty());
+        r.add(free);
         r.add(new Ui.Button("Done", null, Ui.Button.PRIMARY, 34, () -> { picked = null; rebuild(); app.refresh(); }));
         return r;
     }
