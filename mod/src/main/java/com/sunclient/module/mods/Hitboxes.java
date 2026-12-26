@@ -85,41 +85,41 @@ public class Hitboxes extends Module {
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.depthMask(false);
         try {
-            for (Entity e : mc.theWorld.loadedEntityList) {
-                if (e == view && (!self.on() || mc.gameSettings.thirdPersonView == 0)) continue;
-                if (e.isInvisible() && e instanceof EntityPlayer) continue;          // never reveal invisible players
-                int k = kind(e);
+            // one GL_LINES batch per kind (each kind has its own line width): a box, eye line and arrow used to be 7 draws per entity
+            Tessellator t = Tessellator.getInstance();
+            WorldRenderer wr = t.getWorldRenderer();
+            for (int k = 0; k < KINDS.length; k++) {
                 if (!show[k].on()) continue;
-                AxisAlignedBB bb = e.getEntityBoundingBox();
-                if (bb == null || !frustum.isBoundingBoxInFrustum(bb)) continue;
-                double ix = e.lastTickPosX + (e.posX - e.lastTickPosX) * pt;
-                double iy = e.lastTickPosY + (e.posY - e.lastTickPosY) * pt;
-                double iz = e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * pt;
-                double ox = ix - e.posX - cx, oy = iy - e.posY - cy, oz = iz - e.posZ - cz;
-                AxisAlignedBB box = bb.offset(ox, oy, oz);
-                GL11.glLineWidth(width[k].getFloat());
-                int c = color[k].argb();
-                RenderGlobal.drawOutlinedBoundingBox(box, c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, 255);
-                if (e instanceof EntityLivingBase) {
-                    float eye = e.getEyeHeight();
-                    double ey = iy - cy + eye;
-                    if (eyeLine.on()) {
-                        int r = eyeColor.argb();
-                        RenderGlobal.drawOutlinedBoundingBox(new AxisAlignedBB(box.minX, ey - 0.01, box.minZ, box.maxX, ey + 0.01, box.maxZ),
-                                r >> 16 & 0xFF, r >> 8 & 0xFF, r & 0xFF, 255);
-                    }
-                    if (lookArrow.on()) {
-                        Vec3 look = e.getLook(pt);
-                        int b = lookColor.argb();
-                        double sx = ix - cx, sz = iz - cz;
-                        Tessellator t = Tessellator.getInstance();
-                        WorldRenderer wr = t.getWorldRenderer();
+                boolean open = false;
+                int c = color[k].argb(), r = eyeColor.argb(), b = lookColor.argb();
+                for (Entity e : mc.theWorld.loadedEntityList) {
+                    if (kind(e) != k) continue;
+                    if (e == view && (!self.on() || mc.gameSettings.thirdPersonView == 0)) continue;
+                    if (e.isInvisible() && e instanceof EntityPlayer) continue;          // never reveal invisible players
+                    AxisAlignedBB bb = e.getEntityBoundingBox();
+                    if (bb == null || !frustum.isBoundingBoxInFrustum(bb)) continue;
+                    if (!open) {
+                        open = true;
+                        GL11.glLineWidth(width[k].getFloat());
                         wr.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
-                        wr.pos(sx, ey, sz).color(b >> 16 & 0xFF, b >> 8 & 0xFF, b & 0xFF, 255).endVertex();
-                        wr.pos(sx + look.xCoord * 2, ey + look.yCoord * 2, sz + look.zCoord * 2).color(b >> 16 & 0xFF, b >> 8 & 0xFF, b & 0xFF, 255).endVertex();
-                        t.draw();
+                    }
+                    double ix = e.lastTickPosX + (e.posX - e.lastTickPosX) * pt;
+                    double iy = e.lastTickPosY + (e.posY - e.lastTickPosY) * pt;
+                    double iz = e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * pt;
+                    double ox = ix - e.posX - cx, oy = iy - e.posY - cy, oz = iz - e.posZ - cz;
+                    double x0 = bb.minX + ox, y0 = bb.minY + oy, z0 = bb.minZ + oz, x1 = bb.maxX + ox, y1 = bb.maxY + oy, z1 = bb.maxZ + oz;
+                    box(wr, x0, y0, z0, x1, y1, z1, c);
+                    if (e instanceof EntityLivingBase) {
+                        double ey = iy - cy + e.getEyeHeight();
+                        if (eyeLine.on()) box(wr, x0, ey - 0.01, z0, x1, ey + 0.01, z1, r);
+                        if (lookArrow.on()) {
+                            Vec3 look = e.getLook(pt);
+                            double sx = ix - cx, sz = iz - cz;
+                            line(wr, sx, ey, sz, sx + look.xCoord * 2, ey + look.yCoord * 2, sz + look.zCoord * 2, b);
+                        }
                     }
                 }
+                if (open) t.draw();
             }
         } finally {
             GL11.glLineWidth(1f);
@@ -129,5 +129,17 @@ public class Hitboxes extends Module {
             GlStateManager.disableBlend();
             GlStateManager.popMatrix();
         }
+    }
+
+    private static void box(WorldRenderer wr, double x0, double y0, double z0, double x1, double y1, double z1, int c) {
+        line(wr, x0, y0, z0, x1, y0, z0, c); line(wr, x1, y0, z0, x1, y0, z1, c); line(wr, x1, y0, z1, x0, y0, z1, c); line(wr, x0, y0, z1, x0, y0, z0, c);
+        line(wr, x0, y1, z0, x1, y1, z0, c); line(wr, x1, y1, z0, x1, y1, z1, c); line(wr, x1, y1, z1, x0, y1, z1, c); line(wr, x0, y1, z1, x0, y1, z0, c);
+        line(wr, x0, y0, z0, x0, y1, z0, c); line(wr, x1, y0, z0, x1, y1, z0, c); line(wr, x1, y0, z1, x1, y1, z1, c); line(wr, x0, y0, z1, x0, y1, z1, c);
+    }
+
+    private static void line(WorldRenderer wr, double ax, double ay, double az, double bx, double by, double bz, int c) {
+        int r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF;
+        wr.pos(ax, ay, az).color(r, g, b, 255).endVertex();
+        wr.pos(bx, by, bz).color(r, g, b, 255).endVertex();
     }
 }
