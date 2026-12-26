@@ -60,6 +60,7 @@ public final class TTF {
 
     public static TTF get(String weight, float size) {
         float z = screenZoom > 1f ? Math.round(screenZoom * 4f) / 4f : Math.max(0.25f, Math.round(screenZoom * 64f) / 64f);
+        size = Math.max(0.1f, Math.round(size * 10f) / 10f);      // every size is its own atlas: an animated size must not make endless ones
         String key = weight + "@" + size + "x" + z;
         TTF f = CACHE.get(key);
         if (f == null) CACHE.put(key, f = new TTF(weight, size, z));

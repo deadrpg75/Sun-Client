@@ -10,7 +10,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 /**
- * Hold B: a radial menu of emotes over the Cherry Grove scene of your theme, with your skin in the middle
+ * Hold B: a radial menu of emotes over the game or the lobby, with your skin in the middle
  * previewing the one you point at. Let go of B (or click) to play it; 1-5 pick directly; the centre cancels.
  * The bar on top switches to pet emotes (click it, Q / E, Tab or the scroll wheel): the same wheel for your pet.
  */
@@ -106,6 +106,7 @@ public class EmoteWheel extends GuiScreen {
     }
 
     private float barY;
+    private long lastFrame = System.nanoTime();
 
     @Override
     public void handleMouseInput() {
@@ -137,11 +138,17 @@ public class EmoteWheel extends GuiScreen {
         float in = Math.min(1f, (now - opened) / 220f);
         float ease = 1 - (1 - in) * (1 - in) * (1 - in);
 
-        // in a world: see-through, so the game stays visible behind the wheel; outside one (lobby): the theme's scene
+        // see-through: the game or the lobby stays visible behind the wheel
         GlStateManager.disableFog();
         GlStateManager.disableLighting();
-        if (mc.theWorld == null) Scenery.draw(0, 0, width, height, 0.55f);
-        RenderUtil.gradient(0, 0, width, height, Theme.alpha(0x000000, (int) (0x55 * ease)), Theme.alpha(0x000000, (int) (0x99 * ease)));
+        if (lobby != null) lobby.drawBehind(width, height);
+        else if (mc.theWorld == null) Scenery.draw(0, 0, width, height, 0.55f);
+        int top = lobby != null ? 0x38 : 0x55, bottom = lobby != null ? 0x58 : 0x99;
+        RenderUtil.gradient(0, 0, width, height, Theme.alpha(0x000000, (int) (top * ease)), Theme.alpha(0x000000, (int) (bottom * ease)));
+        // the same speed at any frame rate
+        float dt = Math.min(0.1f, (System.nanoTime() - lastFrame) / 1e9f);
+        lastFrame = System.nanoTime();
+        float step = 1 - (float) Math.exp(-dt * 24);
 
         float cx = width / 2f, cy = height / 2f + 6;
         float R = Math.min(width, height) * 0.36f * (0.9f + 0.1f * ease), r = R * 0.5f;
@@ -161,7 +168,7 @@ public class EmoteWheel extends GuiScreen {
         float swap = Math.min(1f, (now - modeSince) / 180f);
         for (int i = 0; i < n; i++) {
             boolean ok = usable(i);
-            pop[i] += ((i == hovered && ok ? 1f : 0f) - pop[i]) * 0.35f;
+            pop[i] += ((i == hovered && ok ? 1f : 0f) - pop[i]) * step;
             float p = pop[i];
             float a0 = -90 - slice / 2 + i * slice + gap / 2, a1 = a0 + slice - gap;
             float rr = R + p * 6;
@@ -174,7 +181,7 @@ public class EmoteWheel extends GuiScreen {
             float lr = (r + rr) / 2f;
             float lx = cx + (float) Math.cos(mid) * lr, ly = cy + (float) Math.sin(mid) * lr;
             int ink = p > 0.5f ? 0xFF1A1208 : 0xFFFFFFFF;
-            float ts = 9.5f + p * 0.8f, fa = ease * swap * (ok ? 1 : 0.45f);
+            float ts = 9.5f, fa = ease * swap * (ok ? 1 : 0.45f);
             String title = petMode ? petEmotes.get(i).name : EMOTES[i].title;
             String line = petMode ? (pet() == null ? "Equip a pet" : !ok ? "In the Sunmarket" : petLine(petEmotes.get(i).style)) : EMOTES[i].line;
             Text.centered(title, lx, ly - Text.height(ts) / 2f - 3, ts, Text.DISPLAY, Theme.alpha(ink, (int) (0xFF * fa)));
@@ -223,7 +230,7 @@ public class EmoteWheel extends GuiScreen {
         String[] tabs = {"EMOTES", "PET EMOTES"};
         for (int i = 0; i < 2; i++) {
             boolean on = (i == 1) == petMode;
-            tabFade[i] += ((on ? 1f : 0f) - tabFade[i]) * 0.3f;
+            tabFade[i] += ((on ? 1f : 0f) - tabFade[i]) * step;
             float x = cx - bw + i * bw, f = tabFade[i];
             if (f > 0.01f) RenderUtil.roundedRect(x + (1 - f) * bw * 0.2f, barY, bw - (1 - f) * bw * 0.4f, bh, bh / 2f,
                     RenderUtil.lerpColor(Theme.alpha(Theme.SUN_A, 0), Theme.alpha(Theme.SUN_A, (int) (0xF0 * ease)), f));

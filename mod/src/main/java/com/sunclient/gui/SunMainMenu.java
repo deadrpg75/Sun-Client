@@ -356,6 +356,23 @@ public class SunMainMenu extends GuiScreen {
         }
     }
 
+    /** The lobby without its buttons and without you, for the emote wheel (you stand in the wheel's middle). */
+    void drawBehind(int w, int h) {
+        long now = System.currentTimeMillis();
+        float dt = Math.min(0.05f, (now - lastFrame) / 1000f);
+        lastFrame = now;
+        width = w;
+        height = h;
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        drawScene(w, h);
+        stage.setCameraX(0);
+        List<Stage.Actor> others = actors(w / 2, h / 2);
+        others.remove(0);
+        stage.render(others, Looks.Spawn.NONE, 0, dt);
+        petals.drawCanopy(w, h);
+        petals.drawFalling(w, h);
+    }
+
     /** The people on the stage: you in the middle, your party beside you. */
     private List<Stage.Actor> actors(int mouseX, int mouseY) {
         ClientSettings s = ClientSettings.get();
