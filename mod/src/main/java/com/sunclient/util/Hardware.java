@@ -132,6 +132,12 @@ public final class Hardware {
         return "unknown";
     }
 
+    /** Built-in graphics (Intel UHD / Iris, AMD APUs, Intel Macs), as in the launcher's HardwareProfile.weakGpu. */
+    public static boolean weakGpu() { String p = profile(); return "integrated".equals(p) || "mac-intel".equals(p); }
+
+    /** Render distance for the Max FPS settings on this computer. */
+    public static int fastRenderDistance() { return weakGpu() ? 6 : 8; }
+
     public static String summary() {
         Runtime rt = Runtime.getRuntime();
         return String.format(Locale.ROOT, "%s %s (%s) | CPU %s, %d threads | RAM %d MB | Java %s %s (%s), heap max %d MB, GC %s | GL %s / %s / %s | %d Hz | profile %s | %s",

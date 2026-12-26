@@ -41,15 +41,15 @@ public class Performance extends Module {
         gs.entityShadows = false;
         gs.useVbo = true;
         gs.enableVsync = false;
-        gs.renderDistanceChunks = Math.min(gs.renderDistanceChunks, 8);
+        gs.renderDistanceChunks = Math.min(gs.renderDistanceChunks, com.sunclient.util.Hardware.fastRenderDistance());
         gs.limitFramerate = (int) GameSettings.Options.FRAMERATE_LIMIT.getValueMax(); // "Unlimited"
         Display.setVSyncEnabled(false);
         if (gs.mipmapLevels != 0) gs.setOptionFloatValue(GameSettings.Options.MIPMAP_LEVELS, 0f);
         // Measured on an M4 Mac (Retina, superflat): drawing straight to the window instead of through
         // Minecraft's off-screen framebuffer took looking-forward FPS from ~550 to ~850.
         gs.fboEnable = false;
-        // OptiFine: Render Regions cost ~70% of the FPS on Apple's OpenGL; Fast Render helps.
-        setOptiFine(gs, "ofRenderRegions", false);
+        // OptiFine: Render Regions cost ~70% of the FPS on Apple's OpenGL but help on Windows drivers; Fast Render helps.
+        setOptiFine(gs, "ofRenderRegions", !com.sunclient.util.OS.isMac());
         setOptiFine(gs, "ofFastRender", true);
         setOptiFine(gs, "ofSmoothFps", false);
         gs.saveOptions();

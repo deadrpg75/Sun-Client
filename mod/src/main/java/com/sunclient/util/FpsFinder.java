@@ -22,7 +22,7 @@ import java.util.List;
  * In a test world with the benchmark scene it measures FPS looking ahead and while turning, then tries one change
  * at a time on top of the Max FPS preset and keeps a change only when it is faster. Every stage goes to
  * fpsfind.txt in the instance; the winning settings are saved (options.txt, OptiFine, Solar), then the game quits.
- * Render distance stays at 8 (the competitive choice); other distances are measured for the report only.
+ * Render distance stays at the preset's (8, or 6 on built-in graphics); other distances are measured for the report only.
  */
 public final class FpsFinder {
     public static boolean enabled() { return Boolean.getBoolean("sun.fpsfind"); }
@@ -114,7 +114,7 @@ public final class FpsFinder {
                 steps.add(new Step("HUD refresh " + (int) r + " fps", on -> perf.hudRefresh.set(on ? r : rate), false));
         }
         final int rd = gs.renderDistanceChunks;
-        for (final int d : new int[]{6, 10, 12}) steps.add(new Step("Render distance " + d + " (for the report)", on -> {
+        for (final int d : new int[]{4, 6, 8, 10, 12}) if (d != rd) steps.add(new Step("Render distance " + d + " (for the report)", on -> {
             gs.renderDistanceChunks = on ? d : rd;
             reloadRenderers();
         }, true));
