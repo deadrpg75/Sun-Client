@@ -38,6 +38,11 @@ final class SkybeatStage {
     private static final float BAR_Y = 74, CY = 101, GAP = 32;
     /** Where the text beside the cover starts (further right with the disc on), its width and its middle. */
     private float colX = 152, colW = COL_R - colX, midX = colX + colW / 2f;
+    /** The middle of the cover and of the sun (Rays sky), the sun's size and how much of it the cover fills. */
+    private static final float MX = AX + ART / 2f, MY = AY + ART / 2f, SUN_R = 46, IN_R = 37.5f;
+    /** 0 = only the cover (or the sun), 1 = the song, progress bar and buttons beside it are out. */
+    private float open;
+    private long lookedAt;
     private static final float UNIT = 0.24f;            // blocks per layout unit at 100% size
     private static final int TEX = 256;
 
@@ -177,7 +182,7 @@ final class SkybeatStage {
         this.dt = dt;
         time += dt;
         NowPlaying.Track t = NowPlaying.track();
-        boolean show = mod.player.on() && mc.theWorld != null && (t != null || NowPlaying.error() != null);
+        boolean show = mc.theWorld != null && (mod.ownSun() || mod.player.on() && (t != null || NowPlaying.error() != null));
         alpha = approach(alpha, show ? 1f : 0f, 0.35f);
         if (t != null) {
             String key = t.app + ":" + t.id + ":" + t.title;
@@ -192,7 +197,12 @@ final class SkybeatStage {
         artFade = Math.min(1f, artFade + dt / 1.1f);
 
         boolean playing = t != null && t.playing();
-        colX = mod.vinyl.on() && t != null ? AX + ART / 2f + DISC_OUT + DISC_R + 11 : 152;
+        long now = System.nanoTime();
+        if (hovered != NONE) lookedAt = now;
+        boolean out = mod.player.on() && (t != null || NowPlaying.error() != null) && (mod.folds.is("Always") || lookedAt != 0 && now - lookedAt < 600_000_000L);
+        open = approach(open, out ? 1f : 0f, out ? 0.12f : 0.2f);
+        if (out && open > 0.995f) open = 1f;
+        colX = mod.sunSky() ? 126 : mod.vinyl.on() && t != null ? AX + ART / 2f + DISC_OUT + DISC_R + 11 : 152;
         colW = COL_R - colX;
         midX = colX + colW / 2f;
         discOut = approach(discOut, playing ? 1f : 0.25f, 0.45f);
@@ -263,7 +273,11 @@ final class SkybeatStage {
 
     private float scale() { return UNIT * mod.size.getFloat() / 100f; }
 
-    private float azimuth() { return curAz; }
+    float azimuth() { return curAz; }
+
+    float elevation() { return curEl; }
+
+    float alpha() { return alpha; }
 
     /** Where a look direction meets the card, in layout units, or null if it points away. */
     float[] toPanel(Vec3 look) {
@@ -276,12 +290,27 @@ final class SkybeatStage {
         double qx = look.xCoord * t, qy = look.yCoord * t, qz = look.zCoord * t;
         double lx = qx * xl[0] + qy * xl[1] + qz * xl[2], ly = qx * yl[0] + qy * yl[1] + qz * yl[2];
         float s = scale();
-        return new float[]{(float) (lx / s + W / 2f), (float) (-ly / s + H / 2f)};
+        return new float[]{(float) (lx / s + pivot()), (float) (-ly / s + H / 2f)};
     }
+
+    /** The part of the card that points at its spot in the sky: the sun, the closed cover, or the middle of the open card. */
+    private float pivot() {
+        if (mod.sunSky()) return MX;
+        float shut = mod.vinyl.on() ? MX + discOut * DISC_OUT / 2f : MX;
+        return shut + (W / 2f - shut) * ease(open);
+    }
+
+    /** The sun's size in the sky, degrees. */
+    float sunRadius() { return (float) Math.toDegrees(Math.atan(SUN_R * scale() / D)); }
 
     int hit(float[] p) {
         if (p == null) return NONE;
         float x = p[0], y = p[1];
+        if (open < 0.6f) {
+            float right = mod.vinyl.on() && !mod.sunSky() ? MX + discOut * DISC_OUT + DISC_R : AX + ART;
+            return mod.sunSky() ? dist(x, y, MX, MY) <= SUN_R + 5 ? BODY : NONE
+                    : x >= AX - 6 && x <= right + 6 && y >= AY - 6 && y <= AY + ART + 6 ? BODY : NONE;
+        }
         if (dist(x, y, midX, CY) <= 14) return PLAY;
         if (dist(x, y, midX - GAP, CY) <= 12) return PREV;
         if (dist(x, y, midX + GAP, CY) <= 12) return NEXT;
@@ -325,7 +354,7 @@ final class SkybeatStage {
         GlStateManager.translate(0, 0, -D);
         GlStateManager.rotate(180, 1, 0, 0);
         GlStateManager.scale(s, s, s);
-        GlStateManager.translate(-W / 2f, -H / 2f, 0);
+        GlStateManager.translate(-pivot(), -H / 2f, 0);
 
         float zoomWas = TTF.screenZoom;
         TTF.screenZoom = textZoom(s);
@@ -472,8 +501,38 @@ final class SkybeatStage {
 
     private void draw(NowPlaying.Track t) {
         float a = alpha;
+        if (mod.sunSky()) drawSun(a);
+        else drawCover(a);
+
+        // everything beside the cover: a soft drop shadow pass first so it reads on any sky colour
+        // it slides out of the cover when you look at it
+        if (open > 0.01f && (t != null || NowPlaying.error() != null)) {
+            float o = a * ease(open), dx = (ease(open) - 1f) * 28f;
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(dx + 0.7f, 0.9f, 0);
+            shadow = true;
+            try {
+                content(t, o);
+            } finally {
+                shadow = false;
+            }
+            GlStateManager.translate(-0.7f, -0.9f, 0);
+            try { content(t, o); } finally { GlStateManager.popMatrix(); }
+        }
+
+        // "Right-click · Pause" under the display while aiming at it
+        if (hint > 0.01f) {
+            String s = "Right-click  ·  " + hintText;
+            float tw = Text.width(s, 7f, Text.SEMIBOLD), pw = tw + 20, px = (mod.sunSky() ? MX + (W / 2f - MX) * ease(open) : pivot()) - pw / 2f, py = AY + ART + 12;
+            fillRounded(px, py, pw, 16, 8, Skybeat.argb(new float[]{0, 0, 0}, 0.5f * hint * a));
+            Text.draw(s, px + 10, py + (16 - Text.height(7f)) / 2f, 7f, Text.SEMIBOLD, white(hint * a));
+        }
+    }
+
+    /** The square cover, with the record half behind it if you like. */
+    private void drawCover(float a) {
         // vinyl sliding out from behind the cover (optional)
-        if (mod.vinyl.on()) drawDisc(AX + ART / 2f + discOut * DISC_OUT, AY + ART / 2f, DISC_R, a);
+        if (mod.vinyl.on()) drawDisc(MX + discOut * DISC_OUT, MY, DISC_R, LABEL_R, a);
 
         // cover art with a soft shadow (cross-fades between songs)
         for (int i = 3; i >= 1; i--) {
@@ -491,26 +550,21 @@ final class SkybeatStage {
             art(now, a * ease(artFade));
         }
         strokeRounded(AX, AY, ART, ART, ART_R, 0.6f, Skybeat.argb(new float[]{1, 1, 1}, 0.14f * a));
+    }
 
-        // everything beside the cover: a soft drop shadow pass first so it reads on any sky colour
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(0.7f, 0.9f, 0);
-        shadow = true;
-        try {
-            content(t, a);
-        } finally {
-            shadow = false;
-            GlStateManager.popMatrix();
+    /** The Rays sky's sun with the cover in it; the record fills it if the vinyl disc is on. The light around it is {@link com.sunclient.sky.SunRays}. */
+    private void drawSun(float a) {
+        disk(MX, MY, SUN_R, Skybeat.argb(Skybeat.mix(new float[]{1f, 0.90f, 0.70f}, mod.accent, 0.12f), a));
+        disk(MX, MY, SUN_R - 1.6f, Skybeat.argb(new float[]{1f, 0.95f, 0.82f}, a));
+        disk(MX, MY, SUN_R - 4f, Skybeat.argb(new float[]{1f, 0.985f, 0.93f}, a));
+        if (NowPlaying.track() == null || !(hasCur)) return;
+        if (mod.vinyl.on()) drawDisc(MX, MY, IN_R, IN_R * 0.62f, a);
+        else {
+            if (artFade < 1f && hasPrev) label((aIsCurrent ? texB : texA), MX, MY, IN_R, 0, a);
+            label((aIsCurrent ? texA : texB), MX, MY, IN_R, 0, a * ease(artFade));
         }
-        content(t, a);
-
-        // "Right-click · Pause" under the display while aiming at it
-        if (hint > 0.01f) {
-            String s = "Right-click  ·  " + hintText;
-            float tw = Text.width(s, 7f, Text.SEMIBOLD), pw = tw + 20, px = W / 2f - pw / 2f, py = AY + ART + 12;
-            fillRounded(px, py, pw, 16, 8, Skybeat.argb(new float[]{0, 0, 0}, 0.5f * hint * a));
-            Text.draw(s, px + 10, py + (16 - Text.height(7f)) / 2f, 7f, Text.SEMIBOLD, white(hint * a));
-        }
+        ring(MX, MY, IN_R, 1.2f, 0, 360, Skybeat.argb(new float[]{1f, 0.97f, 0.88f}, 0.75f * a));      // its light runs over the edge
+        ring(MX, MY, IN_R - 1.6f, 2f, 0, 360, Skybeat.argb(new float[]{1f, 0.95f, 0.82f}, 0.22f * a));
     }
 
     private void content(NowPlaying.Track t, float a) {
@@ -603,18 +657,18 @@ final class SkybeatStage {
         }
     }
 
-    private void drawDisc(float cx, float cy, float r, float a) {
+    private void drawDisc(float cx, float cy, float r, float in, float a) {
         disk(cx, cy, r, Skybeat.argb(new float[]{0.045f, 0.045f, 0.055f}, a));
-        for (float g = r - 3; g > LABEL_R + 1; g -= 3.6f) ring(cx, cy, g, 0.45f, 0, 360, white(0.055f * a));
+        for (float g = r - 3; g > in + 1; g -= 3.6f) ring(cx, cy, g, 0.45f, 0, 360, white(0.055f * a));
         ring(cx, cy, r - 0.4f, 0.8f, 0, 360, white(0.09f * a));
         // light streaks and the label turn with the record
-        float mid = (r + LABEL_R) / 2f, band = r - LABEL_R - 3;
+        float mid = (r + in) / 2f, band = r - in - 3;
         for (int i = 0; i < 2; i++) {
             ring(cx, cy, mid, band, discAngle + i * 180, 34, white(0.07f * a));
             ring(cx, cy, mid, band, discAngle + 9 + i * 180, 16, white(0.10f * a));
         }
-        disk(cx, cy, LABEL_R, Skybeat.argb(mod.accent, a));
-        if (hasCur) label((aIsCurrent ? texA : texB), cx, cy, LABEL_R - 1, a);
+        disk(cx, cy, in, Skybeat.argb(mod.accent, a));
+        if (hasCur) label((aIsCurrent ? texA : texB), cx, cy, in - 1, discAngle, a);
         disk(cx, cy, 3.4f, Skybeat.argb(new float[]{0.045f, 0.045f, 0.055f}, a));
         disk(cx, cy, 1.5f, white(0.75f * a));
     }
@@ -784,8 +838,8 @@ final class SkybeatStage {
         GlStateManager.disableTexture2D();
     }
 
-    /** The cover as the record's round label, turned with it. */
-    private void label(DynamicTexture tex, float cx, float cy, float r, float a) {
+    /** The cover, round: the record's label (turned with it) or the inside of the sun. */
+    private void label(DynamicTexture tex, float cx, float cy, float r, float turn, float a) {
         if (a <= 0.01f) return;
         GlStateManager.enableTexture2D();
         GlStateManager.disableAlpha();
@@ -800,7 +854,7 @@ final class SkybeatStage {
         wr.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_TEX_COLOR);
         wr.pos(cx, cy, 0).tex(0.5, 0.5).color(255, 255, 255, ai).endVertex();
         for (int i = 0; i <= 48; i++) {
-            double t = Math.PI * 2 * i / 48, on = t + Math.toRadians(discAngle);
+            double t = Math.PI * 2 * i / 48, on = t + Math.toRadians(turn);
             wr.pos(cx + Math.cos(on) * r, cy + Math.sin(on) * r, 0).tex(0.5 + Math.cos(t) * 0.5, 0.5 + Math.sin(t) * 0.5)
                     .color(255, 255, 255, ai).endVertex();
         }

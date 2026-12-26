@@ -46,6 +46,12 @@ public class Skybeat extends Module {
     public final NumberSetting size = add(new NumberSetting("Size", 100, 25, 300, 5, "%"));
     public final ModeSetting arrows = add(new ModeSetting("Arrow buttons", "Skip track", "Seek 10 s"));
     public final BoolSetting vinyl = add(new BoolSetting("Vinyl disc", false));
+    /** The song, progress bar and buttons slide out of the cover (or the sun) when you look at it. */
+    public final ModeSetting folds = add(new ModeSetting("Song and progress bar", "When you look", "Always"));
+    /** The lyrics hang on the player, or on the sun with the Rays sky, and move with it. */
+    public final BoolSetting joined = add(new BoolSetting("Lyrics stay with the player / sun", false));
+    public final NumberSetting across = add(new NumberSetting("Lyrics to the side of it", 0, -90, 90, 1, "°"));
+    public final NumberSetting up = add(new NumberSetting("Lyrics above it", -20, -90, 90, 1, "°"));
     public final ActionSetting reset = add(new ActionSetting("Display position", "Reset to overhead", new Runnable() {
         public void run() {
             position.set("Overhead");
@@ -134,10 +140,10 @@ public class Skybeat extends Module {
     public Skybeat() {
         super("Skybeat", "Album cover paints the sky", Category.MODS, true);
         com.sunclient.event.EventBus.register(this);          // draws the lyrics
-        section(null, null, theme, hue, saturation, style, motion, strength, transition, clouds);
-        section("Sky player", player, size, position, azimuth, height, arrows, vinyl, reset);
+        section(null, null, theme, hue, saturation, style, motion, strength, transition, clouds, joined);
+        section("Sky player", player, folds, size, position, azimuth, height, arrows, vinyl, reset);
         section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing, lyricsFolder).note(() -> com.sunclient.lyrics.Lyrics.status);
-        section("Lyrics position", null, place, side, sideAngle, walks, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
+        section("Lyrics position", null, joined, across, up, place, side, sideAngle, walks, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
         section("Lyrics animation", null, entrance, emphasis, lift, wave, dots).when(() -> lyrics.on());
         section("Lyrics colours", null, textColours, sung, waitingColour, waiting, gradient, gradientColour).when(() -> lyrics.on());
         section("Lyrics glow and shadow", null, glow, glowSize, ownGlow, glowColour, shadow, shadowDistance, shadowBlur, shadowColour,
@@ -147,13 +153,19 @@ public class Skybeat extends Module {
         hue.when(() -> theme.is("Custom"));
         saturation.when(() -> theme.is("Custom"));
         for (Setting<?> s : new Setting<?>[]{style, motion, strength, transition, clouds}) s.when(() -> !theme.is("Vanilla"));
-        for (Setting<?> s : new Setting<?>[]{size, position, height, arrows, vinyl, reset}) s.when(() -> player.on());
-        azimuth.when(() -> player.on() && position.is("Fixed"));
+        for (Setting<?> s : new Setting<?>[]{size, position, height, reset}) s.when(() -> player.on() || sunSky());
+        for (Setting<?> s : new Setting<?>[]{folds, arrows, vinyl}) s.when(() -> player.on());
+        azimuth.when(() -> (player.on() || sunSky()) && position.is("Fixed"));
+        joined.when(() -> lyrics.on());
+        across.when(() -> joined.on());
+        up.when(() -> joined.on());
+        place.when(() -> !joined.on());
+        textHeight.when(() -> !joined.on());
         for (Setting<?> s : new Setting<?>[]{highlight, font, textSize, opacity, before, after, timing, lyricsFolder}) s.when(() -> lyrics.on());
-        textAzimuth.when(() -> place.is("Fixed"));
-        side.when(() -> place.is("Each line"));
-        sideAngle.when(() -> place.is("Each line") && !side.is("Centre"));
-        walks.when(() -> place.is("Each line"));
+        textAzimuth.when(() -> !joined.on() && place.is("Fixed"));
+        side.when(() -> !joined.on() && place.is("Each line"));
+        sideAngle.when(() -> !joined.on() && place.is("Each line") && !side.is("Centre"));
+        walks.when(() -> !joined.on() && place.is("Each line"));
         sung.when(() -> textColours.is("Custom"));
         waitingColour.when(() -> textColours.is("Custom"));
         gradientColour.when(() -> !gradient.is("Off") && textColours.is("Custom"));
@@ -189,9 +201,25 @@ public class Skybeat extends Module {
         return mc.theWorld.rayTraceBlocks(eyes, end, false, true, false) != null;
     }
 
+    /** The Rays sky: a sun with the cover in it instead of the square cover, and the light comes from it. */
+    boolean sunSky() { return style.is("Rays") && !theme.is("Vanilla"); }
+
+    /** True while that sun is up: the game's own one stays away. */
+    public boolean ownSun() { return isEnabled() && sunSky() && amount > 0.05f; }
+
+    /** Where the lyrics are: "Player" while they hang on the player or the sun. */
+    String lyricsPlace() { return joined.on() && (player.on() || sunSky()) ? "Player" : place.get(); }
+
+    /** The lyrics were put down somewhere else. */
+    void saveLyrics(float az, float el) {
+        if (lyricsPlace().equals("Player")) { across.set((double) Math.round(az)); up.set((double) Math.round(el)); }
+        else { textAzimuth.set((double) Math.round(((az % 360) + 360) % 360) % 360); textHeight.set((double) Math.round(el)); }
+        SunClient.config.save(SunClient.modules);
+    }
+
     void savePosition(float az, float el) {
         position.set("Fixed");
-        azimuth.set((double) Math.round(((az % 360) + 360) % 360));
+        azimuth.set((double) Math.round(((az % 360) + 360) % 360) % 360);
         height.set((double) Math.round(el));
         SunClient.config.save(SunClient.modules);
     }
@@ -334,14 +362,14 @@ public class Skybeat extends Module {
      * dragging it. True = handled (the click is not passed on to the game).
      */
     public boolean onRightMouse(boolean down) {
-        if (!down) return stage.endDrag();
-        if (!isEnabled() || !player.on() || mc.currentScreen != null || mc.theWorld == null) return false;
+        if (!down) return stage.endDrag() | words.endDrag();
+        if (!isEnabled() || mc.currentScreen != null || mc.theWorld == null) return false;
         Entity view = mc.getRenderViewEntity();
-        if (view == null || !stage.visible()) return false;
+        if (view == null) return false;
         if (mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit != MovingObjectPosition.MovingObjectType.MISS) return false;
         float[] p = stage.toPanel(view.getLook(1f));
-        int id = stage.hit(p);
-        if (id == SkybeatStage.NONE || blocked(view)) return false;
+        int id = stage.visible() ? stage.hit(p) : SkybeatStage.NONE;
+        if (id == SkybeatStage.NONE || blocked(view)) return words.beginDrag();
         NowPlaying.Track t = NowPlaying.track();
         boolean seek = arrows.is("Seek 10 s");
         switch (id) {
@@ -375,21 +403,22 @@ public class Skybeat extends Module {
     com.sunclient.lyrics.LyricsStyle lyricsStyle() {
         com.sunclient.lyrics.LyricsStyle s = new com.sunclient.lyrics.LyricsStyle();
         s.font = font.get(); s.highlight = highlight.get(); s.align = align.get(); s.entrance = entrance.get(); s.gradient = gradient.get();
-        s.colours = textColours.get(); s.behind = inside.get(); s.apart = place.is("Each line");
+        s.colours = textColours.get(); s.behind = inside.get(); s.apart = lyricsPlace().equals("Each line");
         s.sung = sung.get(); s.unsung = waitingColour.get(); s.second = gradientColour.get();
         s.glowColour = glowColour.get(); s.shadowColour = shadowColour.get(); s.outlineColour = outlineColour.get(); s.panelColour = panelColour.get();
         s.ownGlow = ownGlow.on(); s.uppercase = capitals.on(); s.dots = dots.on();
         s.opacity = opacity.getFloat() / 100; s.waiting = waiting.getFloat() / 100; s.glow = glow.getFloat() / 100; s.glowSize = glowSize.getFloat() / 100;
         s.shadow = shadow.getFloat() / 100; s.shadowDistance = shadowDistance.getFloat() / 100; s.shadowBlur = shadowBlur.getFloat() / 100;
-        s.outline = outline.getFloat() / 100; s.panel = panel.getFloat() / 100; s.emphasis = emphasis.getFloat() / 100; s.lift = lift.getFloat() / 100;
+        s.outline = outline.getFloat() / 100; s.panel = Math.max(panel.getFloat() / 100, words.held()); s.emphasis = emphasis.getFloat() / 100; s.lift = lift.getFloat() / 100;
         s.wave = wave.getFloat() / 100; s.spacing = letterSpacing.getFloat() / 100; s.lineSpacing = lineSpacing.getFloat() / 100; s.width = lineWidth.getFloat() / 100;
         s.before = Math.round(before.getFloat()); s.after = Math.round(after.getFloat());
         s.album = argb(accent, 1); s.album2 = argb(accentOf(colors[1]), 1);
         return s;
     }
 
-    /** Scroll while holding the player in the sky: bigger or smaller. True = handled. */
+    /** Scroll while holding the player in the sky or the lyrics: bigger or smaller. True = handled. */
     public boolean onScroll(double d) {
+        if (d != 0 && words.dragging()) { textSize.set(Math.max(25.0, Math.min(400.0, textSize.get() + (d > 0 ? 5 : -5)))); return true; }
         if (d == 0 || !stage.dragging()) return false;
         size.set(Math.max(25.0, Math.min(300.0, size.get() + (d > 0 ? 5 : -5))));
         return true;

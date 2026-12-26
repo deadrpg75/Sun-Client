@@ -63,18 +63,20 @@ final class SkybeatLyrics {
 
         boolean turned = style.behind.equals("Inverted");
         if (normal < 0) { normal = texture(); inverse = texture(); oldNormal = texture(); oldInverse = texture(); buffer = BufferUtils.createIntBuffer(LyricsPainter.W * LyricsPainter.H); }
-        float yaw = view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * partial;
-        float pitch = view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * partial;
+        yaw = view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * partial;
+        pitch = view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * partial;
         double x = view.lastTickPosX + (view.posX - view.lastTickPosX) * partial, y = view.lastTickPosY + (view.posY - view.lastTickPosY) * partial,
                 z = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * partial;
-        place.me(yaw, pitch, x, y, z);
+        boolean stands = view.onGround || view.isInWater() || view.ridingEntity != null
+                || view instanceof net.minecraft.entity.player.EntityPlayer && ((net.minecraft.entity.player.EntityPlayer) view).capabilities.isFlying;
+        place.me(yaw, pitch, x, y, z, stands);
         if (painter.fresh) synchronized (painter.pixels) {
             if (painter.line != line) {
                 line = painter.line;
                 if (style.apart) {          // the new line goes where you look; the picture of the old one stays and fades
                     int n = normal, i = inverse;
                     normal = oldNormal; inverse = oldInverse; oldNormal = n; oldInverse = i;
-                    place.jump(yaw, pitch, mod.textHeight.getFloat(), mod.side.get(), mod.sideAngle.getFloat(), x, y, z);
+                    place.jump(yaw, pitch, mod.textHeight.getFloat(), mod.side.get(), mod.sideAngle.getFloat(), x, z);
                 }
             }
             upload(normal, painter.pixels);
@@ -82,12 +84,60 @@ final class SkybeatLyrics {
             painter.fresh = false;
         }
 
-        place.frame(mod.place.get(), yaw, pitch, mod.textAzimuth.getFloat(), mod.textHeight.getFloat());
+        place();
+        double lift = place.lift(y);
         boolean stays = style.apart && !mod.walks.on();
         float leaving = style.apart ? place.leaving() : 0;
         if (leaving > 0) draw(view, oldNormal, turned ? oldInverse : oldNormal, place.oldAzimuth, place.oldElevation, leaving,
-                stays ? place.oldX - x : 0, stays ? place.oldY - y : 0, stays ? place.oldZ - z : 0);
-        draw(view, normal, turned ? inverse : normal, place.azimuth, place.elevation, 1, stays ? place.x - x : 0, stays ? place.y - y : 0, stays ? place.z - z : 0);
+                stays ? place.oldX - x : 0, stays ? place.oldY - y : lift, stays ? place.oldZ - z : 0);
+        draw(view, normal, turned ? inverse : normal, place.azimuth, place.elevation, 1, stays ? place.x - x : 0, stays ? place.y - y : lift, stays ? place.z - z : 0);
+    }
+
+    private float held;
+
+    /** How strongly the panel behind the text shows that you can take it. */
+    float held() { return held; }
+
+    boolean dragging() { return place.dragging(); }
+
+    /** Lyrics with a place of their own (Fixed, or beside the player): stand still, look at them, hold right-click. So a sword or food is never blocked in a fight. */
+    private boolean takeable() {
+        String p = mod.lyricsPlace();
+        return mc.currentScreen == null && (p.equals("Fixed") || p.equals("Player")) && place.still(0.7f) && aimed();
+    }
+
+    private boolean aimed() { return shownAt != 0 && System.nanoTime() - shownAt < 300_000_000L && place.aimed(yaw, pitch, mod.textSize.getFloat() / 100f * 0.85f, painter.box, (float) LyricsPainter.H / LyricsPainter.W); }
+
+    boolean beginDrag() {
+        if (!takeable()) return false;
+        place.grab(yaw, pitch);
+        return true;
+    }
+
+    boolean endDrag() {
+        if (!place.dragging()) return false;
+        place.drop();
+        mod.saveLyrics(place.azimuth, place.elevation);
+        return true;
+    }
+
+    private float yaw, pitch;
+    private long shownAt;
+
+    /** Where the lyrics are this frame. */
+    private void place() {
+        long now = System.nanoTime();
+        float dt = Math.min(0.1f, (now - shownAt) / 1e9f);
+        shownAt = now;
+        float half = mod.textSize.getFloat() / 100f * 0.85f;
+        place.size(half * LyricsPainter.H / LyricsPainter.W * Math.max(0.2f, painter.box[3]));
+        if (place.dragging()) {
+            if (mc.currentScreen != null || !org.lwjgl.input.Mouse.isButtonDown(1)) endDrag(); else place.drag(yaw, pitch);
+        }
+        held += ((place.dragging() ? 0.55f : takeable() ? 0.35f : 0) - held) * (1 - (float) Math.exp(-dt / 0.1f));
+        if (held < 0.01f) held = 0;
+        if (mod.lyricsPlace().equals("Player")) place.lock(mod.stage.azimuth(), mod.stage.elevation(), mod.across.getFloat(), mod.up.getFloat());
+        else place.frame(mod.place.get(), yaw, pitch, mod.textAzimuth.getFloat(), mod.textHeight.getFloat());
     }
 
     private void draw(Entity view, int open, int behind, float azimuth, float elevation, float alpha, double dx, double dy, double dz) {
@@ -95,6 +145,8 @@ final class SkybeatLyrics {
 
         GlStateManager.pushMatrix();
         GlStateManager.translate(dx, dy + view.getEyeHeight(), dz);
+        GlStateManager.rotate(-place.baseAzimuth, 0, 1, 0);
+        GlStateManager.rotate(place.baseElevation, 1, 0, 0);
         GlStateManager.rotate(-azimuth, 0, 1, 0);
         GlStateManager.rotate(elevation, 1, 0, 0);
         GlStateManager.translate(0, 0, -d);

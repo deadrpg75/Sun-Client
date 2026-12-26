@@ -142,14 +142,9 @@ final class SkybeatDome {
             w[0] = 0.9f * smooth(0.8f, 0.05f, e);
             w[1] = 0.55f * smooth(0.3f, 1f, 0.5f + 0.5f * (float) Math.cos(az - t * 0.03f)) * (1f - e);
             w[2] = 0.45f * smooth(0.4f, 1f, 0.5f + 0.5f * (float) Math.cos(az + 2.6f + t * 0.02f)) * (1f - e * 0.6f);
-        } else if ("Rays".equals(style)) {
-            for (int i = 0; i < 3; i++) {
-                // shafts of light hanging in the air: each ends at its own height well above the ground, drifting up and
-                // down a little, and they fade out before they could all meet in one point overhead
-                float s = sin(az * 5 + i * 2.094f + t * 0.04f + 0.7f * sin(az * 2 + i * 1.3f) + 0.35f * sin(e * 5 + i * 2 + t * 0.1f));
-                float foot = 0.33f + 0.09f * sin(az * 3 + i * 1.9f + t * 0.16f) + 0.05f * sin(az * 7 - t * 0.11f + i);
-                w[i] = 0.7f * smooth(0.25f, 1f, s) * smooth(foot, foot + 0.3f, e) * smooth(0.97f, 0.66f, e);
-            }
+        } else if ("Rays".equals(style)) {        // a calm sky: the light comes from the sun (SunRays)
+            w[0] = 0.30f * smooth(0.75f, 0.05f, e);
+            w[1] = 0.16f * smooth(0.45f, 1f, 0.5f + 0.5f * (float) Math.cos(az - t * 0.02f)) * (1f - e);
         } else if ("Waves".equals(style)) {
             for (int i = 0; i < 3; i++) {
                 float s = sin(e * 16 + 1.3f * sin(az * 3 + t * 0.12f + i * 1.7f) + i * 2.094f - t * 0.25f);

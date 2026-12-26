@@ -69,8 +69,53 @@ final class SkybeatSky {
         }
     }
 
+    private final com.sunclient.sky.SunRays rays = new com.sunclient.sky.SunRays();
+    private int raysTex = -1;
+    private java.nio.IntBuffer raysUpload;
+
+    /** The light of the Rays sky, on a cap of the sky turned with the sun. */
+    private void drawRays(float partialTicks) {
+        float alpha = mod.stage.alpha() * Math.min(1f, mod.amount), az = mod.stage.azimuth();
+        if (!mod.sunSky() || alpha < 0.004f) return;
+        rays.show(mod.colors, mod.lastLight, mod.stage.sunRadius(), mod.stage.elevation(), -az);
+        int tw = com.sunclient.sky.SunRays.TW, th = com.sunclient.sky.SunRays.TH;
+        if (raysTex < 0) {
+            raysTex = texture(tw, th);
+            raysUpload = org.lwjgl.BufferUtils.createIntBuffer(tw * th);
+        }
+        if (rays.fresh) {
+            synchronized (rays.pixels) {
+                raysUpload.clear();
+                raysUpload.put(rays.pixels).flip();
+                rays.fresh = false;
+            }
+            GlStateManager.bindTexture(raysTex);
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, tw, th, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, raysUpload);
+        }
+        begin(partialTicks, raysTex, alpha);
+        GlStateManager.rotate(-az, 0, 1, 0);
+        GlStateManager.rotate(mod.stage.elevation(), 1, 0, 0);
+        GlStateManager.rotate(-az, 0, 0, 1);
+        WorldRenderer wr = Tessellator.getInstance().getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        float[] m = rays.mesh;
+        for (int i = 0; i < m.length; i += 5) wr.pos(m[i], m[i + 1], m[i + 2]).tex(m[i + 3], m[i + 4]).endVertex();
+        end(partialTicks);
+    }
+
+    private static int texture(int w, int h) {
+        int id = GL11.glGenTextures();
+        GlStateManager.bindTexture(id);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, (java.nio.IntBuffer) null);
+        return id;
+    }
+
     void frame(float dt) {
-        if (mod.motion.on()) time += dt;
+        if (mod.motion.on()) { time += dt; rays.frame(dt); }
     }
 
     void render(float partialTicks) {
@@ -79,14 +124,7 @@ final class SkybeatSky {
         ensureWorker();
         wantedAt = System.nanoTime();
         if (tex < 0) {
-            tex = GL11.glGenTextures();
-            GlStateManager.bindTexture(tex);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_CLAMP);
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, TW, TH, 0, GL12.GL_BGRA,
-                    GL12.GL_UNSIGNED_INT_8_8_8_8_REV, (java.nio.IntBuffer) null);
+            tex = texture(TW, TH);
             synchronized (pixels) { compute(); }   // first frame right away, so the sky never pops in
             fresh = true;
         }
@@ -100,6 +138,7 @@ final class SkybeatSky {
             GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, TW, TH, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, upload);
         }
         draw(partialTicks);
+        drawRays(partialTicks);
     }
 
     /** Paints the sky texture on its own thread, ~30 times a second while the sky is being drawn. */
@@ -157,14 +196,18 @@ final class SkybeatSky {
         }
     }
 
-    private void draw(float partialTicks) {
-        boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE), fog = GL11.glIsEnabled(GL11.GL_FOG);
+    private boolean cull, fog;
+
+    /** Ready to draw a piece of the sky in world directions; {@link #end} puts back what vanilla expects. */
+    private void begin(float partialTicks, int texture, float alpha) {
+        cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        fog = GL11.glIsEnabled(GL11.GL_FOG);
         GlStateManager.pushMatrix();
         // vanilla has already turned the matrix for the sun; undo that so the pattern stays put
         GlStateManager.rotate(-mc.theWorld.getCelestialAngle(partialTicks) * 360f, 1, 0, 0);
         GlStateManager.rotate(90f, 0, 1, 0);
         GlStateManager.enableTexture2D();
-        GlStateManager.bindTexture(tex);
+        GlStateManager.bindTexture(texture);
         GlStateManager.disableAlpha();
         GlStateManager.disableFog();
         GlStateManager.disableCull();
@@ -172,9 +215,12 @@ final class SkybeatSky {
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
         // OptiFine and others set GL colour directly, so GlStateManager's cache can't be trusted here
         GlStateManager.resetColor();
-        GlStateManager.color(1f, 1f, 1f, 1f);
-        Tessellator tess = Tessellator.getInstance();
-        WorldRenderer wr = tess.getWorldRenderer();
+        GlStateManager.color(1f, 1f, 1f, alpha);
+    }
+
+    private void draw(float partialTicks) {
+        begin(partialTicks, tex, 1f);
+        WorldRenderer wr = Tessellator.getInstance().getWorldRenderer();
         wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
         for (int j = 0; j < EL; j++) {
             for (int i = 0; i < AZ; i++) {
@@ -182,7 +228,11 @@ final class SkybeatSky {
                 v(wr, k0); v(wr, k1); v(wr, k2); v(wr, k3);
             }
         }
-        tess.draw();
+        end(partialTicks);
+    }
+
+    private void end(float partialTicks) {
+        Tessellator.getInstance().draw();
         GlStateManager.popMatrix();
         // back to the state vanilla expects for the sun
         if (cull) GlStateManager.enableCull();
@@ -219,14 +269,9 @@ final class SkybeatSky {
             w[0] = 0.9f * smooth(0.8f, 0.05f, e);
             w[1] = 0.55f * smooth(0.3f, 1f, 0.5f + 0.5f * (float) Math.cos(az - t * 0.03f)) * (1f - e);
             w[2] = 0.45f * smooth(0.4f, 1f, 0.5f + 0.5f * (float) Math.cos(az + 2.6f + t * 0.02f)) * (1f - e * 0.6f);
-        } else if ("Rays".equals(style)) {
-            for (int i = 0; i < 3; i++) {
-                // shafts of light hanging in the air: each ends at its own height well above the ground, drifting up and
-                // down a little, and they fade out before they could all meet in one point overhead
-                float s = sin(az * 5 + i * 2.094f + t * 0.04f + 0.7f * sin(az * 2 + i * 1.3f) + 0.35f * sin(e * 5 + i * 2 + t * 0.1f));
-                float foot = 0.33f + 0.09f * sin(az * 3 + i * 1.9f + t * 0.16f) + 0.05f * sin(az * 7 - t * 0.11f + i);
-                w[i] = 0.7f * smooth(0.25f, 1f, s) * smooth(foot, foot + 0.3f, e) * smooth(0.97f, 0.66f, e);
-            }
+        } else if ("Rays".equals(style)) {        // a calm sky: the light comes from the sun (SunRays)
+            w[0] = 0.30f * smooth(0.75f, 0.05f, e);
+            w[1] = 0.16f * smooth(0.45f, 1f, 0.5f + 0.5f * (float) Math.cos(az - t * 0.02f)) * (1f - e);
         } else if ("Waves".equals(style)) {
             for (int i = 0; i < 3; i++) {
                 float s = sin(e * 16 + 1.3f * sin(az * 3 + t * 0.12f + i * 1.7f) + i * 2.094f - t * 0.25f);

@@ -17,6 +17,16 @@ public abstract class MixinRenderGlobalSky {
         Skybeat.renderDome(partialTicks);
     }
 
+    /** The Rays sky has its own sun: the game's one is drawn with an empty picture. */
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "renderSky(FI)V", at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/client/renderer/texture/TextureManager;bindTexture(Lnet/minecraft/util/ResourceLocation;)V"), require = 0)
+    private net.minecraft.util.ResourceLocation sun$noSecondSun(net.minecraft.util.ResourceLocation sun) {
+        return Skybeat.INSTANCE != null && Skybeat.INSTANCE.ownSun() ? EMPTY : sun;
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static final net.minecraft.util.ResourceLocation EMPTY = new net.minecraft.util.ResourceLocation("sun", "textures/empty.png");
+
     @Inject(method = "renderSky(FI)V", at = @At("RETURN"), require = 0)
     private void sun$skybeat(float partialTicks, int pass, CallbackInfo ci) {
         Skybeat.renderSky(partialTicks);

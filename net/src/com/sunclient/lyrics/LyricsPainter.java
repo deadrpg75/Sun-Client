@@ -39,6 +39,8 @@ public final class LyricsPainter {
     public long line;
     /** Something is visible in the picture. */
     public volatile boolean anything;
+    /** The part of the picture that holds text: left, top, right, bottom, each -1..1 from its middle (down is positive). */
+    public volatile float[] box = {0, 0, 0, 0};
 
     /** Where fonts and Minecraft's letter sheet come from (each version keeps them elsewhere). */
     public interface Files { java.io.InputStream font(String name) throws Exception; BufferedImage letters() throws Exception; }
@@ -215,6 +217,7 @@ public final class LyricsPainter {
             line = ((long) System.identityHashCode(song) << 32) + cur;
             fresh = true;
         }
+        if (right > left) box = new float[]{left * 2 / W - 1, top * 2 / H - 1, right * 2 / W - 1, bottom * 2 / H - 1};
         anything = !ink.isEmpty();
     }
 
