@@ -68,7 +68,7 @@ public final class FontBatch {
     }
 
     public static void glBegin(int m) {
-        if (!active) { GL11.glBegin(m); return; }
+        if (!active) { HudReplay.unknown("text drawn one character at a time"); GL11.glBegin(m); return; }
         mode = m;
         n = 0;
     }
@@ -94,6 +94,7 @@ public final class FontBatch {
         mode = -1;
         if (n != 4 || (m != GL11.GL_TRIANGLE_STRIP && m != GL11.GL_QUADS)) {   // not a character quad: draw it as it was
             flush();
+            HudReplay.unknown("text primitive " + m);
             GL11.glBegin(m);
             for (int i = 0; i < Math.min(n, 4); i++) {
                 int o = i * STRIDE;
@@ -128,6 +129,7 @@ public final class FontBatch {
         if (verts == 0) return;
         int count = verts;
         verts = 0;
+        if (HudReplay.font(buf, count)) { buf.limit(buf.capacity()); return; }
         if (OpenGlHelper.useVbo()) OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, 0);
         FloatBuffer p = buf.duplicate(), t = buf.duplicate(), c = buf.duplicate();
         p.limit(count * STRIDE).position(0);
