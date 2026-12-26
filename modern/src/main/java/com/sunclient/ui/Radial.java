@@ -218,8 +218,9 @@ public final class Radial {
 
     /** Moves the real buttons to their branches. */
     private static void place(Screen s) {
-        int w = s.width, h = s.height, rows = Math.max(1, Math.max(left.size(), right.size()));
         if (s instanceof PauseScreen) { placeGrid(s); return; }
+        int bar = 26;                                        // the search bar's room at the top
+        int w = s.width, h = s.height - bar, rows = Math.max(1, Math.max(left.size(), right.size()));
         float bwf = 13.5f, extra = (top.isEmpty() ? 0 : 1.4f) + (bottom.isEmpty() ? 0 : 1.6f);
         ls = Math.min(UNIT, w * 0.94f / (bwf * 2 + 19f));
         float fit = h * 0.93f / ((Math.max(rows, 2.4f) + extra) * 3.1f);
@@ -233,7 +234,7 @@ public final class Radial {
         cx = w / 2f;
         float colH = Math.max(shown * step - gap, hubH);
         float total = colH + (top.isEmpty() ? 0 : bh + gap * 2.2f) + (bottom.isEmpty() ? 0 : bh + gap * 2.2f);
-        cy = h / 2f + ((top.isEmpty() ? 0 : 1) - (bottom.isEmpty() ? 0 : 1)) * (bh + gap * 2.2f) / 2f;
+        cy = bar + h / 2f + ((top.isEmpty() ? 0 : 1) - (bottom.isEmpty() ? 0 : 1)) * (bh + gap * 2.2f) / 2f;
         float colX = hubW / 2f + ls * 3f + bw / 2f;
         float bend = ls * 2.4f * Math.max(0, Math.min(1, (shown - 3) / 3f));
         column(left, -1, colX, bw, bh, step, bend, shown);
