@@ -319,6 +319,20 @@ backgrounds, all see-through text and all normal text are drawn: three draws ins
 struck-through tags and text batching off draw the usual way. A/B, 16 players, half enchanted:
 Forge 1062 → 1214 (+14%), Legacy Fabric 1147 → 1334 (+16%). Screenshots match.
 
+### Bedwars table at the end of the night (owner's settings, 1470x923, 2-round medians, Mac warm)
+
+| Players | Forge + OptiFine | Legacy Fabric |
+|---|---|---|
+| 0 | 1721 | 1621 |
+| 4 | 1427 | 1627 |
+| 8 | 1266 | 1616 |
+| 16 | 1118 | 1293 |
+
+Start of the night with 16 players: 374-378 (Forge). The 0-player figures are below the 2895 measured earlier in
+an A/B (the fanless M4 throttles after hours of load: the same 1.21.11 copy fell from 582 to 310-356).
+Also tried late: GpuMesh (held items, cosmetics) as indexed triangles (1005 vs 1045, dropped); ImmediatelyFast
+fix_slow_buffer_upload_on_apple_gpu off (325/328 vs 311/356 on, no clear difference, left on).
+
 ### World resolution (1.8.9, Solar Flare, 100% = off)
 
 The world is drawn into a smaller buffer (util/WorldResolution: a window-sized viewport and binding the main
