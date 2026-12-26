@@ -125,6 +125,9 @@ public final class BrowseGame implements Browse.Game {
     }
 
     @Override
+    public String check(List<File> mods) { return com.sunclient.live.LiveMods.preview(mods); }
+
+    @Override
     public String leave(List<File> mods) {
         try { com.sunclient.live.LiveMods.remove(mods); return null; } catch (com.sunclient.live.NeedsRestart e) { return e.getMessage(); }
     }

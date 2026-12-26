@@ -281,6 +281,84 @@ public final class LiveMods {
         } finally { try { pretend(false); } catch (ReflectiveOperationException ignored) { /* agent is there */ } }
     }
 
+    /**
+     * Whether these jars could join the running game, without changing anything: null when they can (as far as can be told
+     * before trying), else why they need a new start. What they need is installed with them, so missing mods don't count.
+     */
+    public static synchronized String preview(List<File> files) {
+        String no = unavailable();
+        if (no != null) return no;
+        try {
+            List<ModCandidateImpl> fresh = discover(files);
+            for (ModCandidateImpl c : fresh) {
+                String refused = REFUSED.get(c.getId());
+                if (refused != null) return refused;
+                if (AWAY.containsKey(c.getId()) && !stamp(c).equals(AWAY_FILE.get(c.getId())) && !newerReady) return "another version of it was used in this session";
+                for (ModDependency d : c.getMetadata().getDependencies()) {
+                    if (d.getKind() != ModDependency.Kind.BREAKS) continue;
+                    ModContainer m = FabricLoaderImpl.INSTANCE.getModContainer(d.getModId()).orElse(null);
+                    if (m != null && d.matches(m.getMetadata().getVersion())) return "it doesn't work together with " + m.getMetadata().getName();
+                }
+            }
+            for (ModContainer m : FabricLoaderImpl.INSTANCE.getAllMods()) for (ModDependency d : m.getMetadata().getDependencies())
+                if (d.getKind() == ModDependency.Kind.BREAKS) for (ModCandidateImpl c : fresh)
+                    if (c.getId().equals(d.getModId()) && d.matches(c.getVersion())) return m.getMetadata().getName() + " doesn't work together with it";
+            try {
+                for (ModCandidateImpl c : fresh) for (Path p : c.getPaths()) inspect(p);
+                for (ModCandidateImpl c : fresh) for (Path p : c.getPaths()) { String why = scanMixins(p, c.getMetadata().getMixinConfigs(EnvType.CLIENT)); if (why != null) return why; }
+            } finally { DECLARED.clear(); }
+            return null;
+        } catch (NeedsRestart e) { return e.getMessage(); }
+        catch (Throwable t) { LOG.warn("Couldn't look at {}", files, t); return null; }
+    }
+
+    /** What its mixins would do to classes that are running: the cases that can't be woven into a running game. */
+    private static String scanMixins(Path jar, Collection<String> configs) throws Exception {
+        try (FileSystem z = FileSystems.newFileSystem(jar)) {
+            for (String name : configs) {
+                Path cfg = z.getPath(name);
+                if (!Files.isRegularFile(cfg)) continue;
+                com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(Files.readString(cfg)).getAsJsonObject();
+                String pkg = o.has("package") ? o.get("package").getAsString().replace('.', '/') + "/" : "";
+                for (String list : new String[]{"mixins", "client"}) {
+                    if (!o.has(list) || !o.get(list).isJsonArray()) continue;
+                    for (com.google.gson.JsonElement e : o.getAsJsonArray(list)) {
+                        Path cls = z.getPath(pkg + e.getAsString().replace('.', '/') + ".class");
+                        if (!Files.isRegularFile(cls)) continue;
+                        org.objectweb.asm.tree.ClassNode n = Fit.read(Files.readAllBytes(cls));
+                        boolean overwrite = false;
+                        for (org.objectweb.asm.tree.MethodNode m : n.methods) if (m.visibleAnnotations != null)
+                            for (org.objectweb.asm.tree.AnnotationNode a : m.visibleAnnotations) overwrite |= a.desc.endsWith("/Overwrite;");
+                        for (String t : targetsOf(n)) {
+                            Class<?> on = running(t);
+                            if (on == null) continue;
+                            String nice = t.substring(t.lastIndexOf('/') + 1);
+                            if (!n.interfaces.isEmpty() && on.getSuperclass() == Record.class) return "it changes a part of the game that can't change while it runs";
+                            if (overwrite && LiveGame.engine(on)) return "it changes how the game draws or loads the world";
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<String> targetsOf(org.objectweb.asm.tree.ClassNode n) {
+        List<String> out = new ArrayList<>();
+        List<org.objectweb.asm.tree.AnnotationNode> all = new ArrayList<>();
+        if (n.invisibleAnnotations != null) all.addAll(n.invisibleAnnotations);
+        if (n.visibleAnnotations != null) all.addAll(n.visibleAnnotations);
+        for (org.objectweb.asm.tree.AnnotationNode a : all) {
+            if (!a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") || a.values == null) continue;
+            for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                Object v = a.values.get(i + 1);
+                if (!(v instanceof List<?> l)) continue;
+                for (Object x : l) out.add(x instanceof org.objectweb.asm.Type t ? t.getInternalName() : x.toString().replace('.', '/'));
+            }
+        }
+        return out;
+    }
+
     /** The newer version's files win from now on; what Mixin and its class cache remember of the old one is forgotten. */
     private static void prefer(Mod m) throws Exception {
         Set<String> names = new HashSet<>();

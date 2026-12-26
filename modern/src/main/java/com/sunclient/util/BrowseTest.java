@@ -22,7 +22,11 @@ public final class BrowseTest {
                     Browse.results.stream().limit(4).map(r -> String.valueOf(r.get("title"))).toList());
             if (t == 60) type(mc, "xaero minimap");
             if (t == 220) shot(mc, "typed");
-            if (t == 235) mc.stop();
+            if (t >= 240 && t % 100 == 40) {                          // what each mod card says about a restart
+                for (var r : Browse.results.stream().limit(10).toList()) com.sunclient.SunClient.LOG.info("[browsetest] restart? {}: {}", r.get("title"), r.get("kind") == null ? "-" : Browse.live(r));
+            }
+            if (t == 840) shot(mc, "restart_lines");
+            if (t == 860) mc.stop();
             return;
         }
         switch (t++) {

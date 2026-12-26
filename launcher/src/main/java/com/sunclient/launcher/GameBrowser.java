@@ -30,6 +30,37 @@ public final class GameBrowser {
         CurseForge.apiKey = p.getProperty("curseforgeKey", "");
     }
 
+    /**
+     * Downloads the file Install would pick for this mod (without what it needs) into the cache, so the game can look at it
+     * before it is installed. Returns its path.
+     */
+    public static List<String> peek(Map<String, Object> m) throws Exception {
+        String id = (String) m.get("id");
+        Modrinth.Kind kind = Modrinth.Kind.of((String) m.get("kind"));
+        File dir = new File(new File(paths.cache, "live-check"), id.replaceAll("[^A-Za-z0-9_.-]", "_"));
+        String url, name, sha1;
+        if (id.startsWith("cf:")) {
+            Map<String, Object> file = CurseForge.latestFile(id, kind, instance.browse());
+            name = new File(Json.str(file.get("fileName"))).getName();
+            url = CurseForge.downloadUrl(file, (String) m.get("title"));
+            sha1 = CurseForge.sha1(file);
+        } else {
+            Map<String, Object> file = Modrinth.primaryFile(Modrinth.latestVersion(id, kind, instance.browse()));
+            name = new File(Json.str(file.get("filename"))).getName();
+            url = Json.str(file.get("url"));
+            Map<String, Object> hashes = Json.obj(file.get("hashes"));
+            sha1 = hashes == null ? null : Json.str(hashes.get("sha1"));
+        }
+        File dest = new File(dir, name);
+        if (!dest.isFile()) {
+            File[] old = dir.listFiles();
+            if (old != null) for (File f : old) f.delete();                       // an older version checked before
+            dir.mkdirs();
+            Http.download(url, dest, sha1);
+        }
+        return Collections.singletonList(dest.getPath());
+    }
+
     /** "Fabric 26.4", for the page's subtitle. */
     public static String target() { return instance.browse().label(); }
 

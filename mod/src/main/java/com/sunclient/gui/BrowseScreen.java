@@ -77,7 +77,7 @@ public class BrowseScreen extends SunScreen {
             scrollMax = 0;
         } else {
             clip(x - 2, y, w + 4, lh);
-            float gap = 6, cw = (w - gap) / 2f, ch = 58;
+            float gap = 6, cw = (w - gap) / 2f, ch = 66;
             for (int i = 0; i < list.size(); i++) {
                 float px = x + (i % 2) * (cw + gap), py = y + (i / 2) * (ch + gap) - scroll;
                 if (py + ch >= y && py <= bottom) card(list.get(i), px, py, cw, ch);
@@ -122,6 +122,8 @@ public class BrowseScreen extends SunScreen {
             Text.draw(line, tx, dy, 7, Text.REGULAR, Theme.INK);
             dy += Text.height(7) + 1.5f;
         }
+        if (!s.equals("done") && !removing && "mod".equals(p.get("kind")) && !Boolean.FALSE.equals(p.get("fits")))   // 1.8.9 loads mods only when it starts
+            Text.draw(Text.trim("Requires a restart: this version loads mods when it starts", w - 58, 6.5f, Text.MEDIUM), tx, y + h - 11, 6.5f, Text.MEDIUM, Theme.DANGER);
         String label = removing ? "Removing" : s.equals("done") ? "Installed" : s.equals("installing") ? "Installing…" : s.equals("waiting") ? "Waiting…" : s.equals("failed") ? "Try again" : "Install";
         boolean open = s.isEmpty() || s.equals("failed"), fits = !Boolean.FALSE.equals(p.get("fits"));
         if (!fits) label = "Other version";

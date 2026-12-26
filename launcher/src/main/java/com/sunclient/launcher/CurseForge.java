@@ -132,7 +132,7 @@ final class CurseForge {
     }
 
     /** Newest file for the version (and its loader, for mods), preferring releases. */
-    private static Map<String, Object> latestFile(String id, Modrinth.Kind kind, GameVersion v) throws IOException {
+    static Map<String, Object> latestFile(String id, Modrinth.Kind kind, GameVersion v) throws IOException {
         List<Object> files = listFiles(id, kind, v);
         if (files.isEmpty()) throw new IOException("No " + v.id + " file on CurseForge");
         Map<String, Object> best = null;

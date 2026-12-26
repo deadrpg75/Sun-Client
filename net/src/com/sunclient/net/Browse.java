@@ -58,6 +58,8 @@ public final class Browse {
         default String join(List<File> mods) { return "this version loads mods when it starts"; }
         /** Takes mods out of the running game. Null when they're gone, else why that needs a new start. */
         default String leave(List<File> mods) { return "this version loads mods when it starts"; }
+        /** Whether these mods could join the running game: null when they can, else why it needs a new start. Nothing changes. */
+        default String check(List<File> mods) { return "this version loads mods when it starts"; }
         /** Closes the game like Quit Game does. */
         void quit();
     }
@@ -222,6 +224,34 @@ public final class Browse {
         if (t instanceof java.net.UnknownHostException || t instanceof java.net.SocketException || t instanceof java.net.SocketTimeoutException)
             return "Couldn't reach " + site + ". Check your internet connection.";
         return t.getMessage() == null ? "Something went wrong (" + t.getClass().getSimpleName() + ")" : m;
+    }
+
+    /** Project id → "" (joins the running game) or why it needs a new start. */
+    private static final Map<String, String> LIVE = new ConcurrentHashMap<String, String>();
+    private static final ExecutorService CHECK = pool("check", 1);
+    private static final String CHECKING = "\u0000";
+
+    /**
+     * For a mod card: "" when it would join the running game, the reason when it needs a new start, null while that is
+     * being found out (the first call starts it) or for anything that isn't a mod for this version.
+     */
+    public static String live(final Map<String, Object> p) {
+        if (!"mod".equals(p.get("kind")) || Boolean.FALSE.equals(p.get("fits")) || game == null) return null;
+        final String id = (String) p.get("id");
+        if (id == null || id.startsWith("file:")) return null;
+        String s = LIVE.get(id);
+        if (s != null) return s == CHECKING ? null : s;
+        LIVE.put(id, CHECKING);
+        CHECK.submit(() -> {
+            try {
+                @SuppressWarnings("unchecked") List<String> paths = (List<String>) run("peek", p);
+                List<File> files = new ArrayList<File>();
+                for (String f : paths) files.add(new File(f));
+                String why = game.check(files);
+                LIVE.put(id, why == null ? "" : why);
+            } catch (Throwable t) { LIVE.put(id, CHECKING); }          // couldn't look: the card stays without a line
+        });
+        return null;
     }
 
     public static String state(Map<String, Object> p) {

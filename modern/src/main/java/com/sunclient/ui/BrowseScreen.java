@@ -76,7 +76,7 @@ public class BrowseScreen extends SunScreen {
             scrollMax = 0;
         } else {
             clip(x - 2, y, w + 4, lh);
-            float gap = 6, cw = (w - gap) / 2f, ch = 58;
+            float gap = 6, cw = (w - gap) / 2f, ch = 66;
             for (int i = 0; i < list.size(); i++) {
                 float px = x + (i % 2) * (cw + gap), py = y + (i / 2) * (ch + gap) - scroll;
                 if (py + ch >= y && py <= bottom) card(list.get(i), px, py, cw, ch);
@@ -121,6 +121,14 @@ public class BrowseScreen extends SunScreen {
             Text.draw(line, tx, dy, 7, Text.REGULAR, Theme.INK);
             dy += Text.height(7) + 1.5f;
         }
+        if (!s.equals("done") && !removing) {                            // will it join the game you're playing?
+            String live = Browse.live(p);
+            if ("mod".equals(p.get("kind")) && fitsHere(p)) {
+                String line = live == null ? "Checking if it needs a restart…" : live.isEmpty() ? "Does not require a restart" : "Requires a restart: " + live;
+                int col = live == null ? Theme.INK_FAINT : live.isEmpty() ? Theme.OK : Theme.DANGER;
+                Text.draw(Text.trim(line, w - 58, 6.5f, Text.MEDIUM), tx, y + h - 11, 6.5f, Text.MEDIUM, col);
+            }
+        }
         String label = removing ? "Removing" : s.equals("done") ? "Installed" : s.equals("installing") ? "Installing…" : s.equals("waiting") ? "Waiting…" : s.equals("failed") ? "Try again" : "Install";
         boolean open = s.isEmpty() || s.equals("failed"), fits = !Boolean.FALSE.equals(p.get("fits"));
         if (!fits) label = "Other version";
@@ -136,6 +144,8 @@ public class BrowseScreen extends SunScreen {
             Text.centered(label, x + w - bw / 2f - 8, y + 7 + (16 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, s.equals("done") ? Theme.OK : Theme.INK_SOFT);
         }
     }
+
+    private static boolean fitsHere(Map<String, Object> p) { return !Boolean.FALSE.equals(p.get("fits")); }
 
     private static String str(Map<String, Object> p, String k) { Object o = p.get(k); return o == null ? "" : o.toString(); }
 
