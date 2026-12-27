@@ -93,6 +93,17 @@ final class Migrate {
             new Known("PolyMC", a("PolyMC.app"), a("local:Programs/PolyMC/polymc.exe"), a(), a("data:PolyMC/instances")),
             new Known("MultiMC", a("MultiMC.app"), a(), a(), a("data:MultiMC/instances")),
             new Known("ATLauncher", a("ATLauncher.app"), a("data:ATLauncher/ATLauncher.exe"), a(), a("data:ATLauncher/instances")),
+            // clients: their own folders are searched (layouts change between versions), plus the shared Minecraft folder they also use
+            new Known("Lunar Client", a("Lunar Client.app"), a("local:Programs/lunarclient/Lunar Client.exe", "local:Programs/Lunar Client/Lunar Client.exe"),
+                    a("minecraft", "deep:home:.lunarclient"), a()),
+            new Known("Dawn", a("Dawn.app", "Dawn Launcher.app"), a("local:Programs/dawn/Dawn.exe", "local:Programs/Dawn Launcher/Dawn Launcher.exe", "local:Programs/dawn-launcher/Dawn Launcher.exe"),
+                    a("deep:data:dawn", "deep:data:Dawn", "deep:data:dawn-launcher", "deep:data:Dawn Launcher", "deep:home:.dawn"), a()),
+            new Known("Badlion Client", a("Badlion Client.app"), a("local:Programs/Badlion Client/Badlion Client.exe", "pf:Badlion Client/Badlion Client.exe"),
+                    a("minecraft", "deep:data:Badlion Client", "deep:data:.badlion"), a()),
+            new Known("Feather", a("Feather Launcher.app", "Feather.app"), a("local:Programs/feather-launcher/Feather Launcher.exe", "local:Programs/Feather Launcher/Feather Launcher.exe"),
+                    a("minecraft", "deep:data:feather", "deep:data:.feather"), a()),
+            new Known("LabyMod", a("LabyMod Launcher.app", "LabyMod.app"), a("local:Programs/labymodlauncher/LabyMod Launcher.exe", "local:Programs/LabyMod Launcher/LabyMod Launcher.exe"),
+                    a("minecraft", "deep:data:.labymod", "deep:data:LabyMod", "deep:home:.labymod"), a()),
             new Known("GDLauncher", a("GDLauncher.app"), a("local:Programs/GDLauncher/GDLauncher.exe"), a(), a("data:gdlauncher_carbon/data/instances")),
     };
 
@@ -113,10 +124,11 @@ final class Migrate {
 
     static List<Client> find(Paths paths) {
         List<Client> out = new ArrayList<Client>();
-        Set<String> seen = new HashSet<String>();
         for (Known k : KNOWN) {
             Client c = new Client(k.name);
+            Set<String> seen = new HashSet<String>();                 // per launcher: clients share the Minecraft folder
             for (String d : k.dirs) {
+                if (d.startsWith("deep:")) { File dir = where(d.substring(5)); if (dir != null) deep(c.sources, seen, paths, dir, dir, 0); continue; }
                 File dir = where(d);
                 if (dir == null) continue;
                 add(c.sources, seen, paths, dir, d.equals("minecraft") ? "Minecraft folder" : k.name + " folder");
@@ -126,11 +138,35 @@ final class Migrate {
             File program = program(k);
             c.installed = program != null;
             if (c.empty() && !c.installed) continue;
+            if (!c.installed && onlyShared(c)) continue;             // a client that isn't here: the Minecraft tile has that folder
             c.on = !c.empty();
             c.icon = icon(paths, k.name, program);
             out.add(c);
         }
         return out;
+    }
+
+    private static boolean onlyShared(Client c) {
+        for (Source s : c.sources) if (!s.label.equals("Minecraft folder")) return false;
+        return true;
+    }
+
+    private static final Set<String> SKIP = new HashSet<String>(Arrays.asList("libraries", "assets", "natives", "jre", "runtime", "runtimes", "java",
+            "cache", "logs", "crash-reports", "node_modules", "versions", "licenses", "textures", "screenshots", "mods", "config", "shaderpacks", "jdk"));
+
+    /** Every game folder (one holding packs, worlds or a server list) inside a client's own folder, up to 4 levels down. */
+    private static void deep(List<Source> out, Set<String> seen, Paths paths, File root, File dir, int depth) {
+        if (new File(dir, "resourcepacks").isDirectory() || new File(dir, "saves").isDirectory() || new File(dir, "servers.dat").isFile()) {
+            String rel = root.toURI().relativize(dir.toURI()).getPath().replaceAll("/$", "");
+            add(out, seen, paths, dir, rel.isEmpty() ? root.getName() : rel.replace("/", " · "));
+            return;
+        }
+        if (depth >= 4) return;
+        File[] kids = dir.listFiles();
+        if (kids == null) return;
+        Arrays.sort(kids);
+        for (File k : kids) if (k.isDirectory() && !SKIP.contains(k.getName().toLowerCase(Locale.ROOT)) && !java.nio.file.Files.isSymbolicLink(k.toPath()))
+            deep(out, seen, paths, root, k, depth + 1);
     }
 
     /** The installed app or program, or null. */
@@ -677,7 +713,8 @@ final class Migrate {
 
         List<Source> chosen() {
             List<Source> l = new ArrayList<Source>();
-            for (Client c : clients) if (c.on) l.addAll(c.sources);
+            Set<String> dirs = new HashSet<String>();
+            for (Client c : clients) if (c.on) for (Source s : c.sources) if (dirs.add(s.dir.getAbsolutePath())) l.add(s);
             return l;
         }
 
