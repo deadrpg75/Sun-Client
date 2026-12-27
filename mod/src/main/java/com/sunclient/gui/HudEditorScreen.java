@@ -104,7 +104,8 @@ public class HudEditorScreen extends SunScreen {
         }
 
         Glass.capture();
-        com.sunclient.config.ClientSettings.get().lastMenu = "";
+        SolarMenu.logo();
+        if (committed == null) commit();
         org.lwjgl.opengl.GL11.glClear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);   // items are drawn raised: keep them under the pop-ups
         if (selected != null && selected.isEnabled()) selectionControls(sr, selected);
         if (dragging == null && resizing == null && selected == null && popup == null && !elementsOpen) centre();
@@ -383,6 +384,53 @@ public class HudEditorScreen extends SunScreen {
         scrollMax = Math.max(0, ModuleSettings.height(m) + 32 - (h - 32));
     }
 
+    // ------------------------------------------------------------------ undo (Cmd / Ctrl + Z, with Shift: redo)
+
+    private java.util.Map<String, String> committed;
+    private final java.util.ArrayDeque<java.util.Map<String, String>> undo = new java.util.ArrayDeque<java.util.Map<String, String>>(),
+            redo = new java.util.ArrayDeque<java.util.Map<String, String>>();
+    private long wheelAt;
+
+    /** Every HUD element as it is saved: place, size, on or off, and its options. */
+    private static java.util.Map<String, String> state() {
+        java.util.Map<String, String> out = new java.util.HashMap<String, String>();
+        for (HudModule m : SunClient.modules.hud()) {
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            m.save(o);
+            out.put(m.getId(), o.toString());
+        }
+        return out;
+    }
+
+    /** Before the next change: whatever the last one did becomes one undo step. */
+    private void commit() {
+        java.util.Map<String, String> now = state();
+        if (committed != null && !committed.equals(now)) {
+            undo.push(committed);
+            if (undo.size() > 100) undo.removeLast();
+            redo.clear();
+        }
+        committed = now;
+    }
+
+    @Override protected void beforeInput() { if (dragging == null && resizing == null) commit(); }
+
+    private void step(java.util.ArrayDeque<java.util.Map<String, String>> from, java.util.ArrayDeque<java.util.Map<String, String>> to) {
+        if (dragging != null || resizing != null || from.isEmpty()) return;
+        to.push(committed);
+        java.util.Map<String, String> want = from.pop();
+        for (HudModule m : SunClient.modules.hud()) {
+            String s = want.get(m.getId());
+            if (s == null || s.equals(committed.get(m.getId()))) continue;
+            com.google.gson.JsonObject o = new com.google.gson.JsonParser().parse(s).getAsJsonObject();
+            m.setEnabled(o.get("enabled").getAsBoolean());
+            m.load(o);
+        }
+        committed = state();
+        com.sunclient.module.ProfileTracker.changed();
+        if (selected != null && !selected.isEnabled()) selected = popup = null;
+    }
+
     @Override
     protected void onEmptyClick(int mouseX, int mouseY, int button) {
         selected = null;
@@ -466,11 +514,15 @@ public class HudEditorScreen extends SunScreen {
     @Override
     protected void onScroll(int dir) {
         if (popup != null) { super.onScroll(dir); return; }
+        long now = System.currentTimeMillis();
+        if (now - wheelAt > 700) beforeInput();          // one turn of the wheel is one undo step
+        wheelAt = now;
         if (selected != null && !selected.locked) selected.scale.set(selected.scale.get() + (dir < 0 ? 0.05 : -0.05));
     }
 
     @Override
     protected void keyTyped(char c, int key) {
+        if (key == Keyboard.KEY_Z && isCtrlKeyDown()) { if (isShiftKeyDown()) step(redo, undo); else step(undo, redo); return; }
         if (ModuleSettings.typed(c, key)) return;
         if (key == Keyboard.KEY_ESCAPE) {
             if (popup != null || elementsOpen) { popup = null; elementsOpen = false; }

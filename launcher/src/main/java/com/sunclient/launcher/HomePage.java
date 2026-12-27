@@ -81,7 +81,7 @@ final class HomePage extends JPanel {
         /** The animated background (null if it isn't bundled); used unless a custom background image is set. */
         private final HeroMotion motion = HeroMotion.load(HomePage::washes, () -> SwingUtilities.invokeLater(this::motionReady));
         /** The background is the rendered video itself (art/home-loop.mp4); if it can't play here, the still frame shows. */
-        private final HomeVideo video = HomeVideo.load(app.paths.cache, () -> { compose(); videoDirty = true; });
+        private volatile HomeVideo video;           // opened beside the window: until then the still frame shows
 
         /**
          * What the decoding thread needs to put a video frame on screen: the backdrop layer's size and scale, where
@@ -365,6 +365,12 @@ final class HomePage extends JPanel {
 
         Hero() {
             setOpaque(true);
+            Thread opens = new Thread(() -> {
+                video = HomeVideo.load(app.paths.cache, () -> { compose(); videoDirty = true; });
+                if (video != null) SwingUtilities.invokeLater(this::motionReady);
+            }, "Home video opens");
+            opens.setDaemon(true);
+            opens.start();
             MouseAdapter m = new MouseAdapter() {
                 @Override public void mouseMoved(MouseEvent e) {
                     if (app.focus.target() > 0.5f) {

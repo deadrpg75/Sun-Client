@@ -35,7 +35,7 @@ public final class Setups {
                 o.graphicsPreset().set(GraphicsPreset.CUSTOM);
                 o.renderDistance().set(8); o.simulationDistance().set(5);
                 o.ambientOcclusion().set(false); o.cloudStatus().set(CloudStatus.OFF); o.particles().set(ParticleStatus.DECREASED);
-                o.mipmapLevels().set(0); o.entityShadows().set(false); o.biomeBlendRadius().set(0);
+                o.mipmapLevels().set(4); o.entityShadows().set(false); o.biomeBlendRadius().set(0);
                 o.enableVsync().set(false); o.framerateLimit().set(260);
                 s.impactView = "fps";
                 if (com.sunclient.hooks.RetinaSwitch.mac()) s.retina = false;

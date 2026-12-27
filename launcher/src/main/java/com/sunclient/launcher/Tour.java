@@ -156,7 +156,7 @@ final class Tour extends JComponent {
         // never leave the switch broken because the tour was skipped halfway
         if (brokeSwitch && !app.settings.themeSwitch) {
             app.settings.themeSwitch = true;
-            app.settingsPage.syncSwitch();
+            app.settingsPage().syncSwitch();
         }
         app.settings.save();
         app.updatePill();
@@ -221,7 +221,7 @@ final class Tour extends JComponent {
         if ("pill".equals(s.target) && !app.settings.themeSwitch) {
             app.settings.themeSwitch = true;       // the tour needs the switch to be there
             app.settings.save();
-            app.settingsPage.syncSwitch();
+            app.settingsPage().syncSwitch();
             app.updatePill();
         }
         if (s.verdict) verdict(s);
@@ -386,7 +386,7 @@ final class Tour extends JComponent {
         // the switch is gone for real until it's turned back on in Settings
         app.settings.themeSwitch = false;
         app.settings.save();
-        app.settingsPage.syncSwitch();
+        app.settingsPage().syncSwitch();
         app.updatePill();
         brokeSwitch = true;
     }

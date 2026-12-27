@@ -64,6 +64,9 @@ public final class FontBatch {
         GlStateManager.color(r, g, b, a);
     }
 
+    /** The font sets this colour itself: letters collected from now on carry it. */
+    public static void note(float r, float g, float b, float a) { FontBatch.r = r; FontBatch.g = g; FontBatch.b = b; FontBatch.a = a; }
+
     /** The font binds its page texture before every character: a different page draws what was collected first. */
     public static void bind(ResourceLocation location) {
         if (active && verts > 0 && texture != null && !texture.equals(location)) flush();

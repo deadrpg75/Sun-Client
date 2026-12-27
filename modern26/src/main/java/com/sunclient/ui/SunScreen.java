@@ -66,7 +66,7 @@ public abstract class SunScreen extends Screen {
         float sf = (float) mc.getWindow().getGuiScale();
         panelX = Math.round(panelX * sf) / sf;       // on whole pixels, so text and lines are sharp
         panelY = Math.round(panelY * sf) / sf;
-        if (inMenu()) com.sunclient.config.ClientSettings.get().lastMenu = menuTab();
+        if (inMenu()) SolarMenu.showing(this, scrollTarget);
     }
 
     /** What shows behind the panel: the screen it was opened from (the HUD editor), or the world. */
@@ -187,6 +187,7 @@ public abstract class SunScreen extends Screen {
     }
 
     private boolean click(MouseButtonEvent e) {
+        beforeInput();
         int button = Mouse.button(e.button());
         if (KeyCapture.active()) { KeyCapture.mouse(button, e.button()); return true; }
         if (button == 0) mouseDown = true;
@@ -237,14 +238,19 @@ public abstract class SunScreen extends Screen {
     private long scrollLast;
 
     /** Test hook: scroll to {@code y} (clamped to the end) once the screen knows its height. */
-    public SunScreen scrollTo(float y) { pendingScroll = y; return this; }
+    public SunScreen scrollTo(float y) { pendingScroll = y; pendingFrames = 0; return this; }
     private float pendingScroll = -1;
+    private int pendingFrames;
+
+    /** Before a click, key or scroll step changes anything (the HUD editor's undo). */
+    protected void beforeInput() {}
 
     /** Scrolls by the wheel's real amount, so trackpads glide and a mouse notch is 28 units. */
     protected void onScroll(int dir) { scrollTarget += dir * 28 * Math.max(0.05f, Math.min(8f, wheelLines)); }
 
     /** Eases {@code scroll} towards its target on the clock (same feel at 60 or 1000 FPS). */
     private void stepScroll() {
+        if (pendingScroll >= 0 && scrollMax <= 0 && ++pendingFrames > 5) pendingScroll = -1;      // the page has nothing to scroll
         if (pendingScroll >= 0 && scrollMax > 0) { scrollTarget = scroll = Math.min(scrollMax, pendingScroll); pendingScroll = -1; }
         scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
         long now = System.nanoTime();
@@ -260,6 +266,7 @@ public abstract class SunScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         if (KeyCapture.active()) { KeyCapture.key(e.key(), com.mojang.blaze3d.platform.InputConstants.getKey(e)); return true; }
+        beforeInput();
         if (editing != null) {
             String v = editing.get();
             if (e.key() == Keyboard.KEY_BACK && !v.isEmpty()) editing.set(v.substring(0, v.length() - 1));

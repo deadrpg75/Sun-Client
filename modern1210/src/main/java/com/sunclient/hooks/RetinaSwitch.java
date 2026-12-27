@@ -11,15 +11,15 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.macosx.ObjCRuntime;
 
 /**
- * macOS Retina modes. Off: the window surface is 1x. Full: 2x. Menus only: 2x on the title screen, lobby and
- * Sun Client menus, and 1x while you play, so in-game FPS is the same as with Retina off. The switch sets the
+ * macOS Retina modes. Off: the window surface is 1x. Full: 2x. Menus only: 2x on the title screen and in
+ * the lobby, and 1x in a world, so in-game FPS is the same as with Retina off. The switch sets the
  * view's wantsBestResolutionOpenGLSurface (macOS scales a 1x surface up for free) and resizes the game to match.
  */
 public final class RetinaSwitch {
     private RetinaSwitch() {}
 
     /** Solar Settings → Retina resolution, the line under the title. */
-    public static final String DESCRIPTION = "Menus only: sharp menus, game at 1x (same FPS as Off). Full costs FPS.";
+    public static final String DESCRIPTION = "Menus only: sharp lobby, 1x in a world (same FPS as Off). Full costs FPS.";
 
     public interface Duck { void sun$refresh(); void sun$fullscreen(boolean on); }
 
@@ -34,15 +34,9 @@ public final class RetinaSwitch {
         if (!mac()) return false;
         if (forced != null) return !forced;                    // the size the window's surface really has
         ClientSettings s = ClientSettings.get();
-        // Menus only: 2x on the title screen, 1x once a world is loaded, menus included (switching while a menu
-        // opened resized the game and its GUI scale under the menu)
-        return !s.retina || (s.lowResWorld && inWorld() && !sunMenu());
-    }
-
-    /** A Sun Client menu is open (Right Shift orbit, Solar Mods, settings, HUD editor...): those stay sharp in a world too. */
-    static boolean sunMenu() {
-        Object sc = Minecraft.getInstance().screen;
-        return sc != null && sc.getClass().getName().startsWith("com.sunclient.ui.");
+        // Menus only: 2x on the title screen, 1x once a world is loaded, menus included. Never switch for a menu in a
+        // world: every Esc then made macOS build a new surface, and after a few the window showed a corner or went black
+        return !s.retina || (s.lowResWorld && inWorld());
     }
 
     public static void tick(Minecraft mc) {
@@ -53,6 +47,7 @@ public final class RetinaSwitch {
         applied = one;
         wrong = 0;
         since = 0;
+        doubt = false;
         surface(mc.getWindow().handle(), !one);
         ((Duck) (Object) mc.getWindow()).sun$refresh();
         mc.resizeDisplay();
@@ -70,6 +65,7 @@ public final class RetinaSwitch {
     private static final int[] CHECKS = {2, 6, 12, 24, 50, 100, 200, 400};
     private static int since = Integer.MAX_VALUE / 2, wrong;
     private static long seen;
+    private static boolean doubt;
     /** The surface stayed like this whatever was tried (true = 2x): the game follows it until the window changes. */
     private static Boolean forced;
     /** The surface stayed smaller than the game: the size it really has, which the game then draws at. */
@@ -88,6 +84,7 @@ public final class RetinaSwitch {
             seen = now;
             since = 0;
             wrong = 0;
+            doubt = false;
             if (fixed) { fixed = false; backing(0, 0); }
             if (held != null) { held = null; applied = null; return; }
             if (forced != null) { forced = null; applied = null; return; }      // another window size: try the wanted one again
@@ -112,7 +109,11 @@ public final class RetinaSwitch {
             ok = !small && !drawsAt(fw + fw / 4, fh + fh / 4);
         } catch (RuntimeException e) { return; }
         if (TEST > 0) com.sunclient.SunClient.LOG.info("Surface check: game {}x{}, window {}x{}, ok {}", fw, fh, w[0], h[0], ok);
+        if (ok) doubt = false;
         if (ok || held != null || (forced != null && !small)) return;
+        // the new surface can take a few frames to arrive: only a second look that agrees counts
+        if (!doubt) { doubt = true; return; }
+        doubt = false;
         if (++wrong <= 3) {
             com.sunclient.SunClient.LOG.warn("The window's surface isn't the {} the game draws at ({}x{}, window {}x{}): making it again", big ? "2x" : "1x", fw, fh, w[0], h[0]);
             if (wrong == 1) surface(win.handle(), !big);            // setting the same value again does nothing

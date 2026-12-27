@@ -43,7 +43,7 @@ public final class AutoTest {
     private static int kitIndex, screenIndex;
     private static final String[] SCREEN_NAMES = {"02_solarium", "03_pass", "04_market", "05_friends", "06_settings_hub",
             "07_solar_settings", "08_mods_hub", "09_solar_mods", "10_mod_settings", "11_hud_editor", "12_fabric_mods", "13_options",
-            "14_market_pick", "15_solarium_themes", "17_keybinds", "18_worlds", "19_language", "16_market_other", "20_keybinds_other", "21_worlds_other", "22_lobby_other", "23_end"};
+            "14_market_pick", "15_solarium_themes", "17_keybinds", "18_worlds", "19_language", "16_market_other", "20_keybinds_other", "21_worlds_other", "22_lobby_other", "23_find_lyrics", "24_find_setting", "25_video_back", "26_end"};
 
     private static net.minecraft.client.gui.screens.Screen screen(int i) {
         SunLobby lobby = new SunLobby();
@@ -69,8 +69,33 @@ public final class AutoTest {
             case 15: case 19: return new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(lobby);
             case 16: return new net.minecraft.client.gui.screens.options.LanguageSelectScreen(lobby, Minecraft.getInstance().options, Minecraft.getInstance().getLanguageManager());
             case 20: return lobby.show(0);
+            case 21: return typed(new com.sunclient.ui.ModMenuScreen(null), "lyrics");
+            case 22: return typed(new com.sunclient.ui.SunSettingsScreen(null), "retina");
+            case 23: {              // "Quality presets" in Minecraft's video menu, then Back: it must end in that menu
+                net.minecraft.client.Minecraft m = net.minecraft.client.Minecraft.getInstance();
+                net.minecraft.client.gui.screens.Screen menu = new net.minecraft.client.gui.screens.options.VideoSettingsScreen(null, m, m.options);
+                net.minecraft.client.gui.screens.Screen page = com.sunclient.ui.VideoScreen.presetsFrom(menu);
+                net.minecraft.client.gui.screens.Screen back = com.sunclient.ui.VideoScreen.instead(menu, page);
+                com.sunclient.SunClient.LOG.info("[autotest] video settings, Back leaves: {}", back == menu);
+                return page;
+            }
             default: com.sunclient.ui.Theme.apply(com.sunclient.ui.Theme.LIGHT ? "Sunset" : "Sunrise"); return lobby.show(3).category(4);
         }
+    }
+
+    /** A page with this typed into its search. */
+    private static net.minecraft.client.gui.screens.Screen typed(net.minecraft.client.gui.screens.Screen page, String text) {
+        try {
+            java.lang.reflect.Field f = page.getClass().getDeclaredField("query");
+            f.setAccessible(true);
+            f.set(page, text);
+            if (page instanceof com.sunclient.ui.ModMenuScreen) {          // the list, not the mod that was open last
+                f = page.getClass().getDeclaredField("open");
+                f.setAccessible(true);
+                f.set(page, null);
+            }
+        } catch (ReflectiveOperationException e) { com.sunclient.SunClient.LOG.warn("[autotest] {}", e.toString()); }
+        return page;
     }
 
     public static void started(Minecraft mc) {

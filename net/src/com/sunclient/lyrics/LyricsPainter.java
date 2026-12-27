@@ -71,7 +71,7 @@ public final class LyricsPainter {
     private final int red, blue;                                     // where those colours go in an int
 
     /** @param rgba bytes in the order red, green, blue, alpha (what the newer versions upload); otherwise ARGB ints. */
-    public LyricsPainter(Files files, boolean rgba) { this.files = files; red = rgba ? 0 : 16; blue = rgba ? 16 : 0; }
+    public LyricsPainter(Files files, boolean rgba) { CoverFont.files = files; this.files = files; red = rgba ? 0 : 16; blue = rgba ? 16 : 0; }
 
     /** Every frame while lyrics are wanted: what is playing and where it is ({@code seconds}, with your timing correction). */
     public void show(Lyrics.Song song, double seconds, boolean playing, LyricsStyle style) {
@@ -416,6 +416,10 @@ public final class LyricsPainter {
     private Font font(String name) {
         Font f = fonts.get(name);
         if (f == null) {
+            if (name.startsWith("sys:") && (f = CoverFont.system(name.substring(4))) != null) {
+                fonts.put(name, f = f.deriveFont(SIZE));
+                return f;
+            }
             try {
                 java.io.InputStream in = files.font(name);
                 try { f = Font.createFont(Font.TRUETYPE_FONT, in); } finally { in.close(); }

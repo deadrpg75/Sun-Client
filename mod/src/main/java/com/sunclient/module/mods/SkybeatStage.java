@@ -301,7 +301,7 @@ final class SkybeatStage {
     }
 
     /** The sun's size in the sky, degrees. */
-    float sunRadius() { return (float) Math.toDegrees(Math.atan(SUN_R * scale() / D)); }
+    float sunRadius() { return (float) Math.toDegrees(Math.atan(SUN_R * mod.pulse() * scale() / D)); }
 
     int hit(float[] p) {
         if (p == null) return NONE;
@@ -501,8 +501,15 @@ final class SkybeatStage {
 
     private void draw(NowPlaying.Track t) {
         float a = alpha;
-        if (mod.sunSky()) drawSun(a);
-        else drawCover(a);
+        float big = mod.pulse();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(MX, MY, 0);
+        GlStateManager.scale(big, big, 1);
+        GlStateManager.translate(-MX, -MY, 0);
+        try {
+            if (mod.sunSky()) drawSun(a);
+            else drawCover(a);
+        } finally { GlStateManager.popMatrix(); }
 
         // everything beside the cover: a soft drop shadow pass first so it reads on any sky colour
         // it slides out of the cover when you look at it

@@ -220,7 +220,7 @@ final class SkybeatCard {
     }
 
     /** The sun's size in the sky, degrees. */
-    float sunRadius() { return (float) Math.toDegrees(Math.atan(SUN_R * scale() / D)); }
+    float sunRadius() { return (float) Math.toDegrees(Math.atan(SUN_R * mod.pulse() * scale() / D)); }
 
     int hit(float[] p) {
         if (p == null) return NONE;
@@ -262,7 +262,7 @@ final class SkybeatCard {
         worker = new Thread(() -> {
             while (true) {
                 try {
-                    Thread.sleep(33);
+                    Thread.sleep(mod.beat.on() ? 18 : 33);
                     if (System.nanoTime() - wantedAt > 500_000_000L || fresh) continue;
                     synchronized (pixels) { paint(); }
                     fresh = true;
@@ -301,10 +301,15 @@ final class SkybeatCard {
 
     private void draw(NowPlaying.Track t) {
         float a = alpha;
+        java.awt.geom.AffineTransform at = g.getTransform();
+        float big = mod.pulse();
+        g.translate(MX, MY);
+        g.scale(big, big);
+        g.translate(-MX, -MY);
         if (mod.sunSky()) drawSun(a);
         else drawCover(a);
+        g.setTransform(at);
 
-        java.awt.geom.AffineTransform at = g.getTransform();
         // it slides out of the cover when you look at it
         float o = ease(open);
         if (o > 0.01f && (t != null || NowPlaying.error() != null)) {

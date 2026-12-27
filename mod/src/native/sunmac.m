@@ -372,3 +372,109 @@ JNIEXPORT void JNICALL Java_com_sunclient_util_MacNative_recClose(JNIEnv *env, j
     [r->path release]; [r->segments release]; [r->done release];
     free(r);
 }
+
+// ------------------------------------------------------------------ the music's sound (Skybeat moves to the beat)
+//
+// macOS 14.2+: a tap on the sound of the music player's processes only (never the microphone, never other apps). It is
+// read through a private device that only this process sees, mixed to mono into a short ring in memory, and thrown away
+// once the beat was measured. macOS asks the user first; without permission the tap is silent.
+#import <CoreAudio/CoreAudio.h>
+#import <CoreAudio/AudioHardwareTapping.h>
+#import <CoreAudio/CATapDescription.h>
+#include <stdatomic.h>
+
+#define EAR_RING 32768
+static float earRing[EAR_RING];
+static _Atomic uint64_t earWrote;
+static uint64_t earRead;
+static AudioObjectID earTap, earDevice;
+static AudioDeviceIOProcID earProc;
+static double earRate;
+
+static OSStatus earIn(AudioObjectID d, const AudioTimeStamp *now, const AudioBufferList *in, const AudioTimeStamp *it,
+                      AudioBufferList *out, const AudioTimeStamp *ot, void *user) {
+    if (!in || in->mNumberBuffers < 1 || !in->mBuffers[0].mData) return 0;
+    const AudioBuffer *b = &in->mBuffers[0];
+    UInt32 ch = b->mNumberChannels ? b->mNumberChannels : 1, n = b->mDataByteSize / sizeof(float) / ch;
+    const float *p = b->mData;
+    uint64_t w = atomic_load_explicit(&earWrote, memory_order_relaxed);
+    for (UInt32 i = 0; i < n; i++, p += ch) earRing[(w + i) % EAR_RING] = ch > 1 ? (p[0] + p[1]) * 0.5f : p[0];
+    atomic_store_explicit(&earWrote, w + n, memory_order_release);
+    return 0;
+}
+
+static void earStop(void) {
+    if (@available(macOS 14.2, *)) {
+        if (earDevice && earProc) { AudioDeviceStop(earDevice, earProc); AudioDeviceDestroyIOProcID(earDevice, earProc); }
+        if (earDevice) AudioHardwareDestroyAggregateDevice(earDevice);
+        if (earTap) AudioHardwareDestroyProcessTap(earTap);
+    }
+    earProc = NULL; earDevice = 0; earTap = 0;
+}
+
+/** Listens to the app with this bundle id: 1 = listening, 0 = the app makes no sound yet, -1 = this macOS can't, below = an error. */
+JNIEXPORT jint JNICALL Java_com_sunclient_util_MacNative_earOpen(JNIEnv *env, jclass cls, jstring jbundle) {
+    if (@available(macOS 14.2, *)) {
+        @autoreleasepool {
+            earStop();
+            const char *c = (*env)->GetStringUTFChars(env, jbundle, NULL);
+            NSString *want = [NSString stringWithUTF8String:c];
+            (*env)->ReleaseStringUTFChars(env, jbundle, c);
+            AudioObjectPropertyAddress at = {kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+            UInt32 size = 0;
+            if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &at, 0, NULL, &size) || !size) return 0;
+            AudioObjectID *ids = malloc(size);
+            NSMutableArray *mine = [NSMutableArray array];
+            if (!AudioObjectGetPropertyData(kAudioObjectSystemObject, &at, 0, NULL, &size, ids)) {
+                for (UInt32 i = 0; i < size / sizeof(AudioObjectID); i++) {
+                    CFStringRef id = NULL;
+                    UInt32 s = sizeof(id);
+                    AudioObjectPropertyAddress b = {kAudioProcessPropertyBundleID, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+                    if (AudioObjectGetPropertyData(ids[i], &b, 0, NULL, &s, &id) || !id) continue;
+                    if ([(NSString *) id hasPrefix:want]) [mine addObject:@(ids[i])];         // the app and its helpers
+                    CFRelease(id);
+                }
+            }
+            free(ids);
+            if (!mine.count) return 0;
+            CATapDescription *d = [[[NSClassFromString(@"CATapDescription") alloc] initStereoMixdownOfProcesses:mine] autorelease];
+            if (!d) return -1;
+            d.name = @"Sun Client Skybeat";
+            d.privateTap = YES;
+            d.muteBehavior = CATapUnmuted;
+            OSStatus e = AudioHardwareCreateProcessTap(d, &earTap);
+            if (e || !earTap) { earStop(); return -2; }
+            AudioStreamBasicDescription f = {0};
+            size = sizeof(f);
+            AudioObjectPropertyAddress fa = {kAudioTapPropertyFormat, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+            AudioObjectGetPropertyData(earTap, &fa, 0, NULL, &size, &f);
+            if (f.mFormatID != kAudioFormatLinearPCM || !(f.mFormatFlags & kAudioFormatFlagIsFloat) || f.mBitsPerChannel != 32) { earStop(); return -3; }
+            earRate = f.mSampleRate > 0 ? f.mSampleRate : 48000;
+            // only the tap goes into the device: no microphone or other input can end up in it
+            NSDictionary *dev = @{@kAudioAggregateDeviceNameKey: @"Sun Client Skybeat", @kAudioAggregateDeviceUIDKey: [[NSUUID UUID] UUIDString],
+                    @kAudioAggregateDeviceIsPrivateKey: @YES, @kAudioAggregateDeviceTapAutoStartKey: @NO,
+                    @kAudioAggregateDeviceTapListKey: @[@{@kAudioSubTapUIDKey: d.UUID.UUIDString, @kAudioSubTapDriftCompensationKey: @YES}]};
+            if (AudioHardwareCreateAggregateDevice((CFDictionaryRef) dev, &earDevice)) { earDevice = 0; earStop(); return -4; }
+            earRead = atomic_load(&earWrote);
+            if (AudioDeviceCreateIOProcID(earDevice, earIn, NULL, &earProc) || AudioDeviceStart(earDevice, earProc)) { earStop(); return -5; }
+            return 1;
+        }
+    }
+    return -1;
+}
+
+JNIEXPORT jint JNICALL Java_com_sunclient_util_MacNative_earRate(JNIEnv *env, jclass cls) { return (jint) earRate; }
+
+JNIEXPORT jint JNICALL Java_com_sunclient_util_MacNative_earRead(JNIEnv *env, jclass cls, jfloatArray into) {
+    uint64_t w = atomic_load_explicit(&earWrote, memory_order_acquire);
+    jsize max = (*env)->GetArrayLength(env, into);
+    if (w - earRead > (uint64_t) max) earRead = w - max;                 // too late for the older ones
+    jsize n = (jsize) (w - earRead), first = (jsize) (EAR_RING - earRead % EAR_RING);
+    if (first > n) first = n;
+    if (first > 0) (*env)->SetFloatArrayRegion(env, into, 0, first, earRing + earRead % EAR_RING);
+    if (n > first) (*env)->SetFloatArrayRegion(env, into, first, n - first, earRing);
+    earRead = w;
+    return n;
+}
+
+JNIEXPORT void JNICALL Java_com_sunclient_util_MacNative_earClose(JNIEnv *env, jclass cls) { @autoreleasepool { earStop(); } }

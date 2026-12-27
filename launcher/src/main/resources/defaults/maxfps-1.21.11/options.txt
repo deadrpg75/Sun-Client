@@ -9,7 +9,7 @@ biomeBlendRadius:0
 renderClouds:"false"
 cloudRange:32
 particles:1
-mipmapLevels:0
+mipmapLevels:4
 entityShadows:false
 entityDistanceScaling:1.0
 cutoutLeaves:false

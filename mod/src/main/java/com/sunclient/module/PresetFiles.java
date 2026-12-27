@@ -62,7 +62,7 @@ public final class PresetFiles {
     /** Fields of ClientSettings that belong to the account or this computer, never written to a preset. */
     private static final java.util.Set<String> CLIENT_EXCLUDED = new java.util.HashSet<String>(java.util.Arrays.asList(
             "party", "friends", "unlocked", "best", "youLead", "crosshairPacksAsked",
-            "lastMenu", "menuQuery", "menuMod", "menuChip", "preset",
+            "lastMenu", "menuQuery", "menuMod", "menuChip", "menuScroll", "preset",
             "retina", "borderless", "lowResWorld"));
 
     /** Solar's own settings (theme, look, cosmetics outfit, HUD style choices), minus account and display-specific ones. */

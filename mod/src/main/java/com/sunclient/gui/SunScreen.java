@@ -69,7 +69,7 @@ public abstract class SunScreen extends GuiScreen {
         int sf = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
         panelX = Math.round(panelX * sf) / (float) sf;       // on whole pixels, so text and lines are sharp
         panelY = Math.round(panelY * sf) / (float) sf;
-        if (inMenu()) com.sunclient.config.ClientSettings.get().lastMenu = menuTab();
+        if (inMenu()) SolarMenu.showing(this, scrollTarget);
         HudEditorScreen.covered = new float[]{panelX, panelY, pw * ui, ph * ui};
         drawUnder(partialTicks);
         org.lwjgl.opengl.GL11.glClear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);
@@ -196,6 +196,7 @@ public abstract class SunScreen extends GuiScreen {
     protected void mouseClicked(int mouseX, int mouseY, int button) {
         // a key setting is listening: a side / middle button becomes the key, left / right click cancels
         if (KeyCapture.active()) { KeyCapture.mouse(button); return; }
+        beforeInput();
         if (panel()) { mouseX = (int) ((mouseX - panelX) / ui); mouseY = (int) ((mouseY - panelY) / ui); }
         for (int i = hits.size() - 1; i >= 0; i--) {
             Object[] h = hits.get(i);
@@ -220,6 +221,7 @@ public abstract class SunScreen extends GuiScreen {
             if (Keyboard.getEventKeyState()) KeyCapture.key(Keyboard.getEventKey() == 0 ? Keyboard.getEventCharacter() + 256 : Keyboard.getEventKey());
             return;
         }
+        if (Keyboard.getEventKeyState()) beforeInput();
         try { super.handleKeyboardInput(); } catch (Exception e) { throw com.sunclient.util.Sneaky.rethrow(e); }
     }
 
@@ -235,8 +237,12 @@ public abstract class SunScreen extends GuiScreen {
     private long scrollLast;
 
     /** Test hook: scroll to {@code y} (clamped to the end) once the screen knows its height. */
-    public SunScreen scrollTo(float y) { pendingScroll = y; return this; }
+    public SunScreen scrollTo(float y) { pendingScroll = y; pendingFrames = 0; return this; }
     private float pendingScroll = -1;
+    private int pendingFrames;
+
+    /** Before a click, key or scroll step changes anything (the HUD editor's undo). */
+    protected void beforeInput() {}
 
     /** Scrolls by the wheel's real amount, so trackpads glide and a mouse notch is 28 units. */
 
@@ -244,6 +250,7 @@ public abstract class SunScreen extends GuiScreen {
 
     /** Eases {@code scroll} towards its target on the clock (same feel at 60 or 1000 FPS). */
     private void stepScroll() {
+        if (pendingScroll >= 0 && scrollMax <= 0 && ++pendingFrames > 5) pendingScroll = -1;      // the page has nothing to scroll
         if (pendingScroll >= 0 && scrollMax > 0) { scrollTarget = scroll = Math.min(scrollMax, pendingScroll); pendingScroll = -1; }
         scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
         long now = System.nanoTime();

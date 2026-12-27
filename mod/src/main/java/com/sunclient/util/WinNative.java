@@ -61,4 +61,10 @@ public final class WinNative {
     static native boolean recFrame(long handle, java.nio.ByteBuffer pixels, int stride, long timeNs);
     static native boolean recSaveLast(long handle, String out, int seconds);
     static native void recClose(long handle);
+
+    /** What the computer plays without this game, for {@link MusicEar}. */
+    static native int earOpen();
+    static native int earRate();
+    static native int earRead(float[] into);
+    static native void earClose();
 }

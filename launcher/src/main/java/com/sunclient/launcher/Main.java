@@ -13,7 +13,8 @@ import java.io.IOException;
  */
 public final class Main {
     public static void main(String[] args) throws Exception {
-        AnyAddress.install();
+        Startup.mark("main");
+        Preload.start("network", () -> { AnyAddress.install(); return null; });     // reads the certificates
         // Must be set before AWT starts: dark native chrome, crisp text, app name in the menu bar.
         System.setProperty("apple.awt.application.name", "Sun Client");
         System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua");
@@ -39,11 +40,22 @@ public final class Main {
             javax.imageio.ImageIO.write(LauncherWindow.renderIcon(1024), "png", new File(args[1]));
             return;
         }
-        Anim.hiResTimer();                                       // Windows: 1 ms sleeps for every animation and the Home video
         Paths paths = new Paths();
         paths.create();
-        Settings settings = new Settings(paths).load();
-        final Paths hwPaths = paths;                             // hardware detection (PowerShell on Windows) off the UI thread
+        final Settings settings = new Settings(paths).load();
+        final Paths hwPaths = paths;
+        boolean window = true;
+        String opens = null;
+        for (int i = 0; i + 1 < args.length; i++) if (args[i].equals("--open")) opens = args[i + 1];
+        final String wanted = opens;
+        for (String a : args) if (a.equals("--nogui") || a.equals("--preview") || a.equals("--install") || a.equals("--no-launch")) window = false;
+        if (window) {
+            Preload.start("already open", () -> SingleInstance.handOff(hwPaths, wanted));
+            Preload.window(settings);
+        } else {
+            Preload.take("network");
+            Anim.hiResTimer();
+        }
         Thread hw = new Thread(new Runnable() { public void run() { HardwareProfile.get(hwPaths); } }, "Hardware detection");
         hw.setDaemon(true);
         hw.start();
@@ -70,12 +82,15 @@ public final class Main {
                 newInstance = new String[]{args[++i], args[++i], args[++i]};
             }
         }
-        if (!Platform.runnable(settings.javaPath)) {
-            String found = Platform.findJava8();
-            settings.javaPath = found != null ? found : "";
-        }
+        if (window) {                                            // looking for a Java 8 starts programs: not before the window
+            Thread java = new Thread(new Runnable() { public void run() { findJava(settings); } }, "Finding Java");
+            java.setDaemon(true);
+            java.start();
+        } else findJava(settings);
 
+        Startup.mark("settings");
         Instances instances = new Instances(paths);
+        Startup.mark("instances");
         for (int i = 0; i < args.length; i++) if (args[i].equals("--install") && i + 1 < args.length) {   // --install slug,slug [--instance id]
             Instance target = instances.get(settings.selectedInstance);
             for (String slug : args[i + 1].split(",")) {
@@ -103,14 +118,29 @@ public final class Main {
             System.exit(0);
         }
         if (gui) {
-            if (SingleInstance.handOff(paths, open)) {                 // already open (maybe hidden while you play): show that one
+            Boolean already = Preload.take("already open");
+            if (already != null ? already : SingleInstance.handOff(paths, open)) {                 // already open (maybe hidden while you play): show that one
                 System.out.println("Sun Client is already running; showing its window.");
                 System.exit(0);
             }
+            Startup.mark("single instance");
             LauncherWindow.open(paths, settings, instances, open);
             return;
         }
         System.exit(runCli(paths, settings, instances));
+    }
+
+    private static final Object FINDING = new Object();
+    private static boolean looked;
+
+    /** Makes sure settings.javaPath is a Java 8 that exists, or empty. Waits while another thread is still looking. */
+    static void findJava(Settings settings) {
+        synchronized (FINDING) {
+            if (looked || Platform.runnable(settings.javaPath)) return;
+            looked = true;
+            String found = Platform.findJava8();
+            settings.javaPath = found != null ? found : "";
+        }
     }
 
     private static int runCli(Paths paths, Settings settings, Instances instances) {
@@ -146,6 +176,7 @@ public final class Main {
         if (!GameLauncher.VALID_NAME.matcher(s.username).matches())
             return "Username must be 3-16 characters: letters, numbers and _";
         if (in != null && in.modern()) return null;          // modern versions find or download their own Java
+        findJava(s);
         if (!Platform.isMac()) return null;                  // Windows / Linux: downloads Temurin 8 when none fits
         if (s.javaPath == null || s.javaPath.isEmpty() || !new File(s.javaPath).canExecute())
             return null;   // no Java 8 installed: GameLauncher downloads one

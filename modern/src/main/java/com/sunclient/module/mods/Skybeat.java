@@ -39,9 +39,14 @@ public class Skybeat extends Module {
     public final Setting.Num across = add(new Setting.Num("Lyrics to the side of it", 0, -90, 90, 1).suffix("°"));
     public final Setting.Num up = add(new Setting.Num("Lyrics above it", -25, -90, 90, 1).suffix("°"));
 
+    // the sun, record and beams move to the music (Beats)
+    public final Setting.Bool beat = add(new Setting.Bool("Move to the beat", false));
+    public final Setting.Num pop = add(new Setting.Num("Pop on beats", 100, 0, 200, 10).suffix("%"));
+    public final Setting.Num bass = add(new Setting.Num("Bass", 100, 0, 200, 10).suffix("%"));
+
     // lyrics standing in the world (SkybeatLyrics)
     public final Setting.Bool lyrics = add(new Setting.Bool("Lyrics", true));
-    public final Setting.Choice font = add(new Setting.Choice("Lyrics font", "Minecraft", "Minecraft", "Inter", "Inter Bold", "Sora"));
+    public final Setting.Choice font = add(new Setting.Choice("Lyrics font", "Minecraft", "Minecraft", "Inter", "Inter Bold", "Sora", "Match album cover"));
     { font.when(() -> lyrics.on()); }
     public final Setting.Num textSize = add(new Setting.Num("Lyrics size", 100, 25, 400, 5).suffix("%"));
     { textSize.when(() -> lyrics.on()); }
@@ -154,6 +159,7 @@ public class Skybeat extends Module {
     public Skybeat() { super("skybeat", "Skybeat", "Album cover paints the sky", Category.VISUAL, false);
         section(null, null, theme, hue, saturation, style, motion, strength, transition, fog, joined);
         section("Sky player", player, folds, size, position, azimuth, height, arrows, vinyl);
+        section("Beat", beat, pop, bass).note(() -> beat.on() ? com.sunclient.sky.Beats.status : "Listens to the music on this computer. Nothing is saved or sent.");
         section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing).note(() -> com.sunclient.lyrics.Lyrics.status);
         section("Lyrics position", null, joined, across, up, place, side, sideAngle, walks, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
         section("Lyrics animation", null, entrance, emphasis, lift, wave, dots).when(() -> lyrics.on());
@@ -199,6 +205,7 @@ public class Skybeat extends Module {
         float[] a = accentOf(target != null ? target[1] : new float[]{1, 1, 1});
         for (int c = 0; c < 3; c++) accent[c] += (a[c] - accent[c]) * k;
         dome.frame(dt);
+        hear();
         if (motion.on()) rays.frame(dt);
         card.frame(dt);
     }
@@ -298,6 +305,7 @@ public class Skybeat extends Module {
         }
         raysWanted = domeWanted && sunSky() && card.alpha() >= 0.004f;
         if (raysWanted) {
+            beams(rays);
             rays.show(colors, lastLight, card.sunRadius(), card.curEl, -card.curAz);
             if (raysGpu == null) raysGpu = new com.sunclient.hooks.SkyGpu("Sun Skybeat rays", com.sunclient.sky.SunRays.TW, com.sunclient.sky.SunRays.TH, true, rays.mesh, rays.quads);
             if (rays.fresh) synchronized (rays.pixels) { raysGpu.upload(rays.pixels); rays.fresh = false; }
@@ -396,10 +404,16 @@ public class Skybeat extends Module {
         return true;
     }
 
+    /** The font that looks most like the lettering on the album cover. */
+    private static String coverFont() {
+        NowPlaying.Track t = NowPlaying.track();
+        return com.sunclient.lyrics.CoverFont.of(NowPlaying.art(), NowPlaying.artVersion(), t == null ? "" : t.title, t == null ? "" : t.artist, t == null ? "" : t.album);
+    }
+
     /** The lyrics' look from the options. */
     com.sunclient.lyrics.LyricsStyle lyricsStyle() {
         com.sunclient.lyrics.LyricsStyle s = new com.sunclient.lyrics.LyricsStyle();
-        s.font = font.get(); s.highlight = highlight.get(); s.align = align.get(); s.entrance = entrance.get(); s.gradient = gradient.get();
+        s.font = font.is("Match album cover") ? coverFont() : font.get(); s.highlight = highlight.get(); s.align = align.get(); s.entrance = entrance.get(); s.gradient = gradient.get();
         s.colours = textColours.get(); s.behind = inside.get(); s.apart = lyricsPlace().equals("Each line");
         s.sung = sung.argb(); s.unsung = waitingColour.argb(); s.second = gradientColour.argb();
         s.glowColour = glowColour.argb(); s.shadowColour = shadowColour.argb(); s.outlineColour = outlineColour.argb(); s.panelColour = panelColour.argb();
@@ -447,5 +461,26 @@ public class Skybeat extends Module {
 
     static int argb(float[] rgb) {
         return 0xFF000000 | (Math.round(clamp(rgb[0], 0, 1) * 255) << 16) | (Math.round(clamp(rgb[1], 0, 1) * 255) << 8) | Math.round(clamp(rgb[2], 0, 1) * 255);
+    }
+
+    // ------------------------------------------------------------------ the beat
+
+    /** Every frame: listens while something on the sky moves to the music. */
+    private void hear() {
+        if (!beat.on() || !(player.on() || sunSky())) return;
+        NowPlaying.Track t = NowPlaying.track();
+        com.sunclient.sky.Beats.want(com.sunclient.util.MusicEar.EAR, t == null ? "" : t.app, t != null && t.playing());
+    }
+
+    /** How much bigger the sun, record or cover is right now: swells with the bass, pops on a beat. */
+    float pulse() {
+        if (!beat.on()) return 1;
+        return 1 + 0.06f * com.sunclient.sky.Beats.bass() * bass.get().floatValue() / 100f + 0.10f * com.sunclient.sky.Beats.pop() * pop.get().floatValue() / 100f;
+    }
+
+    /** The beams follow the same beat. */
+    void beams(com.sunclient.sky.SunRays rays) {
+        rays.beat(beat.on() && NowPlaying.track() != null && com.sunclient.sky.Beats.live(), Math.min(1, com.sunclient.sky.Beats.bass() * bass.get().floatValue() / 100f),
+                Math.min(1, com.sunclient.sky.Beats.pop() * pop.get().floatValue() / 100f), com.sunclient.sky.Beats.count());
     }
 }

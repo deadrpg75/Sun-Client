@@ -29,6 +29,7 @@ public final class ClientSettings {
     public String lookScheme = "Sunset", lookCorners = "Round", lookButtons = "Pill", lookToggles = "Switch", lookCards = "Raised", lookEdges = "Hairline", glassBlur = "Soft", lookSize = "Normal", lookHeadings = "Sora";
     public String lastMenu = "", menuQuery = "", menuMod = "";
     public int menuChip = 0;
+    public float menuScroll = 0;
     public int menuTranslucent = 62, menuSolid = 92;
     /** Where SunNet party invites pop up in game (one of CORNERS). */
     public String invitePopup = "Top right";

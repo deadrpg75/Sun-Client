@@ -23,7 +23,7 @@ final class SingleInstance {
             int port = Integer.parseInt(Installer.readFile(f).trim());
             Socket s = new Socket();
             try {
-                s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 700);
+                s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 250);      // a launcher that is open answers at once; Windows retries a closed port for long
                 s.setSoTimeout(1500);
                 OutputStream out = s.getOutputStream();
                 out.write((open == null ? "sun-client show\n" : "sun-client open " + open.replace('\n', ' ') + "\n").getBytes(StandardCharsets.UTF_8));
@@ -45,6 +45,7 @@ final class SingleInstance {
             File f = portFile(paths);
             Writer w = new OutputStreamWriter(new FileOutputStream(f), StandardCharsets.UTF_8);
             try { w.write(String.valueOf(server.getLocalPort())); } finally { w.close(); }
+            f.deleteOnExit();                    // the next start has nobody to ask, so it doesn't wait for an answer
             Thread t = new Thread(new Runnable() {
                 public void run() {
                     while (true) {

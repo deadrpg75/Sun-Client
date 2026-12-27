@@ -4,6 +4,7 @@ import com.sunclient.config.ClientSettings;
 import com.sunclient.util.SkinManager;
 import com.sunclient.util.UiSound;
 import net.minecraft.client.gui.GuiScreen;
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import java.io.File;
@@ -30,6 +31,7 @@ public class SunSettingsScreen extends SunScreen {
         float pad = pad();
         float colW = Math.min(420, width - pad * 2);
         float x = (width - colW) / 2f;
+        top = searchBar(x, top, colW);
         float viewTop = top + 4, viewH = height - viewTop - 6;
 
         if (draggingVolume) {
@@ -43,7 +45,7 @@ public class SunSettingsScreen extends SunScreen {
         float y = viewTop - scroll;
 
         y = section("Theme", "Sunrise is light and energetic, Sunset calm. Auto follows " + (com.sunclient.util.OS.isMac() ? "your Mac's" : "your system's") + " light or dark mode.", x, y);
-        y = themes(x, y, colW) + 14;
+        if (shows("theme mode sunrise sunset light dark auto")) { y = heading(x, y); y = themes(x, y, colW) + 14; }
         y = row(x, y, colW, "Sunrise style", "A colour style for Sunrise (also in the lobby's Solarium).", new Control() {
             public void draw(float rx, float ry, float rw) { chips("srs", Theme.SUNRISE_STYLES, s.sunriseStyle, rx, ry, new Pick() {
                 public void pick(String v) { s.sunriseStyle = v; Theme.applySaved(); } }); }
@@ -68,10 +70,20 @@ public class SunSettingsScreen extends SunScreen {
                 public void pick(String v) { s.skinSource = v; SkinManager.reload(); } }); }
             public float width() { return chipsWidth(ClientSettings.SKIN_SOURCES); }
         });
+        if (shows("open sun client folder files config")) {
+        y = heading(x, y);
         float bw = Text.width("Open Sun Client folder", 7.5f, Text.SEMIBOLD) + 24;
         button("folder", "Open Sun Client folder", x + colW - bw, y + 2, bw, 16, false, new Runnable() {
             public void run() { open(ClientSettings.dir()); } });
         y += 30;
+        }
+
+        y = section("Right Shift menu", null, x, y);
+        y = row(x, y, colW, "Right Shift opens", "Last page: the page you left, exactly as it was. Logo: always the logo screen first.", new Control() {
+            public void draw(float rx, float ry, float rw) { chips("rshift", RIGHT_SHIFT, s.reopenMenu ? RIGHT_SHIFT[0] : RIGHT_SHIFT[1], rx, ry, new Pick() {
+                public void pick(String v) { s.reopenMenu = RIGHT_SHIFT[0].equals(v); } }); }
+            public float width() { return chipsWidth(RIGHT_SHIFT); }
+        });
 
         y = section("Sound", null, x, y);
         y = row(x, y, colW, "Click sound", "Played by every button. Click one to hear it.", new Control() {
@@ -107,7 +119,7 @@ public class SunSettingsScreen extends SunScreen {
                 public void pick(String v) { s.retina = !"Off".equals(v); s.lowResWorld = RETINA[1].equals(v); } }); }
             public float width() { return chipsWidth(RETINA); }
         });
-        if (s.retina != com.sunclient.util.Retina.enabled() && com.sunclient.util.MacFullscreen.isMac()) {
+        if (!searching() && s.retina != com.sunclient.util.Retina.enabled() && com.sunclient.util.MacFullscreen.isMac()) {
             Text.draw(s.retina ? "Turns on next time you start the game." : "Turns off next time you start the game.",
                     x + 12, y - 4, 7, Text.MEDIUM, Theme.ACCENT);
             y += 10;
@@ -120,7 +132,7 @@ public class SunSettingsScreen extends SunScreen {
                     public void pick(String v) { s.retina = "On".equals(v); } }); }
                 public float width() { return chipsWidth(HIGH); }
             });
-            if (s.retina != com.sunclient.util.Retina.windowsAware()) {
+            if (!searching() && s.retina != com.sunclient.util.Retina.windowsAware()) {
                 Text.draw(s.retina ? "Turns on next time you start the game." : "Turns off next time you start the game.",
                         x + 12, y - 4, 7, Text.MEDIUM, Theme.ACCENT);
                 y += 10;
@@ -134,18 +146,67 @@ public class SunSettingsScreen extends SunScreen {
             public float width() { return chipsWidth(ClientSettings.CORNERS); }
         });
 
-        y = section("Keybinds", "Click a key, then press the new one, or hold one and press another for both (Left Shift + A). Esc cancels, Backspace clears, right click resets. Mods keep their own keys in their options.", x, y);
+        y = section("Keybinds", "Click a key, then press the new one (or hold one and press another). Backspace clears, right click resets.", x, y);
         for (int i = 0; i < KEYS.length; i++) y = row(x, y, colW, KEYS[i].getName(), KEY_DESC[i], keyControl(KEYS[i]));
 
         y = section("Text", null, x, y);
         y = row(x, y, colW, "Sharp text", "Smooth Inter and Sora in Solar menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
             public void run() { s.sharpText = !s.sharpText; } }));
 
+        if (searching() && !hit) Text.centered("No setting matches \"" + query + "\"", x + colW / 2f, y + 24, 8, Text.MEDIUM, Theme.INK_SOFT);
         unclip();
         scrollMax = Math.max(0, (y + scroll) - (viewTop + viewH) + 12);
     }
 
     // ------------------------------------------------------------------ layout pieces
+
+    private static final String[] RIGHT_SHIFT = {"Last page", "Logo"};
+
+    // search: type anywhere on the page; only this page has it, not the pages that borrow its rows
+    private String query = "", group, groupNote;
+    private boolean hit;
+
+    private boolean searchable() { return getClass() == SunSettingsScreen.class; }
+    protected final boolean searching() { return !query.trim().isEmpty(); }
+
+    private float searchBar(float x, float top, float w) {
+        hit = false;
+        group = groupNote = null;
+        float y = top + 2, h = 18;
+        MenuStyle.box(x, y, w, h, 5, menu ? 0x38000000 : Theme.SURFACE_LO, menu ? 0x28FFFFFF : Theme.LINE);
+        Icons.search(x + 11, y + h / 2f, Theme.INK_SOFT);
+        float ty = y + (h - Text.height(7.5f)) / 2f;
+        if (query.isEmpty()) Text.draw("Search settings", x + 22, ty, 7.5f, Text.REGULAR, Theme.INK_FAINT);
+        float qw = Text.draw(query, x + 22, ty, 7.5f, Text.MEDIUM, Theme.INK);
+        if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(x + 22 + qw, y + 4.5f, 0.7f, 9, Theme.INK_SOFT);
+        if (!query.isEmpty()) {
+            boolean over = hit(x + w - 18, y + 1, 16, 16, new Runnable() { public void run() { query = ""; scroll = scrollTarget = 0; } });
+            Icons.close(x + w - 10, y + h / 2f, over ? Theme.INK_STRONG : Theme.INK_SOFT);
+        }
+        return y + h + 2;
+    }
+
+    /** Whether something with these words is drawn now (always, unless you're searching). */
+    private boolean shows(String words) { return !searching() || ModuleSettings.has(group + " " + words, query.toLowerCase()); }
+
+    /** While searching, a group's title is drawn only once something in it matches. */
+    private float heading(float x, float y) {
+        if (!searching()) return y;
+        hit = true;
+        if (groupNote == null) return y;
+        groupNote = null;
+        return title(group, null, x, y);
+    }
+
+    @Override
+    protected void keyTyped(char c, int key) {
+        if (searchable()) {
+            if (key == Keyboard.KEY_ESCAPE && !query.isEmpty()) { query = ""; scroll = scrollTarget = 0; return; }
+            if (key == Keyboard.KEY_BACK) { if (!query.isEmpty()) query = query.substring(0, query.length() - 1); scrollTarget = 0; return; }
+            if (c >= 32 && c != 127 && query.length() < 40 && (c != ' ' || !query.isEmpty())) { query += c; scrollTarget = 0; return; }
+        }
+        super.keyTyped(c, key);
+    }
 
     private static final String[] ESC_MENUS = {"Solar", "Minecraft"};
 
@@ -176,6 +237,11 @@ public class SunSettingsScreen extends SunScreen {
     protected interface Pick { void pick(String value); }
 
     protected float section(String title, String note, float x, float y) {
+        if (searching()) { group = title; groupNote = title; return y; }
+        return title(title, note, x, y);
+    }
+
+    private float title(String title, String note, float x, float y) {
         Text.draw(title.toUpperCase(), x, y, 7, Text.BOLD, Theme.ACCENT);
         y += Text.height(7) + 3;
         if (note != null) {
@@ -189,6 +255,10 @@ public class SunSettingsScreen extends SunScreen {
     private com.sunclient.module.Impact.Level rowLevel;
 
     protected float row(float x, float y, float w, String label, String desc, Control c) {
+        if (searching()) {
+            if (!shows(label + " " + desc)) { rowLevel = null; return y; }
+            y = heading(x, y);
+        }
         float h = 34;
         Theme.card(x, y, w, h, 7, menu ? Theme.alpha(Theme.SURFACE, Theme.LIGHT ? 0xB0 : 0x90) : Theme.SURFACE);
         float cw = c.width();

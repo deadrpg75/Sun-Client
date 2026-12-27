@@ -29,6 +29,60 @@ final class ModuleSettings {
         return h;
     }
 
+    // ------------------------------------------------------------------ search
+
+    /** Every word of {@code words} (lower case) is somewhere in {@code text}. */
+    static boolean has(String text, String words) {
+        if (text == null) return false;
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+        for (String w : words.trim().split("\\s+")) if (!t.contains(w)) return false;
+        return true;
+    }
+
+    private static boolean marks(String group, Setting<?> s, String words) {
+        return !words.isEmpty() && (has(s.getName(), words) || (group != null && has(group + " " + s.getName(), words)));
+    }
+
+    /** The first option of {@code m} the words fit (a group's title counts for the group), or null. */
+    static String find(Module m, String words) {
+        for (com.sunclient.module.Section g : m.page()) {
+            if (g.title != null && has(g.title, words)) return g.title;
+            for (Setting<?> s : g.rows) {
+                if (marks(g.title, s, words)) return s.getName();
+            }
+        }
+        return null;
+    }
+
+    /** The words the options page was opened with: options that fit them are tinted. */
+    static String marked = "";
+
+    /** Opens the groups the words are in and returns how far down the first hit is. */
+    static float reveal(Module m, String words) {
+        marked = words;
+        for (com.sunclient.module.Section g : m.page()) {
+            boolean in = g.title != null && has(g.title, words);
+            for (Setting<?> s : g.rows) in |= marks(g.title, s, words);
+            if (in && !g.open(m)) com.sunclient.config.ClientSettings.get().foldSection(g.key(m));
+        }
+        float y = 0;
+        String group = null;
+        for (Object item : items(m)) {
+            if (item instanceof com.sunclient.module.Section) {
+                com.sunclient.module.Section g = (com.sunclient.module.Section) item;
+                group = g.title;
+                if (group != null && has(group, words)) return Math.max(0, y - 6);
+                y += sectionHeight(g);
+                continue;
+            }
+            Setting<?> s = (Setting<?>) item;
+            float h = rowHeight(s);
+            if (h > 0 && marks(group, s, words)) return Math.max(0, y - 30);
+            y += h;
+        }
+        return 0;
+    }
+
     /** Height of the line above the main options. */
     static final float HEADING = 22;
     private static final java.util.Set<String> STYLE = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -143,11 +197,14 @@ final class ModuleSettings {
             if (!sc.mouseDown) dragging = null;
             else dragging.setFraction(Math.max(0, Math.min(1, (sc.mx - dragX) / dragW)));
         }
+        String group = null;
         for (Object item : items(m)) {
+            if (item instanceof com.sunclient.module.Section) group = ((com.sunclient.module.Section) item).title;
             if (item instanceof com.sunclient.module.Section) { y += drawSection(sc, m, (com.sunclient.module.Section) item, x, y, w); continue; }
             final Setting<?> s = (Setting<?>) item;
             float rh = rowHeight(s);
             if (rh == 0) continue;
+            if (marks(group, s, marked)) RenderUtil.roundedRect(x + 2, y + 1, w - 2, rh - 3, 4, Theme.alpha(Theme.ACCENT, 0x2C));
             RenderUtil.rect(x, y + rh - 0.5f, w, 0.5f, Theme.alpha(Theme.LINE, 0x90));
             if (Impact.rated(s)) {
                 int ic = Impact.color(Impact.setting(m, s, ModMenuScreen.quality()));

@@ -57,6 +57,7 @@ public final class ShaderBench {
                 mc.player.connection.sendCommand("time set 3000");
                 mc.player.connection.sendCommand("weather clear");
                 forest(mc);
+                if (Boolean.getBoolean("sun.shaderbench.behind")) mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
                 next(mc);
                 since += Long.getLong("sun.shaderbench.load", 6000);
                 return;

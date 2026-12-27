@@ -48,16 +48,30 @@ public class ModMenuScreen extends SunScreen {
 
     private List<Module> visible() {
         List<Module> out = new ArrayList<Module>();
+        List<Module> deep = new ArrayList<Module>();
         String q = query.toLowerCase();
         for (Module m : Modules.all()) {
             if (tab == 1 && !m.isEnabled()) continue;
             if (tab == 2 && !m.tab().equals("HUD")) continue;
             if (tab == 3 && !m.tab().equals("Mods")) continue;
             if (tab == 4 && !m.tab().equals("Performance")) continue;
-            if (!q.isEmpty() && !m.getName().toLowerCase().contains(q) && !m.getDescription().toLowerCase().contains(q)) continue;
-            out.add(m);
+            if (q.trim().isEmpty() || ModuleSettings.has(m.getName() + " " + m.getDescription(), q)) out.add(m);
+            else if (inside(m) != null) deep.add(m);
         }
+        out.addAll(deep);                                  // mods with an option of that name come after the mods themselves
         return out;
+    }
+
+    private final java.util.Map<Module, String> found = new java.util.HashMap<Module, String>();
+    private String foundFor = "";
+
+    /** The option of {@code m} you searched for, when the mod's own name isn't it; null otherwise. */
+    private String inside(Module m) {
+        String q = query.trim().toLowerCase();
+        if (q.isEmpty()) return null;
+        if (!q.equals(foundFor)) { found.clear(); foundFor = q; }
+        if (!found.containsKey(m)) found.put(m, ModuleSettings.has(m.getName(), q) ? null : ModuleSettings.find(m, q));
+        return found.get(m);
     }
 
     static boolean quality() { return "quality".equals(com.sunclient.config.ClientSettings.get().impactView); }
@@ -226,12 +240,12 @@ public class ModMenuScreen extends SunScreen {
             chip("tab" + i, TABS[i], x, y, w, 17, tab == i, Theme.ACCENT, new Runnable() { public void run() { tab = idx; scroll = scrollTarget = 0; } });
             x += w + 4;
         }
-        float sw = Math.min(140, x0 + w0 - x - 6), sx = x0 + w0 - sw;
+        float sw = Math.min(150, x0 + w0 - x - 6), sx = x0 + w0 - sw;
         if (sw > 50) {
             MenuStyle.box(sx, y, sw, 17, 4, 0x38000000, 0x28FFFFFF);
             Icons.search(sx + 10, y + 8.5f, Theme.INK_SOFT);
             float ty = y + (17 - Text.height(7.5f)) / 2f;
-            if (query.isEmpty()) Text.draw("Search", sx + 20, ty, 7.5f, Text.REGULAR, Theme.INK_FAINT);
+            if (query.isEmpty()) Text.draw("Search mods and options", sx + 20, ty, 7.5f, Text.REGULAR, Theme.INK_FAINT);
             float qw = Text.draw(Text.trim(query, sw - 40, 7.5f, Text.MEDIUM), sx + 20, ty, 7.5f, Text.MEDIUM, Theme.INK);
             if (naming == null && (System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(sx + 20 + qw, y + 4, 0.7f, 9, Theme.INK_SOFT);
             if (!query.isEmpty()) {
@@ -259,7 +273,7 @@ public class ModMenuScreen extends SunScreen {
             RenderUtil.roundedRect(tx, gy, 2.5f, gh, 1.25f, 0x18FFFFFF);
             RenderUtil.roundedRect(tx, gy + (gh - th) * (scroll / scrollMax), 2.5f, th, 1.25f, 0x70FFFFFF);
         }
-        if (list.isEmpty()) Text.centered(query.isEmpty() ? "Nothing here yet" : "No mods match \"" + query + "\"", x0 + w0 / 2f, gy + 40, 8, Text.MEDIUM, Theme.INK_SOFT);
+        if (list.isEmpty()) Text.centered(query.isEmpty() ? "Nothing here yet" : "Nothing matches \"" + query + "\"", x0 + w0 / 2f, gy + 40, 8, Text.MEDIUM, Theme.INK_SOFT);
         footer(x0, w0);
     }
 
@@ -299,7 +313,9 @@ public class ModMenuScreen extends SunScreen {
         boolean oo = has && hit(bx, rowY, ow, 15, opts, opts);
         float of = fade("opt" + m.getId(), oo);
         Look.secondary(bx, rowY, ow, 15, of);
-        Text.centered(has ? "Options" : "No options", bx + ow / 2f, rowY + (15 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, has ? Theme.INK : Theme.INK_FAINT);
+        String at = inside(m);
+        if (at != null) RenderUtil.roundedRect(bx, rowY, ow, 15, 7.5f, Theme.alpha(Theme.ACCENT, 0x40));
+        Text.centered(at != null ? Text.trim(at, ow - 8, 6.5f, Text.SEMIBOLD) : has ? "Options" : "No options", bx + ow / 2f, rowY + (15 - Text.height(6.5f)) / 2f, 6.5f, Text.SEMIBOLD, has ? Theme.INK : Theme.INK_FAINT);
 
         float tw = 22, th = 12, tx = x + w - 6 - tw, ty = rowY + 1.5f;
         boolean so = hit(tx - 2, rowY, tw + 4, 15, toggle, opts);
@@ -320,9 +336,12 @@ public class ModMenuScreen extends SunScreen {
     }
 
     private void openSettings(Module m) {
+        String at = page == 0 && open == null ? inside(m) : null;
         open = m;
         page = 0;
-        scrollTarget = scroll = 0;
+        scrollTarget = scroll = scrollMax = 0;
+        ModuleSettings.marked = "";
+        if (at != null) scrollTo(ModuleSettings.reveal(m, query.trim().toLowerCase()));
     }
 
     private void options(float x, float y, float w) {
@@ -411,7 +430,7 @@ public class ModMenuScreen extends SunScreen {
         y += 28;
         String[] tl = {"Liquid glass", "Sunrise intro", "Remember search", "Reopen last page"};
         String[] td = {"Panels bend and blur what's behind them", "The sun and clouds when Right Shift opens the logo screen",
-                "Keeps the words you searched for", "Right Shift brings back the page you left"};
+                "Keeps the words you searched for", "Right Shift opens the page you left, as it was"};
         boolean[] on = {s.liquidGlass, s.sunIntro, s.rememberSearch, s.reopenMenu};
         float rw = (w - 8) / 2f;
         for (int i = 0; i < 4; i++) {

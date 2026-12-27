@@ -77,6 +77,7 @@ final class SkybeatSky {
     private void drawRays(float partialTicks) {
         float alpha = mod.stage.alpha() * Math.min(1f, mod.amount), az = mod.stage.azimuth();
         if (!mod.sunSky() || alpha < 0.004f) return;
+        mod.beams(rays);
         rays.show(mod.colors, mod.lastLight, mod.stage.sunRadius(), mod.stage.elevation(), -az);
         int tw = com.sunclient.sky.SunRays.TW, th = com.sunclient.sky.SunRays.TH;
         if (raysTex < 0) {

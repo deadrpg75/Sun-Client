@@ -103,6 +103,11 @@ final class HeroMotion {
     }
 
     private static BufferedImage read(String name) {
+        BufferedImage made = Preload.take("home " + name);
+        return made != null ? made : load(name);
+    }
+
+    static BufferedImage load(String name) {
         try (InputStream in = HeroMotion.class.getResourceAsStream(DIR + name)) {
             return in == null ? null : ImageIO.read(in);
         } catch (Exception e) {

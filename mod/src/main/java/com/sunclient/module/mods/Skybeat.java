@@ -59,9 +59,14 @@ public class Skybeat extends Module {
         }
     }));
 
+    // the sun, record and beams move to the music (Beats)
+    public final BoolSetting beat = add(new BoolSetting("Move to the beat", false));
+    public final NumberSetting pop = add(new NumberSetting("Pop on beats", 100, 0, 200, 10, "%"));
+    public final NumberSetting bass = add(new NumberSetting("Bass", 100, 0, 200, 10, "%"));
+
     // lyrics standing in the world (SkybeatLyrics)
     public final BoolSetting lyrics = add(new BoolSetting("Lyrics", true));
-    public final ModeSetting font = add(new ModeSetting("Lyrics font", "Minecraft", "Inter", "Inter Bold", "Sora"));
+    public final ModeSetting font = add(new ModeSetting("Lyrics font", "Minecraft", "Inter", "Inter Bold", "Sora", "Match album cover"));
     public final NumberSetting textSize = add(new NumberSetting("Lyrics size", 100, 25, 400, 5, "%"));
     public final NumberSetting distance = add(new NumberSetting("Lyrics distance", 24, 3, 100, 1, " blocks"));
     public final ModeSetting place = add(new ModeSetting("Lyrics place", "Each line", "Follow me", "View", "Fixed"));
@@ -142,6 +147,7 @@ public class Skybeat extends Module {
         com.sunclient.event.EventBus.register(this);          // draws the lyrics
         section(null, null, theme, hue, saturation, style, motion, strength, transition, clouds, joined);
         section("Sky player", player, folds, size, position, azimuth, height, arrows, vinyl, reset);
+        section("Beat", beat, pop, bass).note(() -> beat.on() ? com.sunclient.sky.Beats.status : "Listens to the music on this computer. Nothing is saved or sent.");
         section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing, lyricsFolder).note(() -> com.sunclient.lyrics.Lyrics.status);
         section("Lyrics position", null, joined, across, up, place, side, sideAngle, walks, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
         section("Lyrics animation", null, entrance, emphasis, lift, wave, dots).when(() -> lyrics.on());
@@ -267,8 +273,30 @@ public class Skybeat extends Module {
         float[] acc = albumAccent != null && NowPlaying.track() != null ? albumAccent
                 : target != null ? accentOf(mix(target[0], target[1], 0.3f)) : new float[]{1f, 1f, 1f};
         ease(accent, acc, k);
+        hear();
         dome.frame(dt);
         stage.frame(dt);
+    }
+
+    // ------------------------------------------------------------------ the beat
+
+    /** Every frame: listens while something on the sky moves to the music. */
+    private void hear() {
+        if (!beat.on() || !(player.on() || sunSky())) return;
+        NowPlaying.Track t = NowPlaying.track();
+        com.sunclient.sky.Beats.want(com.sunclient.util.MusicEar.EAR, t == null ? "" : t.app, t != null && t.playing());
+    }
+
+    /** How much bigger the sun, record or cover is right now: swells with the bass, pops on a beat. */
+    float pulse() {
+        if (!beat.on()) return 1;
+        return 1 + 0.06f * com.sunclient.sky.Beats.bass() * bass.getFloat() / 100f + 0.10f * com.sunclient.sky.Beats.pop() * pop.getFloat() / 100f;
+    }
+
+    /** The beams follow the same beat. */
+    void beams(com.sunclient.sky.SunRays rays) {
+        rays.beat(beat.on() && NowPlaying.track() != null && com.sunclient.sky.Beats.live(), Math.min(1, com.sunclient.sky.Beats.bass() * bass.getFloat() / 100f),
+                Math.min(1, com.sunclient.sky.Beats.pop() * pop.getFloat() / 100f), com.sunclient.sky.Beats.count());
     }
 
     /** The four sky colours the settings ask for now, or null for the vanilla sky. */
@@ -409,10 +437,16 @@ public class Skybeat extends Module {
         return true;
     }
 
+    /** The font that looks most like the lettering on the album cover. */
+    private static String coverFont() {
+        NowPlaying.Track t = NowPlaying.track();
+        return com.sunclient.lyrics.CoverFont.of(NowPlaying.art(), NowPlaying.artVersion(), t == null ? "" : t.title, t == null ? "" : t.artist, t == null ? "" : t.album);
+    }
+
     /** The lyrics' look from the options. */
     com.sunclient.lyrics.LyricsStyle lyricsStyle() {
         com.sunclient.lyrics.LyricsStyle s = new com.sunclient.lyrics.LyricsStyle();
-        s.font = font.get(); s.highlight = highlight.get(); s.align = align.get(); s.entrance = entrance.get(); s.gradient = gradient.get();
+        s.font = font.is("Match album cover") ? coverFont() : font.get(); s.highlight = highlight.get(); s.align = align.get(); s.entrance = entrance.get(); s.gradient = gradient.get();
         s.colours = textColours.get(); s.behind = inside.get(); s.apart = lyricsPlace().equals("Each line");
         s.sung = sung.get(); s.unsung = waitingColour.get(); s.second = gradientColour.get();
         s.glowColour = glowColour.get(); s.shadowColour = shadowColour.get(); s.outlineColour = outlineColour.get(); s.panelColour = panelColour.get();

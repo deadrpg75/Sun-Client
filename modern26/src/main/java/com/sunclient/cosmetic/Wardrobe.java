@@ -17,7 +17,7 @@ public final class Wardrobe {
     /** How the wearer moves, for wings and tails, and what armour hides. */
     public static final class Motion {
         public boolean onGround = true, helmet, chestplate, boots, sneaking;
-        /** A cape is worn too: the wings start at its edges and it hangs a little further out, so they never cross. */
+        /** A cape is worn too: the wings come out through it at the shoulder blades, so they stay on the back. */
         public boolean cape;
         /** 0 standing still .. 1 sprinting. */
         public float speed;
@@ -32,7 +32,7 @@ public final class Wardrobe {
     }
 
     /** How far the cape moves away from the back when wings are worn (blocks). */
-    public static final float CAPE_OUT = 1.3f / 16;
+    public static final float CAPE_OUT = 0.3f / 16;
 
     public static void render(ModelPlayer m, Fit fit, Motion mo, boolean slim) {
         if (fit == null || fit.isEmpty()) return;
@@ -730,9 +730,9 @@ public final class Wardrobe {
         float lift = c.style == Catalog.W_BUTTERFLY ? 12 : 18 + (air ? 10 * beat : 0);
         final float L = c.style == Catalog.W_BUTTERFLY ? 15 : 19, H = c.style == Catalog.W_BUTTERFLY ? 15 : 17;
 
-        // Keep them out of the body: they start behind the jacket (or the chestplate), beside the cape, never fold flatter
+        // Keep them out of the body: they start behind the jacket (or the chestplate), through the cape, never fold flatter
         // than a little off the back, and lean back out of the way of the arms while the wearer runs.
-        final float hinge = mo.cape ? 5.3f : 1.2f, out = mo.chestplate ? 3.4f : 2.85f;
+        final float hinge = mo.cape ? 1.7f : 1.2f, out = (mo.chestplate ? 3.4f : 2.85f) + (mo.cape ? 0.75f : 0);
         double arm = Math.min(1, mo.speed) * 1.0;
         float least = Math.max(14, Math.min(58, (float) Math.toDegrees(Math.atan((9 * Math.sin(arm) + 2.3 * Math.cos(arm) - out) / 2.8))));
         float range = Math.min(2 * amp, 82 - least);

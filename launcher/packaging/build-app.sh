@@ -33,10 +33,14 @@ iconutil -c icns "$WORK/Sun.iconset" -o "$WORK/Sun.icns"
   --mac-package-identifier com.sunclient.launcher \
   --mac-package-name "Sun Client" \
   --dest "$OUT"
+/usr/libexec/PlistBuddy -c "Add :NSAudioCaptureUsageDescription string 'Skybeat moves to the beat of your music. The sound is only measured on this Mac, never saved or sent.'" "$OUT/Sun Client.app/Contents/Info.plist"
+# Java's own classes, prepared once: every start skips reading them one by one (3 MB in the download)
+"$OUT/Sun Client.app/Contents/runtime/Contents/Home/bin/java" -Xshare:dump >/dev/null 2>&1
+codesign --force --deep --preserve-metadata=identifier,entitlements,flags -s - "$OUT/Sun Client.app" 2>/dev/null
 # Install into /Applications and leave no second copy behind: macOS registers every .app it sees,
 # so a copy in the build folder shows up as a duplicate "Sun Client" in Launchpad and Finder.
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-APP="/Applications/Sun Client.app"
+APP="${SUN_APP:-/Applications/Sun Client.app}"      # SUN_APP: somewhere else, for tests
 rm -rf "$APP"
 ditto "$OUT/Sun Client.app" "$APP"
 "$LSREG" -u "$OUT/Sun Client.app" >/dev/null 2>&1 || true

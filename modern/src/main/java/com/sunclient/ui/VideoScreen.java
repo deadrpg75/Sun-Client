@@ -34,6 +34,8 @@ public class VideoScreen extends SunSettingsScreen {
 
     /** What opens instead of {@code screen}: this page, or with the branching Esc menu Minecraft's own options as branches. */
     public static Screen instead(Screen screen, Screen from) {
+        // Back from this page to the menu it was opened from: replacing that again would never let you out
+        if (from instanceof VideoScreen && ((VideoScreen) from).parent == screen) return screen;
         if (!Radial.applies(from)) return new VideoScreen(from, screen);
         if (screen instanceof net.minecraft.client.gui.screens.options.VideoSettingsScreen) return screen;
         sodium = screen;
@@ -47,7 +49,7 @@ public class VideoScreen extends SunSettingsScreen {
     // ------------------------------------------------------------------ presets
 
     public static final String[] PRESETS = {"Max FPS", "Balanced", "Quality", "Ultra"};
-    public static final String[] PRESET_NOTE = {"Every frame you can get.", "Sharp and smooth.", "Retina, far and detailed.", "Everything on."};
+    public static final String[] PRESET_NOTE = {"Every frame you can get.", "Sharp and smooth.", "Far and detailed.", "Everything on."};
 
     /** Applies a quality preset to Minecraft's options and Sun Client's resolution. */
     public static void apply(String preset) {
@@ -60,8 +62,8 @@ public class VideoScreen extends SunSettingsScreen {
         set(o.simulationDistance(), new int[]{6, 8, 10, 12}[q]);
         set(o.ambientOcclusion(), q > 0);
         set(o.biomeBlendRadius(), new int[]{0, 2, 3, 5}[q]);
-        set(o.mipmapLevels(), new int[]{0, 3, 4, 4}[q]);
-        set(o.maxAnisotropyBit(), new int[]{0, 1, 2, 3}[q]);
+        set(o.mipmapLevels(), 4);
+        set(o.maxAnisotropyBit(), new int[]{1, 1, 2, 3}[q]);
         pick(o.textureFiltering(), q >= 2 ? "ANISOTROPIC" : "RGSS");
         set(o.entityDistanceScaling(), new double[]{0.75, 1.0, 1.25, 1.5}[q]);
         pick(o.cloudStatus(), q == 0 ? "OFF" : q == 1 ? "FAST" : "FANCY");
@@ -72,7 +74,7 @@ public class VideoScreen extends SunSettingsScreen {
         if (q == 0) { set(o.enableVsync(), false); set(o.framerateLimit(), 260); }
         if (MAC) {
             s.retina = true;
-            s.lowResWorld = q < 2;                 // Quality and Ultra keep the world at full Retina resolution
+            s.lowResWorld = q < 1;                 // all but Max FPS keep the world at full Retina resolution
             s.syncRetina();
         }
         s.videoPreset = preset;
@@ -121,7 +123,7 @@ public class VideoScreen extends SunSettingsScreen {
         y = section("Display", null, x, y);
         if (MAC) {
             final String[] R = {"Off", "Menus only", "Full"};
-            y = row(x, y, colW, "Resolution", "Full draws the world at Retina sharpness. Menus only keeps menus sharp and the world fast.", chipsC("res", R,
+            y = row(x, y, colW, "Resolution", "Full draws the world at Retina sharpness. Menus only keeps the lobby sharp and the world fast.", chipsC("res", R,
                     !s.retina ? "Off" : s.lowResWorld ? "Menus only" : "Full", v -> { s.retina = !"Off".equals(v); s.lowResWorld = "Menus only".equals(v); s.syncRetina(); custom(); }));
         }
         y = row(x, y, colW, "Fullscreen", "Fill the whole screen.", bool("fs", o.fullscreen()));

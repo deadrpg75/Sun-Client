@@ -10,14 +10,14 @@ import org.lwjgl.system.macosx.ObjCRuntime;
 /**
  * macOS Retina modes on 26.x (SDL3 + OpenGL). The window is always made high pixel density when Retina is on
  * (WindowMixin); at 1x the view's wantsBestResolutionOpenGLSurface is turned off and the framebuffer size is held to
- * the window size. Off: 1x. Full: 2x. Menus only: 2x on the title screen and while a Sun Client menu is open
- * (Right Shift), 1x while you play, so in-game FPS is the same as with Retina off.
+ * the window size. Off: 1x. Full: 2x. Menus only: 2x on the title screen and in the lobby,
+ * 1x in a world, so in-game FPS is the same as with Retina off.
  */
 public final class RetinaSwitch {
     private RetinaSwitch() {}
 
     /** Solar Settings → Retina resolution, the line under the title. */
-    public static final String DESCRIPTION = "Menus only: sharp menus, game at 1x (same FPS as Off). Full costs FPS.";
+    public static final String DESCRIPTION = "Menus only: sharp lobby, 1x in a world (same FPS as Off). Full costs FPS.";
 
     public interface Duck { void sun$refresh(); }
 
@@ -34,11 +34,9 @@ public final class RetinaSwitch {
         ClientSettings s = ClientSettings.get();
         if (!s.retina) return true;
         Minecraft mc = Minecraft.getInstance();
-        // Menus only: 1x while you play; Sun Client's own menus stay sharp in a world too
+        // Menus only: 1x in a world, menus included: switching for every menu made macOS build a new surface each time
         if (mc == null || mc.gui == null) return false;            // called while the window is made, before Gui exists
-        Object sc = mc.gui.screen();
-        boolean sun = sc != null && sc.getClass().getName().startsWith("com.sunclient.ui.");
-        return s.lowResWorld && mc.level != null && !sun;
+        return s.lowResWorld && mc.level != null;
     }
 
     public static void tick(Minecraft mc) {

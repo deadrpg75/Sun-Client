@@ -110,4 +110,10 @@ public final class MacNative {
     static native boolean recFrame(long handle, java.nio.ByteBuffer pixels, int stride, long timeNs);
     static native boolean recSaveLast(long handle, String out, int seconds);
     static native void recClose(long handle);
+
+    /** The sound of one music app, for {@link MusicEar} (macOS 14.2+). */
+    static native int earOpen(String bundle);
+    static native int earRate();
+    static native int earRead(float[] into);
+    static native void earClose();
 }

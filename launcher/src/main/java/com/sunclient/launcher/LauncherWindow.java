@@ -50,7 +50,18 @@ final class LauncherWindow {
     final HomePage home;
     final BrowsePage browse;
     final InstancePage instancePage;
-    final SettingsPage settingsPage;
+    private SettingsPage settingsPage;
+    private final JPanel settingsSlot = new JPanel(new BorderLayout());
+
+    /** The Settings page, made right after the window is up (or when something needs it sooner). */
+    SettingsPage settingsPage() {
+        if (settingsPage == null) {
+            settingsPage = new SettingsPage(this);
+            settingsSlot.add(settingsPage, BorderLayout.CENTER);
+            settingsSlot.revalidate();
+        }
+        return settingsPage;
+    }
     final ConsolePage consolePage;
     String page = "home";
 
@@ -59,7 +70,7 @@ final class LauncherWindow {
     private Color statusColor = Ui.MUTED;
     final List<String[]> activity = new ArrayList<String[]>(); // {time, text}
     BufferedImage backdrop;
-    final List<BufferedImage> covers = new ArrayList<BufferedImage>();
+    private volatile List<BufferedImage> covers = new ArrayList<BufferedImage>();
 
     final ExecutorService jobs = Executors.newFixedThreadPool(3, new ThreadFactory() {
         public Thread newThread(Runnable r) { Thread t = new Thread(r, "sun-job"); t.setDaemon(true); return t; }
@@ -76,7 +87,7 @@ final class LauncherWindow {
     /** {@code target} = what a desktop icon wants to start (Shortcuts), null to just open. */
     static void open(final Paths paths, final Settings settings, final Instances instances, final String target) {
         SwingUtilities.invokeLater(new Runnable() {
-            public void run() { LauncherWindow w = new LauncherWindow(paths, settings, instances); w.showFrame(); if (target != null) w.openTarget(target); }
+            public void run() { Startup.mark("UI thread"); LauncherWindow w = new LauncherWindow(paths, settings, instances); Startup.mark("window made"); w.showFrame(); Startup.mark("window shown"); if (target != null) w.openTarget(target); }
         });
     }
 
@@ -84,14 +95,19 @@ final class LauncherWindow {
         this.paths = paths;
         this.settings = settings;
         this.instances = instances;
-        Ui.applyTheme(Ui.resolveTheme(settings.theme));
+        String theme = Preload.take("theme");
+        Ui.applyTheme(theme != null ? theme : Ui.resolveTheme(settings.theme));
         Ui.Images.cacheDir = paths.cache;
         InstanceIcons.clientJar = paths.clientJar();
         Skins.dir = new File(paths.cache, "skins");
         ServerStatus.iconDir = new File(paths.cache, "servers");
         loadArtwork();
+        final boolean sunny = "Sunrise".equals(wantedIcon());
+        Preload.start("icon", () -> iconSizes(renderIcon(512, sunny)));
+        Startup.mark("theme, artwork");
 
         root = new Sky();
+        loadCovers();
         focus = new Anim.Value(0, root);
         sidebar = new SidebarPanel(this);
         instancesPage = new InstancesPage(this);
@@ -99,7 +115,7 @@ final class LauncherWindow {
         home = new HomePage(this);
         browse = new BrowsePage(this);
         instancePage = new InstancePage(this);
-        settingsPage = new SettingsPage(this);
+        settingsSlot.setOpaque(false);
         consolePage = new ConsolePage(this);
         net = com.sunclient.net.SunNet.get(paths.base);
         net.setNotifier(new com.sunclient.net.SunNet.Notifier() {
@@ -117,6 +133,7 @@ final class LauncherWindow {
         MacNotify.handler = (id, action) -> notificationAction(id, action);
         new Thread(MacNotify::available, "notifications").start();     // registers the Accept / Reject / Snooze actions
         friendsPage = new FriendsPage(this);
+        Startup.mark("pages");
         net.addListener(() -> SwingUtilities.invokeLater(() -> { if (sidebar != null) sidebar.repaint(); }));
 
         pages.setOpaque(false);
@@ -124,7 +141,7 @@ final class LauncherWindow {
         pages.add(inset(instancesPage), "instances");
         pages.add(inset(browse), "browse");
         pages.add(inset(instancePage), "instance");
-        pages.add(inset(settingsPage), "settings");
+        pages.add(inset(settingsSlot), "settings");
         pages.add(inset(consolePage), "console");
         pages.add(inset(friendsPage), "friends");
 
@@ -149,7 +166,6 @@ final class LauncherWindow {
         refresh();
         show("home");
         log.line("Sun Client " + VERSION + " — data folder: " + paths.base);
-        if (settings.javaPath.isEmpty()) log.line("No Java 8 on this computer yet: Sun Client downloads its own the first time you play 1.8.9.");
     }
 
     private Rectangle windowedBounds;
@@ -218,7 +234,7 @@ final class LauncherWindow {
         pill = new ThemePill(t -> {
             settings.theme = t;
             settings.save();
-            settingsPage.syncTheme();
+            settingsPage().syncTheme();
             switchTheme(t);
             if (tour != null) tour.event("theme");
         });
@@ -273,12 +289,19 @@ final class LauncherWindow {
             frame.setFocusableWindowState(false);
             frame.setLocation(20000, 100);
         }
+        Startup.mark("before show");
         frame.setVisible(true);
         place.run();
         Progress.changed = () -> SwingUtilities.invokeLater(() -> { home.repaint(); instancePage.refreshPlay(); });
         finishDefaultSetup();
         InstanceIcons.fetchTextures(paths, () -> { if (frame != null) frame.repaint(); });
         tour = new Tour(this);
+        javax.swing.Timer rest = new javax.swing.Timer(400, e -> {
+            MacMenu.install(new Runnable() { public void run() { checkFromMenu(); } });
+            settingsPage();                                         // ready before you go there
+        });
+        rest.setRepeats(false);
+        rest.start();
         String shots = System.getProperty("sun.shots");
         if (shots != null) { Shots.run(this, new File(shots)); return; }
         if (Boolean.getBoolean("sun.perf")) { Shots.perf(this); return; }
@@ -294,7 +317,6 @@ final class LauncherWindow {
             settings.save();
             new javax.swing.Timer(700, e -> { ((javax.swing.Timer) e.getSource()).stop(); if (after.isEmpty()) play(); else openTarget(after); }).start();
         }
-        MacMenu.install(new Runnable() { public void run() { checkFromMenu(); } });
         if (!Boolean.getBoolean("sun.update.off")) new javax.swing.Timer(updatesRequired() || dryRun() ? 600 : 4000, e -> { ((javax.swing.Timer) e.getSource()).stop(); checkForUpdates(false, null); }).start();
         if (Platform.isWindows() && Shortcuts.appPath() != null) startMenu();
         if (SettingsReset.untold(paths)) new javax.swing.Timer(1200, e -> { ((javax.swing.Timer) e.getSource()).stop(); tellReset(); }).start();
@@ -325,11 +347,11 @@ final class LauncherWindow {
 
     void setStartMenu(final boolean on) {
         job(() -> Shortcuts.startMenu(paths, on), e -> {
-            if (e != null) { setStatus("Couldn't change the Start menu: " + e.getMessage(), Ui.RED); settingsPage.rebuildStartMenu(); return; }
+            if (e != null) { setStatus("Couldn't change the Start menu: " + e.getMessage(), Ui.RED); settingsPage().rebuildStartMenu(); return; }
             settings.startMenu = on ? Shortcuts.appPath() : "";
             settings.startMenuAsked = true;
             settings.save();
-            settingsPage.rebuildStartMenu();
+            settingsPage().rebuildStartMenu();
             setStatus(on ? "Sun Client is in the Start menu: press the Windows key and type its name." : "Sun Client is no longer in the Start menu.", Ui.ACCENT);
         });
     }
@@ -720,21 +742,36 @@ final class LauncherWindow {
     private void updateIcon(String want) {
         if (want.equals(iconShown) || frame == null) return;
         iconShown = want;
-        if (!frame.isShowing()) { setDockIcon(renderIcon(512, "Sunrise".equals(want))); return; }
+        if (!frame.isShowing()) {
+            java.util.List<Image> made = Preload.take("icon");
+            setDockIcon(made != null ? made : iconSizes(renderIcon(512, "Sunrise".equals(want))));
+            return;
+        }
         // drawn in the background and set after the theme reveal, so neither stalls the animation
         new Thread(() -> {
-            final BufferedImage icon = renderIcon(512, "Sunrise".equals(want));
+            final java.util.List<Image> icon = iconSizes(renderIcon(512, "Sunrise".equals(want)));
             javax.swing.Timer t = new javax.swing.Timer(720, e -> { if (want.equals(iconShown)) setDockIcon(icon); });
             t.setRepeats(false);
             t.start();
         }, "app-icon").start();
     }
 
-    private void setDockIcon(BufferedImage icon) {
+    private static java.util.List<Image> iconSizes(BufferedImage icon) {
         // Windows picks 16/32 px for the title bar and 32/48/256 for the taskbar and Alt-Tab: give it real sizes
         java.util.List<Image> sizes = new java.util.ArrayList<Image>();
-        for (int n : new int[]{16, 20, 24, 32, 40, 48, 64, 128, 256}) sizes.add(icon.getScaledInstance(n, n, Image.SCALE_SMOOTH));
+        for (int n : new int[]{16, 20, 24, 32, 40, 48, 64, 128, 256}) {
+            BufferedImage small = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = small.createGraphics();
+            g.drawImage(icon.getScaledInstance(n, n, Image.SCALE_SMOOTH), 0, 0, null);      // scaled here, not when the window asks
+            g.dispose();
+            sizes.add(small);
+        }
         sizes.add(icon);
+        return sizes;
+    }
+
+    private void setDockIcon(java.util.List<Image> sizes) {
+        final Image icon = sizes.get(sizes.size() - 1);
         frame.setIconImages(sizes);
         if (!Platform.isMac()) return;
         try { // java.awt.Taskbar is Java 9+; call it reflectively to stay Java 8 compatible
@@ -874,7 +911,7 @@ final class LauncherWindow {
     /** Settings, scrolled to Account (Sign in with Microsoft). */
     void showAccount() {
         show("settings");
-        SwingUtilities.invokeLater(new Runnable() { public void run() { settingsPage.anchor("username"); } });
+        SwingUtilities.invokeLater(new Runnable() { public void run() { settingsPage().anchor("username"); } });
     }
 
     void show(String name) {
@@ -883,6 +920,7 @@ final class LauncherWindow {
         final Rectangle area = new Rectangle(SidebarPanel.W, 0, Math.max(1, root.getWidth() - SidebarPanel.W), root.getHeight());
         final BufferedImage before = animate ? snapshotArea(area) : null;
         page = name;
+        if (name.equals("settings")) settingsPage();
         cards.show(pages, name);
         sidebar.highlight();
         if (name.equals("instances")) instancesPage.rebuild();
@@ -1506,7 +1544,7 @@ final class LauncherWindow {
         else if (id.equals("newInstance") && instancesPage.newCard != null && instancesPage.newCard.isShowing()) {
             r = new Rectangle(0, 0, instancesPage.newCard.getWidth(), instancesPage.newCard.getHeight()); from = instancesPage.newCard;
         } else if (id.startsWith("settings:")) {
-            JComponent row = settingsPage.anchor(id.substring(9));
+            JComponent row = settingsPage().anchor(id.substring(9));
             if (row != null && row.isShowing()) { r = new Rectangle(0, 0, row.getWidth(), row.getHeight()); from = row; }
         } else if (id.equals("browseTabs")) {
             JComponent t = browse.tabsComponent();
@@ -1740,35 +1778,44 @@ final class LauncherWindow {
 
     /** Uses Minecraft's own title-screen panorama (from the downloaded client jar) as soft background art. */
     private void loadArtwork() {
-        covers.clear();
-        File jar = paths.clientJar();
-        if (jar.isFile()) {
+        backdrop = null;
+        if (settings.backgroundImage != null && !settings.backgroundImage.isEmpty()) {
+            backdrop = Preload.take("background");
+            if (backdrop == null) try { backdrop = ImageIO.read(new File(settings.backgroundImage)); } catch (Exception ignored) {}
+        }
+    }
+
+    /** Minecraft's own panorama pictures, for instances without a picture: read beside the window, they fill in when ready. */
+    private void loadCovers() {
+        Thread t = new Thread(() -> {
+            List<BufferedImage> out = new ArrayList<BufferedImage>();
+            File jar = paths.clientJar();
+            if (!jar.isFile()) return;
             try (ZipFile z = new ZipFile(jar)) {
                 for (int i : new int[]{0, 1, 2, 3, 5}) {
                     ZipEntry e = z.getEntry("assets/minecraft/textures/gui/title/background/panorama_" + i + ".png");
                     if (e == null) continue;
                     try (InputStream in = z.getInputStream(e)) {
                         BufferedImage img = ImageIO.read(in);
-                        if (img != null) covers.add(Ui.Images.blur(Ui.Images.resize(img, 512, 512), 2));
+                        if (img != null) out.add(Ui.Images.blur(Ui.Images.resize(img, 512, 512), 2));
                     }
                 }
             } catch (Exception ignored) {}
-        }
-        backdrop = null;
-        if (settings.backgroundImage != null && !settings.backgroundImage.isEmpty()) {
-            try { backdrop = ImageIO.read(new File(settings.backgroundImage)); } catch (Exception ignored) {}
-        }
-        if (backdrop == null && covers.size() > 1) backdrop = covers.get(1);
+            covers = out;
+            SwingUtilities.invokeLater(root::repaint);
+        }, "Covers");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    BufferedImage coverFor(String key) {
+        List<BufferedImage> c = covers;
+        return c.isEmpty() ? null : c.get(Math.abs(key.hashCode()) % c.size());
     }
 
     void reloadArtwork() {
         loadArtwork();
         root.repaint();
-    }
-
-    BufferedImage coverFor(String key) {
-        if (covers.isEmpty()) return null;
-        return covers.get(Math.abs(key.hashCode()) % covers.size());
     }
 
     /**
@@ -1785,6 +1832,8 @@ final class LauncherWindow {
 
         /** The sidebar floats over the pages: tell Swing its children overlap, so a repaint under the sidebar repaints it too. */
         @Override public boolean isOptimizedDrawingEnabled() { return false; }
+
+        @Override public void paint(Graphics g) { super.paint(g); Startup.painted(); }
 
         /** The sky only changes with size and theme, so it is painted once into a layer and blitted. */
         @Override protected void paintComponent(Graphics g) {

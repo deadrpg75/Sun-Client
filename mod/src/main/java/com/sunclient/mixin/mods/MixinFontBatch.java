@@ -35,9 +35,10 @@ public abstract class MixinFontBatch {
             target = "Lnet/minecraft/client/renderer/GlStateManager;color(FFFF)V"))
     private void sun$color(float r, float g, float b, float a) { FontBatch.color(r, g, b, a); }
 
-    @Redirect(method = "setColor", require = 0, remap = false, at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GlStateManager;func_179131_c(FFFF)V"))
-    private void sun$colorForge(float r, float g, float b, float a) { FontBatch.color(r, g, b, a); }
+    // Forge's and OptiFine's own method: its argument is the colour whatever the names inside are (with OptiFine on
+    // Legacy Fabric they differ, and shadows used to come out as bright as the text)
+    @Inject(method = "setColor", require = 0, remap = false, at = @At("HEAD"))
+    private void sun$colorForge(float r, float g, float b, float a, CallbackInfo ci) { FontBatch.note(r, g, b, a); }
 
     @Inject(method = "bindTexture", at = @At("HEAD"), require = 0, remap = false)
     private void sun$bind(ResourceLocation location, CallbackInfo ci) { FontBatch.bind(location); }

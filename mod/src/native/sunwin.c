@@ -441,3 +441,128 @@ JNIEXPORT void JNICALL Java_com_sunclient_util_WinNative_recClose(JNIEnv *env, j
     free(r->xmap);
     free(r);
 }
+
+// ------------------------------------------------------------------ the music's sound (Skybeat moves to the beat)
+//
+// Windows 10 2004+: what the computer plays, without the game's own sounds. Mixed to mono into a short ring in memory
+// and thrown away once the beat was measured. Never the microphone.
+#include <initguid.h>
+#include <mmdeviceapi.h>
+#include <audioclient.h>
+#include <propidl.h>
+
+typedef struct { int type; struct { DWORD pid; int mode; } loop; } EarParams;    // AUDIOCLIENT_ACTIVATION_PARAMS
+typedef HRESULT (WINAPI *ActivateFn)(LPCWSTR, REFIID, PROPVARIANT *, IActivateAudioInterfaceCompletionHandler *, IActivateAudioInterfaceAsyncOperation **);
+
+#define EAR_RING 32768
+#define EAR_RATE 44100
+static float earRing[EAR_RING];
+static volatile LONG64 earWrote;
+static LONG64 earAt;
+static HANDLE earThread, earStopped;
+static volatile LONG earState;                     // 0 = starting, 1 = listening, below = an error
+
+static HANDLE earReady;
+static HRESULT STDMETHODCALLTYPE hQuery(IActivateAudioInterfaceCompletionHandler *t, REFIID id, void **out) {
+    static const GUID agile = {0x94ea2b94, 0xe9cc, 0x49e0, {0xc0, 0xff, 0xee, 0x64, 0xca, 0x8f, 0x5b, 0x90}};
+    static const GUID unknown = {0, 0, 0, {0xc0, 0, 0, 0, 0, 0, 0, 0x46}};
+    if (IsEqualGUID(id, &unknown) || IsEqualGUID(id, &agile) || IsEqualGUID(id, &IID_IActivateAudioInterfaceCompletionHandler)) { *out = t; return S_OK; }
+    *out = NULL;
+    return E_NOINTERFACE;
+}
+static ULONG STDMETHODCALLTYPE hRef(IActivateAudioInterfaceCompletionHandler *t) { return 1; }      // lives as long as the DLL
+static HRESULT STDMETHODCALLTYPE hDone(IActivateAudioInterfaceCompletionHandler *t, IActivateAudioInterfaceAsyncOperation *op) { SetEvent(earReady); return S_OK; }
+static IActivateAudioInterfaceCompletionHandlerVtbl hTable = {hQuery, hRef, hRef, hDone};
+static IActivateAudioInterfaceCompletionHandler earHandler = {&hTable};
+
+static DWORD WINAPI earRun(LPVOID x) {
+    IActivateAudioInterfaceAsyncOperation *op = NULL;
+    IAudioClient *client = NULL;
+    IAudioCaptureClient *cap = NULL;
+    HANDLE tick = NULL;
+    LONG bad = -1;
+    CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    HMODULE lib = LoadLibraryW(L"mmdevapi.dll");
+    ActivateFn activate = lib ? (ActivateFn) GetProcAddress(lib, "ActivateAudioInterfaceAsync") : NULL;
+    if (!activate) goto end;
+    EarParams p = {1, {GetCurrentProcessId(), 1}};                      // loopback of everything except this process and its children
+    PROPVARIANT v;
+    ZeroMemory(&v, sizeof(v));
+    v.vt = VT_BLOB;
+    v.blob.cbSize = sizeof(p);
+    v.blob.pBlobData = (BYTE *) &p;
+    bad = -2;
+    if (FAILED(activate(L"VAD\\Process_Loopback", &IID_IAudioClient, &v, &earHandler, &op)) || WaitForSingleObject(earReady, 5000)) goto end;
+    HRESULT r = E_FAIL;
+    if (FAILED(IActivateAudioInterfaceAsyncOperation_GetActivateResult(op, &r, (IUnknown **) &client)) || FAILED(r) || !client) goto end;
+    WAVEFORMATEX f = {WAVE_FORMAT_PCM, 2, EAR_RATE, EAR_RATE * 4, 4, 16, 0};
+    bad = -3;
+    if (FAILED(IAudioClient_Initialize(client, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_EVENTCALLBACK, 200000, 0, &f, NULL))) goto end;
+    tick = CreateEventW(NULL, FALSE, FALSE, NULL);
+    if (FAILED(IAudioClient_SetEventHandle(client, tick)) || FAILED(IAudioClient_GetService(client, &IID_IAudioCaptureClient, (void **) &cap)) || FAILED(IAudioClient_Start(client))) goto end;
+    bad = 1;
+    earState = 1;
+    HANDLE both[2] = {earStopped, tick};
+    while (WaitForMultipleObjects(2, both, FALSE, 200) != WAIT_OBJECT_0) {
+        UINT32 n = 0;
+        while (SUCCEEDED(IAudioCaptureClient_GetNextPacketSize(cap, &n)) && n > 0) {
+            BYTE *d;
+            DWORD flags;
+            if (FAILED(IAudioCaptureClient_GetBuffer(cap, &d, &n, &flags, NULL, NULL))) break;
+            const short *s = (const short *) d;
+            LONG64 w = earWrote;
+            for (UINT32 i = 0; i < n; i++) earRing[(w + i) % EAR_RING] = (flags & AUDCLNT_BUFFERFLAGS_SILENT) ? 0 : (s[i * 2] + s[i * 2 + 1]) / 65536.0f;
+            InterlockedExchange64(&earWrote, w + n);
+            IAudioCaptureClient_ReleaseBuffer(cap, n);
+        }
+    }
+    IAudioClient_Stop(client);
+end:
+    if (bad < 0) earState = bad;
+    if (cap) IAudioCaptureClient_Release(cap);
+    if (client) IAudioClient_Release(client);
+    if (op) IActivateAudioInterfaceAsyncOperation_Release(op);
+    if (tick) CloseHandle(tick);
+    CoUninitialize();
+    return 0;
+}
+
+static void earStop(void) {
+    if (!earThread) return;
+    SetEvent(earStopped);
+    WaitForSingleObject(earThread, 6000);
+    CloseHandle(earThread);
+    CloseHandle(earStopped);
+    CloseHandle(earReady);
+    earThread = NULL;
+}
+
+/** 1 = listening, below 0 = this Windows can't. */
+JNIEXPORT jint JNICALL Java_com_sunclient_util_WinNative_earOpen(JNIEnv *env, jclass c) {
+    earStop();
+    earState = 0;
+    earAt = earWrote;
+    earStopped = CreateEventW(NULL, TRUE, FALSE, NULL);
+    earReady = CreateEventW(NULL, TRUE, FALSE, NULL);
+    earThread = CreateThread(NULL, 0, earRun, NULL, 0, NULL);
+    for (int i = 0; i < 300 && !earState; i++) Sleep(20);
+    jint s = earState ? earState : -4;
+    if (s < 0) earStop();
+    return s;
+}
+
+JNIEXPORT jint JNICALL Java_com_sunclient_util_WinNative_earRate(JNIEnv *env, jclass c) { return EAR_RATE; }
+
+JNIEXPORT jint JNICALL Java_com_sunclient_util_WinNative_earRead(JNIEnv *env, jclass c, jfloatArray into) {
+    LONG64 w = InterlockedCompareExchange64(&earWrote, 0, 0);
+    jsize max = (*env)->GetArrayLength(env, into);
+    if (w - earAt > max) earAt = w - max;
+    jsize n = (jsize) (w - earAt), first = (jsize) (EAR_RING - earAt % EAR_RING);
+    if (first > n) first = n;
+    if (first > 0) (*env)->SetFloatArrayRegion(env, into, 0, first, earRing + earAt % EAR_RING);
+    if (n > first) (*env)->SetFloatArrayRegion(env, into, first, n - first, earRing);
+    earAt = w;
+    return n;
+}
+
+JNIEXPORT void JNICALL Java_com_sunclient_util_WinNative_earClose(JNIEnv *env, jclass c) { earStop(); }

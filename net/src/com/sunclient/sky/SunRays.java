@@ -23,6 +23,12 @@ public final class SunRays {
     private volatile float[][] colours = {{1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}};
     private volatile float light = 1, radius = 6, height = 90, spin, time;
     private volatile long wantedAt;
+    private volatile boolean beating;
+    private volatile float bass, pop;
+    private volatile int beats;
+    // how much light the haze at the horizon leaves, kept until the sun moves
+    private final float[] air = new float[TW * TH];
+    private float airHeight = Float.NaN, airSpin;
     private Thread worker;
 
     public SunRays() {
@@ -42,6 +48,9 @@ public final class SunRays {
     private static float degrees(float v) { return REACH * (float) Math.pow(v, BEND); }
 
     public void frame(float dt) { time += dt; }
+
+    /** The music's beat this frame ({@link Beats}); on = the beams move to it. */
+    public void beat(boolean on, float bass, float pop, int beats) { beating = on; this.bass = on ? bass : 0; this.pop = on ? pop : 0; this.beats = beats; }
 
     /**
      * Called while the sun is drawn.
@@ -65,7 +74,7 @@ public final class SunRays {
             public void run() {
                 while (true) {
                     try {
-                        Thread.sleep(70);
+                        Thread.sleep(beating ? 30 : 70);
                         if (System.nanoTime() - wantedAt > 500_000_000L || fresh) continue;
                         synchronized (pixels) { paint(); }
                         fresh = true;
@@ -82,8 +91,9 @@ public final class SunRays {
     private void paint() {
         float[][] c = colours;
         float t = time, r0 = radius, bright = 0.5f + 0.5f * light;
-        double se = Math.sin(Math.toRadians(height)), ce = Math.cos(Math.toRadians(height));
-        float[] ray = new float[TW], len = new float[TW], cos = new float[TW];
+        boolean on = beating;
+        float low = bass, hit = pop, turn = beats % 4096;
+        float[] ray = new float[TW], len = new float[TW];
         float[][] col = new float[TW][3];
         for (int x = 0; x < TW; x++) {
             float u = (x + 0.5f) / TW;
@@ -97,19 +107,21 @@ public final class SunRays {
             float[] a = c[1 + i], b = c[1 + Math.min(2, i + 1)];
             float k = smooth(0.3f, 0.7f, pick - i);
             for (int n = 0; n < 3; n++) col[x][n] = a[n] + (b[n] - a[n]) * k;
-            cos[x] = (float) Math.cos(Math.PI * 2 * u - Math.toRadians(spin));
+            if (on) {
+                // the bass pushes all beams, every beat throws out a few others
+                float leap = hit * smooth(0.35f, 0.8f, noise(u, 19, turn, 6));
+                len[x] *= 0.75f + 0.45f * low + 1.1f * leap;
+                ray[x] = Math.min(1.15f, ray[x] * (0.62f + 0.38f * low) + 0.55f * leap);
+            }
         }
+        haze(height, spin);
         for (int y = 0; y < TH; y++) {
             float th = degrees((y + 0.5f) / TH), d = Math.max(0, th - r0 * 0.9f);
-            float edge = (float) Math.exp(-d / (r0 * 0.28f)), halo = (float) Math.exp(-d / (r0 * 1.5f)), end = smooth(REACH, REACH * 0.55f, th);
-            double ct = Math.cos(Math.toRadians(th)), st = Math.sin(Math.toRadians(th));
+            float edge = (float) Math.exp(-d / (r0 * 0.28f)), halo = (float) Math.exp(-d / (r0 * (1.5f + 0.5f * low + 0.6f * hit))), end = smooth(REACH, REACH * 0.55f, th);
             for (int x = 0; x < TW; x++) {
-                float beam = 0.85f * ray[x] * (float) Math.exp(-d / len[x]) * end;
-                // the light dies in the haze at the horizon
-                double el = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, se * ct + ce * st * cos[x]))));
-                float air = smooth(-1, 16, (float) el);
-                float g = Math.min(1, 0.95f * edge + 0.5f * halo);
-                float a = (1 - (1 - beam) * (1 - g)) * air * bright;
+                float beam = Math.min(0.95f, 0.85f * ray[x]) * (float) Math.exp(-d / len[x]) * end;
+                float g = Math.min(1, 0.95f * edge + (0.5f + 0.12f * low + 0.18f * hit) * halo);
+                float a = (1 - (1 - beam) * (1 - g)) * air[y * TW + x] * bright;
                 float white = Math.min(1, 0.30f + 0.62f * edge + 0.35f * halo);
                 int p = Math.round(Math.max(0, Math.min(1, a)) * 255) << 24;
                 for (int n = 0; n < 3; n++) {
@@ -118,6 +130,20 @@ public final class SunRays {
                 }
                 pixels[y * TW + x] = p;
             }
+        }
+    }
+
+    /** The light dies in the haze at the horizon. */
+    private void haze(float height, float spin) {
+        if (Math.abs(height - airHeight) < 0.05f && Math.abs(spin - airSpin) < 0.05f) return;
+        airHeight = height; airSpin = spin;
+        double se = Math.sin(Math.toRadians(height)), ce = Math.cos(Math.toRadians(height));
+        double[] cos = new double[TW];
+        for (int x = 0; x < TW; x++) cos[x] = Math.cos(Math.PI * 2 * (x + 0.5f) / TW - Math.toRadians(spin));
+        for (int y = 0; y < TH; y++) {
+            double th = Math.toRadians(degrees((y + 0.5f) / TH)), ct = Math.cos(th), st = Math.sin(th);
+            for (int x = 0; x < TW; x++)
+                air[y * TW + x] = smooth(-1, 16, (float) Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, se * ct + ce * st * cos[x])))));
         }
     }
 

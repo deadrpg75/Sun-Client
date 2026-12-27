@@ -96,7 +96,7 @@ final class Ui {
 
     // ------------------------------------------------------------------ fonts
 
-    private static Font[] fonts;
+    private static volatile Font[] fonts;
 
     static Font font(int weight, float size) {
         if (fonts == null) loadFonts();
@@ -105,22 +105,23 @@ final class Ui {
 
     /** Sora, the Horizon display face (titles, brand). Weights: LIGHT, REGULAR, SEMIBOLD, BOLD. */
     static final int LIGHT_W = 0;
-    private static Font[] display;
+    private static volatile Font[] display;
 
     static Font display(int weight, float size) {
-        if (display == null) {
+        if (display == null) loadDisplay();
+        return display[weight].deriveFont(size);
+    }
+
+    private static final Object DISPLAY = new Object();
+
+    private static void loadDisplay() {
+        synchronized (DISPLAY) {
+            if (display != null) return;
             String[] files = {"Sora-Light", "Sora-Regular", "Sora-SemiBold", "Sora-Bold"};
-            Font[] f = new Font[4];
-            for (int i = 0; i < 4; i++) {
-                try (InputStream in = Ui.class.getResourceAsStream("/fonts/" + files[i] + ".ttf")) {
-                    f[i] = Font.createFont(Font.TRUETYPE_FONT, in);
-                } catch (Exception e) {
-                    f[i] = font(i >= 2 ? SEMIBOLD : REGULAR, 12);
-                }
-            }
+            Font[] f = read(files);
+            for (int i = 0; i < 4; i++) if (f[i] == null) f[i] = font(i >= 2 ? SEMIBOLD : REGULAR, 12);
             display = f;
         }
-        return display[weight].deriveFont(size);
     }
 
     static JLabel displayLabel(String text, int weight, float size, Color color) {
@@ -137,18 +138,28 @@ final class Ui {
         return new Font(Font.MONOSPACED, Font.PLAIN, 12).deriveFont(size);
     }
 
+    /** The bundled font files, read side by side; null where one can't be read. */
+    private static Font[] read(final String[] files) {
+        final Font[] f = new Font[files.length];
+        Thread[] t = new Thread[files.length];
+        for (int i = 0; i < files.length; i++) {
+            final int k = i;
+            t[i] = new Thread(() -> {
+                try (InputStream in = Ui.class.getResourceAsStream("/fonts/" + files[k] + ".ttf")) {
+                    f[k] = Font.createFont(Font.TRUETYPE_FONT, in);
+                } catch (Exception ignored) {}
+            }, "Font " + files[i]);
+            t[i].start();
+        }
+        for (Thread x : t) try { x.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        return f;
+    }
+
     private static synchronized void loadFonts() {
         if (fonts != null) return;
         String[] files = {"Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold"};
-        Font[] f = new Font[4];
-        for (int i = 0; i < 4; i++) {
-            try (InputStream in = Ui.class.getResourceAsStream("/fonts/" + files[i] + ".ttf")) {
-                f[i] = Font.createFont(Font.TRUETYPE_FONT, in);
-                GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(f[i]);
-            } catch (Exception e) {
-                f[i] = new Font("Helvetica Neue", i >= SEMIBOLD ? Font.BOLD : Font.PLAIN, 12);
-            }
-        }
+        final Font[] f = read(files);
+        for (int i = 0; i < 4; i++) if (f[i] == null) f[i] = new Font("Helvetica Neue", i >= SEMIBOLD ? Font.BOLD : Font.PLAIN, 12);
         fonts = f;
     }
 

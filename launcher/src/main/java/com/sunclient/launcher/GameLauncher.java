@@ -133,8 +133,10 @@ final class GameLauncher {
         cmd.add("-XX:+ParallelRefProcEnabled");
         cmd.add("-XX:MaxGCPauseMillis=40");
         cmd.add("-XX:+UnlockExperimentalVMOptions");
-        cmd.add("-XX:G1NewSizePercent=30");
-        cmd.add("-XX:G1MaxNewSizePercent=40");
+        // the part for new objects: about 1 GB at most, however much memory is allowed. As a share of 8 GB it went through
+        // 2.4 GB of fresh memory between two clean-ups, and a 16 GB computer began to compress and swap: choppy
+        cmd.add("-XX:G1NewSizePercent=" + Math.max(5, Math.min(30, 700 * 100 / Math.max(1, memory))));
+        cmd.add("-XX:G1MaxNewSizePercent=" + Math.max(8, Math.min(40, 1100 * 100 / Math.max(1, memory))));
         cmd.add("-XX:G1HeapRegionSize=8M");
         cmd.add("-XX:G1ReservePercent=20");
         cmd.add("-XX:G1MixedGCCountTarget=4");
@@ -250,12 +252,21 @@ final class GameLauncher {
         cmd.add("-javaagent:" + jar.getAbsolutePath());
     }
 
+    /** Our .app tells macOS what hearing the music is for (Skybeat); without that text macOS refuses, so the game doesn't try. */
+    private static boolean saysWhyItListens(File jar) {
+        try {
+            File plist = new File(jar.getParentFile().getParentFile(), "Info.plist");
+            return plist.isFile() && new String(java.nio.file.Files.readAllBytes(plist.toPath()), "UTF-8").contains("NSAudioCaptureUsageDescription");
+        } catch (Exception e) { return false; }
+    }
+
     private static void browser(List<String> cmd, Instance instance) {
         try {
             File jar = new File(GameLauncher.class.getProtectionDomain().getCodeSource().getLocation().toURI());
             if (!jar.isFile()) return;                         // running from classes
             cmd.add("-Dsun.launcherJar=" + jar.getAbsolutePath());
             cmd.add("-Dsun.instance=" + instance.id);
+            if (saysWhyItListens(jar)) cmd.add("-Dsun.audioOk=true");
             String api = System.getProperty("sun.modrinth.api");
             if (api != null) cmd.add("-Dsun.modrinth.api=" + api);
         } catch (Exception ignored) {}                         // no Browse page then
