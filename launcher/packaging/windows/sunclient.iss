@@ -34,6 +34,8 @@ UninstallDisplayName=Sun Client
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; the privacy policy, shown before anything is installed (build.sh makes the text from docs/PRIVACY.md)
+InfoBeforeFile={#Source}\PRIVACY.txt
 CloseApplications=yes
 RestartApplications=no
 

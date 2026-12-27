@@ -12,37 +12,13 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 JAR="$1"; OUT="$2"; VER="$3"
-CACHE="${SUN_BUILD_CACHE:-$HOME/.cache/sun-client-build}"
-mkdir -p "$CACHE" "$OUT"
+mkdir -p "$OUT"
 CC="${MINGW_PREFIX:-x86_64-w64-mingw32}-gcc"
 WINDRES="${MINGW_PREFIX:-x86_64-w64-mingw32}-windres"
 command -v "$CC" >/dev/null || { echo "Needs mingw-w64 ($CC). macOS: brew install mingw-w64, Ubuntu: apt install mingw-w64"; exit 1; }
 
-adoptium() { # <url> <file>: download with Adoptium's checksum
-  local url="$1" file="$2"
-  [ -s "$file" ] && return 0
-  echo "Downloading $(basename "$file")…"
-  curl -fL --retry 3 -o "$file.part" "$url"
-  mv "$file.part" "$file"
-}
-
 # 1. Windows JDK 21 (jmods for jlink, jni.h for the exe)
-WINZIP="$(ls "$CACHE"/OpenJDK21U-jdk_x64_windows_hotspot_*.zip 2>/dev/null | sort | tail -1 || true)"
-if [ -z "$WINZIP" ]; then
-  INFO="$(curl -fsSL 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse')"
-  NAME="$(printf '%s' "$INFO" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["binary"]["package"]["name"])')"
-  LINK="$(printf '%s' "$INFO" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["binary"]["package"]["link"])')"
-  SUM="$(printf '%s' "$INFO" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["binary"]["package"]["checksum"])')"
-  WINZIP="$CACHE/$NAME"
-  adoptium "$LINK" "$WINZIP"
-  echo "$SUM  $WINZIP" | shasum -a 256 -c - >/dev/null || { rm -f "$WINZIP"; echo "Checksum mismatch for $NAME"; exit 1; }
-fi
-WINJDK="$CACHE/$(basename "$WINZIP" .zip)"
-if [ ! -d "$WINJDK" ]; then
-  rm -rf "$WINJDK.tmp"; mkdir -p "$WINJDK.tmp"
-  unzip -q "$WINZIP" -d "$WINJDK.tmp"
-  mv "$WINJDK.tmp"/* "$WINJDK" && rmdir "$WINJDK.tmp"
-fi
+. "$HERE/windows-jdk.sh"
 WINVER="$(tr -d '\r' < "$WINJDK/release" | sed -n 's/^JAVA_RUNTIME_VERSION="\(.*\)"/\1/p')"     # e.g. 21.0.13.1+2-LTS
 RELNAME="jdk-${WINVER%-LTS}"                                                       # jdk-21.0.13.1+2
 
@@ -78,6 +54,7 @@ cp "$JAR" "$STAGE/app/sun-client-launcher.jar"
   --add-modules java.base,java.desktop,jdk.management,jdk.crypto.ec,jdk.crypto.mscapi,jdk.charsets,jdk.accessibility \
   --strip-debug --no-header-files --no-man-pages --compress=zip-6 \
   --output "$STAGE/runtime"
+python3 "$HERE/../policy-text.py" "$HERE/../../../docs/PRIVACY.md" "$STAGE/PRIVACY.txt"
 
 # 4. Sun Client.exe
 BUILD="$OUT/exe-build"; rm -rf "$BUILD"; mkdir -p "$BUILD"

@@ -1,5 +1,10 @@
 # Builds Sun Client for Windows: the portable zip (on Linux, with mingw-w64 and a jlinked Windows runtime) and the
 # installer (on Windows, with Inno Setup, which the windows-latest image already has).
+#
+# Signing (docs/CODE_SIGNING.md): off until the repository variable SIGNPATH_ORGANIZATION_ID exists, and only for version
+# tags. It also needs the secret SIGNPATH_API_TOKEN and the variables SIGNPATH_PROJECT_SLUG and SIGNPATH_POLICY_SLUG.
+# The build then waits up to 3 hours for the approval in SignPath. If it is refused or times out, the build fails and
+# nothing unsigned is handed out. Publish the zip and .sha256 from this build, not ones made on another computer.
 name: Windows build
 
 on:
@@ -7,9 +12,21 @@ on:
   push:
     tags: ["v*"]
 
+permissions:
+  contents: read
+  actions: read
+
+env:
+  SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && startsWith(github.ref, 'refs/tags/v') }}
+
 jobs:
   package:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      id-token: write          # the build proof is signed with this run's own identity
+      attestations: write      # and stored with the repository
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,11 +38,69 @@ jobs:
             17
       - name: Tools
         run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
+      - name: Build the DLLs from source
+        run: |
+          rm launcher/src/main/resources/natives/sunvideo.dll mod*/src/main/resources/natives/sunwin.dll
+          bash launcher/packaging/windows/natives.sh
       - name: Build launcher jar and Windows folder
         run: |
           export JAVA25_HOME="$JAVA_HOME_25_X64"
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew :launcher:windows --console=plain
+      - name: Version
+        id: version
+        run: |
+          ver="$(sed -n 's/^version = "\(.*\)"/\1/p' launcher/build.gradle.kts | head -1)"
+          test -n "$ver"
+          echo "ver=$ver" >> "$GITHUB_OUTPUT"
+      - name: Upload the unsigned program for signing
+        id: unsigned
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 3
+          name: sun-client-exe-unsigned
+          path: launcher/build/windows/Sun Client/Sun Client.exe
+          if-no-files-found: error
+      - name: Sign (waits for the approval in SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 10800
+          output-artifact-directory: launcher/build/signed
+          parameters: |
+            version: "${{ steps.version.outputs.ver }}"
+      - name: Put the signed program into the folder and zip
+        if: env.SIGN == 'true'
+        env:
+          VER: ${{ steps.version.outputs.ver }}
+        run: |
+          cd launcher/build
+          if cmp -s "signed/Sun Client.exe" "windows/Sun Client/Sun Client.exe"; then echo "The program came back unsigned"; exit 1; fi
+          cp "signed/Sun Client.exe" "windows/Sun Client/Sun Client.exe"
+          cd windows
+          rm "SunClient-$VER-windows-x64.zip"
+          zip -qr -9 "SunClient-$VER-windows-x64.zip" "Sun Client"
+      - name: Checksum
+        env:
+          VER: ${{ steps.version.outputs.ver }}
+        run: |
+          cd launcher/build/windows
+          sha256sum "SunClient-$VER-windows-x64.zip" > "SunClient-$VER-windows-x64.zip.sha256"
+      # Anyone can check that a zip came from this repository's code and this workflow:
+      #   gh attestation verify SunClient-<version>-windows-x64.zip --repo deadrpg75/Sun-Client
+      # It only holds for the exact file made here, so publish this zip and not one from another computer.
+      - name: Build proof
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest@v4
+        with:
+          subject-path: launcher/build/windows/*.zip
       - uses: actions/upload-artifact@v4
         with:
           retention-days: 3
@@ -34,6 +109,7 @@ jobs:
             launcher/build/windows/Sun Client
             launcher/build/windows/sunclient.ico
             launcher/build/windows/*.zip
+            launcher/build/windows/*.zip.sha256
 
   installer:
     needs: package
@@ -44,6 +120,13 @@ jobs:
         with:
           name: sun-client-windows
           path: launcher/build/windows
+      - name: Check the signature
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature "launcher\build\windows\Sun Client\Sun Client.exe"
+          $sig | Format-List Status, StatusMessage, SignerCertificate
+          if ($sig.Status -ne 'Valid') { throw "Sun Client.exe has no valid signature: $($sig.Status)" }
       - name: Inno Setup
         shell: pwsh
         run: |

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What SignPath may sign: only Sun Client.exe, with this product name and version. Paste into the SignPath project
+     as its artifact configuration (this copy is for reference; SignPath uses the one saved in the project). -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="Sun Client.exe" product-name="Sun Client" product-version="${version}">
+      <authenticode-sign hash-algorithm="sha256" description="Sun Client" description-url="https://github.com/deadrpg75/Sun-Client" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

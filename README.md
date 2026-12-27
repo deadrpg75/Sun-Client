@@ -4,6 +4,8 @@
 
 > **Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.**
 
+[Download](https://github.com/deadrpg75/Sun-Client/releases/latest) · [Privacy policy](docs/PRIVACY.md) · [Code signing policy](docs/CODE_SIGNING.md)
+
 There are two parts:
 
 | Part | What it is |

@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/Sora-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/Inter-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=524eecd">
+<link rel="stylesheet" href="style.css?v=safe1">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -108,7 +108,7 @@
       <div class="lobby-foot">
         <a class="btn btn-glass" href="https://github.com/deadrpg75/Sun-Client/releases/latest">Download for macOS</a>
         <a class="btn btn-glass" href="https://github.com/deadrpg75/Sun-Client/releases/latest">Download for Windows</a>
-        <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+        <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.<br><a href="#safe" data-safe>Is it safe?</a> · <a href="https://github.com/deadrpg75/Sun-Client/blob/main/docs/PRIVACY.md">Privacy policy</a> · <a href="https://github.com/deadrpg75/Sun-Client/blob/main/docs/CODE_SIGNING.md">Code signing policy</a></p>
       </div>
     </div>
   </section>
@@ -135,11 +135,37 @@
         <a class="btn btn-sun" href="https://github.com/deadrpg75/Sun-Client/releases/latest">Download free</a>
         <button class="btn btn-glass" id="backLobby" type="button">Back to the lobby</button>
       </div>
-      <p class="legal">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+      <p class="legal">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.<br><a href="#safe" data-safe>Is it safe?</a> · <a href="https://github.com/deadrpg75/Sun-Client/blob/main/docs/PRIVACY.md">Privacy policy</a> · <a href="https://github.com/deadrpg75/Sun-Client/blob/main/docs/CODE_SIGNING.md">Code signing policy</a></p>
     </div>
   </section>
 </main>
 
+<dialog class="safe" id="safe" aria-labelledby="safeTitle">
+  <div class="safe-card">
+    <button type="button" class="safe-close" id="safeClose" aria-label="Close">×</button>
+    <p class="eyebrow">Before you download</p>
+    <h2 id="safeTitle">Is it safe?</h2>
+    <p>You shouldn't have to take our word for it, so here is how to check.</p>
+    <h3>All the code is public</h3>
+    <p>Sun Client is free and open source. Anyone can <a href="https://github.com/deadrpg75/Sun-Client">read the code</a> or build it themselves.</p>
+    <h3>We never see your password</h3>
+    <p>You sign in on Microsoft's own page with a short code, so your password never reaches Sun Client. The <a href="https://github.com/deadrpg75/Sun-Client/blob/main/docs/PRIVACY.md">privacy policy</a> lists everything Sun Client sends, and to whom.</p>
+    <h3>Why your computer shows a warning</h3>
+    <p>We're new and don't have a paid certificate yet, so Windows and macOS don't recognise us. If you trust the download:</p>
+    <ul>
+      <li><b>Windows:</b> More info → Run anyway</li>
+      <li><b>macOS:</b> System Settings → Privacy &amp; Security → Open Anyway</li>
+    </ul>
+    <p>Never turn off your antivirus for Sun Client. If it reports something, <a href="https://github.com/deadrpg75/Sun-Client/issues">tell us</a>.</p>
+    <h3>Check the file yourself</h3>
+    <p>Scan it with <a href="https://www.virustotal.com/">VirusTotal</a>. Windows releases built by GitHub also carry a proof of which code they came from. With the <a href="https://cli.github.com/">GitHub CLI</a>, run:</p>
+    <pre><code>gh attestation verify &lt;downloaded zip&gt; --repo deadrpg75/Sun-Client</code></pre>
+    <h3>One official download</h3>
+    <p>Only download Sun Client from <a href="https://github.com/deadrpg75/Sun-Client/releases/latest">our GitHub releases</a>. Don't trust copies from anywhere else.</p>
+  </div>
+</dialog>
+
+<script type="module" src="js/safe.js?v=safe1"></script>
 <script type="module" src="js/main.js?v=524eecd"></script>
 <div class="sound-ask" id="soundAsk" role="dialog" aria-modal="true" aria-labelledby="soundAskTitle" hidden>
   <div class="sound-ask-card">
