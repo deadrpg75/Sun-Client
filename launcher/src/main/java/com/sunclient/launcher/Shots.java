@@ -122,7 +122,8 @@ final class Shots {
                         on(() -> { app.settings.theme = theme; app.switchTheme(theme); });
                         pause(3000);
                         on(() -> {                                       // drawn without opening it: a popup would jump onto the screen
-                            JPopupMenu m = app.instanceMenu(app.home.hero, app.home.target("chip"));
+                          for (int k = 0; k < 2; k++) {
+                            JPopupMenu m = k == 0 ? app.instanceMenu(app.home.hero, app.home.target("chip")) : app.replaceMenu(new Rectangle(0, 0, 100, 30), 0);
                             m.setSize(m.getPreferredSize());
                             layout(m);
                             BufferedImage img = new BufferedImage(m.getWidth() * 2, m.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
@@ -130,7 +131,8 @@ final class Shots {
                             g.scale(2, 2);
                             m.paint(g);
                             g.dispose();
-                            try { ImageIO.write(img, "png", new File(dir, theme + "-menus-1-instances.png")); } catch (Exception e) { throw new RuntimeException(e); }
+                            try { ImageIO.write(img, "png", new File(dir, theme + (k == 0 ? "-menus-1-instances.png" : "-menus-0-replace.png"))); } catch (Exception e) { throw new RuntimeException(e); }
+                          }
                         });
                         on(app::createInstance);
                         pause(1200);

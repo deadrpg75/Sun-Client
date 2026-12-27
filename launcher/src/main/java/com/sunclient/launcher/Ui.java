@@ -1128,6 +1128,7 @@ final class Ui {
         bar.setOpaque(false);
         bar.setPreferredSize(new Dimension(10, 0));
         bar.setUnitIncrement(24);
+        sp.setAlignmentX(0f);                              // in a menu, like its rows: another alignment pushes them all to the right
         return sp;
     }
 

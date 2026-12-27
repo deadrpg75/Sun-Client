@@ -1374,6 +1374,13 @@ final class LauncherWindow {
 
     /** Right click on a main version (Home's switch, Instances' cards): put another Minecraft version in its place. */
     void replaceSlot(Component c, Rectangle r, final int slot) {
+        JPopupMenu menu = replaceMenu(r, slot);
+        int mh = menu.getPreferredSize().height;
+        boolean below = r.y + r.height + 8 + mh <= c.getHeight();
+        menu.show(c, r.x, below ? r.y + r.height + 8 : r.y - mh - 8);
+    }
+
+    JPopupMenu replaceMenu(Rectangle r, final int slot) {
         final JPopupMenu menu = Ui.popup();
         final GameVersion[] mainNow = GameVersion.main();
         menu.add(Ui.menuLabel("Replace " + mainNow[slot].id + " with"));
@@ -1382,7 +1389,7 @@ final class LauncherWindow {
         list.setOpaque(false);
         for (final GameVersion v : GameVersion.everything()) {
             if (java.util.Arrays.asList(mainNow).contains(v)) continue;
-            String tag = v == GameVersion.LATEST ? "Newest Sun Client" : v.solar() ? v.title : "Vanilla";
+            String tag = v == GameVersion.LATEST ? "Newest Sun Client" : v.solar() ? "Sun Client" : "Vanilla";
             list.add(new Ui.MenuRow(v.id, false, () -> {
                 menu.setVisible(false);
                 GameVersion.setSlot(slot, v);
@@ -1407,8 +1414,7 @@ final class LauncherWindow {
         int w = Math.max(menu.getPreferredSize().width, Math.min(r.width, 320));
         int mh = menu.getPreferredSize().height;
         menu.setPopupSize(w, mh);
-        boolean below = r.y + r.height + 8 + mh <= c.getHeight();
-        menu.show(c, r.x, below ? r.y + r.height + 8 : r.y - mh - 8);
+        return menu;
     }
 
     /** The main versions changed: redraw everything that lists them. */
@@ -1478,24 +1484,24 @@ final class LauncherWindow {
                 menu.add(Ui.menuDivider());
             }
         }
-        // only the last few you played; everything else is one click away
-        java.util.List<Instance> recent = new java.util.ArrayList<Instance>(instances.all());
+        // only the chosen Minecraft version's instances, the last played first
+        java.util.List<Instance> recent = new java.util.ArrayList<Instance>();
+        for (Instance in : instances.all()) if (in.version.equals(cur.id)) recent.add(in);
         java.util.Collections.sort(recent, (x, y) -> Long.compare(Math.max(y.lastPlayed, y.created), Math.max(x.lastPlayed, x.created)));
-        if (sel != null) { recent.remove(sel); recent.add(0, sel); }
-        if (recent.size() > 3) recent = recent.subList(0, 3);
-        menu.add(Ui.menuLabel("Recent"));
+        if (sel != null && sel.version.equals(cur.id)) { recent.remove(sel); recent.add(0, sel); }
+        boolean more = recent.size() > 6;
+        if (more) recent = recent.subList(0, 6);
+        menu.add(Ui.menuLabel(cur.id + " instances"));
         for (final Instance in : recent) {
-            final GameVersion v = GameVersion.of(in.version);
             GameVersion g = in.game();
             String kind = g.plainFabric ? "Fabric" : !g.modern() ? (in.legacyFabric() ? "Legacy Fabric" : "Forge") : g.loader;
             menu.add(new Ui.MenuRow(in.name, sel != null && in.id.equals(sel.id), () -> {
                 menu.setVisible(false);
-                if (v != cur) selectVersion(v);
                 select(in);
                 if (tour != null) tour.event("picked");
-            }).extra(in.version + "  ·  " + kind, null));
+            }).extra(kind, null));
         }
-        menu.add(new Ui.MenuRow("Other instances…", false, () -> { menu.setVisible(false); show("instances"); }));
+        if (more) menu.add(new Ui.MenuRow("All " + cur.id + " instances…", false, () -> { menu.setVisible(false); show("instances"); }));
         menu.add(Ui.menuDivider());
         menu.add(new Ui.MenuRow("Other Minecraft versions…", false, () -> { menu.setVisible(false); showVersionPicker(c, r); }));
         menu.add(new Ui.MenuRow("New instance…", false, () -> { menu.setVisible(false); createInstance(); }));

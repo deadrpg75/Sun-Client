@@ -773,7 +773,43 @@ public final class LiveMods {
         Map<String, byte[]> next = new HashMap<>();
         List<Fit.Companion> companions = new ArrayList<>();
         weave(mods, next, companions);
-        LiveGame.between(() -> { LiveGame.leave(from(jars), ids(mods)); commit(next, companions); return null; });
+        LiveGame.between(() -> { LiveGame.leave(from(jars), ids(mods)); forgetInLibraries(jars); commit(next, companions); return null; });
+    }
+
+    /**
+     * Libraries of other mods keep lists by class (a settings library its settings classes, for one) and refuse a class they
+     * have already: a mod that comes back couldn't start. Its classes leave those lists with it.
+     */
+    private static void forgetInLibraries(Set<Path> jars) {
+        try {
+            jvm.redefineModule(Object.class.getModule(), Set.of(), Map.of("jdk.internal.misc", Set.of(LiveMods.class.getModule())), Map.of(), Set.of(), Map.of());
+            Class<?> u = Class.forName("jdk.internal.misc.Unsafe");
+            Object unsafe = u.getMethod("getUnsafe").invoke(null);
+            Method sleeping = u.getMethod("shouldBeInitialized", Class.class);          // reading a list must not start its class
+            Set<Path> libraries = new HashSet<>();
+            for (ModContainer m : FabricLoaderImpl.INSTANCE.getAllMods()) {
+                String id = m.getMetadata().getId();
+                if (id.equals("minecraft") || id.equals("java") || id.equals("fabricloader") || id.equals("sunclient") || id.startsWith("fabric-")) continue;
+                if (m instanceof ModContainerImpl box) for (Path p : box.getCodeSourcePaths()) try { libraries.add(p.toRealPath()); } catch (Exception gone) { /* its file is away */ }
+            }
+            libraries.removeAll(jars);
+            ClassLoader game = FabricLauncherBase.getLauncher().getTargetClassLoader();
+            Map<ProtectionDomain, Boolean> known = new IdentityHashMap<>();
+            Predicate<Object> mine = o -> o instanceof Class<?> c && jars.contains(source(c.getProtectionDomain()));
+            for (Class<?> c : jvm.getAllLoadedClasses()) {
+                if (c.getClassLoader() != game || c.isArray() || c.isHidden() || !known.computeIfAbsent(c.getProtectionDomain(), d -> libraries.contains(source(d)))) continue;
+                try {
+                    if ((boolean) sleeping.invoke(unsafe, c)) continue;
+                    for (Field f : c.getDeclaredFields()) {
+                        if (!Modifier.isStatic(f.getModifiers()) || !Map.class.isAssignableFrom(f.getType()) && !Collection.class.isAssignableFrom(f.getType())) continue;
+                        f.setAccessible(true);
+                        Object list = f.get(null);
+                        Collection<?> all = list instanceof Map<?, ?> m ? m.keySet() : (Collection<?>) list;
+                        if (all != null && all.stream().anyMatch(mine) && all.removeIf(mine)) LOG.info("{}.{} let go of the mod's classes", c.getName(), f.getName());
+                    }
+                } catch (Throwable closed) { LOG.debug("Couldn't look into {}", c.getName(), closed); }
+            }
+        } catch (Throwable t) { LOG.warn("Couldn't look through the libraries", t); }
     }
 
     private static void forget(List<Mod> mods) throws Exception { synchronized (transformer) { synchronized (processor) { forgetLocked(mods); } } }
