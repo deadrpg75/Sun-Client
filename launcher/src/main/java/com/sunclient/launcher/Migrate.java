@@ -8,6 +8,7 @@ import java.awt.event.KeyEvent;
 import java.io.*;
 import java.util.*;
 import java.util.List;
+import java.awt.image.BufferedImage;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -27,69 +28,141 @@ final class Migrate {
     static final class Pack {
         final File file; final String version; final long size;
         Pack(File file, String version, long size) { this.file = file; this.version = version; this.size = size; }
-        String key() { return file.getName() + "|" + size; }
+        String key() { return "p:" + file.getName() + "|" + size; }
     }
 
     static final class World {
         final File dir; final String version; final long size, levelSize;
         World(File dir, String version, long size, long levelSize) { this.dir = dir; this.version = version; this.size = size; this.levelSize = levelSize; }
-        String key() { return dir.getName() + "|" + levelSize; }
+        String key() { return "w:" + dir.getName() + "|" + levelSize; }
     }
 
     static final class Server {
         final Map<String, Object> tag; final String ip;
         Server(Map<String, Object> tag, String ip) { this.tag = tag; this.ip = ip; }
+        String key() { return "s:" + ip; }
+        String name() { Object n = tag.get("name"); return n instanceof String && !((String) n).trim().isEmpty() ? (String) n : ip; }
     }
 
+    /** One game folder: a launcher's shared folder or one of its instances. */
     static final class Source {
         final String label; final File dir;
         final List<Pack> packs = new ArrayList<Pack>();
         final List<World> worlds = new ArrayList<World>();
         final List<Server> servers = new ArrayList<Server>();
-        boolean on = true;
         Source(String label, File dir) { this.label = label; this.dir = dir; }
         boolean empty() { return packs.isEmpty() && worlds.isEmpty() && servers.isEmpty(); }
     }
 
+    /** A launcher on this computer, with its icon and the game folders it keeps. */
+    static final class Client {
+        final String name;
+        final List<Source> sources = new ArrayList<Source>();
+        BufferedImage icon;
+        boolean installed, on = true;
+        Client(String name) { this.name = name; }
+        int packs() { int n = 0; for (Source s : sources) n += s.packs.size(); return n; }
+        int worlds() { int n = 0; for (Source s : sources) n += s.worlds.size(); return n; }
+        int servers() { int n = 0; for (Source s : sources) n += s.servers.size(); return n; }
+        boolean empty() { return sources.isEmpty(); }
+    }
+
     // ------------------------------------------------------------------ finding other launchers
 
-    static List<Source> find(Paths paths) {
-        List<Source> out = new ArrayList<Source>();
-        Set<String> seen = new HashSet<String>();
+    /** Launchers and where they keep things: name, macOS app names, Windows programs, game folders, instance folders. */
+    private static final class Known {
+        final String name; final String[] apps, exes, dirs, roots;
+        Known(String name, String[] apps, String[] exes, String[] dirs, String[] roots) { this.name = name; this.apps = apps; this.exes = exes; this.dirs = dirs; this.roots = roots; }
+    }
+
+    private static String[] a(String... s) { return s; }
+
+    /** Paths start with "data:" (Application Support / %APPDATA%), "home:" or "local:" (%LOCALAPPDATA%), "pf:" / "pf86:" (Program Files). */
+    private static final Known[] KNOWN = {
+            new Known("Minecraft", a("Minecraft.app", "Minecraft Launcher.app"),
+                    a("pf86:Minecraft Launcher/MinecraftLauncher.exe", "pf:Minecraft Launcher/MinecraftLauncher.exe", "C:/XboxGames/Minecraft Launcher/Content/Minecraft.exe"),
+                    a("minecraft"), a()),
+            new Known("OneClient", a("OneClient.app"), a("local:OneClient/OneClient.exe", "local:Programs/OneClient/OneClient.exe"),
+                    a("data:Polyfrost/OneClient/.minecraft"), a("data:Polyfrost/OneClient/clusters")),
+            new Known("Prism Launcher", a("Prism Launcher.app", "PrismLauncher.app"), a("local:Programs/PrismLauncher/prismlauncher.exe"),
+                    a(), a("data:PrismLauncher/instances")),
+            new Known("Modrinth App", a("Modrinth App.app"), a("local:Modrinth App/Modrinth App.exe", "pf:Modrinth App/Modrinth App.exe"),
+                    a(), a("data:ModrinthApp/profiles", "data:com.modrinth.theseus/profiles")),
+            new Known("CurseForge", a("CurseForge.app"), a("local:Programs/CurseForge Windows/CurseForge.exe"),
+                    a(), a("home:Documents/curseforge/minecraft/Instances", "home:curseforge/minecraft/Instances")),
+            new Known("PolyMC", a("PolyMC.app"), a("local:Programs/PolyMC/polymc.exe"), a(), a("data:PolyMC/instances")),
+            new Known("MultiMC", a("MultiMC.app"), a(), a(), a("data:MultiMC/instances")),
+            new Known("ATLauncher", a("ATLauncher.app"), a("data:ATLauncher/ATLauncher.exe"), a(), a("data:ATLauncher/instances")),
+            new Known("GDLauncher", a("GDLauncher.app"), a("local:Programs/GDLauncher/GDLauncher.exe"), a(), a("data:gdlauncher_carbon/data/instances")),
+    };
+
+    private static File where(String p) {
         String home = System.getProperty("user.home");
         File data = Platform.isWindows() && System.getenv("APPDATA") != null ? new File(System.getenv("APPDATA"))
                 : Platform.isMac() ? new File(home, "Library/Application Support") : new File(home, ".local/share");
-        File mc = Platform.isWindows() ? new File(data, ".minecraft") : Platform.isMac() ? new File(data, "minecraft") : new File(home, ".minecraft");
-        add(out, seen, paths, mc, "Minecraft folder");
-        for (File dir : profileDirs(new File(mc, "launcher_profiles.json"))) add(out, seen, paths, dir, "Minecraft Launcher · " + dir.getName());
-        String[][] roots = {
-                {"PrismLauncher/instances", "Prism Launcher"}, {"PolyMC/instances", "PolyMC"}, {"MultiMC/instances", "MultiMC"},
-                {"ModrinthApp/profiles", "Modrinth App"}, {"com.modrinth.theseus/profiles", "Modrinth App"},
-                {"ATLauncher/instances", "ATLauncher"}, {"gdlauncher_carbon/data/instances", "GDLauncher"},
-        };
-        for (String[] r : roots) instancesIn(out, seen, paths, new File(data, r[0]), r[1]);
-        instancesIn(out, seen, paths, new File(home, "Documents/curseforge/minecraft/Instances"), "CurseForge");
-        instancesIn(out, seen, paths, new File(home, "curseforge/minecraft/Instances"), "CurseForge");
+        if (p.equals("minecraft")) return Platform.isWindows() ? new File(data, ".minecraft") : Platform.isMac() ? new File(data, "minecraft") : new File(home, ".minecraft");
+        int c = p.indexOf(':');
+        String kind = c > 1 ? p.substring(0, c) : "", rest = c > 1 ? p.substring(c + 1) : p;
+        if (kind.equals("data")) return new File(data, rest);
+        if (kind.equals("home")) return new File(home, rest);
+        if (kind.equals("local")) return System.getenv("LOCALAPPDATA") == null ? null : new File(System.getenv("LOCALAPPDATA"), rest);
+        if (kind.equals("pf")) return System.getenv("ProgramFiles") == null ? null : new File(System.getenv("ProgramFiles"), rest);
+        if (kind.equals("pf86")) return System.getenv("ProgramFiles(x86)") == null ? null : new File(System.getenv("ProgramFiles(x86)"), rest);
+        return new File(p);
+    }
+
+    static List<Client> find(Paths paths) {
+        List<Client> out = new ArrayList<Client>();
+        Set<String> seen = new HashSet<String>();
+        for (Known k : KNOWN) {
+            Client c = new Client(k.name);
+            for (String d : k.dirs) {
+                File dir = where(d);
+                if (dir == null) continue;
+                add(c.sources, seen, paths, dir, d.equals("minecraft") ? "Minecraft folder" : k.name + " folder");
+                if (d.equals("minecraft")) for (File g : profileDirs(new File(dir, "launcher_profiles.json"))) add(c.sources, seen, paths, g, g.getName());
+            }
+            for (String r : k.roots) { File root = where(r); if (root != null) instancesIn(c.sources, seen, paths, root, null); }
+            File program = program(k);
+            c.installed = program != null;
+            if (c.empty() && !c.installed) continue;
+            c.on = !c.empty();
+            c.icon = icon(paths, k.name, program);
+            out.add(c);
+        }
         return out;
     }
 
-    /** A folder the user picked: a game folder itself, or a folder of instances. */
-    static List<Source> folder(Paths paths, File dir) {
-        List<Source> out = new ArrayList<Source>();
-        Set<String> seen = new HashSet<String>();
-        add(out, seen, paths, dir, "Folder · " + dir.getName());
-        if (out.isEmpty()) {
-            instancesIn(out, seen, paths, dir, dir.getName());
-            for (String sub : new String[]{"instances", "Instances", "profiles"}) instancesIn(out, seen, paths, new File(dir, sub), dir.getName());
+    /** The installed app or program, or null. */
+    private static File program(Known k) {
+        if (Platform.isMac()) {
+            for (String app : k.apps) for (File dir : new File[]{new File("/Applications"), new File(System.getProperty("user.home"), "Applications")}) {
+                File f = new File(dir, app);
+                if (f.isDirectory()) return f;
+            }
+        } else if (Platform.isWindows()) {
+            for (String e : k.exes) { File f = where(e); if (f != null && f.isFile()) return f; }
         }
-        return out;
+        return null;
+    }
+
+    /** A folder the user picked: a game folder itself, or a folder of instances. */
+    static Client folder(Paths paths, File dir) {
+        Client c = new Client(dir.getName());
+        Set<String> seen = new HashSet<String>();
+        add(c.sources, seen, paths, dir, dir.getName());
+        if (c.empty()) {
+            instancesIn(c.sources, seen, paths, dir, null);
+            for (String sub : new String[]{"instances", "Instances", "profiles", "clusters"}) instancesIn(c.sources, seen, paths, new File(dir, sub), null);
+        }
+        return c;
     }
 
     private static void instancesIn(List<Source> out, Set<String> seen, Paths paths, File root, String label) {
         File[] kids = root.listFiles();
         if (kids == null) return;
         Arrays.sort(kids);
-        for (File k : kids) if (k.isDirectory() && !k.getName().startsWith(".")) add(out, seen, paths, gameDir(k), label + " · " + k.getName());
+        for (File k : kids) if (k.isDirectory() && !k.getName().startsWith(".")) add(out, seen, paths, gameDir(k), label == null ? k.getName() : label + " · " + k.getName());
     }
 
     private static File gameDir(File instance) {
@@ -259,23 +332,22 @@ final class Migrate {
 
     interface Progress { void at(String what, long done, long total); }
 
-    static Result run(Paths paths, Map<String, Instance> byVersion, List<Instance> all, List<Source> sources,
+    static Result run(Paths paths, Map<String, Instance> byVersion, List<Instance> all, List<Source> sources, Set<String> off,
                       boolean packs, boolean servers, boolean worlds, Progress progress) throws IOException {
         Result r = new Result();
         r.imported = new File(paths.base, "Imported");
         Set<String> donePacks = new HashSet<String>(), doneWorlds = new HashSet<String>();
         long total = 0;
-        for (Source s : sources) if (s.on) {
-            if (packs) for (Pack p : s.packs) if (donePacks.add(p.key())) total += p.size;
-            if (worlds) for (World w : s.worlds) if (doneWorlds.add(w.key())) total += w.size;
+        for (Source s : sources) {
+            if (packs) for (Pack p : s.packs) if (!off.contains(p.key()) && donePacks.add(p.key())) total += p.size;
+            if (worlds) for (World w : s.worlds) if (!off.contains(w.key()) && doneWorlds.add(w.key())) total += w.size;
         }
         donePacks.clear();
         doneWorlds.clear();
         long[] done = {0};
         for (Source s : sources) {
-            if (!s.on) continue;
             if (packs) for (Pack p : s.packs) {
-                if (!donePacks.add(p.key())) continue;
+                if (off.contains(p.key()) || !donePacks.add(p.key())) continue;
                 String to = target(p.version, byVersion.keySet(), false);
                 File dir = to != null ? new File(byVersion.get(to).dir, "resourcepacks") : new File(r.imported, "Resource packs/" + folderName(p.version));
                 File dest = new File(dir, p.file.getName());
@@ -285,7 +357,7 @@ final class Migrate {
                 if (to != null) r.packs++; else r.packsKept++;
             }
             if (worlds) for (World w : s.worlds) {
-                if (!doneWorlds.add(w.key())) continue;
+                if (off.contains(w.key()) || !doneWorlds.add(w.key())) continue;
                 String to = target(w.version, byVersion.keySet(), true);
                 File dir = to != null ? new File(byVersion.get(to).dir, "saves") : new File(r.imported, "Worlds/" + folderName(w.version));
                 File dest = new File(dir, w.dir.getName());
@@ -299,7 +371,7 @@ final class Migrate {
         if (servers) {
             List<Server> list = new ArrayList<Server>();
             Set<String> ips = new HashSet<String>();
-            for (Source s : sources) if (s.on) for (Server v : s.servers) if (ips.add(v.ip)) list.add(v);
+            for (Source s : sources) for (Server v : s.servers) if (!off.contains(v.key()) && ips.add(v.ip)) list.add(v);
             for (Instance in : all) {
                 int added = addServers(new File(in.dir, "servers.dat"), list);
                 r.servers = Math.max(r.servers, added);
@@ -376,16 +448,69 @@ final class Migrate {
         return String.format(Locale.ROOT, "%.1f GB", n / (double) (1L << 30));
     }
 
+    // ------------------------------------------------------------------ app icons
+
+    /** The launcher's own icon, cached as a PNG; null if it can't be read (the tile then shows its first letter). */
+    static BufferedImage icon(Paths paths, String name, File program) {
+        if (program == null) return null;
+        File dir = new File(paths.base, "cache/app-icons"), png = new File(dir, name.replaceAll("[^A-Za-z0-9]", "") + ".png");
+        try {
+            if (png.isFile() && png.lastModified() >= program.lastModified()) return javax.imageio.ImageIO.read(png);
+            dir.mkdirs();
+            if (Platform.isMac()) {
+                File res = new File(program, "Contents/Resources");
+                String file = runFor(new File(program, "Contents/Info.plist"), "/usr/bin/plutil", "-extract", "CFBundleIconFile", "raw", "-o", "-",
+                        new File(program, "Contents/Info.plist").getPath());
+                File icns = file == null ? null : new File(res, file.trim().endsWith(".icns") ? file.trim() : file.trim() + ".icns");
+                if (icns != null && icns.isFile()) runFor(null, "/usr/bin/sips", "-s", "format", "png", "-Z", "128", icns.getPath(), "--out", png.getPath());
+                if (!png.isFile()) {                         // icons kept only in an asset catalogue: Quick Look draws them
+                    runFor(null, "/usr/bin/qlmanage", "-t", "-s", "128", "-o", dir.getPath(), program.getPath());
+                    File ql = new File(dir, program.getName() + ".png");
+                    if (ql.isFile()) ql.renameTo(png);
+                }
+                return png.isFile() ? javax.imageio.ImageIO.read(png) : null;
+            }
+            if (Platform.isWindows()) {
+                Object fsv = javax.swing.filechooser.FileSystemView.getFileSystemView();
+                Icon ic;
+                try { ic = (Icon) fsv.getClass().getMethod("getSystemIcon", File.class, int.class, int.class).invoke(fsv, program, 64, 64); }   // Java 17+
+                catch (ReflectiveOperationException e) { ic = javax.swing.filechooser.FileSystemView.getFileSystemView().getSystemIcon(program); }
+                if (ic == null) return null;
+                BufferedImage img = new BufferedImage(ic.getIconWidth(), ic.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g = img.createGraphics();
+                ic.paintIcon(null, g, 0, 0);
+                g.dispose();
+                javax.imageio.ImageIO.write(img, "png", png);
+                return img;
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** Runs a small system tool (ended with the launcher, at most 10 s) and returns what it printed. */
+    private static String runFor(File unused, String... cmd) {
+        try {
+            Process p = com.sunclient.net.NoLeftovers.helper(new ProcessBuilder(cmd).redirectErrorStream(true).start());
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            InputStream in = p.getInputStream();
+            try { Http.copy(in, b); } finally { in.close(); }
+            if (!p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) { p.destroy(); return null; }
+            return p.exitValue() == 0 ? new String(b.toByteArray(), "UTF-8") : null;
+        } catch (Exception e) { return null; }
+    }
+
     // ------------------------------------------------------------------ in the launcher
 
     /** First start: look around, and ask once if there's anything to bring. {@code after} runs either way. */
     static void offer(final LauncherWindow app, final Runnable after) {
-        final List<List<Source>> found = new ArrayList<List<Source>>();
+        final List<List<Client>> found = new ArrayList<List<Client>>();
         app.job(() -> found.add(find(app.paths)), e -> {
-            List<Source> list = found.isEmpty() ? Collections.<Source>emptyList() : found.get(0);
+            List<Client> list = found.isEmpty() ? Collections.<Client>emptyList() : found.get(0);
+            boolean any = false;
+            for (Client c : list) any |= !c.empty();
             app.settings.migrateAsked = true;
             app.settings.save();
-            if (!list.isEmpty() && app.frame != null) new Dialog(app, list, true).show();
+            if (any && app.frame != null) new Dialog(app, list, true).show();
             if (after != null) after.run();
         });
     }
@@ -393,10 +518,10 @@ final class Migrate {
     /** Settings → Bring over: look, then show what's there (or a way to pick a folder). */
     static void open(final LauncherWindow app) {
         app.setStatus("Looking for other launchers…", Ui.MUTED);
-        final List<List<Source>> found = new ArrayList<List<Source>>();
+        final List<List<Client>> found = new ArrayList<List<Client>>();
         app.job(() -> found.add(find(app.paths)), e -> {
             app.setStatus("", Ui.MUTED);
-            new Dialog(app, found.isEmpty() ? new ArrayList<Source>() : found.get(0), false).show();
+            new Dialog(app, found.isEmpty() ? new ArrayList<Client>() : found.get(0), false).show();
         });
     }
 
@@ -411,21 +536,129 @@ final class Migrate {
         return m;
     }
 
+    /** The launcher tiles: icon, name, what it has, selected or not. */
+    private static final class Tile extends JComponent {
+        final Client c;
+        final Runnable changed;
+        boolean hover;
+        Tile(Client c, Runnable changed) {
+            this.c = c;
+            this.changed = changed;
+            setPreferredSize(new Dimension(150, 112));
+            setCursor(Cursor.getPredefinedCursor(c.empty() ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
+            setToolTipText(c.empty() ? "Nothing to bring over from " + c.name : null);
+            addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseEntered(java.awt.event.MouseEvent e) { hover = true; repaint(); }
+                @Override public void mouseExited(java.awt.event.MouseEvent e) { hover = false; repaint(); }
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) { if (!Tile.this.c.empty()) { Tile.this.c.on = !Tile.this.c.on; changed.run(); } }
+            });
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = Ui.smooth(g);
+            int w = getWidth(), h = getHeight();
+            boolean on = c.on && !c.empty();
+            g2.setColor(on ? Ui.alpha(Ui.ACCENT, 34) : hover && !c.empty() ? Ui.SURFACE_2 : Ui.SURFACE);
+            g2.fill(Ui.rr(0.5, 0.5, w - 1, h - 1, 12));
+            g2.setColor(on ? Ui.ACCENT : Ui.BORDER_STRONG);
+            g2.setStroke(new BasicStroke(on ? 2f : 1f));
+            g2.draw(Ui.rr(1, 1, w - 2, h - 2, 12));
+            Composite keep = g2.getComposite();
+            if (c.empty()) g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
+            int s = 44, ix = (w - s) / 2, iy = 12;
+            if (c.icon != null) {
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g2.drawImage(c.icon, ix, iy, s, s, null);
+            } else {
+                g2.setColor(Ui.alpha(Ui.TEXT, 30));
+                g2.fill(Ui.rr(ix, iy, s, s, 10));
+                g2.setColor(Ui.TEXT);
+                g2.setFont(Ui.font(Ui.BOLD, 20f));
+                String l = c.name.substring(0, 1).toUpperCase(Locale.ROOT);
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(l, ix + (s - fm.stringWidth(l)) / 2, iy + (s + fm.getAscent() - fm.getDescent()) / 2);
+            }
+            g2.setFont(Ui.font(Ui.SEMIBOLD, 13f));
+            FontMetrics fm = g2.getFontMetrics();
+            g2.setColor(Ui.TEXT);
+            g2.drawString(fit(c.name, fm, w - 16), (w - fm.stringWidth(fit(c.name, fm, w - 16))) / 2, iy + s + 20);
+            g2.setFont(Ui.font(Ui.REGULAR, 11f));
+            fm = g2.getFontMetrics();
+            List<String> bits = new ArrayList<String>();
+            if (c.packs() > 0) bits.add(c.packs() + " packs");
+            if (c.worlds() > 0) bits.add(c.worlds() + " worlds");
+            if (c.servers() > 0) bits.add(c.servers() + " servers");
+            String d = c.empty() ? "Nothing found" : String.join(" · ", bits);
+            g2.setColor(Ui.MUTED);
+            d = fit(d, fm, w - 12);
+            g2.drawString(d, (w - fm.stringWidth(d)) / 2, iy + s + 37);
+            g2.setComposite(keep);
+            if (on) {                                        // tick in the corner
+                g2.setColor(Ui.ACCENT);
+                g2.fill(new java.awt.geom.Ellipse2D.Double(w - 26, 8, 18, 18));
+                g2.setColor(Color.WHITE);
+                g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                java.awt.geom.Path2D t = new java.awt.geom.Path2D.Double();
+                t.moveTo(w - 21.5, 17); t.lineTo(w - 18.5, 20); t.lineTo(w - 12.5, 13.5);
+                g2.draw(t);
+            }
+            g2.dispose();
+        }
+
+        private static String fit(String s, FontMetrics fm, int w) {
+            if (fm.stringWidth(s) <= w) return s;
+            while (s.length() > 1 && fm.stringWidth(s + "…") > w) s = s.substring(0, s.length() - 1);
+            return s + "…";
+        }
+    }
+
+    /** Test hook: the dialog that's open. */
+    static volatile Dialog shown;
+
+    /** Design check: opens the dialog over the window, saves it (also with the list open) as PNGs, closes it. */
+    static void shots(final LauncherWindow app, final File dir) throws Exception {
+        final List<Client> list = find(app.paths);
+        SwingUtilities.invokeLater(() -> new Dialog(app, list, true).show());
+        Thread.sleep(1500);
+        for (int k = 0; k < 2; k++) {
+            final int kk = k;
+            SwingUtilities.invokeAndWait(() -> {
+                Dialog dl = shown;
+                if (kk == 1) { dl.picking = true; dl.rebuild(); }
+                dl.d.validate();
+                JComponent c = (JComponent) dl.d.getContentPane();
+                BufferedImage img = new BufferedImage(c.getWidth() * 2, c.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g = img.createGraphics();
+                g.scale(2, 2);
+                c.paint(g);
+                g.dispose();
+                try { javax.imageio.ImageIO.write(img, "png", new File(dir, "migrate-" + kk + ".png")); } catch (IOException e) { throw new RuntimeException(e); }
+            });
+            Thread.sleep(400);
+        }
+        SwingUtilities.invokeAndWait(() -> shown.d.dispose());
+    }
+
     private static final class Dialog {
         final LauncherWindow app;
-        final List<Source> sources;
+        final List<Client> clients;
         final boolean first;
-        boolean packs = true, servers = true, worlds = true, go;
+        final Map<String, Instance> targets;
+        final Set<String> off = new HashSet<String>();
+        boolean packs = true, servers = true, worlds = true, go, picking;
+        int listH = 230;
         JDialog d;
         Ui.Card card;
 
-        Dialog(LauncherWindow app, List<Source> sources, boolean first) {
+        Dialog(LauncherWindow app, List<Client> clients, boolean first) {
             this.app = app;
-            this.sources = new ArrayList<Source>(sources);
+            this.clients = new ArrayList<Client>(clients);
             this.first = first;
+            this.targets = targets(app);
         }
 
         void show() {
+            shown = this;
             d = new JDialog(app.frame, true);
             d.setUndecorated(true);
             d.setBackground(new Color(0, 0, 0, 0));
@@ -442,75 +675,128 @@ final class Migrate {
             if (go) start();
         }
 
+        List<Source> chosen() {
+            List<Source> l = new ArrayList<Source>();
+            for (Client c : clients) if (c.on) l.addAll(c.sources);
+            return l;
+        }
+
         void build() {
             card.removeAll();
-            final int w = 520, inner = w - 48;
+            final int w = 560, inner = w - 48;
             Ui.Col col = new Ui.Col(0, 22, 24, 20, 24);
             col.add(new Ui.Para(first ? "Coming from another launcher?" : "Bring over from other launchers", Ui.font(Ui.BOLD, 18f), Ui.TEXT, 0, inner));
             col.add(Ui.gap(8));
-            col.add(new Ui.Para(sources.isEmpty()
+            col.add(new Ui.Para(clients.isEmpty()
                     ? "No other launchers found on this computer. If yours keeps its files somewhere else, choose its folder."
-                    : "Bring your resource packs, servers and worlds into Sun Client. They're copied: nothing changes in the other launcher. "
+                    : "Pick the launchers to bring your resource packs, servers and worlds from. Everything is copied: nothing changes there. "
                     + "Packs and worlds go to the instance for their Minecraft version.", Ui.font(Ui.REGULAR, 13.5f), Ui.MUTED, 0, inner));
-            if (!sources.isEmpty()) {
+            if (!clients.isEmpty()) {
                 col.add(Ui.gap(16));
+                JPanel grid = new JPanel(new GridLayout(0, 3, 8, 8));
+                grid.setOpaque(false);
+                for (Client c : clients) grid.add(new Tile(c, this::rebuild));
+                grid.setSize(inner, 10);
+                col.add(grid);
+
                 Set<String> pk = new HashSet<String>(), wk = new HashSet<String>(), sk = new HashSet<String>();
                 long wsize = 0, psize = 0;
-                for (Source s : sources) if (s.on) {
-                    for (Pack p : s.packs) if (pk.add(p.key())) psize += p.size;
-                    for (World x : s.worlds) if (wk.add(x.key())) wsize += x.size;
-                    for (Server v : s.servers) sk.add(v.ip);
+                for (Source s : chosen()) {
+                    for (Pack p : s.packs) if (!off.contains(p.key()) && pk.add(p.key())) psize += p.size;
+                    for (World x : s.worlds) if (!off.contains(x.key()) && wk.add(x.key())) wsize += x.size;
+                    for (Server v : s.servers) if (!off.contains(v.key())) sk.add(v.key());
                 }
+                col.add(Ui.gap(16));
                 col.add(kind("Resource packs", pk.size() + (pk.isEmpty() ? "" : " · " + bytes(psize)), packs, v -> packs = v));
                 col.add(Ui.gap(6));
                 col.add(kind("Server list", sk.size() + " servers, added to every instance", servers, v -> servers = v));
                 col.add(Ui.gap(6));
                 col.add(kind("Worlds", wk.size() + (wk.isEmpty() ? "" : " · " + bytes(wsize)), worlds, v -> worlds = v));
-                col.add(Ui.gap(16));
-                col.add(Ui.label("FROM", Ui.BOLD, 11f, Ui.MUTED));
-                col.add(Ui.gap(6));
-                Ui.Col list = new Ui.Col(8);
-                for (final Source s : sources) {
-                    Ui.Row row = new Ui.Row(12);
-                    row.add(new Ui.Toggle(s.on, v -> { s.on = v; rebuild(); }));
-                    Ui.Col text = new Ui.Col(2);
-                    text.add(Ui.label(s.label, Ui.MEDIUM, 13.5f, Ui.TEXT));
-                    List<String> bits = new ArrayList<String>();
-                    if (!s.packs.isEmpty()) bits.add(s.packs.size() + (s.packs.size() == 1 ? " pack" : " packs"));
-                    if (!s.worlds.isEmpty()) bits.add(s.worlds.size() + (s.worlds.size() == 1 ? " world" : " worlds"));
-                    if (!s.servers.isEmpty()) bits.add(s.servers.size() + (s.servers.size() == 1 ? " server" : " servers"));
-                    text.add(Ui.caption(join(bits) + "  ·  " + s.dir.getPath()));
-                    row.add(Ui.flex(text));
-                    list.add(row);
+                if (!chosen().isEmpty()) {
+                    col.add(Ui.gap(10));
+                    Ui.Row more = new Ui.Row(8);
+                    more.add(new Ui.Button(picking ? "Hide the list" : "Choose one by one…", null, Ui.Button.GHOST, 30, () -> { picking = !picking; listH = 230; rebuild(); }));
+                    more.add(Ui.flex(Ui.space(1, 1)));
+                    col.add(more);
+                    if (picking) {
+                        col.add(Ui.gap(6));
+                        JScrollPane sp = Ui.scroll(items(inner - 14));
+                        sp.setPreferredSize(new Dimension(inner, listH));
+                        col.add(sp);
+                    }
                 }
-                JScrollPane sp = Ui.scroll(list);
-                list.setSize(inner - 12, 10);
-                int h = Math.min(list.getPreferredSize().height, 220);
-                sp.setPreferredSize(new Dimension(inner, h));
-                col.add(sp);
             }
             col.add(Ui.gap(20));
             Ui.Row buttons = new Ui.Row(8);
             buttons.add(new Ui.Button("Choose a folder…", Icons.FOLDER.size(15), Ui.Button.GHOST, 34, () -> pickFolder()));
             buttons.add(Ui.flex(Ui.space(1, 1)));
             buttons.add(new Ui.Button(first ? "Not now" : "Close", null, Ui.Button.GHOST, 34, () -> d.dispose()));
-            boolean any = false;
-            for (Source s : sources) any |= s.on;
-            if (any && (packs || servers || worlds))
+            if (!chosen().isEmpty() && (packs || servers || worlds))
                 buttons.add(new Ui.Button("Bring it over", null, Ui.Button.PRIMARY, 34, () -> { go = true; d.dispose(); }));
             col.add(buttons);
             card.add(col);
             col.setSize(w, 10);
-            d.setSize(w, col.getPreferredSize().height);
+            int max = Math.max(app.frame.getHeight(), 520) - 40, pref = col.getPreferredSize().height;
+            if (picking && pref > max && listH > 110) { listH = Math.max(110, listH - (pref - max)); build(); return; }   // the list gives way, the buttons stay
+            d.setSize(w, Math.min(pref, max));
             card.revalidate();
             card.repaint();
+        }
+
+        /** Every pack, world and server of the chosen launchers, each with its own switch and where it goes. */
+        JComponent items(int width) {
+            Ui.Col list = new Ui.Col(4);
+            Set<String> shown = new HashSet<String>();
+            if (packs) {
+                list.add(Ui.label("RESOURCE PACKS", Ui.BOLD, 11f, Ui.MUTED));
+                for (Source s : chosen()) for (Pack p : s.packs) if (shown.add(p.key())) list.add(item(p.key(), strip(p.file.getName()), p.version.equals("26") ? "26.x" : p.version, goesTo(p.version, false), p.size));
+                list.add(Ui.gap(8));
+            }
+            if (worlds) {
+                list.add(Ui.label("WORLDS", Ui.BOLD, 11f, Ui.MUTED));
+                for (Source s : chosen()) for (World x : s.worlds) if (shown.add(x.key())) list.add(item(x.key(), x.dir.getName(), x.version == null ? "snapshot" : x.version, goesTo(x.version, true), x.size));
+                list.add(Ui.gap(8));
+            }
+            if (servers) {
+                list.add(Ui.label("SERVERS", Ui.BOLD, 11f, Ui.MUTED));
+                for (Source s : chosen()) for (Server v : s.servers) if (shown.add(v.key())) list.add(item(v.key(), v.name(), v.ip, "every instance", -1));
+            }
+            list.setSize(width, 10);
+            return list;
+        }
+
+        JComponent item(final String key, String name, String version, String to, long size) {
+            Ui.Row row = new Ui.Row(10);
+            row.add(new Ui.Toggle(!off.contains(key), v -> { if (v) off.remove(key); else off.add(key); refreshCounts(); }));
+            row.add(Ui.flex(Ui.label(name, Ui.MEDIUM, 13f, Ui.TEXT)));
+            row.add(Ui.caption(version + "  →  " + to + (size >= 0 ? "  ·  " + bytes(size) : "")));
+            return row;
+        }
+
+        /** The counts change; the list keeps its scroll position. */
+        void refreshCounts() {
+            JScrollPane sp = find(card, JScrollPane.class);
+            int y = sp == null ? 0 : sp.getVerticalScrollBar().getValue();
+            rebuild();
+            final JScrollPane now = find(card, JScrollPane.class);
+            if (now != null) SwingUtilities.invokeLater(() -> now.getVerticalScrollBar().setValue(y));
+        }
+
+        String goesTo(String version, boolean world) {
+            String t = target(version, targets.keySet(), world);
+            return t != null ? targets.get(t).name + " (" + t + ")" : "Imported/" + folderName(version);
+        }
+
+        private String strip(String n) {
+            n = n.replaceAll("\u00a7.", "").trim();                 // colour codes in pack names
+            return n.toLowerCase(Locale.ROOT).endsWith(".zip") ? n.substring(0, n.length() - 4) : n;
         }
 
         void rebuild() {
             Point at = d.getLocation();
             int old = d.getHeight();
             build();
-            d.setLocation(at.x, at.y + (old - d.getHeight()) / 2);
+            d.setLocation(at.x, Math.max(20, at.y + (old - d.getHeight()) / 2));
         }
 
         JComponent kind(String title, String detail, boolean on, java.util.function.Consumer<Boolean> set) {
@@ -525,15 +811,14 @@ final class Migrate {
         void pickFolder() {
             File dir = chooseFolder(d);
             if (dir == null) return;
-            List<Source> more = folder(app.paths, dir);
-            if (more.isEmpty()) {
+            Client more = folder(app.paths, dir);
+            if (more.empty()) {
                 Dialogs.choose(app.frame, "Nothing to bring over there", "That folder has no resource packs, worlds or servers.dat. Pick the folder that holds "
                         + "\"resourcepacks\" and \"saves\", or a launcher's instances folder.", "OK", null);
                 return;
             }
-            Set<String> have = new HashSet<String>();
-            for (Source s : sources) have.add(s.dir.getAbsolutePath());
-            for (Source s : more) if (have.add(s.dir.getAbsolutePath())) sources.add(s);
+            more.icon = null;
+            clients.add(more);
             rebuild();
         }
 
@@ -543,10 +828,10 @@ final class Migrate {
                         + "Close the game, then bring your things over from Settings.", "OK", null);
                 return;
             }
-            final Map<String, Instance> targets = targets(app);
             final List<Instance> all = app.instances.all();
+            final List<Source> from = chosen();
             final Result[] res = new Result[1];
-            app.job(() -> res[0] = run(app.paths, targets, all, sources, packs, servers, worlds, (what, done, total) ->
+            app.job(() -> res[0] = run(app.paths, targets, all, from, off, packs, servers, worlds, (what, done, total) ->
                     SwingUtilities.invokeLater(() -> app.setStatus("Bringing over " + what + (total > 0 ? "  " + (int) (done * 100 / total) + "%" : ""), Ui.MUTED))), e -> {
                 if (e != null) { app.setStatus("Couldn't bring everything over: " + e.getMessage(), Ui.RED); return; }
                 Result r = res[0];
@@ -567,6 +852,15 @@ final class Migrate {
                     + "version in Imported, in the data folder: make an instance of that version and copy them in.";
             if (Dialogs.choose(app.frame, "All done", msg, "Done", kept ? "Open Imported" : null) == 1) { try { r.imported.mkdirs(); Platform.open(r.imported); } catch (IOException ignored) {} }
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Component> T find(Container c, Class<T> type) {
+        for (Component k : c.getComponents()) {
+            if (type.isInstance(k)) return (T) k;
+            if (k instanceof Container) { T t = find((Container) k, type); if (t != null) return t; }
+        }
+        return null;
     }
 
     static File chooseFolder(Window owner) {

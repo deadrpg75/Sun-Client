@@ -108,6 +108,15 @@ final class HomePage extends JPanel {
 
         /** Before the theme changes: keep the present look to fade from. False when no video is on screen. */
         /** The video is playing on screen: a theme switch can show it live through the growing circle. */
+        private String headOf(String theme) { return "Sunrise".equals(theme) ? "First light." : "Golden hour."; }
+
+        private void headline(Graphics2D g2, FontMetrics fm, String head, int w, float y, Color white) {
+            g2.setColor(new Color(0, 0, 0, 60));
+            g2.drawString(head, w / 2f - fm.stringWidth(head) / 2f + 1, y + 2);
+            g2.setColor(white);
+            g2.drawString(head, w / 2f - fm.stringWidth(head) / 2f, y);
+        }
+
         boolean liveVideo() {
             return playingVideo() && isShowing() && ready >= 0 && washLayer != null && app.frame != null
                     && (app.frame.isActive() || System.getProperty("sun.shots") != null || Boolean.getBoolean("sun.perf"));
@@ -690,13 +699,24 @@ final class HomePage extends JPanel {
             g2.setColor(gold);
             String eb = "WELCOME TO SUN CLIENT";
             drawTracked(g2, eb, w / 2f - trackedWidth(g2, eb, 0.22f) / 2f, cy - 118 + up, 0.22f);
-            String head = "Sunrise".equals(Ui.theme) ? "First light." : "Golden hour.";
             g2.setFont(Ui.display(0, Math.min(72f, Math.max(44f, w * 0.055f))));
             fm = g2.getFontMetrics();
-            g2.setColor(new Color(0, 0, 0, 60));
-            g2.drawString(head, w / 2f - fm.stringWidth(head) / 2f + 1, cy - 50 + up + 2);
-            g2.setColor(white);
-            g2.drawString(head, w / 2f - fm.stringWidth(head) / 2f, cy - 50 + up);
+            double rr = app.revealR;
+            Point ro = app.revealAt;
+            if (rr >= 0 && ro != null && app.root != null) {
+                // mid theme switch: the old words outside the growing circle, the new ones inside, cut at its edge
+                Point c = SwingUtilities.convertPoint(app.root, ro, this);
+                java.awt.geom.Ellipse2D circle = new java.awt.geom.Ellipse2D.Double(c.x - rr, c.y - rr, rr * 2, rr * 2);
+                java.awt.geom.Area outside = new java.awt.geom.Area(new Rectangle(0, 0, w, getHeight()));
+                outside.subtract(new java.awt.geom.Area(circle));
+                Shape keepClip = g2.getClip();
+                g2.clip(outside);
+                headline(g2, fm, headOf(app.revealFrom), w, cy - 50 + up, white);
+                g2.setClip(keepClip);
+                g2.clip(circle);
+                headline(g2, fm, headOf(Ui.theme), w, cy - 50 + up, white);
+                g2.setClip(keepClip);
+            } else headline(g2, fm, headOf(Ui.theme), w, cy - 50 + up, white);
             g2.setFont(Ui.font(Ui.REGULAR, 15f));
             fm = g2.getFontMetrics();
             String sub = "The Sun always comes before the moon.";

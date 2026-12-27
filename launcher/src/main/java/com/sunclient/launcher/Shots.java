@@ -56,6 +56,11 @@ final class Shots {
         Thread t = new Thread(() -> {
             try {
                 dir.mkdirs();
+                if (Boolean.getBoolean("sun.shots.migrate")) {        // the "bring over" dialog with this computer's launchers
+                    pause(2500);
+                    Migrate.shots(app, dir);
+                    System.exit(0);
+                }
                 if (Boolean.getBoolean("sun.shots.theme")) {          // Sunrise <-> Sunset while the video plays
                     on(() -> app.show("home"));
                     pause(3500);
@@ -72,6 +77,12 @@ final class Shots {
                         System.out.println("THEME " + th + ": video " + v0 + " -> " + HomeVideo.at + " ms in " + (System.nanoTime() - t0) / 1_000_000 + " ms, longest pause " + gap / 1_000_000 + " ms");
                         pause(700);
                     }
+                    // the headline mid-switch: old words outside the circle, new inside
+                    on(() -> { app.switchTheme("Sunset"); });
+                    pause(1200);
+                    on(() -> { app.revealFrom = "Sunrise"; app.revealAt = new Point(app.root.getWidth() / 2, app.root.getHeight() / 2 - 40); app.revealR = 150; app.home.repaint(); });
+                    pause(300);
+                    shot(app, dir, "theme-reveal-headline");
                     System.exit(0);
                 }
                 if (Boolean.getBoolean("sun.shots.manage")) {

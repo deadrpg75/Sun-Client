@@ -883,11 +883,16 @@ final class LauncherWindow {
         final long[] start = {0};
         final double maxR = Math.hypot(Math.max(o.x, root.getWidth() - o.x), Math.max(o.y, root.getHeight() - o.y));
         final Point origin = o;
+        revealFrom = "Sunrise".equals(theme) ? "Sunset" : "Sunrise";
+        revealAt = origin;
+        revealR = 0;
         ov.painter = g2 -> {
             long now = System.currentTimeMillis();
             if (start[0] == 0) start[0] = now;
             float t = Anim.inOutCubic((now - start[0]) / 650f);
             double r = maxR * t;
+            revealR = t >= 1 ? -1 : r;
+            if (live) home.repaint();
             AffineTransform keep = g2.getTransform();
             double sc = keep.getScaleX();
             if (live) {                                  // the old look everywhere but the circle; the live page shows through it
@@ -909,7 +914,13 @@ final class LauncherWindow {
             g2.draw(new Ellipse2D.Double(origin.x - r, origin.y - r, r * 2, r * 2));
         };
         ov.run(680);
+        new javax.swing.Timer(760, e -> { ((javax.swing.Timer) e.getSource()).stop(); revealR = -1; home.repaint(); }).start();
     }
+
+    /** While the theme circle grows (root coordinates): Home draws text of both themes, each on its side of the edge. */
+    volatile Point revealAt;
+    volatile double revealR = -1;
+    volatile String revealFrom = "";
 
     /** Settings, scrolled to Account (Sign in with Microsoft). */
     void showAccount() {
