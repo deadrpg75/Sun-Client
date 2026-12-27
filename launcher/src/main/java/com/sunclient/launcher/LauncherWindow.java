@@ -321,7 +321,10 @@ final class LauncherWindow {
         if (Platform.isWindows() && Shortcuts.appPath() != null) startMenu();
         if (SettingsReset.untold(paths)) new javax.swing.Timer(1200, e -> { ((javax.swing.Timer) e.getSource()).stop(); tellReset(); }).start();
         else if (settings.tourDone && !settings.keysAsked) new javax.swing.Timer(1500, e -> { ((javax.swing.Timer) e.getSource()).stop(); askKeys(); }).start();
-        if (!settings.tourDone) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
+        final boolean tourNext = !settings.tourDone;
+        if (!settings.migrateAsked && !SettingsReset.untold(paths) && (tourNext || settings.keysAsked) && autoPlay == null)
+            new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); Migrate.offer(this, tourNext ? () -> tour.start() : null); }).start();
+        else if (tourNext) new javax.swing.Timer(900, e -> { ((javax.swing.Timer) e.getSource()).stop(); tour.start(); }).start();
     }
 
     /** Windows: the Start menu entry follows the .exe when its folder moves; people without one are asked once. */

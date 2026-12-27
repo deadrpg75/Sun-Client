@@ -31,6 +31,8 @@ final class Settings {
     boolean tourDone;
     /** The question about the keys early versions shipped with was answered (KeyReset). */
     boolean keysAsked;
+    /** Asked once whether to bring packs, servers and worlds over from other launchers (Migrate). */
+    boolean migrateAsked;
     /** Instances from before "Max FPS" meant Retina off were changed (MaxFps). */
     boolean maxFpsRetina;
     /** Updates: also offer pre-releases (every Sun Client release is one for now). */
@@ -139,6 +141,7 @@ final class Settings {
             notificationsAsked = Boolean.parseBoolean(p.getProperty("notificationsAsked", "false"));
             maxFpsRetina = Boolean.parseBoolean(p.getProperty("maxFpsRetina", "false"));
             keysAsked = Boolean.parseBoolean(p.getProperty("keysAsked", "false"));
+            migrateAsked = Boolean.parseBoolean(p.getProperty("migrateAsked", "false"));
             tourDone = Boolean.parseBoolean(p.getProperty("tourDone", String.valueOf(tourDone)));
             dedicatedGpu = Boolean.parseBoolean(p.getProperty("dedicatedGpu", String.valueOf(dedicatedGpu)));
             betaUpdates = Boolean.parseBoolean(p.getProperty("betaUpdates", String.valueOf(betaUpdates)));
@@ -165,6 +168,7 @@ final class Settings {
         p.setProperty("appIconMode", appIcon);
         p.setProperty("maxFpsRetina", String.valueOf(maxFpsRetina));
         p.setProperty("keysAsked", String.valueOf(keysAsked));
+        p.setProperty("migrateAsked", String.valueOf(migrateAsked));
         p.setProperty("tourDone", String.valueOf(tourDone));
         p.setProperty("dedicatedGpu", String.valueOf(dedicatedGpu));
         p.setProperty("betaUpdates", String.valueOf(betaUpdates));

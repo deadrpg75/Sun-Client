@@ -200,6 +200,8 @@ final class SettingsPage extends JPanel {
         final Ui.Button[] desk = new Ui.Button[1];
         desk[0] = new Ui.Button("Add an icon…", Icons.PLUS.size(13), Ui.Button.SECONDARY, 34, () -> Shortcuts.menu(app, desk[0], new Rectangle(0, 0, desk[0].getWidth(), desk[0].getHeight())));
         c.add(row("Desktop icons", "One double-click straight into an instance, a world or a server.", desk[0]));
+        c.add(row("Bring over from other launchers", "Copies your resource packs, server list and worlds from other launchers on this computer, sorted by Minecraft version. Nothing changes there.",
+                new Ui.Button("Look for them", null, Ui.Button.SECONDARY, 34, () -> Migrate.open(app))));
         c.add(row("Keep mods up to date", "Before Play, mods move to the newest version made for their Minecraft version. Versions you picked yourself and modpacks stay.",
                 new Ui.Toggle(app.settings.updateMods, on -> { app.settings.updateMods = on; app.settings.save(); })));
         c.add(row("Minimise while playing", "The launcher waits in the " + (Platform.isMac() ? "Dock" : "taskbar") + " while the game runs. Closing it always quits it completely; the game goes on.",
