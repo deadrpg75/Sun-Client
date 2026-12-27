@@ -16,10 +16,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(KeyMapping.class)
 public abstract class KeyMappingMixin {
     @Inject(method = "click", at = @At("HEAD"), cancellable = true)
-    private static void sun$click(InputConstants.Key key, CallbackInfo ci) { if (Chords.pressed(key)) ci.cancel(); }
+    private static void sun$click(InputConstants.Key key, CallbackInfo ci) {
+        if (Chords.pressed(key)) { ci.cancel(); return; }
+        if (!com.sunclient.emote.Emotes.takes(key)) return;
+        KeyMappingAccess k = (KeyMappingAccess) com.sunclient.SunClient.EMOTES;
+        k.sun$clicks(k.sun$clicks() + 1);
+        ci.cancel();
+    }
 
     @Inject(method = "set", at = @At("HEAD"), cancellable = true)
-    private static void sun$set(InputConstants.Key key, boolean down, CallbackInfo ci) { if (Chords.state(key, down)) ci.cancel(); }
+    private static void sun$set(InputConstants.Key key, boolean down, CallbackInfo ci) {
+        if (Chords.state(key, down)) { ci.cancel(); return; }
+        if (down && com.sunclient.emote.Emotes.takes(key)) { com.sunclient.SunClient.EMOTES.setDown(true); ci.cancel(); }
+    }
 
     @Inject(method = "matches(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
     private void sun$matches(KeyEvent e, CallbackInfoReturnable<Boolean> cir) {

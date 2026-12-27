@@ -141,6 +141,12 @@ public final class Preview {
         }
     }
 
+    /** Without the pet; call after {@link #outfit}. */
+    public static void noPet() { posed.fit = posed.fit.copy(); posed.fit.set(com.sunclient.cosmetic.Slot.PET, ""); }
+
+    /** The pet beside the player does this pet emote (-1 = none); call after {@link #outfit}. */
+    public static void petMove(int emote) { posed.petEmote = emote; }
+
     /** Called by the skin renderer while its pose is set up: queues the cape if {@code model} is the one being previewed. */
     public static void drawCape(Object model, PoseStack pose, SubmitNodeCollector out) {
         Look look = LOOKS.get(model);

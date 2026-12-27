@@ -36,7 +36,7 @@ public final class SunClient implements ClientModInitializer {
     public static final String VERSION = "0.5.0";
 
     public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sunclient", "main"));
-    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT, WAYPOINT, SOL_AI, SUNDIAL, AFTERGLOW_RECORD, AFTERGLOW_SAVE, REWIND, MINIGAMES;
+    public static KeyMapping MENU, ZOOM, HUD_EDITOR, INVITE_ACCEPT, INVITE_REJECT, WAYPOINT, SOL_AI, SUNDIAL, AFTERGLOW_RECORD, AFTERGLOW_SAVE, REWIND, MINIGAMES, EMOTES;
 
     @Override
     public void onInitializeClient() {
@@ -55,6 +55,7 @@ public final class SunClient implements ClientModInitializer {
         AFTERGLOW_SAVE = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.afterglow_save", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F10, CATEGORY));
         REWIND = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.rewind", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY));
         MINIGAMES = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.minigames", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, CATEGORY));
+        EMOTES = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.emotes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY));
         SUNDIAL = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.sundial", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY));
         SOL_AI = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.sunclient.sol_ai", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY));
         com.sunclient.hooks.SunNetGame.start();
@@ -156,6 +157,9 @@ public final class SunClient implements ClientModInitializer {
     private static void tick(Minecraft mc) {
         com.sunclient.hooks.Chords.tick(mc);
         while (MINIGAMES.consumeClick()) if (mc.screen == null) mc.setScreen(new com.sunclient.ui.MinigamesScreen(null));
+        while (EMOTES.consumeClick()) if (mc.screen == null && mc.player != null) mc.setScreen(new com.sunclient.ui.EmoteWheel());
+        com.sunclient.emote.Emotes.tick();
+        com.sunclient.emote.EmoteSync.tick();
         Theme.pollAuto();
         while (MENU.consumeClick()) if (mc.screen == null) mc.setScreen(com.sunclient.ui.SolarMenu.start());   // the sun first; it opens Solar Mods
         while (SOL_AI.consumeClick()) if (mc.screen == null && Modules.SOL_AI.on()) mc.setScreen(new com.sunclient.ui.SolAIScreen(null));

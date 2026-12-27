@@ -161,12 +161,23 @@ public final class SunLobby extends SunScreen {
                 meSlim = new Model.Simple(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM), net.minecraft.client.renderer.rendertype.RenderTypes::entityTranslucent);
             }
             boolean thin = mine.model() == PlayerModelType.SLIM;
-            Preview.pose(thin ? meSlim : meWide, null, (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f,
+            float since = (System.currentTimeMillis() - emoteAt) / 1000f;
+            boolean dancing = emote != null && since < emote.length;
+            Preview.pose(thin ? meSlim : meWide, dancing ? emote.name().toLowerCase(java.util.Locale.ROOT) : null, dancing ? since : (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f,
                     com.sunclient.util.Cosmetics.capeTexture(com.sunclient.config.ClientSettings.get().cape));
             Preview.outfit(com.sunclient.cosmetic.Catalog.mine(), thin);
+            if (petEmote >= 0 && System.currentTimeMillis() - petEmoteAt < 4000) Preview.petMove(petEmote);
         }
         drawPlayer(g, mine, me, look + spinY, true);
     }
+
+    private static com.sunclient.emote.Emote emote;
+    private static int petEmote = -1;
+    private static long emoteAt, petEmoteAt;
+
+    /** From the emote wheel: you (or your pet) in the lobby. */
+    void playEmote(com.sunclient.emote.Emote e) { emote = e; emoteAt = System.currentTimeMillis(); }
+    void playPetEmote(int style) { petEmote = style; petEmoteAt = System.currentTimeMillis(); }
 
     private void drawPlayer(GuiGraphicsExtractor g, PlayerSkin skin, float[] r, float yaw) { drawPlayer(g, skin, r, yaw, false); }
 
@@ -1461,6 +1472,7 @@ public final class SunLobby extends SunScreen {
         boolean typing = false;
         for (Field f : fields()) typing |= f.focused && f.visible;
         if (!typing && !partyOpen && com.sunclient.SunClient.MINIGAMES.matches(e)) { mc.gui.setScreen(new MinigamesScreen(this)); return true; }
+        if (!typing && !partyOpen && tab == 0 && com.sunclient.SunClient.EMOTES.matches(e)) { mc.gui.setScreen(new EmoteWheel(this, true)); return true; }
         return super.keyPressed(e);
     }
 

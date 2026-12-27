@@ -65,7 +65,14 @@ public final class Pets {
         if (s == null) return false;
         s.emote = style;
         s.emoteT = 0;
+        com.sunclient.emote.EmoteSync.sendPet(style);
         return true;
+    }
+
+    /** Another player's pet started an emote (from EmoteSync). */
+    public static void remoteEmote(int entityId, int style) {
+        State s = STATES.get(entityId);
+        if (s != null) { s.emote = style; s.emoteT = 0; }
     }
 
     public static boolean hasPet() {

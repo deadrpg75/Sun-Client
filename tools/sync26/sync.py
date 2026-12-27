@@ -12,6 +12,7 @@ DST = os.path.join(ROOT, 'modern26/src/main/java/com/sunclient')
 
 # files that were ported by hand for 26.x (mixins on changed classes, SDL input, window): never overwritten
 KEEP = {
+    'mixin/render/EmoteCameraMixin.java',
     'mixin/HolderReferenceAccess.java',
     'ui/WebImage.java', 'mixin/gui/TextBoxMixin.java', 'util/BrowseTest.java',
     "hooks/AfterglowGrab.java",
@@ -48,6 +49,7 @@ KEEP = {
 }
 
 SUBS = [
+    (r'\bmc\.player\.swinging\b', 'mc.player.getSwingAnimation(1f) > 0'),
     (r'\bb\.visible\b', 'b.isVisible()'),
     (r"tex\.getTextureView\(\), tex\.getSampler\(\)", "tex.textureView(), tex.sampler()"),
     (r"handleInventoryMouseClick\(", "handleContainerInput("),

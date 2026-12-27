@@ -194,6 +194,7 @@ public final class AutoTest {
             case 9:
                 if (MenuTest.ON) { if (MenuTest.tick(mc)) { step = 99999; mc.stop(); } break; }
                 if (Boolean.getBoolean("sunclient.autotest.skybeat")) { step = 75; break; }
+                if (Boolean.getBoolean("sunclient.autotest.emotes")) { step = 160; break; }
                 if (Boolean.getBoolean("sunclient.autotest.skins3d")) { step = 70; break; }
                 if (Boolean.getBoolean("sunclient.autotest.orbit")) { step = 90; break; }
                 mc.player.setYRot(135);
@@ -378,6 +379,33 @@ public final class AutoTest {
             case 77:
                 mc.player.setYRot(90); mc.player.setXRot(-25);
                 if (after(60)) { shot(mc, "17_skybeat_nebula"); mc.stop(); }
+                break;
+            case 160: // emotes: the wheel, then each one from first person, then the end of the camera's way back
+                if (wait == 0) { com.sunclient.ui.EmoteWheel w = new com.sunclient.ui.EmoteWheel(); w.testHover = 0; w.pets(false); mc.setScreen(w); }
+                if (after(30)) { shot(mc, "30_emote_wheel"); step = 161; }
+                break;
+            case 161:
+                if (wait == 0) { com.sunclient.ui.EmoteWheel w = new com.sunclient.ui.EmoteWheel(); w.testHover = 0; w.pets(true); mc.setScreen(w); }
+                if (after(30)) { shot(mc, "31_emote_wheel_pets"); mc.setScreen(null); step = 162; kitIndex = 0; }
+                break;
+            case 162: {
+                com.sunclient.emote.Emote e = com.sunclient.emote.Emote.values()[kitIndex];
+                if (wait == 0) com.sunclient.emote.Emotes.play(e);
+                if (e == com.sunclient.emote.Emote.CLAP && wait < 14) SunClient.LOG.info("[autotest] layers the server shows: {}", Integer.toHexString(com.sunclient.emote.EmoteSync.shown(mc.player)));
+                if (e == com.sunclient.emote.Emote.GROOVE && wait == 12) mc.player.turn(400, 100);       // the mouse: 60 degrees to the side
+                if (after(24)) { shot(mc, "32_emote_" + e.title.toLowerCase(java.util.Locale.ROOT)); com.sunclient.emote.Emotes.stop(); step = ++kitIndex < com.sunclient.emote.Emote.values().length ? 163 : 164; }
+                break;
+            }
+            case 163: if (after(12)) step = 162; break;
+            case 164:
+                if (after(20)) {
+                    SunClient.LOG.info("[autotest] emotes over: active {}, camera {}", com.sunclient.emote.Emotes.active(), mc.options.getCameraType());
+                    shot(mc, "33_emote_after"); step = 165;
+                }
+                break;
+            case 165:
+                if (wait == 0) net.minecraft.client.KeyMapping.click(((com.sunclient.mixin.KeyMappingAccess) SunClient.EMOTES).sun$key());
+                if (after(5)) { SunClient.LOG.info("[autotest] the {} key opened {}", SunClient.EMOTES.getTranslatedKeyMessage().getString(), mc.screen); mc.stop(); }
                 break;
             case 70: // 3D Skins: you from the front with the voxel layer, the same without, then first person
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);

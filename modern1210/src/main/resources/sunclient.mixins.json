@@ -72,6 +72,10 @@
     "render.LivingEntityRendererAccess",
     "render.ScreenEffectRendererMixin",
     "render.ShieldSpecialRendererMixin",
+    "render.EmotePoseMixin",
+    "render.EmoteCameraMixin",
+    "EmoteTurnMixin",
+    "EmoteLayersMixin",
     "render.TntRendererMixin"
   ],
   "injectors": { "defaultRequire": 1 }

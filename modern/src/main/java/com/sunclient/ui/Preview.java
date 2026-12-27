@@ -101,6 +101,12 @@ public final class Preview {
     /** Only the pet, in the player's place, doing this pet emote over and over (-1 = none); call after {@link #outfit}. */
     public static void petAlone(int emote) { posed.petAlone = true; posed.petEmote = emote; }
 
+    /** Without the pet; call after {@link #outfit}. */
+    public static void noPet() { posed.fit = posed.fit.copy(); posed.fit.set(com.sunclient.cosmetic.Slot.PET, ""); }
+
+    /** The pet beside the player does this pet emote (-1 = none); call after {@link #outfit}. */
+    public static void petMove(int emote) { posed.petEmote = emote; }
+
     /** Called by the skin renderer while its pose is set up: draws the cape if {@code model} is the one being previewed. */
     public static void drawCape(Object model, PoseStack pose, MultiBufferSource buffers) {
         Look look = LOOKS.get(model);

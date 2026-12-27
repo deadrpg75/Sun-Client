@@ -210,6 +210,7 @@ public class SunSettingsScreen extends SunScreen {
             new com.sunclient.module.Setting.Key("Open Solar menu", () -> com.sunclient.SunClient.MENU),
             new com.sunclient.module.Setting.Key("HUD editor", () -> com.sunclient.SunClient.HUD_EDITOR),
             new com.sunclient.module.Setting.Key("Minigames", () -> com.sunclient.SunClient.MINIGAMES),
+            new com.sunclient.module.Setting.Key("Emote wheel", () -> com.sunclient.SunClient.EMOTES),
             new com.sunclient.module.Setting.Key("Accept party invite", () -> com.sunclient.SunClient.INVITE_ACCEPT),
             new com.sunclient.module.Setting.Key("Reject party invite", () -> com.sunclient.SunClient.INVITE_REJECT),
     };
@@ -217,6 +218,7 @@ public class SunSettingsScreen extends SunScreen {
             "Opens this menu (Mods, Settings, Cosmetics, Waypoints).",
             "Goes straight to moving your HUD.",
             "Opens the minigames, in a world or in the lobby.",
+            "Hold it in a world, point, let go to play.",
             "Joins the party in the invite popup.",
             "Turns the invite down.",
     };
