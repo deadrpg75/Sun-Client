@@ -372,18 +372,18 @@ final class InstancePage extends JPanel {
             content.add(SettingsPage.row("Mod loader", "Fabric loads Fabric mods from Browse. Vanilla ignores the mods folder.", pl));
         }
         if (!in.modern()) {
-            Segmented loader = new Segmented(new String[]{"Forge", "Legacy Fabric"}, in.legacyFabric() ? 1 : 0, new IntConsumer() {
+            Segmented loader = new Segmented(new String[]{"Forge", "Legacy Fabric · Best FPS"}, in.legacyFabric() ? 1 : 0, new IntConsumer() {
                 public void accept(int i) {
                     in.loader = i == 1 ? Instance.LOADER_LEGACY_FABRIC : Instance.LOADER_FORGE;
                     in.save();
                     new Thread(new Runnable() { public void run() {   // mods for the other loader step aside right away
                         LoaderMods.sort(in, new Installer.Log() { public void line(String l) {} });
                     } }, "Loader switch").start();
-                    app.setStatus("Next Play starts " + in.name + " on " + (i == 1 ? "Legacy Fabric" : "Forge") + ".", Ui.ACCENT);
+                    app.setStatus("Next Play starts " + in.name + " on " + (i == 1 ? "Legacy Fabric, the best for FPS" : "Forge") + ".", Ui.ACCENT);
                 }
             });
-            loader.setPreferredSize(new Dimension(240, 36));
-            content.add(SettingsPage.row("Mod loader", "Legacy Fabric is the faster one for Sun Client. Forge runs Forge mods. "
+            loader.setPreferredSize(new Dimension(384, 36));
+            content.add(SettingsPage.row("Mod loader", "Legacy Fabric is the best for FPS (the default). Forge only if you need Forge mods. "
                     + "Mods for the other loader are set aside and come back when you switch; OptiFine works on both.", loader));
         }
 

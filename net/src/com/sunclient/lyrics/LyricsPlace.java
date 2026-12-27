@@ -22,7 +22,7 @@ public final class LyricsPlace {
     private double meX, meY, meZ;
     private long stillSince;
 
-    /** The height the lyrics hang from: where you last stood. A jump doesn't lift them, so they never pop out of a block and back. */
+    /** The height the lyrics hang from: your own height, so they rise and fall with you (jumps, stairs, towers) and never shift in your view. */
     private double floor;
     private boolean stood;
     private long meAt;
@@ -33,16 +33,15 @@ public final class LyricsPlace {
     /**
      * Where you are and look, every frame: moving or turning starts the 5 seconds again.
      *
-     * @param stands on the ground, flying, swimming or riding: anything but a jump or a fall
+     * @param stands on the ground, flying, swimming or riding (no longer changes the height)
      */
     public void me(float yaw, float pitch, double x, double y, double z, boolean stands) {
         long now = System.nanoTime();
-        float dt = Math.min(0.1f, (now - meAt) / 1e9f);
         meAt = now;
-        if (!stood || Math.abs(y - floor) > 8) { floor = y; stood = true; }          // joined, teleported
-        else if (stands) floor += (y - floor) * (1 - Math.exp(-dt / 0.12));          // stairs and slopes: smoothly
-        else floor = Math.max(y - 1.6, Math.min(y + 1.6, floor));                    // a long fall takes them along
-        y = floor;
+        // they used to hang from the last block you stood on, so a jump left them behind and they slid down your
+        // view; now they keep your height exactly, the way they keep your position when they move with you
+        floor = y;
+        stood = true;
         float turn = Math.abs(((yaw - meYaw) % 360 + 540) % 360 - 180) + Math.abs(pitch - mePitch);
         double moved = (x - meX) * (x - meX) + (y - meY) * (y - meY) + (z - meZ) * (z - meZ);
         if (stillSince == 0 || turn > 10 || moved > 0.04) { stillSince = now; meYaw = yaw; mePitch = pitch; meX = x; meY = y; meZ = z; }

@@ -76,8 +76,8 @@ final class Instances {
         Instance in = Instance.load(dir);
         in.name = name.trim().isEmpty() ? "New instance" : name.trim();
         in.version = v.id;
-        if (!v.modern()) in.loader = Instance.preferredLoader;
-        if (v.plainFabric) in.loader = Instance.LOADER_FABRIC;   // the loader you last played 1.8.9 with
+        if (!v.modern()) in.loader = Instance.LOADER_LEGACY_FABRIC;   // Legacy Fabric on every computer: the best FPS for Sun Client
+        if (v.plainFabric) in.loader = Instance.LOADER_FABRIC;
         // every new instance downloads right away (Solar mod, game files); "Empty" until a template says otherwise
         in.setupPending = true;
         if (in.preset == null || in.preset.isEmpty()) in.preset = "Empty";

@@ -1425,7 +1425,7 @@ final class LauncherWindow {
             GameVersion g = sel.game();
             String[] opts = null;
             int on = 0;
-            if (!g.modern()) { opts = new String[]{"Forge", "Legacy Fabric"}; on = sel.legacyFabric() ? 1 : 0; }
+            if (!g.modern()) { opts = new String[]{"Forge", "Legacy Fabric · Best FPS"}; on = sel.legacyFabric() ? 1 : 0; }
             else if (g.plain() && GameVersion.fabricSupported(g.id)) { opts = new String[]{"Vanilla", "Fabric"}; on = g.plainFabric ? 1 : 0; }
             if (opts != null) {
                 menu.add(Ui.menuLabel(sel.name + "  ·  Mod loader"));
@@ -1434,7 +1434,7 @@ final class LauncherWindow {
                 wrap.setOpaque(false);
                 wrap.setAlignmentX(0f);                          // like the rows: another alignment pushes them all to the right
                 wrap.setBorder(new EmptyBorder(2, 8, 8, 8));
-                seg.setPreferredSize(new Dimension(260, 34));
+                seg.setPreferredSize(new Dimension(384, 34));
                 wrap.add(seg, BorderLayout.CENTER);
                 menu.add(wrap);
                 menu.add(Ui.menuDivider());
@@ -1473,7 +1473,7 @@ final class LauncherWindow {
                 in.loader = fabric ? Instance.LOADER_LEGACY_FABRIC : Instance.LOADER_FORGE;
                 in.save();
                 new Thread(() -> LoaderMods.sort(in, l -> {}), "Loader switch").start();
-                setStatus("Next Play starts " + in.name + " on " + (fabric ? "Legacy Fabric" : "Forge") + ".", Ui.ACCENT);
+                setStatus("Next Play starts " + in.name + " on " + (fabric ? "Legacy Fabric, the best for FPS" : "Forge") + ".", Ui.ACCENT);
                 refresh();
                 return;
             }

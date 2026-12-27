@@ -31,6 +31,7 @@ public final class Sections {
         put("potion_effects", "Details|Potion colour names|Blink when ending|Time bar");
         put("scoreboard", "Background|Background|Background color|Background opacity|Title bar opacity|Border|Border color|Rounded corners|Padding",
                 "Text|Title color|Text opacity|Text shadow|Line spacing");
+        put("particle_changer", "Every hit|Particles on every hit|Crits on every hit|Sharpness on every hit|Only hits that do damage", "Particle blocker|Hide particles near your eyes|Hiding radius");
         put("stopwatch", "Behaviour|Start when you join a world|Hide while stopped at zero");
         put("recorder", "Video|Frame rate|Quality|Resolution", "Shadow rewind|Shadow rewind (keep the last seconds)|Rewind length");
         put("better_sounds", "Player|Footsteps|Item pickup and XP|Eating and drinking|Breaking and placing", "World|Rain and thunder|Mobs|Everything else");

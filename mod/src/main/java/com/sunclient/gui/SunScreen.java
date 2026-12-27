@@ -267,7 +267,13 @@ public abstract class SunScreen extends GuiScreen {
     }
 
     @Override
-    public boolean doesGuiPauseGame() { return mc.theWorld != null && parent != null; }
+    public boolean doesGuiPauseGame() {
+        if (mc.theWorld == null) return false;
+        // the Right Shift menu and its tabs: Menu Pause decides (singleplayer only); other Solar screens opened
+        // from a menu pause like that menu did
+        if (this instanceof HudEditorScreen || inMenu()) return com.sunclient.module.mods.MenuPause.pauses();
+        return parent != null;
+    }
 
     // ------------------------------------------------------------------ pieces
 

@@ -23,7 +23,7 @@
     "TitlesMixin",
     "AfterglowMixin",
     "ScrollTooltipsMixin",
-    "render.FogMixin", "render.PipRateMixin",
+    "render.FogMixin", "render.PipRateMixin", "render.ParticleBlockerMixin",
     "render.RewindHideMixin", "render.RewindMouseMixin",
     "render.SkybeatSkyMixin", "render.SkybeatDrawMixin",
     "render.SkybeatLyricsMixin", "render.SkybeatUseMixin",

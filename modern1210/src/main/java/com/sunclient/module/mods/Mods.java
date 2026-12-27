@@ -52,12 +52,59 @@ public final class Mods {
         @Override protected void onDisable() { com.sunclient.hooks.OverlayTextureHook.repaint(); }
     }
 
-    /** More hit particles. */
+    /**
+     * More hit particles, crit / sharpness particles on every hit you land (the server's damage event confirms the
+     * hit, so misses and hits that do no damage show nothing), and a blocker for particles right at the camera.
+     */
     public static final class Particles extends Module {
-        public final Setting.Num crit = add(new Setting.Num("Crit multiplier", 2, 1, 5, 1).suffix("x"));
-        public final Setting.Bool alwaysSharp = add(new Setting.Bool("Always sharpness particles", false));
-        public final Setting.Bool alwaysCrit = add(new Setting.Bool("Always crit particles", false));
-        public Particles() { super("particles", "Particles", "More hit particles", Category.PVP, false); }
+        public final Setting.Num crit = add(new Setting.Num("Multiplier", 2, 1, 10, 1).suffix("x"));
+        public final Setting.Bool everyHit = add(new Setting.Bool("Particles on every hit", true));
+        public final Setting.Bool alwaysCrit = add(new Setting.Bool("Crits on every hit", true).when(everyHit::on));
+        public final Setting.Bool alwaysSharp = add(new Setting.Bool("Sharpness on every hit", true).when(everyHit::on));
+        public final Setting.Bool blocker = add(new Setting.Bool("Hide particles near your eyes", true));
+        public final Setting.Num blockRadius = add(new Setting.Num("Hiding radius", 1, 0.5, 3, 0.5).suffix(" blocks").when(blocker::on));
+
+        /** Targets you hit this tick, and which kinds Minecraft already showed on them (1 crit, 2 sharpness). */
+        private final java.util.Set<Integer> hits = new java.util.LinkedHashSet<>();
+        private final java.util.Map<Integer, Integer> shown = new java.util.HashMap<>();
+
+        public Particles() {
+            super("particles", "Particles", "More hit particles", Category.PVP, false);
+            // turning "every hit" on turns both kinds on; turning both kinds off turns it off
+            everyHit.onChange = () -> { if (everyHit.on()) { alwaysCrit.set(true); alwaysSharp.set(true); } };
+            alwaysCrit.onChange = () -> { if (!alwaysCrit.on() && !alwaysSharp.on()) everyHit.set(false); };
+            alwaysSharp.onChange = () -> { if (!alwaysCrit.on() && !alwaysSharp.on()) everyHit.set(false); };
+        }
+
+        /** The server says you damaged this entity. */
+        public void hit(int entityId) { if (on() && everyHit.on()) hits.add(entityId); }
+
+        /** Minecraft shows a crit (action 4) or sharpness (5) on this entity. */
+        public void vanilla(int entityId, int action) { if (on()) shown.merge(entityId, action == 4 ? 1 : 2, (a, b) -> a | b); }
+
+        /** Every client tick while on (after the packets): every hit gets the kinds Minecraft didn't show already, so real crits are never doubled. */
+        @Override public void tick() {
+            Minecraft mc = Minecraft.getInstance();
+            if (!hits.isEmpty() && mc.level != null) {
+                int n = crit.i();
+                for (int id : hits) {
+                    net.minecraft.world.entity.Entity e = mc.level.getEntity(id);
+                    if (e == null) continue;
+                    int bits = shown.getOrDefault(id, 0);
+                    if (alwaysCrit.on() && (bits & 1) == 0) for (int i = 0; i < n; i++) mc.particleEngine.createTrackingEmitter(e, net.minecraft.core.particles.ParticleTypes.CRIT);
+                    if (alwaysSharp.on() && (bits & 2) == 0) for (int i = 0; i < n; i++) mc.particleEngine.createTrackingEmitter(e, net.minecraft.core.particles.ParticleTypes.ENCHANTED_HIT);
+                }
+            }
+            hits.clear();
+            shown.clear();
+        }
+
+        /** True if a particle at x, y, z is within the hiding radius of the camera (it is then not drawn). */
+        public boolean hides(double x, double y, double z, net.minecraft.world.phys.Vec3 cam) {
+            if (!on() || !blocker.on()) return false;
+            double dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, r = blockRadius.get();
+            return dx * dx + dy * dy + dz * dz < r * r;
+        }
     }
 
     /** Zoom: hold the key, scroll to zoom further. */
@@ -200,6 +247,17 @@ public final class Mods {
 
 
     /** Tap sprint once to keep sprinting (Minecraft's own toggle sprint, switched for you). */
+    /** Menu Pause: the Right Shift menu (every tab) pauses a singleplayer world; servers and open LAN worlds never pause. */
+    public static final class MenuPause extends Module {
+        public MenuPause() { super("menu_pause", "Menu Pause", "Right Shift pauses singleplayer", Category.UTILITY, true); }
+
+        /** True if the Solar menu should pause the game right now. */
+        public static boolean pauses() {
+            Minecraft mc = Minecraft.getInstance();
+            return com.sunclient.module.Modules.MENU_PAUSE.on() && mc.level != null && mc.hasSingleplayerServer();
+        }
+    }
+
     public static final class ToggleSprint extends Module {
         public final Setting.Bool sneak = add(new Setting.Bool("Toggle sneak too", false));
         private Boolean beforeSprint, beforeSneak;

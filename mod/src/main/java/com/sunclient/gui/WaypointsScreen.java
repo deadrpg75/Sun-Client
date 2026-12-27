@@ -142,6 +142,4 @@ public class WaypointsScreen extends SunScreen {
     @Override
     public void onGuiClosed() { if (editing != null && !draft.trim().isEmpty()) { editing.name = draft.trim(); WaypointStore.save(); } }
 
-    @Override
-    public boolean doesGuiPauseGame() { return false; }
 }

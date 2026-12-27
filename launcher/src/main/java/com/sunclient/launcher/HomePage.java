@@ -1124,7 +1124,7 @@ final class HomePage extends JPanel {
             new Thread(new Runnable() { public void run() {   // mods for the other loader step aside right away
                 LoaderMods.sort(in, new Installer.Log() { public void line(String l) {} });
             } }, "Loader switch").start();
-            app.setStatus(in.name + " now plays on " + (fabric ? "Legacy Fabric" : "Forge") + ".", Ui.ACCENT);
+            app.setStatus(in.name + " now plays on " + (fabric ? "Legacy Fabric, the best for FPS" : "Forge") + ".", Ui.ACCENT);
             repaint();
         }
 

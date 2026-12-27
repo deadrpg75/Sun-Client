@@ -24,7 +24,7 @@ final class Instance {
     /** 1.8.9 only: "forge" or "legacy-fabric" (instances saved without it are Forge). Modern versions always use Fabric. */
     String loader = LOADER_FORGE;
     static final String LOADER_FORGE = "forge", LOADER_LEGACY_FABRIC = "legacy-fabric", LOADER_FABRIC = "fabric";
-    /** Loader for new 1.8.9 instances: the one last played (Settings.lastLoader), Legacy Fabric until then. */
+    /** Loader new 1.8.9 instances used to take (the one last played); new instances are now always Legacy Fabric. */
     static volatile String preferredLoader = LOADER_LEGACY_FABRIC;
     long created, lastPlayed;
     /** Position on the Instances page (-1 = by creation time). */

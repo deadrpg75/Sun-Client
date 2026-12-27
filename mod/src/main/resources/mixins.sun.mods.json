@@ -6,6 +6,7 @@
   "compatibilityLevel": "JAVA_8",
   "client": [
     "MixinCoachChat",
+    "MixinParticleBlocker",
     "MixinItemModelCache",
     "MixinModelBatch", "MixinArmourGroups", "MixinNameTagBatch", "MixinArmourLight", "MixinQuadIndex", "AccessorScoreboardDraw", "MixinWorldResolution", "MixinWorldResolutionGl", "MixinWorldResolutionFbo",
     "MixinFontBatch",

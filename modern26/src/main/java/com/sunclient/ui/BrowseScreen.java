@@ -168,5 +168,4 @@ public class BrowseScreen extends SunScreen {
         if (!was.equals(query)) searchAt = System.currentTimeMillis() + 350;      // search once you stop typing
     }
 
-    @Override public boolean isPauseScreen() { return false; }
 }

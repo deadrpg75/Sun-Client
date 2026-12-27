@@ -485,8 +485,6 @@ public class HudEditorScreen extends SunScreen {
     @Override
     public void onGuiClosed() { SunClient.config.save(SunClient.modules); }
 
-    @Override
-    public boolean doesGuiPauseGame() { return false; }
 
     private static int clamp(int v, int min, int max) { return v < min ? min : (v > max ? max : v); }
 }

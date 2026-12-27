@@ -558,6 +558,4 @@ public class ModMenuScreen extends SunScreen {
         save();
     }
 
-    @Override
-    public boolean doesGuiPauseGame() { return false; }
 }

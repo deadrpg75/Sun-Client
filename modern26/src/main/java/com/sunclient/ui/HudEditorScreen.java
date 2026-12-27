@@ -479,8 +479,6 @@ public class HudEditorScreen extends SunScreen {
     @Override
     public void removed() { com.sunclient.config.Config.save(); }
 
-    @Override
-    public boolean isPauseScreen() { return false; }
 
     private static int clamp(int v, int min, int max) { return v < min ? min : (v > max ? max : v); }
 }

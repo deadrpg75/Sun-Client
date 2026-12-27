@@ -145,6 +145,4 @@ public class WaypointsScreen extends SunScreen {
     @Override
     public void removed() { if (editing != null && !draft.trim().isEmpty()) { editing.name = draft.trim(); WaypointStore.save(); } }
 
-    @Override
-    public boolean isPauseScreen() { return false; }
 }

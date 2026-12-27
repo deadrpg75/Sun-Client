@@ -44,6 +44,7 @@ public class ModuleManager {
         add(new com.sunclient.module.hud.PotionCounterHud());
         add(new com.sunclient.module.hud.ItemCounterHud());
         add(new ToggleSprint());
+        add(new com.sunclient.module.mods.MenuPause());
         add(zoom = new Zoom());
         add(new Fullbright());
         add(crosshair = new com.sunclient.module.mods.Crosshair());

@@ -296,7 +296,13 @@ public abstract class SunScreen extends Screen {
     }
 
     @Override
-    public boolean isPauseScreen() { return mc.level != null && parent != null; }
+    public boolean isPauseScreen() {
+        if (mc.level == null) return false;
+        // the Right Shift menu and its tabs: Menu Pause decides (singleplayer only); other Solar screens opened
+        // from a menu pause like that menu did
+        if (this instanceof HudEditorScreen || inMenu()) return com.sunclient.module.mods.Mods.MenuPause.pauses();
+        return parent != null;
+    }
 
     // ------------------------------------------------------------------ pieces
 

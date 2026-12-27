@@ -28,10 +28,7 @@ public abstract class ClientPacketListenerMixin {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && p.sourceCauseId() == mc.player.getId() && p.entityId() != mc.player.getId() && level != null) {
             Entity target = level.getEntity(p.entityId());
-            if (target != null && Modules.PARTICLES.on()) {
-                if (Modules.PARTICLES.alwaysCrit.on()) mc.particleEngine.createTrackingEmitter(target, ParticleTypes.CRIT);
-                if (Modules.PARTICLES.alwaysSharp.on()) mc.particleEngine.createTrackingEmitter(target, ParticleTypes.ENCHANTED_HIT);
-            }
+            if (target != null) Modules.PARTICLES.hit(target.getId());     // drawn at the end of the tick (Particles.tick)
         }
     }
 
@@ -52,6 +49,7 @@ public abstract class ClientPacketListenerMixin {
         if (action != 4 && action != 5) return;
         Entity e = level.getEntity(p.getId());
         if (e == null) return;
+        Modules.PARTICLES.vanilla(e.getId(), action);
         int extra = Modules.PARTICLES.crit.i() - 1;
         for (int i = 0; i < extra; i++)
             Minecraft.getInstance().particleEngine.createTrackingEmitter(e, action == 4 ? ParticleTypes.CRIT : ParticleTypes.ENCHANTED_HIT);

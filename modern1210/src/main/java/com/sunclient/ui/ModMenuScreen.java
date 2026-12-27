@@ -551,6 +551,4 @@ public class ModMenuScreen extends SunScreen {
         save();
     }
 
-    @Override
-    public boolean isPauseScreen() { return false; }
 }
