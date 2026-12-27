@@ -14,7 +14,8 @@ import java.nio.charset.Charset;
 
 /**
  * What's playing in Spotify or Apple Music, read once a second through AppleScript (both apps support
- * it), plus play/pause, next, previous and seek. The first time, macOS asks whether the game may control
+ * it), or else in any other player the Mac shows in Now Playing (YouTube Music, Amazon Music and others),
+ * plus play/pause, next, previous and seek. The first time, macOS asks whether the game may control
  * the app. On Windows it reads the system media session instead ({@link WinMedia}): any player works.
  * Polling only happens while the Music mod is on.
  */
@@ -63,6 +64,38 @@ public final class NowPlaying {
             "  end tell\n" +
             "end if\n" +
             "return out";
+
+    /**
+     * Any other player that shows in the Mac's Now Playing (YouTube Music or Amazon Music in a browser or their apps, and
+     * the rest): read through macOS's own media framework inside osascript, one line like {@link #SCRIPT}'s.
+     */
+    private static final String NOW_SCRIPT =
+            "ObjC.import('Foundation');\n" +
+            "$.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework/').load;\n" +
+            "var R = $.NSClassFromString('MRNowPlayingRequest'), out = '';\n" +
+            "function c(x) { return String(x == null ? '' : x).replace(/[\\t\\r\\n]/g, ' '); }\n" +
+            "if (R) { var it = R.localNowPlayingItem; if (it && !it.isNil()) {\n" +
+            "  var d = ObjC.deepUnwrap(it.nowPlayingInfo) || {}, bid = '', name = '';\n" +
+            "  try { bid = ObjC.unwrap(R.localNowPlayingPlayerPath.client.bundleIdentifier) || ''; } catch (e) {}\n" +
+            "  try { name = ObjC.unwrap(R.localNowPlayingPlayerPath.client.displayName) || ''; } catch (e) {}\n" +
+            "  var title = d.kMRMediaRemoteNowPlayingInfoTitle;\n" +
+            "  if (title && bid != 'com.spotify.client' && bid != 'com.apple.Music') {\n" +
+            "    var playing = R.localIsPlaying, el = d.kMRMediaRemoteNowPlayingInfoElapsedTime || 0, ts = d.kMRMediaRemoteNowPlayingInfoTimestamp;\n" +
+            "    if (playing && ts && ts.getTime) el += (Date.now() - ts.getTime()) / 1000 * (d.kMRMediaRemoteNowPlayingInfoPlaybackRate || 1);\n" +
+            "    out = ['NowPlaying', playing ? 'playing' : 'paused', c(title), c(d.kMRMediaRemoteNowPlayingInfoArtist), c(d.kMRMediaRemoteNowPlayingInfoAlbum),\n" +
+            "      c(d.kMRMediaRemoteNowPlayingInfoDuration || 0), c(el), c(name || bid), c(title) + '|' + c(d.kMRMediaRemoteNowPlayingInfoArtist)].join('\\t');\n" +
+            "  } } }\n" +
+            "out";
+
+    /** Play/pause (2), next (4), previous (5) or a jump, sent to whatever is in Now Playing. */
+    private static String nowCommand(String command) {
+        String base = "ObjC.import('Foundation');\n$.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework/').load;\n";
+        if (command.startsWith("set player position to ")) {
+            return base + "ObjC.bindFunction('MRMediaRemoteSetElapsedTime', ['void', ['double']]);\n$.MRMediaRemoteSetElapsedTime(" + command.substring(23) + ");\n'ok'";
+        }
+        int code = command.startsWith("next") ? 4 : command.startsWith("previous") ? 5 : 2;
+        return base + "ObjC.bindFunction('MRMediaRemoteSendCommand', ['bool', ['int', 'id']]);\n$.MRMediaRemoteSendCommand(" + code + ", $());\n'ok'";
+    }
 
     /** Starts polling; every call needs a matching {@link #stop()}. */
     public static synchronized void start() {
@@ -127,7 +160,11 @@ public final class NowPlaying {
 
     private static void poll() {
         String out = osascript(SCRIPT);
-        if (out == null) return;
+        if (out == null) out = "";
+        if (!out.contains("\tplaying\t")) {                    // nothing playing there: whatever else the Mac shows as playing
+            String now = javascript(NOW_SCRIPT);
+            if (now != null && !now.isEmpty()) out = out + "\n" + now;
+        }
         Track best = null;
         for (String line : out.split("\n")) {
             String[] f = line.split("\t", -1);
@@ -175,6 +212,8 @@ public final class NowPlaying {
                 c.setConnectTimeout(4000);
                 c.setReadTimeout(4000);
                 img = ImageIO.read(c.getInputStream());
+            } else if ("NowPlaying".equals(t.app)) {
+                img = coverSearch(t.artist, t.title);
             } else if ("Music".equals(t.app)) {
                 File f = new File(ClientSettings.dir(), "music-art.dat");
                 String path = f.getAbsolutePath().replace("\"", "\\\"");
@@ -187,6 +226,25 @@ public final class NowPlaying {
         }
         art = img;
         artVersion++;
+    }
+
+    /** Players that don't hand out their cover: Apple's free iTunes search by artist and title. */
+    private static BufferedImage coverSearch(String artist, String title) throws Exception {
+        String term = (artist + " " + title).replaceAll("\\(.*?\\)|\\[.*?\\]", " ").trim();
+        if (term.isEmpty()) return null;
+        HttpURLConnection c = (HttpURLConnection) new URL("https://itunes.apple.com/search?entity=song&limit=1&term="
+                + java.net.URLEncoder.encode(term, "UTF-8")).openConnection();
+        c.setConnectTimeout(4000);
+        c.setReadTimeout(4000);
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        java.io.InputStream in = c.getInputStream();
+        try { byte[] buf = new byte[8192]; for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n); } finally { in.close(); }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"artworkUrl100\"\\s*:\\s*\"([^\"]+)\"").matcher(new String(b.toByteArray(), "UTF-8"));
+        if (!m.find()) return null;
+        HttpURLConnection a = (HttpURLConnection) new URL(m.group(1).replace("100x100bb", "600x600bb")).openConnection();
+        a.setConnectTimeout(4000);
+        a.setReadTimeout(4000);
+        return ImageIO.read(a.getInputStream());
     }
 
     private static double num(String s) {
@@ -224,7 +282,8 @@ public final class NowPlaying {
                     WinMedia.control(c, t != null ? t.position : 0);
                     return;
                 }
-                osascript("tell application \"" + app + "\" to " + command);
+                if ("NowPlaying".equals(app)) javascript(nowCommand(command));
+                else osascript("tell application \"" + app + "\" to " + command);
                 poll();
             }
         }, "Sun music control");
@@ -232,10 +291,14 @@ public final class NowPlaying {
         th.start();
     }
 
-    private static String osascript(String script) {
+    private static String osascript(String script) { return osascript(script, false); }
+
+    private static String javascript(String script) { return osascript(script, true); }
+
+    private static String osascript(String script, boolean js) {
         if (Boolean.getBoolean("sun.noAutomation")) return "";   // test runs: never ask macOS to control other apps
         try {
-            Process p = com.sunclient.net.NoLeftovers.helper(new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start());
+            Process p = com.sunclient.net.NoLeftovers.helper(new ProcessBuilder(js ? new String[]{"osascript", "-l", "JavaScript", "-e", script} : new String[]{"osascript", "-e", script}).redirectErrorStream(true).start());
             BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.forName("UTF-8")));
             StringBuilder b = new StringBuilder();
             String line;

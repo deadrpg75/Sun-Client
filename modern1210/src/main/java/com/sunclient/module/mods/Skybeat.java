@@ -11,7 +11,7 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 
 /**
- * Skybeat: whatever Spotify or Apple Music is playing paints the sky and fog with the album cover's colours (or a
+ * Skybeat: whatever Spotify, Apple Music, YouTube Music or Amazon Music is playing paints the sky and fog with the album cover's colours (or a
  * preset) in one of several patterns ({@link SkybeatDome}), fading between songs, and the song floats in the sky
  * with its controls ({@link SkybeatCard}): right-click a button to use it, right-click and hold the card to move it.
  */

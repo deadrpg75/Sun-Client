@@ -47,8 +47,8 @@ public final class MusicHud extends HudModule {
         if (t == null) {
             String msg = NowPlaying.error() != null ? "Can't reach your music app" : preview ? "Song title" : "Nothing playing";
             Text.draw(msg, tx, 8, 8.5f, Text.SEMIBOLD, 0xFFFFFFFF);
-            Text.draw(!System.getProperty("os.name", "").startsWith("Mac") && !preview ? "Now playing needs macOS for now"
-                    : NowPlaying.error() != null ? "Allow it under Privacy → Automation" : "Play something in Spotify or Music",
+            Text.draw(!System.getProperty("os.name", "").startsWith("Mac") && !System.getProperty("os.name", "").startsWith("Windows") && !preview ? "Now playing needs macOS or Windows"
+                    : NowPlaying.error() != null ? "Allow it under Privacy → Automation" : "Play something in any music app",
                     tx, 20, 6.5f, Text.MEDIUM, 0xB3FFFFFF);
             return;
         }

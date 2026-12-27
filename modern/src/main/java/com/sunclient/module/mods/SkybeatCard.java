@@ -363,13 +363,18 @@ final class SkybeatCard {
         boolean mac = System.getProperty("os.name", "").toLowerCase().contains("mac");
         boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
         if (t == null && !mac && !win) {
-            txt("Music needs macOS for now", colX, 30, 13, 3, white(a));
-            txt("Now playing reads Spotify / Apple Music on a Mac", colX, 48, 7.5f, 1, white(0.85f * a));
+            txt("Music needs macOS or Windows", colX, 30, 13, 3, white(a));
+            txt("Not on this system yet", colX, 48, 7.5f, 1, white(0.85f * a));
             return;
         }
         if (t == null && win) {
             txt("Nothing playing", colX, 30, 13, 3, white(a));
             txt("Play something in Spotify, a browser or any player", colX, 48, 7.5f, 1, white(0.85f * a));
+            return;
+        }
+        if (t == null && NowPlaying.error() == null) {
+            txt("Nothing playing", colX, 30, 13, 3, white(a));
+            txt("Play something in Spotify, Music, a browser or any player", colX, 48, 7.5f, 1, white(0.85f * a));
             return;
         }
         if (t == null) {
