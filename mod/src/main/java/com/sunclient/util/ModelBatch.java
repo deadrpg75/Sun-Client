@@ -51,12 +51,42 @@ public final class ModelBatch {
 
     public static boolean active() { return depth > 0; }
 
+    /*
+     * Batching reads GL state (matrix, colour, texture) for every model part. Most drivers answer at once,
+     * but a threaded driver (NVIDIA "Threaded optimization", some others) has to wait for its render thread,
+     * and then each read can cost tens of microseconds: slower than drawing the usual way. So the reads are
+     * timed, and if they are slow on this computer, batching switches itself off for the session.
+     */
+    private static final int READ_WARMUP = 300, READ_SAMPLES = 2000;
+    private static final long READ_SLOW_NS = 8000;          // average per read; a normal read is well under 1 µs
+    private static int reads;
+    private static long readNs;
+    private static boolean readsStall = Boolean.getBoolean("sun.test.slowGlReads");
+
+    private static void timeRead(long ns) {
+        if (readsStall || reads > READ_WARMUP + READ_SAMPLES) return;
+        if (++reads <= READ_WARMUP) return;
+        readNs += Math.max(0, ns);
+        if (reads == READ_WARMUP + READ_SAMPLES) {
+            long avg = readNs / READ_SAMPLES;
+            if (avg > READ_SLOW_NS) {
+                readsStall = true;
+                allowed = false;
+                com.sunclient.SunClient.LOG.info("Model batching off: this graphics driver takes " + (avg / 1000) + " µs per state read"
+                        + " (threaded driver?), drawing models the usual way is faster here");
+            } else com.sunclient.SunClient.LOG.info("Model batching: state reads take " + avg + " ns, batching stays on");
+        }
+    }
+
+    /** True once the driver's state reads turned out to be slow (batching is off for this session). */
+    public static boolean readsStall() { return readsStall; }
+
     private static boolean on() {
         long now = System.currentTimeMillis();
         if (now - checkAt > 500) {
             checkAt = now;
             com.sunclient.module.mods.Performance p = com.sunclient.module.mods.Performance.INSTANCE;
-            allowed = (p == null || p.batchModels.get()) && !ItemModelCache.optiFineBlocks() && !Boolean.getBoolean("sun.nobatch");
+            allowed = (p == null || p.batchModels.get()) && !ItemModelCache.optiFineBlocks() && !Boolean.getBoolean("sun.nobatch") && !readsStall;
         }
         return allowed;
     }
@@ -262,7 +292,9 @@ public final class ModelBatch {
         if (r.isHidden || !r.showModel) return true;      // vanilla draws nothing either
         if (!supported(r, scale)) { flush(); return false; }
         MV.clear();
+        long t0 = System.nanoTime();
         GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MV);
+        timeRead(System.nanoTime() - t0);
         MV.get(base);
         emit(r, scale, base, 0);
         return true;
