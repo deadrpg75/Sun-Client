@@ -1,6 +1,6 @@
 // Petals and leaves that rustle past the lens when the camera brushes through a cherry canopy.
 import * as THREE from 'three';
-import { tiledMaterial, TILES } from './foliage.js';
+import { tiledMaterial, TILES } from './foliage.js?v=524eecd';
 
 export function createLeafFX(scene, atlas) {
   const N = 320;
