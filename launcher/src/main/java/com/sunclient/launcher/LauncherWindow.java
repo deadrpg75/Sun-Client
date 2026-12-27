@@ -1070,7 +1070,7 @@ final class LauncherWindow {
             return;
         }
         Accounts.Account acc = settings.accounts.selected();
-        if ((acc == null || !acc.microsoft()) && !settings.accounts.offlineAllowed()) {
+        if (acc == null ? !settings.accounts.offlineAllowed() : !settings.accounts.usable(acc)) {
             setStatus("Sign in with a Microsoft account that owns Minecraft to play.", Ui.RED);
             showAccount();
             return;
@@ -1472,6 +1472,34 @@ final class LauncherWindow {
         Dimension d = menu.getPreferredSize();
         boolean below = r.y + r.height + 8 + d.height <= c.getHeight();     // Home's Play card sits at the bottom: open upwards
         menu.show(c, r.x + (r.width - d.width) / 2, below ? r.y + r.height + 8 : r.y - d.height - 8);
+    }
+
+    /** The sidebar's account switcher: every account, then adding one. */
+    JPopupMenu accountMenu() {
+        final JPopupMenu menu = Ui.popup();
+        final Accounts acc = settings.accounts;
+        final Accounts.Account sel = acc.selected();
+        menu.add(Ui.menuLabel("Play as"));
+        for (final Accounts.Account a : acc.list) {
+            menu.add(new Ui.MenuRow(a.name, a == sel, () -> {
+                menu.setVisible(false);
+                if (!acc.usable(a)) { setStatus("Offline accounts need a Microsoft account that owns Minecraft signed in.", Ui.RED); showAccount(); return; }
+                switchAccount(a);
+            }).extra(a.microsoft() ? "Microsoft" : acc.usable(a) ? "Offline" : "Offline  ·  locked", null));
+        }
+        if (acc.list.isEmpty()) menu.add(new Ui.MenuRow("Sign in with Microsoft…", false, () -> { menu.setVisible(false); showAccount(); }));
+        menu.add(Ui.menuDivider());
+        menu.add(new Ui.MenuRow("Manage accounts…", false, () -> { menu.setVisible(false); showAccount(); }));
+        menu.add(new Ui.MenuRow("Friends", false, () -> { menu.setVisible(false); show("friends"); }));
+        return menu;
+    }
+
+    void switchAccount(Accounts.Account a) {
+        settings.accounts.select(a, settings);
+        setStatus("Playing as " + a.name + (running ? " from the next start." : "."), Ui.ACCENT);
+        if (settingsPage != null) settingsPage.accountsChanged();
+        refresh();
+        if (friendsPage != null) friendsPage.rebuild();
     }
 
     JPopupMenu instanceMenu(Component c, Rectangle r) {

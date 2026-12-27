@@ -8,15 +8,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Accounts (accounts.json, readable only by you): Microsoft accounts that own Minecraft, plus one offline name while
- * offline play is allowed: until Mojang approves the app ID (Microsoft.APPROVED) and no Microsoft sign-in has worked
- * on this computer yet, in a build without an app ID, or with -Dsun.devOffline=true (test scripts). Once offline play
- * is off, old offline entries are dropped when the file loads.
+ * Accounts (accounts.json, readable only by you): any number of Microsoft accounts that own Minecraft, plus up to
+ * three offline accounts. Offline accounts can play while at least one Microsoft account is signed in here; without
+ * one they stay in the list, locked. (-Dsun.devOffline=true, for test scripts, and builds without an app ID need none.)
  */
 final class Accounts {
     static final String MICROSOFT = "microsoft", OFFLINE = "offline";
     /** Refresh the Minecraft token when it has less than this left. */
     static final long REFRESH_MARGIN = 60 * 60 * 1000L;
+    static final int MAX_OFFLINE = 3;
 
     static final class Account {
         String type = OFFLINE, name = "", uuid = "", refreshToken = "", mcToken = "";
@@ -55,18 +55,27 @@ final class Accounts {
 
     // ------------------------------------------------------------------ queries
 
+    /** Offline accounts can play: a Microsoft account that owns Minecraft is signed in (others never get into the list). */
     boolean offlineAllowed() {
+        return withoutMicrosoft() || !microsoftAccounts().isEmpty();
+    }
+
+    /** Test scripts, and builds that can't sign in with Microsoft at all. */
+    private boolean withoutMicrosoft() {
         return !Microsoft.configured() || Boolean.getBoolean("sun.devOffline") || (!Microsoft.APPROVED && !verified);
     }
+
+    boolean usable(Account a) { return a != null && (a.microsoft() || offlineAllowed()); }
 
     Account selected() {
         for (Account a : list) if (a.uuid.equals(selected)) return a;
         return list.isEmpty() ? null : list.get(0);
     }
 
-    Account offlineAccount() {
-        for (Account a : list) if (!a.microsoft()) return a;
-        return null;
+    List<Account> offlineAccounts() {
+        List<Account> out = new ArrayList<Account>();
+        for (Account a : list) if (!a.microsoft()) out.add(a);
+        return out;
     }
 
     List<Account> microsoftAccounts() {
@@ -77,7 +86,6 @@ final class Accounts {
 
     // ------------------------------------------------------------------ changes
 
-    /** Adds or updates a Microsoft account after sign-in and selects it. */
     /**
      * Signs in to SunNet with this Microsoft sign-in (its ID token) when SunNet is set up and you're not signed in
      * yet, so friends and parties just work with the account you play on. Quiet on failure (shown on Friends).
@@ -104,6 +112,7 @@ final class Accounts {
         n.signInMicrosoft(t.idToken, a.name);
     }
 
+    /** Adds or updates a Microsoft account after sign-in and selects it. */
     void addMicrosoft(Microsoft.Profile p, Settings s) {
         Account a = null;
         for (Account x : list) if (x.microsoft() && x.uuid.equals(p.uuid)) a = x;
@@ -121,20 +130,42 @@ final class Accounts {
         select(a, s);
     }
 
-    /** Sets (or creates) the offline name. Returns false if offline names are locked. */
-    boolean setOffline(String name, boolean selectIt, Settings s) {
-        if (!offlineAllowed()) return false;
-        Account a = offlineAccount();
-        if (a == null) {
-            a = new Account();
-            list.add(a);
-        }
-        a.type = OFFLINE;
+    /** Adds an offline account and selects it. Returns what's wrong, or null when it worked. */
+    String addOffline(String name, Settings s) {
+        String problem = offlineProblem(name, null);
+        if (problem != null) return problem;
+        if (offlineAccounts().size() >= MAX_OFFLINE) return "You can have up to " + MAX_OFFLINE + " offline accounts. Remove one first.";
+        Account a = new Account();
         a.name = name;
         a.uuid = GameLauncher.offlineUuid(name);
-        if (selectIt) select(a, s);
+        list.add(a);
+        select(a, s);
+        return null;
+    }
+
+    /** Renames an offline account. The name decides its ID, so in worlds it counts as another player. */
+    String renameOffline(Account a, String name, Settings s) {
+        String problem = offlineProblem(name, a);
+        if (problem != null) return problem;
+        boolean on = a.uuid.equals(selected);
+        a.name = name;
+        a.uuid = GameLauncher.offlineUuid(name);
+        if (on) select(a, s);
         else save();
-        return true;
+        return null;
+    }
+
+    private String offlineProblem(String name, Account self) {
+        if (!offlineAllowed()) return "Sign in with a Microsoft account that owns Minecraft first.";
+        if (name == null || !GameLauncher.VALID_NAME.matcher(name).matches()) return "Names are 3–16 letters, numbers or _.";
+        for (Account a : list) if (a != self && a.name.equalsIgnoreCase(name)) return "You already have an account called " + a.name + ".";
+        return null;
+    }
+
+    /** --username on the command line: that offline account, added if needed. */
+    String useOffline(String name, Settings s) {
+        for (Account a : offlineAccounts()) if (a.name.equals(name) && offlineAllowed()) { select(a, s); return null; }
+        return addOffline(name, s);
     }
 
     void select(Account a, Settings s) {
@@ -162,7 +193,7 @@ final class Accounts {
     Session session(Settings s, Installer.Log log) throws IOException {
         Account a = selected();
         if (a == null || !a.microsoft()) {
-            if (!offlineAllowed())
+            if (!usable(a) && !withoutMicrosoft())
                 throw new Microsoft.AuthException("Sign in with a Microsoft account that owns Minecraft: Java Edition (Settings → Account) to play.");
             return Session.offline(a != null ? a.name : s.username);
         }
@@ -200,10 +231,7 @@ final class Accounts {
             } catch (Exception ignored) {
             }
         }
-        if (!offlineAllowed()) {
-            // only Microsoft accounts that own Minecraft can play: forget offline names
-            for (java.util.Iterator<Account> it = list.iterator(); it.hasNext(); ) if (!it.next().microsoft()) it.remove();
-        } else if (list.isEmpty() && s.username != null && GameLauncher.VALID_NAME.matcher(s.username).matches()) {
+        if (withoutMicrosoft() && list.isEmpty() && s.username != null && GameLauncher.VALID_NAME.matcher(s.username).matches()) {
             // first start with accounts: keep the old offline name
             Account a = new Account();
             a.name = s.username;

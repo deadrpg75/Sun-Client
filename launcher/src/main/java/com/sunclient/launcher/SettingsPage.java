@@ -95,8 +95,8 @@ final class SettingsPage extends JPanel {
         JComponent userR = row("Account", Microsoft.configured() && !Microsoft.APPROVED
                 ? "Your name in game. Microsoft sign-in is waiting for Mojang's approval; until then, play with an offline name."
                 : Microsoft.configured()
-                ? "Sign in with the Microsoft account you play Minecraft with. Only accounts that own Minecraft: Java Edition can play."
-                : "Your name in game. Microsoft sign-in arrives in a later update.", new AccountPanel(app));
+                ? "Sign in with the Microsoft account you play Minecraft with. You can add several, and up to three offline accounts."
+                : "Your name in game. Microsoft sign-in arrives in a later update.", accountPanel = new AccountPanel(app));
         anchors.put("username", userR);
         c.add(userR);
 
@@ -344,4 +344,8 @@ final class SettingsPage extends JPanel {
     }
 
     private static String html(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
+    private AccountPanel accountPanel;
+
+    void accountsChanged() { if (accountPanel != null) accountPanel.changed(); }
+
 }

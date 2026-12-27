@@ -156,6 +156,27 @@ final class Shots {
                     }
                     System.exit(0);
                 }
+                if (Boolean.getBoolean("sun.shots.accounts")) {          // the account switcher and Settings → Account
+                    for (String theme : new String[]{"Sunset", "Sunrise"}) {
+                        on(() -> { app.settings.theme = theme; app.switchTheme(theme); });
+                        pause(1500);
+                        on(() -> {
+                            JPopupMenu m = app.accountMenu();
+                            m.setSize(m.getPreferredSize());
+                            layout(m);
+                            BufferedImage img = new BufferedImage(m.getWidth() * 2, m.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
+                            Graphics2D g = img.createGraphics();
+                            g.scale(2, 2);
+                            m.paint(g);
+                            g.dispose();
+                            try { ImageIO.write(img, "png", new File(dir, theme + "-accounts-menu.png")); } catch (Exception e) { throw new RuntimeException(e); }
+                        });
+                        on(app::showAccount);
+                        pause(1500);
+                        shot(app, dir, theme + "-accounts-settings");
+                    }
+                    System.exit(0);
+                }
                 if (Boolean.getBoolean("sun.shots.new")) {               // character, icons, first start, instance page
                     app.settings.skinName = System.getProperty("sun.shots.skin", "");
                     for (String theme : new String[]{"Sunset", "Sunrise"}) {

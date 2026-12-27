@@ -6,8 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Settings → Account: your Microsoft accounts and Sign in with Microsoft (device code: the code is copied and
- * microsoft.com/link opens). The offline name field shows while offline play is allowed (Accounts.offlineAllowed:
- * until Mojang approves the app ID, in development, or in a build without an app ID).
+ * microsoft.com/link opens), and up to three offline accounts while a Microsoft account is signed in.
  */
 final class AccountPanel extends Ui.Col {
     private final LauncherWindow app;
@@ -29,33 +28,34 @@ final class AccountPanel extends Ui.Col {
         final Accounts.Account sel = acc.selected();
 
         // Your accounts: click one to play with it.
-        if (!acc.list.isEmpty()) {
-            Ui.Row chips = new Ui.Row(6);
-            for (final Accounts.Account a : acc.list) {
-                String label = a.name + (a.microsoft() ? "  ✓" : "  · offline");
-                boolean on = sel != null && a.uuid.equals(sel.uuid);
-                boolean usable = a.microsoft() || acc.offlineAllowed();
-                chips.add(new Ui.Button(label, Icons.USER.size(13), on ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY, 34, () -> {
-                    if (!usable) { say("Only Microsoft accounts that own Minecraft can play.", Ui.RED); return; }
-                    acc.select(a, app.settings);
+        for (final Accounts.Account a : acc.list) {
+            boolean on = a == sel;
+            final boolean usable = acc.usable(a);
+            Ui.Row row = new Ui.Row(6);
+            row.add(new Ui.Button(a.name + (a.microsoft() ? "  ✓" : usable ? "  · offline" : "  · locked"), Icons.USER.size(13),
+                    on ? Ui.Button.ACCENT_KIND : Ui.Button.SECONDARY, 34, () -> {
+                if (!usable) { say("Sign in with a Microsoft account that owns Minecraft to use offline accounts.", Ui.RED); build(); return; }
+                app.switchAccount(a);
+            }));
+            if (a.microsoft()) {
+                row.add(new Ui.Button("Sign out", null, Ui.Button.GHOST, 34, () -> remove(acc, a, "Signed out of " + a.name + ".")));
+            } else {
+                if (usable) row.add(new Ui.Button("Rename", null, Ui.Button.GHOST, 34, () -> {
+                    String n = Dialogs.prompt(app.frame, "Rename " + a.name, "In your worlds a new name counts as another player.", a.name, "Rename");
+                    if (n == null || n.trim().equals(a.name)) return;
+                    String problem = acc.renameOffline(a, n.trim(), app.settings);
+                    say(problem != null ? problem : "Renamed to " + a.name + ".", problem != null ? Ui.RED : Ui.MUTED);
                     app.refresh();
                     build();
                 }));
+                row.add(new Ui.Button("Remove", null, Ui.Button.GHOST, 34, () -> remove(acc, a, "Removed " + a.name + ".")));
             }
-            add(chips);
+            add(row);
         }
 
         Ui.Row actions = new Ui.Row(6);
         if (!signing) {
-            actions.add(new Ui.Button("Sign in with Microsoft", null, Ui.Button.PRIMARY, 34, this::startSignIn));
-            if (sel != null && sel.microsoft()) {
-                actions.add(new Ui.Button("Sign out", null, Ui.Button.GHOST, 34, () -> {
-                    acc.remove(sel, app.settings);
-                    say("Signed out of " + sel.name + ".", Ui.MUTED);
-                    app.refresh();
-                    build();
-                }));
-            }
+            actions.add(new Ui.Button(acc.microsoftAccounts().isEmpty() ? "Sign in with Microsoft" : "Add a Microsoft account", null, Ui.Button.PRIMARY, 34, this::startSignIn));
         } else {
             actions.add(new Ui.Button("Cancel", null, Ui.Button.SECONDARY, 34, () -> {
                 if (cancel != null) cancel.set(true);
@@ -87,32 +87,40 @@ final class AccountPanel extends Ui.Col {
             }
         }
 
-        // Offline name
-        Accounts.Account off = acc.offlineAccount();
-        if (acc.offlineAllowed()) {
+        // Offline accounts
+        int offline = acc.offlineAccounts().size();
+        if (acc.offlineAllowed() && offline < Accounts.MAX_OFFLINE) {
             Ui.Row r = new Ui.Row(6);
-            final Ui.Field name = new Ui.Field(off != null ? off.name : "", "Offline name", Icons.USER);
+            final Ui.Field name = new Ui.Field("", "Offline name", Icons.USER);
             name.setPreferredSize(new Dimension(190, 34));
-            Runnable use = () -> {
-                String n = name.getText().trim();
-                if (!GameLauncher.VALID_NAME.matcher(n).matches()) { say("Names are 3–16 letters, numbers or _.", Ui.RED); return; }
-                acc.setOffline(n, true, app.settings);
-                say("Playing offline as " + n + ".", Ui.MUTED);
+            Runnable add = () -> {
+                String n = name.getText().trim(), problem = acc.addOffline(n, app.settings);
+                say(problem != null ? problem : "Playing offline as " + n + ".", problem != null ? Ui.RED : Ui.MUTED);
                 app.refresh();
                 build();
             };
-            name.addActionListener(e -> use.run());
+            name.addActionListener(e -> add.run());
             r.add(name);
-            r.add(new Ui.Button("Use offline", null, Ui.Button.SECONDARY, 34, use));
+            r.add(new Ui.Button("Add offline", null, Ui.Button.SECONDARY, 34, add));
             add(r);
-            if (!Microsoft.APPROVED && Microsoft.configured())
-                add(new Ui.Para("Offline names work until Microsoft sign-in opens for Sun Client. After that, you'll need a Microsoft account that owns Minecraft.",
-                        Ui.font(Ui.REGULAR, 12.5f), Ui.MUTED, 3, 300));
         }
+        String about = !acc.offlineAllowed() ? "Sign in with a Microsoft account that owns Minecraft to play" + (offline > 0 ? " and unlock your offline accounts." : ". You can add offline accounts after that.")
+                : offline + " of " + Accounts.MAX_OFFLINE + " offline accounts. They work in singleplayer and on servers that allow them, without friends or parties.";
+        add(new Ui.Para(about, Ui.font(Ui.REGULAR, 12.5f), Ui.MUTED, 3, 300));
 
         if (!status.isEmpty()) add(new Ui.Para(status, Ui.font(Ui.REGULAR, 12.5f), statusColor, 4, 300));
         revalidate();
         repaint();
+    }
+
+    /** The account changed somewhere else (the sidebar's switcher). */
+    void changed() { build(); }
+
+    private void remove(Accounts acc, Accounts.Account a, String done) {
+        acc.remove(a, app.settings);
+        say(done, Ui.MUTED);
+        app.refresh();
+        build();
     }
 
     private void startSignIn() {

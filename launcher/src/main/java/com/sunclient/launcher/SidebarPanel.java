@@ -33,7 +33,11 @@ final class SidebarPanel extends JComponent {
             @Override public void mouseExited(MouseEvent e) { hoverAt(""); }
             @Override public void mouseReleased(MouseEvent e) {
                 String id = at(e.getPoint());
-                if (id.equals("profile")) SidebarPanel.this.app.show("friends");
+                if (id.equals("profile")) {
+                    JPopupMenu menu = SidebarPanel.this.app.accountMenu();
+                    Rectangle r = regions.get("profile");
+                    menu.show(SidebarPanel.this, r.x, r.y - menu.getPreferredSize().height - 6);
+                }
                 else if (!id.isEmpty()) SidebarPanel.this.app.show(id);
             }
         };
@@ -222,20 +226,28 @@ final class SidebarPanel extends JComponent {
         face(g2, x, pyy + 19, 32);
         com.sunclient.net.SunNet net = app.net;
         boolean signed = net != null && net.signedIn() && !net.sunName().isEmpty();
-        String shown = signed ? net.sunName() : app.settings.username;
+        Accounts.Account acc = app.settings.accounts.selected();
+        String shown = acc != null ? acc.name : app.settings.username;
         g2.setFont(Ui.font(Ui.SEMIBOLD, 14f));
         g2.setColor(white);
         g2.drawString(Ui.ellipsize(shown, g2.getFontMetrics(), w - x - 80), x + 44, pyy + 33);
         g2.setFont(Ui.font(Ui.REGULAR, 11.5f));
         g2.setColor(soft);
-        if (signed) {
+        if (signed && acc != null && acc.microsoft()) {
             String st = net.status();
             g2.setColor(FriendsPage.dot(st));
             g2.fill(new Ellipse2D.Float(x + 44, pyy + 42, 7, 7));
             g2.setColor(soft);
             g2.drawString(("dnd".equals(st) ? "Do not disturb" : "idle".equals(st) ? "Idle" : "offline".equals(st) ? "Appears offline" : "Online") + "  ·  Friends", x + 55, pyy + 50);
-        } else g2.drawString(net != null && net.configured() ? "Sign in  ·  Friends"
-                : app.settings.accounts.selected() != null && app.settings.accounts.selected().microsoft() ? "Microsoft account" : app.settings.accounts.offlineAllowed() ? "Offline account" : "Not signed in", x + 44, pyy + 50);
+        } else g2.drawString(acc == null ? "Not signed in" : acc.microsoft() ? "Microsoft account"
+                : app.settings.accounts.usable(acc) ? "Offline account" : "Offline  ·  locked", x + 44, pyy + 50);
+        g2.setColor(soft);
+        g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        float cx = w - 34, cy = pyy + 35;                       // up and down: opens the account switcher
+        g2.draw(new Line2D.Float(cx - 4, cy - 4, cx, cy - 8));
+        g2.draw(new Line2D.Float(cx, cy - 8, cx + 4, cy - 4));
+        g2.draw(new Line2D.Float(cx - 4, cy + 4, cx, cy + 8));
+        g2.draw(new Line2D.Float(cx, cy + 8, cx + 4, cy + 4));
         regions.put("profile", new Rectangle(14, pyy + 12, w - 28, 46));
         g2.setFont(Ui.font(Ui.SEMIBOLD, 9.5f));
         g2.setColor(faint);
