@@ -4,7 +4,7 @@ package com.sunclient.lyrics;
 public final class LyricsStyle {
     public String font = "Minecraft", highlight = "Letter by letter", align = "Centre", entrance = "Rise", gradient = "Off", colours = "Custom", behind = "Inverted";
     public int sung = 0xFFFFF0D8, unsung = 0xFFFFF0D8, second = 0xFFFF9A5C, glowColour = 0xFFFFE2B0, shadowColour = 0xFF000000, outlineColour = 0xFF000000, panelColour = 0xFF000000;
-    public boolean ownGlow, uppercase, dots = true;
+    public boolean ownGlow, uppercase, dots = true, clean = true;
     /** Every line gets a place of its own: the line before it is not painted into the same picture. */
     public boolean apart;
     /** 0..1 unless noted. */

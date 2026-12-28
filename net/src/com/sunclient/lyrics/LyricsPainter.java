@@ -118,7 +118,7 @@ public final class LyricsPainter {
 
     private void paint(Lyrics.Song song, double pos, LyricsStyle st) {
         if (song == null) { anything = false; return; }
-        String key = st.font + st.uppercase + st.spacing + st.lineSpacing + st.width + System.identityHashCode(song);
+        String key = st.font + st.uppercase + st.clean + st.spacing + st.lineSpacing + st.width + System.identityHashCode(song);
         if (!key.equals(laidOut)) { blocks.clear(); laidOut = key; }
         List<Lyrics.Line> lines = song.lines;
         int cur = -1;
@@ -352,9 +352,13 @@ public final class LyricsPainter {
             Lyrics.Word whole = new Lyrics.Word("", l.words.get(i).start, l.words.get(end - 1).end, false);
             List<Letter> word = new ArrayList<Letter>();
             float w = 0;
-            for (int k = i; k < end; k++) {
+            StringBuilder full = new StringBuilder();
+            for (int k = i; k < end; k++) full.append(l.words.get(k).text);
+            String text = st.clean ? CleanWords.clean(full.toString()) : full.toString();
+            for (int k = i, at = 0; k < end; k++) {
                 Lyrics.Word part = l.words.get(k);
-                String t = st.uppercase ? part.text.toUpperCase(java.util.Locale.ROOT) : part.text;
+                String t = text.substring(at, at += part.text.length());
+                if (st.uppercase) t = t.toUpperCase(java.util.Locale.ROOT);
                 List<String> cut = letters(t);
                 for (int c = 0; c < cut.size(); c++) {
                     Letter e = new Letter();

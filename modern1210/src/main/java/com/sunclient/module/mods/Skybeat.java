@@ -47,6 +47,8 @@ public class Skybeat extends Module {
 
     // lyrics standing in the world (SkybeatLyrics)
     public final Setting.Bool lyrics = add(new Setting.Bool("Lyrics", true));
+    public final Setting.Bool cleanWords = add(new Setting.Bool("Hide swear words", true));
+    { cleanWords.when(() -> lyrics.on()); }
     public final Setting.Choice font = add(new Setting.Choice("Lyrics font", "Minecraft", "Minecraft", "Inter", "Inter Bold", "Sora", "Match album cover"));
     { font.when(() -> lyrics.on()); }
     public final Setting.Num textSize = add(new Setting.Num("Lyrics size", 65, 25, 400, 5).suffix("%"));
@@ -161,7 +163,7 @@ public class Skybeat extends Module {
         section(null, null, theme, hue, saturation, style, motion, strength, transition, fog, noClouds, joined);
         section("Sky player", player, folds, size, position, azimuth, height, arrows, vinyl);
         section("Beat", beat, pop, bass).note(() -> beat.on() ? com.sunclient.sky.Beats.status : "Listens to the music on this computer. Nothing is saved or sent.");
-        section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing).note(() -> com.sunclient.lyrics.Lyrics.status);
+        section("Lyrics", lyrics, cleanWords, highlight, font, textSize, opacity, before, after, timing).note(() -> com.sunclient.lyrics.Lyrics.status);
         section("Lyrics position", null, joined, across, up, place, side, sideAngle, walks, distance, textAzimuth, textHeight, inside).when(() -> lyrics.on());
         section("Lyrics animation", null, entrance, emphasis, lift, wave, dots).when(() -> lyrics.on());
         section("Lyrics colours", null, textColours, sung, waitingColour, waiting, gradient, gradientColour).when(() -> lyrics.on());
@@ -432,7 +434,7 @@ public class Skybeat extends Module {
         s.colours = textColours.get(); s.behind = inside.get(); s.apart = lyricsPlace().equals("Each line");
         s.sung = sung.argb(); s.unsung = waitingColour.argb(); s.second = gradientColour.argb();
         s.glowColour = glowColour.argb(); s.shadowColour = shadowColour.argb(); s.outlineColour = outlineColour.argb(); s.panelColour = panelColour.argb();
-        s.ownGlow = ownGlow.on(); s.uppercase = capitals.on(); s.dots = dots.on();
+        s.ownGlow = ownGlow.on(); s.uppercase = capitals.on(); s.dots = dots.on(); s.clean = cleanWords.on();
         s.opacity = opacity.getFloat() / 100; s.waiting = waiting.getFloat() / 100; s.glow = glow.getFloat() / 100; s.glowSize = glowSize.getFloat() / 100;
         s.shadow = shadow.getFloat() / 100; s.shadowDistance = shadowDistance.getFloat() / 100; s.shadowBlur = shadowBlur.getFloat() / 100;
         s.outline = outline.getFloat() / 100; s.panel = Math.max(panel.getFloat() / 100, words.held()); s.emphasis = emphasis.getFloat() / 100; s.lift = lift.getFloat() / 100;
