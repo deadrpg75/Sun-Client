@@ -68,7 +68,7 @@ public class Skybeat extends Module {
     // lyrics standing in the world (SkybeatLyrics)
     public final BoolSetting lyrics = add(new BoolSetting("Lyrics", true));
     public final ModeSetting font = add(new ModeSetting("Lyrics font", "Minecraft", "Inter", "Inter Bold", "Sora", "Match album cover"));
-    public final NumberSetting textSize = add(new NumberSetting("Lyrics size", 100, 25, 400, 5, "%"));
+    public final NumberSetting textSize = add(new NumberSetting("Lyrics size", 65, 25, 400, 5, "%"));
     public final NumberSetting distance = add(new NumberSetting("Lyrics distance", 24, 3, 100, 1, " blocks"));
     public final ModeSetting place = add(new ModeSetting("Lyrics place", "Each line", "Follow me", "View", "Fixed"));
     public final ModeSetting side = add(new ModeSetting("Side", "Random", "Left", "Right", "Taking turns", "Centre"));
@@ -401,7 +401,7 @@ public class Skybeat extends Module {
 
     /** The lyrics, after everything in the world (so blocks can cut into them) and before your hand. */
     @com.sunclient.event.SubscribeEvent
-    public void onWorldLast(com.sunclient.event.RenderWorldLastEvent e) { words.render(e.partialTicks); }
+    public void onWorldLast(com.sunclient.event.RenderWorldLastEvent e) { words.render(e.partialTicks); com.sunclient.util.WorldResolution.keep(); }
 
     /**
      * Right mouse button in game. Press on a control: use it. Press elsewhere on the display: start

@@ -121,7 +121,7 @@ public final class Impact {
     public static Level retina(String mode, boolean quality) {
         if ("Full".equals(mode)) return quality ? Level.GOOD : Level.BAD;
         if ("Off".equals(mode)) return quality ? Level.BAD : Level.GOOD;
-        return quality ? Level.MID : Level.GOOD;   // Menus only: sharp menus, 1x world, same FPS as Off
+        return Level.MID;               // Menus only: sharp menus, HUD and lyrics over a 1x world
     }
 
     private Impact() {}

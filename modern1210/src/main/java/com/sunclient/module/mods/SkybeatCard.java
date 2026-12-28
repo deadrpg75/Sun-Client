@@ -44,9 +44,10 @@ final class SkybeatCard {
     private float open;
     private long lookedAt;
     private static final float UNIT = 0.24f;            // blocks per layout unit at 100% size
-    /** Texture pixels per layout unit. */
-    static final int K = 3;
-    static final int TW = Math.round((W + 2 * M) * K), TH = Math.round((H + 2 * M) * K);
+    /** Texture pixels per layout unit: 2, 3 or 5, whatever comes closest to the card's size on screen. */
+    private volatile int wantedK = 3;
+    /** The size of the painted picture (hold {@link #lock}). */
+    int tw, th;
 
     private final Skybeat mod;
     private final Minecraft mc = Minecraft.getInstance();
@@ -68,8 +69,9 @@ final class SkybeatCard {
     private float textFade = 1f;
 
     // painting
-    private final BufferedImage canvas = new BufferedImage(TW, TH, BufferedImage.TYPE_INT_ARGB);
-    final int[] pixels = new int[TW * TH];
+    private BufferedImage canvas;
+    int[] pixels;                       // red, green, blue, alpha bytes
+    final Object lock = new Object();
     volatile boolean fresh;
     private volatile long wantedAt;
     private Thread worker;
@@ -256,15 +258,17 @@ final class SkybeatCard {
     /** Called while the sky is drawn. */
     void wanted() {
         wantedAt = System.nanoTime();
+        float px = mc.getWindow().getHeight() / (2 * D * (float) Math.tan(Math.toRadians(mc.options.fov().get() / 2.0))) * scale();
+        wantedK = px > (wantedK == 5 ? 3f : 3.6f) ? 5 : px > (wantedK == 2 ? 2.1f : 1.8f) ? 3 : 2;     // far too many pixels look jagged, too
         if (worker != null && worker.isAlive()) return;
-        synchronized (pixels) { paint(); }
+        synchronized (lock) { paint(); }
         fresh = true;
         worker = new Thread(() -> {
             while (true) {
                 try {
                     Thread.sleep(mod.beat.on() ? 18 : 33);
                     if (System.nanoTime() - wantedAt > 500_000_000L || fresh) continue;
-                    synchronized (pixels) { paint(); }
+                    synchronized (lock) { paint(); }
                     fresh = true;
                 } catch (InterruptedException e) {
                     return;
@@ -279,24 +283,31 @@ final class SkybeatCard {
     }
 
     private void paint() {
+        int k = wantedK;
+        if (canvas == null || tw != Math.round((W + 2 * M) * k)) {
+            tw = Math.round((W + 2 * M) * k);
+            th = Math.round((H + 2 * M) * k);
+            canvas = new BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB);
+            pixels = new int[tw * th];
+        }
         g = canvas.createGraphics();
         try {
             g.setComposite(AlphaComposite.Clear);
-            g.fillRect(0, 0, TW, TH);
+            g.fillRect(0, 0, tw, th);
             g.setComposite(AlphaComposite.SrcOver);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-            g.scale(K, K);
+            g.scale(k, k);
             g.translate(M, M);
             draw(NowPlaying.track());
         } finally {
             g.dispose();
         }
         int[] src = ((DataBufferInt) canvas.getRaster().getDataBuffer()).getData();
-        System.arraycopy(src, 0, pixels, 0, pixels.length);
+        for (int i = 0; i < src.length; i++) { int p = src[i]; pixels[i] = p & 0xFF00FF00 | p >> 16 & 255 | (p & 255) << 16; }
     }
 
     private void draw(NowPlaying.Track t) {

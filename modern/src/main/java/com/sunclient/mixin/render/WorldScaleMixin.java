@@ -26,6 +26,7 @@ public abstract class WorldScaleMixin {
         float s = WorldScale.frame(main.width);
         if (s >= 0.999f || main.width < 64 || main.height < 64) return;
         sun$window = main;
+        WorldTarget.begin();
         ((MainTargetAccess) mc).sun$mainTarget(WorldTarget.get(Math.round(main.width * s), Math.round(main.height * s)));
     }
 
@@ -34,6 +35,7 @@ public abstract class WorldScaleMixin {
         if (sun$window == null) return;
         ((MainTargetAccess) Minecraft.getInstance()).sun$mainTarget(sun$window);
         WorldTarget.upscale(sun$window);
+        WorldTarget.late(sun$window);
         sun$window = null;
     }
 }

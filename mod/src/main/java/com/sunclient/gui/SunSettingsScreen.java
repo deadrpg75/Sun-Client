@@ -114,7 +114,7 @@ public class SunSettingsScreen extends SunScreen {
         if (com.sunclient.util.OS.isMac()) {
         // FPS / quality colour for the current Retina mode (same view as Sun Mods)
         rowLevel = com.sunclient.module.Impact.retina(!s.retina ? "Off" : s.lowResWorld ? "Menus only" : "Full", ModMenuScreen.quality());
-        y = row(x, y, colW, "Retina resolution", "Menus only: sharp menus, game at 1x (same FPS as Off). Full costs FPS.", new Control() {
+        y = row(x, y, colW, "Retina resolution", "Menus only: sharp menus, HUD and lyrics, world at 1x. Off is fastest.", new Control() {
             public void draw(float rx, float ry, float rw) { chips("retina", RETINA, !s.retina ? "Off" : s.lowResWorld ? RETINA[1] : "Full", rx, ry, new Pick() {
                 public void pick(String v) { s.retina = !"Off".equals(v); s.lowResWorld = RETINA[1].equals(v); } }); }
             public float width() { return chipsWidth(RETINA); }

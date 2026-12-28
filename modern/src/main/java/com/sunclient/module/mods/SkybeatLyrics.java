@@ -57,13 +57,7 @@ public final class SkybeatLyrics {
         if (!painter.anything) return;
 
         boolean turned = style.behind.equals("Inverted");
-        if (normal == null) {
-            float[] quad = {-1, 1, 0, 0, 0, -1, -1, 0, 0, 1, 1, -1, 0, 1, 1, 1, 1, 0, 1, 0};
-            normal = new SkyGpu("Sun lyrics", LyricsPainter.W, LyricsPainter.H, false, quad, 1);
-            inverse = new SkyGpu("Sun lyrics inverted", LyricsPainter.W, LyricsPainter.H, false, quad, 1);
-            oldNormal = new SkyGpu("Sun lyrics before", LyricsPainter.W, LyricsPainter.H, false, quad, 1);
-            oldInverse = new SkyGpu("Sun lyrics before inverted", LyricsPainter.W, LyricsPainter.H, false, quad, 1);
-        }
+        painter.wide(mod.textSize.getFloat() / 100f * 0.85f * mc.getWindow().getHeight() / (float) Math.tan(Math.toRadians(mc.options.fov().get() / 2.0)));
         net.minecraft.client.Camera camera = mc.gameRenderer.getMainCamera();
         net.minecraft.world.phys.Vec3 eye = camera.position();
         yaw = camera.yRot(); pitch = camera.xRot();
@@ -71,19 +65,25 @@ public final class SkybeatLyrics {
         boolean stands = me == null || me.onGround() || me.isInWater() || me.isPassenger()
                 || me instanceof net.minecraft.world.entity.player.Player pl && (pl.getAbilities().flying || pl.isFallFlying());
         place.me(yaw, pitch, eye.x, eye.y, eye.z, stands);
-        if (painter.fresh) synchronized (painter.pixels) {
+        if (painter.fresh || normal == null) synchronized (painter.lock) {
+            boolean all = normal == null || normal.width() != LyricsPainter.W * painter.detail;
+            if (all) make(painter.detail);
             if (painter.line != line) {
                 line = painter.line;
                 if (style.apart) {          // the new line goes where you look; the picture of the old one stays and fades
                     SkyGpu n = normal, i = inverse;
                     normal = oldNormal; inverse = oldInverse; oldNormal = n; oldInverse = i;
+                    all = true;             // this texture still holds an older line
                     place.jump(camera.yRot(), camera.xRot(), mod.textHeight.getFloat(), mod.side.get(), mod.sideAngle.getFloat(), eye.x, eye.z);
                     if (System.getProperty("sun.testtrack") != null)
                         com.sunclient.SunClient.LOG.info("[lyrics] line {} at {}s: looking {} / {}, placed {} / {}", (int) line, (float) NowPlaying.position(), camera.yRot(), camera.xRot(), place.azimuth - 180, place.elevation);
                 }
             }
-            normal.uploadRgba(painter.pixels);
-            if (turned) inverse.uploadRgba(painter.inverse);
+            if (turned != wasTurned) { wasTurned = turned; all = true; }
+            int y0 = all ? 0 : painter.top, y1 = all ? LyricsPainter.H * painter.detail : painter.bottom;
+            normal.uploadRgba(painter.pixels, y0, y1);
+            if (turned) inverse.uploadRgba(painter.inverse, y0, y1);
+            painter.top = painter.bottom = 0;
             painter.fresh = false;
         }
 
@@ -94,6 +94,20 @@ public final class SkybeatLyrics {
         if (leaving > 0) draw(target, camera, oldNormal, turned ? oldInverse : oldNormal, place.oldAzimuth, place.oldElevation, leaving,
                 stays ? place.oldX - eye.x : 0, stays ? place.oldY - eye.y : lift, stays ? place.oldZ - eye.z : 0);
         draw(target, camera, normal, turned ? inverse : normal, place.azimuth, place.elevation, 1, stays ? place.x - eye.x : 0, stays ? place.y - eye.y : lift, stays ? place.z - eye.z : 0);
+    }
+
+    private boolean wasTurned;
+
+    private void make(int detail) {
+        for (SkyGpu g : new SkyGpu[]{normal, inverse, oldNormal, oldInverse}) if (g != null) g.close();
+        float[] quad = {-1, 1, 0, 0, 0, -1, -1, 0, 0, 1, 1, -1, 0, 1, 1, 1, 1, 0, 1, 0};
+        int w = LyricsPainter.W * detail, h = LyricsPainter.H * detail;
+        normal = new SkyGpu("Sun lyrics", w, h, false, quad, 1);
+        inverse = new SkyGpu("Sun lyrics inverted", w, h, false, quad, 1);
+        oldNormal = new SkyGpu("Sun lyrics before", w, h, false, quad, 1);
+        oldInverse = new SkyGpu("Sun lyrics before inverted", w, h, false, quad, 1);
+        int[] empty = new int[w * h];               // a new texture holds whatever was in memory
+        for (SkyGpu g : new SkyGpu[]{normal, inverse, oldNormal, oldInverse}) g.uploadRgba(empty);
     }
 
     private float held;
@@ -150,8 +164,12 @@ public final class SkybeatLyrics {
                 .rotateY((float) Math.toRadians(-place.baseAzimuth)).rotateX((float) Math.toRadians(place.baseElevation))
                 .rotateY((float) Math.toRadians(-azimuth)).rotateX((float) Math.toRadians(elevation))
                 .translate(0, 0, -d).scale(w, w * LyricsPainter.H / LyricsPainter.W, 1);
-        open.drawInWorld(target, m, 0, alpha);
-        if (!style.behind.equals("Hidden"))
-            behind.drawInWorld(target, m, style.behind.equals("Negative") ? 2 : 1, style.behind.equals("Dimmed") ? 0.3f * alpha : alpha);
+        put(target, open, m, 0, alpha);
+        if (!style.behind.equals("Hidden")) put(target, behind, m, style.behind.equals("Negative") ? 2 : 1, style.behind.equals("Dimmed") ? 0.3f * alpha : alpha);
+    }
+
+    /** A smaller world is scaled up first, so the text gets the window's full resolution. */
+    private static void put(com.mojang.blaze3d.pipeline.RenderTarget target, SkyGpu what, Matrix4f m, int kind, float alpha) {
+        if (!com.sunclient.hooks.WorldTarget.later(what, m, kind, alpha)) what.drawInWorld(target, m, kind, alpha);
     }
 }

@@ -32,10 +32,16 @@ public final class LyricsPainter {
     private static final float SIZE = 62;
     private static final FontRenderContext FRC = new FontRenderContext(null, true, true);
 
-    public final int[] pixels = new int[W * H], inverse = new int[W * H];
-    /** New pixels are ready; lock {@link #pixels} while reading them. */
+    /** The picture is this many times {@link #W} x {@link #H}: 2 when the text is so big on screen that it would look soft. */
+    public int detail = 1;
+    public int[] pixels = new int[W * H], inverse = new int[W * H];
+    /** Held while the picture changes: lock it to read {@link #pixels}, {@link #detail}, {@link #top} and {@link #bottom}. */
+    public final Object lock = new Object();
+    /** The rows that changed since you last took the picture (set {@link #top} = {@link #bottom} = 0 after that). */
+    public int top, bottom;
+    /** New pixels are ready; hold {@link #lock} while reading them. */
     public volatile boolean fresh;
-    /** Changes with every line (and song): what the picture in {@link #pixels} is about. Read it with the pixels locked. */
+    /** Changes with every line (and song): what the picture in {@link #pixels} is about. Read it with the lock held. */
     public long line;
     /** Something is visible in the picture. */
     public volatile boolean anything;
@@ -46,7 +52,9 @@ public final class LyricsPainter {
     public interface Files { java.io.InputStream font(String name) throws Exception; BufferedImage letters() throws Exception; }
 
     private final Files files;
-    private final BufferedImage canvas = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB_PRE);
+    private BufferedImage canvas = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB_PRE);
+    private int inkTop, inkBottom;                                   // the rows of the canvas that hold something
+    private volatile int wantedDetail = 1;
     private final BufferedImage soft = new BufferedImage(W / 4, H / 4, BufferedImage.TYPE_INT_ARGB_PRE);
     private final Map<String, Font> fonts = new HashMap<String, Font>();
     private final Map<String, Glyph> glyphs = new HashMap<String, Glyph>();
@@ -90,6 +98,9 @@ public final class LyricsPainter {
             worker.start();
         }
     }
+
+    /** How wide the whole picture is on screen, in pixels: decides how finely it is painted. */
+    public void wide(float px) { wantedDetail = px > (wantedDetail == 2 ? 1000 : 1200) ? 2 : 1; }
 
     private double now() { return heard + (playing ? (System.nanoTime() - heardAt) / 1e9 : 0); }
 
@@ -174,11 +185,20 @@ public final class LyricsPainter {
             top = Math.min(top, (float) r.getMinY()); bottom = Math.max(bottom, (float) r.getMaxY());
         }
 
+        int k0 = wantedDetail, w = W * k0, h = H * k0;
+        if (canvas.getWidth() != w) { canvas = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE); inkTop = 0; inkBottom = h; }
+        // only the rows with text in them (and those of the picture before) are worked on
+        float room = SIZE * 1.6f + st.shadowDistance * SIZE * 0.22f;
+        int y0 = right > left ? Math.max(0, (int) ((top - room) * k0)) : 0, y1 = right > left ? Math.min(h, (int) ((bottom + room) * k0) + 1) : 0;
+        int from0 = y1 > y0 ? Math.min(y0, inkBottom > inkTop ? inkTop : y0) : inkTop, to0 = Math.max(y1, inkBottom);
+        inkTop = y0; inkBottom = y1;
         Graphics2D g = canvas.createGraphics();
         try {
             g.setComposite(AlphaComposite.Clear);
-            g.fillRect(0, 0, W, H);
+            g.fillRect(0, from0, w, to0 - from0);
             g.setComposite(AlphaComposite.SrcOver);
+            g.clipRect(0, y0, w, y1 - y0);
+            g.scale(k0, k0);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -206,8 +226,11 @@ public final class LyricsPainter {
 
         int[] px = ((DataBufferInt) canvas.getRaster().getDataBuffer()).getData();
         int o = Math.round(clamp(st.opacity) * 256);
-        synchronized (pixels) {
-            for (int i = 0; i < px.length; i++) {
+        synchronized (lock) {
+            if (detail != k0) { detail = k0; pixels = new int[w * h]; inverse = new int[w * h]; this.top = 0; this.bottom = h; }
+            else if (this.bottom > this.top) { this.top = Math.min(this.top, from0); this.bottom = Math.max(this.bottom, to0); }
+            else { this.top = from0; this.bottom = to0; }
+            for (int i = from0 * w; i < to0 * w; i++) {
                 int p = px[i];
                 if (p == 0) { pixels[i] = inverse[i] = 0; continue; }
                 int a = (p >>> 24) * o >> 8, r = (p >> 16 & 255) * o >> 8, gr = (p >> 8 & 255) * o >> 8, b = (p & 255) * o >> 8;

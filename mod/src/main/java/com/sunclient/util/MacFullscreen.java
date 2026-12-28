@@ -139,8 +139,7 @@ public final class MacFullscreen {
         if (pending != null && frames >= 30 && hasWindow()) set(pending);
         // make the drawable 2x (Retina on) or 1x (off) once the window is up, then keep measuring it so the
         // game is always sized to the drawable it really has (see Retina.scale and MixinMinecraft)
-        // Retina "Menus only": 2x while no world is loaded (title screen, server list, settings), 1x in a world,
-        // because presenting a 2x surface every frame costs ~2.5 ms on Apple GPUs (624 -> 228 FPS)
+        // Retina "Menus only" is 2x as well: only the world is drawn at 1x (WorldResolution)
         boolean want = forced != null ? forced : Retina.wanted();
         boolean switched = false;
         if (frames == 5 || (frames >= 60 && (!settled || want != drawable2x) && switchTarget == null && !inTransition())) {

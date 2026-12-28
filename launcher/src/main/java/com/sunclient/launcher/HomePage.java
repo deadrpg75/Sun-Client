@@ -577,9 +577,9 @@ final class HomePage extends JPanel {
             g2.drawString(greeting() + ", " + app.settings.username + ".", m, 58 + slide);
             g2.setFont(Ui.font(Ui.REGULAR, 12.5f));
             g2.setColor(soft);
-            g2.drawString(app.selected() == null ? "" : "Ready when you are.", m, 80 + slide);
+            g2.drawString(app.selected() == null ? "" : app.locked() ? "Set everything up now, play from 1 January." : "Ready when you are.", m, 80 + slide);
 
-            String st = app.updateText != null ? "UPDATING" : Progress.downloading ? "DOWNLOADING " + Math.round(Progress.frac * 100) + "%" : app.opening || app.launching ? "STARTING" : app.running ? "PLAYING" : "READY TO PLAY";
+            String st = app.updateText != null ? "UPDATING" : Progress.downloading ? "DOWNLOADING " + Math.round(Progress.frac * 100) + "%" : app.opening || app.launching ? "STARTING" : app.running ? "PLAYING" : app.locked() ? "OPENS 1 JAN, 12:00 AM IST" : "READY TO PLAY";
             Color dot = app.running ? new Color(0x7CE3A6) : app.launching || app.updateText != null || Progress.downloading ? gold : new Color(0x7CE3A6);
             g2.setFont(Ui.font(Ui.SEMIBOLD, 11f));
             FontMetrics fm = g2.getFontMetrics();
@@ -912,7 +912,7 @@ final class HomePage extends JPanel {
 
         /** The gold PLAY / JOIN button (also the big one in focus mode). */
         private void playButton(Graphics2D g2, float px, float py, float pw, float ph, float r, float hv, long now, float size) {
-            boolean busy = app.launching || app.running || app.updateText != null;
+            boolean locked = app.locked(), busy = app.launching || app.running || app.updateText != null || locked;
             Color ta = busy ? new Color(0xE9DCC4) : Ui.mix(new Color(0xFFE29E), new Color(0xFFF0C8), hv),
                     tb = busy ? new Color(0xC9B89A) : Ui.mix(new Color(0xFFB54D), new Color(0xFFC766), hv);
             g2.setPaint(new GradientPaint(px, py, ta, px, py + ph, tb));
@@ -937,7 +937,7 @@ final class HomePage extends JPanel {
                 g2.setClip(clip);
             }
             boolean join = serverMode() && QuickPlay.playServer(app.settings) != null;
-            String label = app.updateText != null ? app.updateText : loading ? "DOWNLOADING " + Math.round(Progress.frac * 100) + "%" : app.launching || app.opening ? "STARTING" : app.running ? "PLAYING" : join ? "JOIN" : "PLAY";
+            String label = app.updateText != null ? app.updateText : loading ? "DOWNLOADING " + Math.round(Progress.frac * 100) + "%" : app.launching || app.opening ? "STARTING" : app.running ? "PLAYING" : locked ? "OPENS IN " + Opening.countdown() : join ? "JOIN" : "PLAY";
             g2.setFont(Ui.display(2, size));
             int lw = trackedWidth(g2, label, 0.2f);
             float lx = px + pw / 2f - (lw + (busy ? 0 : 22)) / 2f;

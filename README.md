@@ -106,7 +106,7 @@ Add `--nogui` to skip the window.
 - **Every other menu** (world list, create world, servers, options, other mods' config screens) uses the same theme. The pause menu gets a **Solar Mods** button (and Afterglow recording buttons when that mod is on).
 - **Fullscreen on macOS** (F11 or Video Settings) uses the system's fullscreen, like the green window button. LWJGL's own fullscreen froze on current macOS.
 - **Native Apple Silicon** (launcher Settings, on by default): the game runs natively with an arm64 Java 8 and an arm64 LWJGL built from source (`tools/lwjgl-arm64`), instead of through Rosetta. About 1.5–2.7× the FPS. Needs an arm64 Java 8 such as Azul Zulu 8 for macOS ARM.
-- **Retina resolution** (Solar Settings): Off, **Menus only** (default and recommended: sharp menus, the game at 1x, same FPS as Off) or Full (the game at full pixel count, costs FPS). Turning it on or off needs a restart.
+- **Retina resolution** (Solar Settings): Off, **Menus only** (default and recommended: sharp menus, HUD and lyrics, the world at 1x; costs FPS, most on 1.21.11 and newer) or Full (the game at full pixel count, costs FPS). Turning it on or off needs a restart.
 - **Cherry photos** are rendered by `tools/panorama/CherryPanorama.java` from a seed with the game's block textures. Run it with the 1.8.9 client jar to make new ones.
 - **HUD elements:** FPS, CPS, Keystrokes, Armor, Potion Effects, Ping, Coordinates, Clock, Toggle Sprint status.
 - **Mods:** Toggle Sprint (+ optional toggle sneak), Zoom (hold C, scroll to adjust), Fullbright.

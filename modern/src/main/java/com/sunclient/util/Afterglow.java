@@ -154,8 +154,8 @@ public final class Afterglow {
     }
 
     /**
-     * The size frames are recorded at. With Retina for menus only the game doubles its size whenever a menu opens:
-     * those frames are halved, so a recording and the rewind go on through menus.
+     * The size frames are recorded at. With Retina for menus only the world has half the window's pixels, so
+     * frames are halved: a recording is as big and as cheap as at 1x.
      */
     private static int[] size(int w, int h) {
         ClientSettings s = ClientSettings.get();

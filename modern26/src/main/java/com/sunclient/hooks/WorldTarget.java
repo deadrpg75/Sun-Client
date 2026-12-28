@@ -12,7 +12,7 @@ import net.minecraft.resources.Identifier;
 
 /** The smaller picture the world is drawn into (WorldScale) and the pass that scales it up. 26.4's rendering API. */
 public final class WorldTarget {
-    private static RenderTarget small;
+    private static RenderTarget small, before;         // before = the world's depth as it was before the hand
     private static RenderPipeline pipeline;
 
     private WorldTarget() {}
@@ -26,6 +26,49 @@ public final class WorldTarget {
             small.createBuffers(w, h);
         }
         return small;
+    }
+
+    // ------------------------------------------------------------------ text in the world, at the window's full size
+
+    /** Lyrics and the Skybeat player are drawn after the world was scaled up, against the small picture's depth. */
+    private record Late(SkyGpu what, org.joml.Matrix4f view, int kind, float alpha) {}
+
+    private static final java.util.List<Late> LATE = new java.util.ArrayList<>();
+    private static boolean on, kept;
+    private static com.mojang.renderpearl.api.buffers.GpuBufferSlice projection;
+
+    /** The world is about to be drawn into the small picture. */
+    public static void begin() { on = true; kept = false; LATE.clear(); }
+
+    /** Draws it later, at the window's size. False = the world isn't scaled, draw it now. kind: see SkyGpu.drawLate. */
+    public static boolean later(SkyGpu what, org.joml.Matrix4f view, int kind, float alpha) {
+        if (!on) return false;
+        LATE.add(new Late(what, new org.joml.Matrix4f(view), kind, alpha));
+        return true;
+    }
+
+    /** The world is drawn, the hand isn't yet: keeps the depth and the projection for what comes later. */
+    public static void keep() {
+        if (!on || LATE.isEmpty()) return;
+        if (before == null) before = new TextureTarget("Sun Client world depth", small.width, small.height, null, GpuFormat.D32_FLOAT);
+        else if (before.width != small.width || before.height != small.height) before.resize(small.width, small.height);
+        before.copyDepthFrom(small);
+        projection = RenderSystem.getProjectionMatrixBuffer();
+        kept = true;
+    }
+
+    /** After the upscale. */
+    public static void late(RenderTarget to) {
+        on = false;
+        if (!kept || LATE.isEmpty()) return;
+        RenderSystem.backupProjectionMatrix();
+        try {
+            RenderSystem.setProjectionMatrix(projection, com.mojang.blaze3d.ProjectionType.PERSPECTIVE);
+            for (Late l : LATE) l.what.drawLate(to, before, small, l.view, l.kind, l.alpha);
+        } finally {
+            RenderSystem.restoreProjectionMatrix();
+            LATE.clear();
+        }
     }
 
     /** Draws the small picture over the whole of "to", sharpened. */

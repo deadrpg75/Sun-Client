@@ -47,6 +47,8 @@ FILE_1210 = {
         (r'sampler = RenderSystem\.getSamplerCache\(\)\.getSampler\((repeatU \? AddressMode\.REPEAT : AddressMode\.CLAMP_TO_EDGE), AddressMode\.CLAMP_TO_EDGE,\s*FilterMode\.LINEAR, FilterMode\.LINEAR, false\);',
          r'texture.setAddressMode(\1, AddressMode.CLAMP_TO_EDGE);\n        texture.setTextureFilter(FilterMode.LINEAR, false);'),
         (r'p\.bindTexture\("Sampler0", view, sampler\);', 'p.bindSampler("Sampler0", view);'),
+        (r'\n\s*GpuSampler nearest = [^\n]*', '\n        world.getDepthTexture().setTextureFilter(FilterMode.NEAREST, false);\n        hand.getDepthTexture().setTextureFilter(FilterMode.NEAREST, false);'),
+        (r'p\.bindTexture\("(World|Hand)Depth", (\w+)\.getDepthTextureView\(\), nearest\);', r'p.bindSampler("\1Depth", \2.getDepthTextureView());'),
         (r'new Vector3f\(\), new Matrix4f\(\)\)', 'new Vector3f(), new Matrix4f(), 0f)'),
     ],
     'cosmetic/HiGpu.java': [

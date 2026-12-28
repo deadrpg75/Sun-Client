@@ -49,7 +49,7 @@ public class Skybeat extends Module {
     public final Setting.Bool lyrics = add(new Setting.Bool("Lyrics", true));
     public final Setting.Choice font = add(new Setting.Choice("Lyrics font", "Minecraft", "Minecraft", "Inter", "Inter Bold", "Sora", "Match album cover"));
     { font.when(() -> lyrics.on()); }
-    public final Setting.Num textSize = add(new Setting.Num("Lyrics size", 100, 25, 400, 5).suffix("%"));
+    public final Setting.Num textSize = add(new Setting.Num("Lyrics size", 65, 25, 400, 5).suffix("%"));
     { textSize.when(() -> lyrics.on()); }
     public final Setting.Num distance = add(new Setting.Num("Lyrics distance", 24, 3, 100, 1).suffix(" blocks"));
     { distance.when(() -> lyrics.on()); }
@@ -313,12 +313,16 @@ public class Skybeat extends Module {
         }
         if (cardWanted) {
             card.wanted();
-            if (cardGpu == null) {
-                float m = SkybeatCard.M, w = SkybeatCard.W, h = SkybeatCard.H;
-                cardGpu = new com.sunclient.hooks.SkyGpu("Sun Skybeat card", SkybeatCard.TW, SkybeatCard.TH, false,
-                        new float[]{-m, -m, 0, 0, 0, -m, h + m, 0, 0, 1, w + m, h + m, 0, 1, 1, w + m, -m, 0, 1, 0}, 1);
+            if (card.fresh) synchronized (card.lock) {
+                if (cardGpu == null || cardGpu.width() != card.tw) {
+                    float m = SkybeatCard.M, w = SkybeatCard.W, h = SkybeatCard.H;
+                    if (cardGpu != null) cardGpu.close();
+                    cardGpu = new com.sunclient.hooks.SkyGpu("Sun Skybeat card", card.tw, card.th, false,
+                            new float[]{-m, -m, 0, 0, 0, -m, h + m, 0, 0, 1, w + m, h + m, 0, 1, 1, w + m, -m, 0, 1, 0}, 1);
+                }
+                cardGpu.uploadRgba(card.pixels);
+                card.fresh = false;
             }
-            if (card.fresh) synchronized (card.pixels) { cardGpu.upload(card.pixels); card.fresh = false; }
         }
     }
 
@@ -333,7 +337,11 @@ public class Skybeat extends Module {
     /** In the sky pass, after the stars: the player card. */
     public void drawSky(Object pass, org.joml.Matrix4f view) {
         if (pass == null) prepareSky();
-        if (cardWanted && cardGpu != null) cardGpu.draw(pass, card.transform(new org.joml.Matrix4f(view)), 1f);
+        if (!cardWanted || cardGpu == null) return;
+        org.joml.Matrix4f at = card.transform(new org.joml.Matrix4f(view));
+        // a smaller world (Retina "Menus only") is scaled up first, so the text stays sharp
+        if (!com.sunclient.hooks.WorldScale.shaders() && com.sunclient.hooks.WorldTarget.later(cardGpu, at, 3, 1f)) return;
+        cardGpu.draw(pass, at, 1f);
     }
 
     /** Clouds would cover the sky, the player and the sun. A shader pack draws its own sky, so its clouds stay. */

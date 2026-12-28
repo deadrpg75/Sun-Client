@@ -62,7 +62,7 @@ final class SkybeatLyrics {
         if (!painter.anything) return;
 
         boolean turned = style.behind.equals("Inverted");
-        if (normal < 0) { normal = texture(); inverse = texture(); oldNormal = texture(); oldInverse = texture(); buffer = BufferUtils.createIntBuffer(LyricsPainter.W * LyricsPainter.H); }
+        painter.wide(mod.textSize.getFloat() / 100f * 0.85f * mc.displayHeight / (float) Math.tan(Math.toRadians(mc.gameSettings.fovSetting / 2)));
         yaw = view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * partial;
         pitch = view.prevRotationPitch + (view.rotationPitch - view.prevRotationPitch) * partial;
         double x = view.lastTickPosX + (view.posX - view.lastTickPosX) * partial, y = view.lastTickPosY + (view.posY - view.lastTickPosY) * partial,
@@ -70,17 +70,23 @@ final class SkybeatLyrics {
         boolean stands = view.onGround || view.isInWater() || view.ridingEntity != null
                 || view instanceof net.minecraft.entity.player.EntityPlayer && ((net.minecraft.entity.player.EntityPlayer) view).capabilities.isFlying;
         place.me(yaw, pitch, x, y, z, stands);
-        if (painter.fresh) synchronized (painter.pixels) {
+        if (painter.fresh || normal < 0) synchronized (painter.lock) {
+            boolean all = detail != painter.detail;
+            if (all) make(painter.detail);
             if (painter.line != line) {
                 line = painter.line;
                 if (style.apart) {          // the new line goes where you look; the picture of the old one stays and fades
                     int n = normal, i = inverse;
                     normal = oldNormal; inverse = oldInverse; oldNormal = n; oldInverse = i;
+                    all = true;             // this texture still holds an older line
                     place.jump(yaw, pitch, mod.textHeight.getFloat(), mod.side.get(), mod.sideAngle.getFloat(), x, z);
                 }
             }
-            upload(normal, painter.pixels);
-            if (turned) upload(inverse, painter.inverse);
+            if (turned != wasTurned) { wasTurned = turned; all = true; }
+            int y0 = all ? 0 : painter.top, y1 = all ? LyricsPainter.H * detail : painter.bottom;
+            upload(normal, painter.pixels, y0, y1);
+            if (turned) upload(inverse, painter.inverse, y0, y1);
+            painter.top = painter.bottom = 0;
             painter.fresh = false;
         }
 
@@ -91,6 +97,20 @@ final class SkybeatLyrics {
         if (leaving > 0) draw(view, oldNormal, turned ? oldInverse : oldNormal, place.oldAzimuth, place.oldElevation, leaving,
                 stays ? place.oldX - x : 0, stays ? place.oldY - y : lift, stays ? place.oldZ - z : 0);
         draw(view, normal, turned ? inverse : normal, place.azimuth, place.elevation, 1, stays ? place.x - x : 0, stays ? place.y - y : lift, stays ? place.z - z : 0);
+    }
+
+    private boolean wasTurned;
+    private int detail;
+
+    private void make(int d) {
+        detail = d;
+        if (normal < 0) { normal = texture(); inverse = texture(); oldNormal = texture(); oldInverse = texture(); }
+        buffer = BufferUtils.createIntBuffer(LyricsPainter.W * d * LyricsPainter.H * d);         // empty, like the pictures at first
+        for (int id : new int[]{normal, inverse, oldNormal, oldInverse}) {
+            GlStateManager.bindTexture(id);
+            buffer.clear();
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, LyricsPainter.W * d, LyricsPainter.H * d, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, buffer);
+        }
     }
 
     private float held;
@@ -140,7 +160,9 @@ final class SkybeatLyrics {
         else place.frame(mod.place.get(), yaw, pitch, mod.textAzimuth.getFloat(), mod.textHeight.getFloat());
     }
 
-    private void draw(Entity view, int open, int behind, float azimuth, float elevation, float alpha, double dx, double dy, double dz) {
+    private void draw(final Entity view, final int open, final int behind, final float azimuth, final float elevation, final float alpha, final double dx, final double dy, final double dz) {
+        // a smaller world (Retina "Menus only") is stretched first, so the text gets the window's full resolution
+        if (com.sunclient.util.WorldResolution.later(new Runnable() { public void run() { draw(view, open, behind, azimuth, elevation, alpha, dx, dy, dz); } })) return;
         float d = mod.distance.getFloat(), w = d * mod.textSize.getFloat() / 100f * 0.85f, h = w * LyricsPainter.H / LyricsPainter.W;
 
         GlStateManager.pushMatrix();
@@ -162,12 +184,12 @@ final class SkybeatLyrics {
         GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         try {
             GlStateManager.depthFunc(GL11.GL_LEQUAL);
-            quad(open, w, h, alpha);
+            quad(open, w, h, alpha, com.sunclient.util.WorldResolution.OPEN);
             if (!style.behind.equals("Hidden")) {
                 GlStateManager.depthFunc(GL11.GL_GREATER);
                 if (style.behind.equals("Negative"))       // what is behind the letters, with its colours turned round
                     GlStateManager.tryBlendFuncSeparate(GL11.GL_ONE_MINUS_DST_COLOR, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
-                quad(behind, w, h, style.behind.equals("Dimmed") ? 0.3f * alpha : alpha);
+                quad(behind, w, h, style.behind.equals("Dimmed") ? 0.3f * alpha : alpha, com.sunclient.util.WorldResolution.COVERED);
             }
         } finally {
             GlStateManager.depthFunc(GL11.GL_LEQUAL);
@@ -181,7 +203,7 @@ final class SkybeatLyrics {
         }
     }
 
-    private static void quad(int texture, float w, float h, float a) {
+    private static void quad(int texture, float w, float h, float a, int kind) {
         GlStateManager.bindTexture(texture);
         GlStateManager.resetColor();
         GlStateManager.color(a, a, a, a);
@@ -192,7 +214,9 @@ final class SkybeatLyrics {
         b.pos(-w, -h, 0).tex(0, 1).endVertex();
         b.pos(w, -h, 0).tex(1, 1).endVertex();
         b.pos(w, h, 0).tex(1, 0).endVertex();
+        com.sunclient.util.WorldResolution.shade(kind);
         tess.draw();
+        com.sunclient.util.WorldResolution.shaded();
     }
 
     private static int texture() {
@@ -202,14 +226,15 @@ final class SkybeatLyrics {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, LyricsPainter.W, LyricsPainter.H, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, (IntBuffer) null);
         return id;
     }
 
-    private void upload(int id, int[] argb) {
+    private void upload(int id, int[] argb, int y0, int y1) {
+        if (y1 <= y0) return;
+        int w = LyricsPainter.W * detail;
         buffer.clear();
-        buffer.put(argb).flip();
+        buffer.put(argb, y0 * w, (y1 - y0) * w).flip();
         GlStateManager.bindTexture(id);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, LyricsPainter.W, LyricsPainter.H, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, buffer);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, y0, w, y1 - y0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, buffer);
     }
 }

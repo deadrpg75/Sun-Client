@@ -14,7 +14,7 @@ public abstract class SkybeatLyricsMixin {
 
     @Inject(method = "render3dHud", at = @At("HEAD"), require = 0)
     private void sun$lyrics(CallbackInfo ci) {
-        try { Modules.SKYBEAT.words.render(mainRenderTarget); }
+        try { Modules.SKYBEAT.words.render(mainRenderTarget); com.sunclient.hooks.WorldTarget.keep(); }
         catch (RuntimeException | LinkageError x) { Modules.failed(Modules.SKYBEAT, x); }
     }
 }

@@ -327,8 +327,10 @@ final class SkybeatStage {
 
     // ------------------------------------------------------------------ render
 
-    void render(float pt) {
+    void render(final float pt) {
         if (alpha < 0.004f) return;
+        // a smaller world (Retina "Menus only") is stretched first, so the text stays sharp
+        if (!cardBroken && com.sunclient.util.WorldResolution.later(new Runnable() { public void run() { render(pt); } })) return;
         Entity view = mc.getRenderViewEntity();
         if (view == null) return;
         NowPlaying.Track t = NowPlaying.track();
@@ -452,7 +454,9 @@ final class SkybeatStage {
         wr.pos(W + M, H + M, 0).tex(1, 0).endVertex();
         wr.pos(W + M, -M, 0).tex(1, 1).endVertex();
         wr.pos(-M, -M, 0).tex(0, 1).endVertex();
+        com.sunclient.util.WorldResolution.shade(com.sunclient.util.WorldResolution.SKY);
         tess.draw();
+        com.sunclient.util.WorldResolution.shaded();
         return true;
     }
 

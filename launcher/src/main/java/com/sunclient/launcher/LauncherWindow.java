@@ -1052,6 +1052,14 @@ final class LauncherWindow {
             if (!updating) checkForUpdates(false, null);
             return;
         }
+        if (locked()) {
+            pendingJoin = pendingWorld = null;
+            pendingFindFps = pendingSweep = false;
+            openedTarget = null;
+            setStatus("Sun Client opens on " + Opening.WHEN + ". You can set everything up until then.", Ui.MUTED);
+            waitForOpening();
+            return;
+        }
         final Instance instance = selected();
         final String join = pendingJoin;
         pendingJoin = null;
@@ -1298,9 +1306,28 @@ final class LauncherWindow {
         play();
     }
 
-    String playLabel() { return updateText != null ? (updateFrac >= 0 ? "Updating " + Math.round(updateFrac * 100) + "%" : "Updating…") : launching ? (Progress.downloading ? Math.round(Progress.frac * 100) + "%" : "Starting…") : opening ? "Starting…" : running ? "Playing" : "Play"; }
+    /** Before the opening day, for everyone without early access. */
+    boolean locked() { return Opening.locked(settings.accounts.selected()); }
+
+    private javax.swing.Timer openingDay;
+
+    /** The Play buttons change by themselves when the time comes. */
+    void waitForOpening() {
+        if (openingDay != null || !locked()) return;
+        openingDay = new javax.swing.Timer(1000, e -> {
+            if (locked()) return;
+            openingDay.stop();
+            openingDay = null;
+            setStatus("", Ui.MUTED);
+            refreshPlayButtons();
+        });
+        openingDay.start();
+    }
+
+    String playLabel() { if (locked() && updateText == null) return "Opens 1 Jan"; return updateText != null ? (updateFrac >= 0 ? "Updating " + Math.round(updateFrac * 100) + "%" : "Updating…") : launching ? (Progress.downloading ? Math.round(Progress.frac * 100) + "%" : "Starting…") : opening ? "Starting…" : running ? "Playing" : "Play"; }
 
     void refreshPlayButtons() {
+        waitForOpening();
         topbar.refresh();
         home.refreshPlay();
         instancePage.refreshPlay();

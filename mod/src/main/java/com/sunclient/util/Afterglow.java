@@ -4,6 +4,8 @@ import com.sunclient.SunClient;
 import com.sunclient.module.mods.AfterglowMod;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.EXTFramebufferBlit;
+import org.lwjgl.opengl.EXTFramebufferObject;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL15;
@@ -103,11 +105,11 @@ public final class Afterglow {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
-        int[] o = outSize(mc.displayWidth, mc.displayHeight);
+        int[] o = outSize(wide(mc), high(mc));
         File f = new File(dir(), "Afterglow " + stamp() + ".mp4");
-        record = open(f.getAbsolutePath(), false, mc.displayWidth, mc.displayHeight, o[0], o[1], m.fpsValue(), m.kbps(), 0);
+        record = open(f.getAbsolutePath(), false, wide(mc), high(mc), o[0], o[1], m.fpsValue(), m.kbps(), 0);
         if (record == 0) { say("Couldn't start recording"); return; }
-        capW = mc.displayWidth; capH = mc.displayHeight;
+        capW = wide(mc); capH = high(mc);
         recordStart = System.currentTimeMillis();
         say("Recording · F9 to stop");
     }
@@ -151,7 +153,7 @@ public final class Afterglow {
         if (now - lastNs < 1_000_000_000L / m.fpsValue()) return;
         lastNs = now;
 
-        int w = mc.displayWidth, h = mc.displayHeight;
+        int w = wide(mc), h = high(mc);
         if (w != capW || h != capH) {                       // window changed size (fullscreen, Retina menus)
             if (record != 0) { close(record); record = 0; say("Recording stopped: the window size changed"); }
             if (shadow != 0 && !saving) { close(shadow); shadow = 0; }
@@ -178,7 +180,9 @@ public final class Afterglow {
         // read this frame into one buffer (no wait)...
         GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[cur]);
         GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+        int from = w == mc.displayWidth ? -1 : halve(mc, w, h);
         GL11.glReadPixels(0, 0, w, h, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, 0L);
+        if (from >= 0) EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, from);
         pboTime[cur] = now;
         pboFull[cur] = true;
         // ...and encode the previous one, which the GPU has finished by now
@@ -195,5 +199,33 @@ public final class Afterglow {
         }
         GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
         cur = prev;
+    }
+
+    // Retina "Menus only": the window has twice the pixels of the world, so frames are halved first and a recording
+    // stays as big and as cheap as at 1x
+    private static int halfFbo, halfTex, halfW, halfH;
+
+    private static int wide(Minecraft mc) { return Retina.halfWorld() ? mc.displayWidth / 2 : mc.displayWidth; }
+
+    private static int high(Minecraft mc) { return Retina.halfWorld() ? mc.displayHeight / 2 : mc.displayHeight; }
+
+    /** Copies the frame at half its size and leaves that bound for reading; returns the framebuffer to bind again. */
+    private static int halve(Minecraft mc, int w, int h) {
+        int from = GL11.glGetInteger(EXTFramebufferObject.GL_FRAMEBUFFER_BINDING_EXT);
+        if (halfFbo == 0) { halfFbo = EXTFramebufferObject.glGenFramebuffersEXT(); halfTex = GL11.glGenTextures(); }
+        if (w != halfW || h != halfH) {
+            halfW = w; halfH = h;
+            net.minecraft.client.renderer.GlStateManager.bindTexture(halfTex);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, (ByteBuffer) null);
+            EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, halfFbo);
+            EXTFramebufferObject.glFramebufferTexture2DEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, EXTFramebufferObject.GL_COLOR_ATTACHMENT0_EXT, GL11.GL_TEXTURE_2D, halfTex, 0);
+        }
+        EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferBlit.GL_READ_FRAMEBUFFER_EXT, from);
+        EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferBlit.GL_DRAW_FRAMEBUFFER_EXT, halfFbo);
+        EXTFramebufferBlit.glBlitFramebufferEXT(0, 0, mc.displayWidth, mc.displayHeight, 0, 0, w, h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
+        EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, halfFbo);
+        return from;
     }
 }

@@ -184,6 +184,7 @@ public final class PackCrosshair implements IResourceManagerReloadListener {
         Minecraft mc = Minecraft.getMinecraft();
         int set = mc.gameSettings.guiScale;
         int now = new ScaledResolution(mc).getScaleFactor();
+        if (Retina.halfWorld()) return now / 2;                     // the crosshair is counted in 1x pixels there
         if (set == 0) return now;                                   // Auto: as now
         boolean retinaInGame = Retina.enabled() && !ClientSettings.get().lowResWorld;
         return retinaInGame ? set + 1 : set;

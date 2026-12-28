@@ -11,15 +11,15 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.macosx.ObjCRuntime;
 
 /**
- * macOS Retina modes. Off: the window surface is 1x. Full: 2x. Menus only: 2x on the title screen and in
- * the lobby, and 1x in a world, so in-game FPS is the same as with Retina off. The switch sets the
- * view's wantsBestResolutionOpenGLSurface (macOS scales a 1x surface up for free) and resizes the game to match.
+ * macOS Retina modes. Off: the window surface is 1x. Full: 2x. Menus only: 2x too, but the world is drawn at 1x and
+ * scaled up under the sharp HUD and menus. The switch sets the view's wantsBestResolutionOpenGLSurface (macOS scales a
+ * 1x surface up for free) and resizes the game to match.
  */
 public final class RetinaSwitch {
     private RetinaSwitch() {}
 
     /** Solar Settings → Retina resolution, the line under the title. */
-    public static final String DESCRIPTION = "Menus only: sharp lobby, 1x in a world (same FPS as Off). Full costs FPS.";
+    public static final String DESCRIPTION = "Menus only: sharp menus, HUD and lyrics, world at 1x. Off is fastest.";
 
     public interface Duck { void sun$refresh(); void sun$fullscreen(boolean on); }
 
@@ -34,16 +34,33 @@ public final class RetinaSwitch {
         if (!mac()) return false;
         if (forced != null) return !forced;                    // the size the window's surface really has
         ClientSettings s = ClientSettings.get();
-        // Menus only: 2x on the title screen, 1x once a world is loaded, menus included. Never switch for a menu in a
-        // world: every Esc then made macOS build a new surface, and after a few the window showed a corner or went black
-        return !s.retina || (s.lowResWorld && inWorld());
+        return !s.retina;
     }
+
+    /**
+     * "Menus only" in a world: the window stays 2x, so menus, the HUD, lyrics and Skybeat are sharp, and only the world is
+     * drawn at half that size (WorldScale). The window's surface is never switched: every switch made macOS build a new one,
+     * and after a few the window showed a corner or went black.
+     */
+    public static boolean halfWorld() {
+        ClientSettings s = ClientSettings.get();
+        if (!mac() || !s.retina || !s.lowResWorld || !inWorld() || oneX()) return false;
+        com.mojang.blaze3d.platform.Window win = Minecraft.getInstance().getWindow();
+        return win != null && win.getWidth() > win.getScreenWidth() * 1.5f;          // not on a plain 1x screen
+    }
+
+    /** The GUI has the size it would have at 1x, with twice the pixels (WindowMixin). */
+    private static boolean halved;
 
     public static void tick(Minecraft mc) {
         if (!mac() || mc.getWindow() == null || MacFullscreen.switching()) return;
         check(mc);
-        boolean one = oneX();
-        if (applied != null && applied == one) return;
+        boolean one = oneX(), half = halfWorld();
+        if (applied != null && applied == one) {
+            if (half != halved) { halved = half; mc.resizeDisplay(); }           // the GUI scale is counted differently
+            return;
+        }
+        halved = half;
         applied = one;
         wrong = 0;
         since = 0;

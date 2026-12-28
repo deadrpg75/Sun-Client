@@ -123,7 +123,7 @@ public class VideoScreen extends SunSettingsScreen {
         y = section("Display", null, x, y);
         if (MAC) {
             final String[] R = {"Off", "Menus only", "Full"};
-            y = row(x, y, colW, "Resolution", "Full draws the world at Retina sharpness. Menus only keeps the lobby sharp and the world fast.", chipsC("res", R,
+            y = row(x, y, colW, "Resolution", "Full draws the world at Retina sharpness. Menus only: sharp menus, HUD and lyrics, world at 1x.", chipsC("res", R,
                     !s.retina ? "Off" : s.lowResWorld ? "Menus only" : "Full", v -> { s.retina = !"Off".equals(v); s.lowResWorld = "Menus only".equals(v); s.syncRetina(); custom(); }));
         }
         y = row(x, y, colW, "Fullscreen", "Fill the whole screen.", bool("fs", o.fullscreen()));

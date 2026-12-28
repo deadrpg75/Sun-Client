@@ -83,11 +83,20 @@ public final class SkyGpu {
     }
 
     /** New pixels that already are red, green, blue, alpha bytes. */
-    public void uploadRgba(int[] pixels) {
+    public void uploadRgba(int[] pixels) { uploadRgba(pixels, 0, h); }
+
+    /** The same for the rows y0 to y1 only. */
+    public void uploadRgba(int[] pixels, int y0, int y1) {
+        if (y1 <= y0) return;
         rgba.clear();
-        rgba.asIntBuffer().put(pixels);
-        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, NativeImage.Format.RGBA, 0, 0, 0, 0, w, h);
+        rgba.asIntBuffer().put(pixels, y0 * w, (y1 - y0) * w);
+        rgba.limit((y1 - y0) * w * 4);
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, NativeImage.Format.RGBA, 0, 0, 0, y0, w, y1 - y0);
     }
+
+    public int width() { return w; }
+
+    public void close() { view.close(); texture.close(); mesh.close(); }
 
     // standing in the world: in the open, behind something, and behind something as a negative of it
     private static com.mojang.blaze3d.pipeline.RenderPipeline open, covered, negative;
@@ -100,15 +109,57 @@ public final class SkyGpu {
                 .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS).build();
     }
 
+    // the same things after the world was scaled up to the window (WorldTarget.late): the shader looks up the world's depth
+    private static final com.mojang.blaze3d.pipeline.RenderPipeline[] late = new com.mojang.blaze3d.pipeline.RenderPipeline[4];
+    private static final String[] KINDS = {"OPEN", "COVERED", "NEGATIVE", "SKY"};
+
+    /**
+     * Draws it at the full size of "to". world = the depth before the hand, hand = after it.
+     * kind: 0 in the open, 1 behind blocks, 2 behind blocks as a negative, 3 in the sky (straight alpha).
+     */
+    public void drawLate(com.mojang.blaze3d.pipeline.RenderTarget to, com.mojang.blaze3d.pipeline.RenderTarget world, com.mojang.blaze3d.pipeline.RenderTarget hand,
+                         Matrix4f modelView, int kind, float alpha) {
+        if (late[kind] == null) {
+            var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("sunclient", "core/late");
+            late[kind] = com.mojang.blaze3d.pipeline.RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+                    .withLocation(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("sunclient", "pipeline/late_" + kind))
+                    .withVertexShader(id).withFragmentShader(id).withShaderDefine(KINDS[kind])
+                    .withSampler("Sampler0").withSampler("WorldDepth").withSampler("HandDepth")
+                    .withBlend(kind == 3 ? com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT : kind == 2 ? NEGATIVE : com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
+                    .withDepthTestFunction(com.mojang.blaze3d.platform.DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false)
+                    .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS).build();
+        }
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        int count = vertices / 4 * 6;
+        GpuBuffer index = indices.getBuffer(count);
+        Vector4f colour = kind == 3 ? new Vector4f(1, 1, 1, alpha) : new Vector4f(alpha, alpha, alpha, alpha);
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(modelView, colour, new Vector3f(), new Matrix4f(), 0f);
+        world.getDepthTexture().setTextureFilter(FilterMode.NEAREST, false);
+        hand.getDepthTexture().setTextureFilter(FilterMode.NEAREST, false);
+        try (RenderPass p = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sun text", to.getColorTextureView(), OptionalInt.empty())) {
+            p.setPipeline(late[kind]);
+            RenderSystem.bindDefaultUniforms(p);
+            p.setUniform("DynamicTransforms", transforms);
+            p.bindSampler("Sampler0", view);
+            p.bindSampler("WorldDepth", world.getDepthTextureView());
+            p.bindSampler("HandDepth", hand.getDepthTextureView());
+            p.setVertexBuffer(0, mesh);
+            p.setIndexBuffer(index, indices.type());
+            p.drawIndexed(0, 0, count, 1);
+        }
+    }
+
+    private static final com.mojang.blaze3d.pipeline.BlendFunction NEGATIVE = new com.mojang.blaze3d.pipeline.BlendFunction(
+            com.mojang.blaze3d.platform.SourceFactor.ONE_MINUS_DST_COLOR, com.mojang.blaze3d.platform.DestFactor.ONE_MINUS_SRC_ALPHA,
+            com.mojang.blaze3d.platform.SourceFactor.ZERO, com.mojang.blaze3d.platform.DestFactor.ONE);
+
     /** Draws it against the world's depth (colours multiplied by their opacity). mode: 0 in the open, 1 behind blocks, 2 behind blocks as a negative. */
     public void drawInWorld(com.mojang.blaze3d.pipeline.RenderTarget to, Matrix4f modelView, int mode, float alpha) {
         if (open == null) {
             var normal = com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA;
             open = pipeline("open", com.mojang.blaze3d.platform.DepthTestFunction.LEQUAL_DEPTH_TEST, normal);
             covered = pipeline("covered", com.mojang.blaze3d.platform.DepthTestFunction.GREATER_DEPTH_TEST, normal);
-            negative = pipeline("negative", com.mojang.blaze3d.platform.DepthTestFunction.GREATER_DEPTH_TEST, new com.mojang.blaze3d.pipeline.BlendFunction(
-                    com.mojang.blaze3d.platform.SourceFactor.ONE_MINUS_DST_COLOR, com.mojang.blaze3d.platform.DestFactor.ONE_MINUS_SRC_ALPHA,
-                    com.mojang.blaze3d.platform.SourceFactor.ZERO, com.mojang.blaze3d.platform.DestFactor.ONE));
+            negative = pipeline("negative", com.mojang.blaze3d.platform.DepthTestFunction.GREATER_DEPTH_TEST, NEGATIVE);
         }
         RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
         int count = vertices / 4 * 6;

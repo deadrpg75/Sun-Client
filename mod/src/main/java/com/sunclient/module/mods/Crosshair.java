@@ -55,11 +55,11 @@ public class Crosshair extends Module {
 
     /** Draws the crosshair centred on the screen. */
     public void render(ScaledResolution sr) {
-        int sf = sr.getScaleFactor();
+        float sf = sr.getScaleFactor(), px = com.sunclient.util.Retina.halfWorld() ? 2 : 1;    // Retina "Menus only": as big as at 1x
         float cx = mc.displayWidth / 2f, cy = mc.displayHeight / 2f;
         GlStateManager.pushMatrix();
-        GlStateManager.scale(1f / sf, 1f / sf, 1f);          // draw in real pixels
-        drawAt(cx, cy, 1f);
+        GlStateManager.scale(px / sf, px / sf, 1f);          // draw in real pixels
+        drawAt(cx / px, cy / px, 1f);
         GlStateManager.popMatrix();
         GlStateManager.color(1f, 1f, 1f, 1f);
     }

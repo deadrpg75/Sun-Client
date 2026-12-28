@@ -105,6 +105,7 @@ final class Http {
                 if (redirects < 7 && AnyAddress.another(c.getURL().getHost())) continue;      // the server's next address
                 throw e;
             }
+            if (c instanceof javax.net.ssl.HttpsURLConnection) Opening.serverTime(c.getHeaderFieldDate("Date", 0));
             if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
                 current = new URL(new URL(current), c.getHeaderField("Location")).toString();
                 c.disconnect();

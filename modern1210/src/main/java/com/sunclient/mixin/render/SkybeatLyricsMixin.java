@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SkybeatLyricsMixin {
     @Inject(method = "renderLevel", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = "ldc=hand"), require = 0)
     private void sun$lyrics(net.minecraft.client.DeltaTracker delta, CallbackInfo ci) {
-        try { Modules.SKYBEAT.words.render(net.minecraft.client.Minecraft.getInstance().getMainRenderTarget()); }
+        try { Modules.SKYBEAT.words.render(net.minecraft.client.Minecraft.getInstance().getMainRenderTarget()); com.sunclient.hooks.WorldTarget.keep(); }
         catch (RuntimeException | LinkageError x) { Modules.failed(Modules.SKYBEAT, x); }
     }
 }

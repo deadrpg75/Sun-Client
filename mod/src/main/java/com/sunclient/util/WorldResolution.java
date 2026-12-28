@@ -8,6 +8,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
 /**
+ * Retina "Menus only": the world at 1x under a 2x HUD, menus, lyrics and Skybeat player.
  * Solar Flare → World resolution: on a GPU that can't keep up with the window's pixels (built-in graphics on a big
  * screen), the world is drawn into a smaller buffer and stretched to the window; the HUD and menus are drawn after
  * that at full size, so text stays sharp. 100% = off (the usual way, nothing extra).
@@ -19,7 +20,7 @@ public final class WorldResolution {
     private WorldResolution() {}
 
     private static final int TEST = Integer.getInteger("sun.worldres", 0);   // test hook: percent
-    private static int fbo, tex, depth, w, h;
+    private static int fbo, tex, depth, before, w, h;        // before = the world's depth as it was before the hand
     private static boolean active, broken, said;
 
     /** The size the world is drawn at right now (0 = not scaled). */
@@ -27,10 +28,142 @@ public final class WorldResolution {
 
     private static float scale(Minecraft mc) {
         Performance p = Performance.INSTANCE;
-        if (p == null || !p.isEnabled() || broken || !OpenGlHelper.framebufferSupported) return 1f;
-        int v = TEST > 0 ? TEST : p.worldResolution.getInt();
-        if (v >= 100 || ItemModelCache.optiFineShaders() || mc.gameSettings.anaglyph) return 1f;
-        return Math.max(25, v) / 100f;
+        int v = TEST > 0 ? TEST : p == null || !p.isEnabled() ? 100 : p.worldResolution.getInt();
+        boolean half = Retina.halfWorld();
+        if (v >= 100 && !half || !possible()) return 1f;
+        return Math.max(25, Math.min(100, v)) / (half ? 200f : 100f);
+    }
+
+    /** The world can be drawn smaller than the window on this computer, with these settings. */
+    public static boolean possible() {
+        return !broken && OpenGlHelper.framebufferSupported && !Minecraft.getMinecraft().gameSettings.anaglyph && !ItemModelCache.optiFineShaders();
+    }
+
+    // ------------------------------------------------------------------ text in the world, at the window's full size
+
+    /** Lyrics and the Skybeat player: drawn once the world was stretched, against the small buffer's depth. */
+    private static final class Late {
+        final Runnable draw;
+        final java.nio.FloatBuffer projection = org.lwjgl.BufferUtils.createFloatBuffer(16), view = org.lwjgl.BufferUtils.createFloatBuffer(16);
+        Late(Runnable draw) { this.draw = draw; }
+    }
+
+    public static final int OPEN = 0, COVERED = 1, SKY = 2;
+
+    private static final java.util.List<Late> LATE = new java.util.ArrayList<Late>();
+    private static boolean kept, late, programBroken;
+    private static int program, kindAt;
+
+    /** Draws it later with today's matrices, at the window's size. False = the world isn't scaled, draw it now. */
+    public static boolean later(Runnable draw) {
+        if (!active || late || programBroken) return false;
+        Late l = new Late(draw);
+        GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, l.projection);
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, l.view);
+        LATE.add(l);
+        return true;
+    }
+
+    /** The world is drawn, the hand isn't yet: keeps the depth for what comes later. */
+    public static void keep() {
+        if (!active || LATE.isEmpty()) return;
+        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
+        GlStateManager.bindTexture(before);
+        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+        kept = true;
+    }
+
+    private static void drawLate() {
+        if (!kept || LATE.isEmpty() || !program()) { LATE.clear(); return; }
+        unit(2, before);
+        unit(3, depth);
+        late = true;
+        try {
+            for (Late l : LATE) {
+                GlStateManager.matrixMode(GL11.GL_PROJECTION);
+                GlStateManager.pushMatrix();
+                GL11.glLoadMatrix(l.projection);
+                GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+                GlStateManager.pushMatrix();
+                GL11.glLoadMatrix(l.view);
+                try { l.draw.run(); }
+                finally {
+                    GlStateManager.matrixMode(GL11.GL_PROJECTION);
+                    GlStateManager.popMatrix();
+                    GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+                    GlStateManager.popMatrix();
+                }
+            }
+        } finally {
+            late = false;
+            LATE.clear();
+            unit(2, 0);
+            unit(3, 0);
+            GlStateManager.disableFog();            // they leave the state of a world being drawn; the HUD comes next
+            GlStateManager.disableBlend();
+            GlStateManager.enableDepth();
+        }
+    }
+
+    /** Units the game itself doesn't use, so its texture cache stays right. */
+    private static void unit(int n, int texture) {
+        org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + n);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+    }
+
+    /** Around drawing one textured quad later: looks up what covers it. kind: OPEN, COVERED (behind blocks) or SKY. */
+    public static void shade(int kind) {
+        if (!late) return;
+        GlStateManager.disableDepth();
+        org.lwjgl.opengl.GL20.glUseProgram(program);
+        org.lwjgl.opengl.GL20.glUniform1i(kindAt, kind);
+    }
+
+    public static void shaded() {
+        if (!late) return;
+        org.lwjgl.opengl.GL20.glUseProgram(0);
+        GlStateManager.enableDepth();
+    }
+
+    private static final String VERT = "#version 120\nvarying vec4 place;\nvoid main() { gl_TexCoord[0] = gl_MultiTexCoord0; gl_FrontColor = gl_Color;"
+            + " place = gl_ModelViewProjectionMatrix * gl_Vertex; gl_Position = place; }";
+    private static final String FRAG = "#version 120\nuniform sampler2D tex, world, hand; uniform int kind; varying vec4 place;\n"
+            + "void main() {\n"
+            + "  vec2 at = place.xy / place.w * 0.5 + 0.5; float w = texture2D(world, at).r, here = gl_FragCoord.z;\n"
+            + "  if (texture2D(hand, at).r < 1.0) discard;\n"                      // the hand and what it holds are in front
+            + "  if (kind == 0 && here > w || kind == 1 && here <= w || kind == 2 && w < 1.0) discard;\n"
+            + "  gl_FragColor = texture2D(tex, gl_TexCoord[0].xy) * gl_Color;\n}";
+
+    private static boolean program() {
+        if (program != 0) return true;
+        try {
+            int p = org.lwjgl.opengl.GL20.glCreateProgram();
+            org.lwjgl.opengl.GL20.glAttachShader(p, shader(org.lwjgl.opengl.GL20.GL_VERTEX_SHADER, VERT));
+            org.lwjgl.opengl.GL20.glAttachShader(p, shader(org.lwjgl.opengl.GL20.GL_FRAGMENT_SHADER, FRAG));
+            org.lwjgl.opengl.GL20.glLinkProgram(p);
+            if (org.lwjgl.opengl.GL20.glGetProgrami(p, org.lwjgl.opengl.GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException(org.lwjgl.opengl.GL20.glGetProgramInfoLog(p, 1000));
+            org.lwjgl.opengl.GL20.glUseProgram(p);
+            org.lwjgl.opengl.GL20.glUniform1i(org.lwjgl.opengl.GL20.glGetUniformLocation(p, "tex"), 0);
+            org.lwjgl.opengl.GL20.glUniform1i(org.lwjgl.opengl.GL20.glGetUniformLocation(p, "world"), 2);
+            org.lwjgl.opengl.GL20.glUniform1i(org.lwjgl.opengl.GL20.glGetUniformLocation(p, "hand"), 3);
+            org.lwjgl.opengl.GL20.glUseProgram(0);
+            kindAt = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "kind");
+            program = p;
+            return true;
+        } catch (Throwable t) {
+            programBroken = true;
+            com.sunclient.SunClient.LOG.warn("Sharp text in a smaller world unavailable: {}", t.toString());
+            return false;
+        }
+    }
+
+    private static int shader(int type, String source) {
+        int s = org.lwjgl.opengl.GL20.glCreateShader(type);
+        org.lwjgl.opengl.GL20.glShaderSource(s, source);
+        org.lwjgl.opengl.GL20.glCompileShader(s);
+        if (org.lwjgl.opengl.GL20.glGetShaderi(s, org.lwjgl.opengl.GL20.GL_COMPILE_STATUS) == 0) throw new IllegalStateException(org.lwjgl.opengl.GL20.glGetShaderInfoLog(s, 1000));
+        return s;
     }
 
     /** Before EntityRenderer.renderWorld. */
@@ -43,6 +176,8 @@ public final class WorldResolution {
         if (!ensure(tw, th)) return;
         OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
         active = true;
+        kept = false;
+        LATE.clear();
         GL11.glViewport(0, 0, w, h);
     }
 
@@ -104,6 +239,17 @@ public final class WorldResolution {
         GlStateManager.popMatrix();
         GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         GlStateManager.popMatrix();
+        drawLate();
+    }
+
+    private static int texture(int filter) {
+        int id = GL11.glGenTextures();
+        GlStateManager.bindTexture(id);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
+        return id;
     }
 
     private static boolean ensure(int tw, int th) {
@@ -111,21 +257,20 @@ public final class WorldResolution {
         try {
             if (fbo == 0) {
                 fbo = OpenGlHelper.glGenFramebuffers();
-                tex = GL11.glGenTextures();
-                depth = OpenGlHelper.glGenRenderbuffers();
+                tex = texture(GL11.GL_LINEAR);
+                depth = texture(GL11.GL_NEAREST);
+                before = texture(GL11.GL_NEAREST);
             }
             GlStateManager.bindTexture(tex);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_CLAMP);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_CLAMP);
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, tw, th, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer) null);
+            for (int d : new int[]{depth, before}) {
+                GlStateManager.bindTexture(d);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL14.GL_DEPTH_COMPONENT24, tw, th, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (java.nio.ByteBuffer) null);
+            }
             GlStateManager.bindTexture(0);
-            OpenGlHelper.glBindRenderbuffer(OpenGlHelper.GL_RENDERBUFFER, depth);
-            OpenGlHelper.glRenderbufferStorage(OpenGlHelper.GL_RENDERBUFFER, GL14.GL_DEPTH_COMPONENT24, tw, th);
             OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo);
             OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, tex, 0);
-            OpenGlHelper.glFramebufferRenderbuffer(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_DEPTH_ATTACHMENT, OpenGlHelper.GL_RENDERBUFFER, depth);
+            OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, depth, 0);
             int status = OpenGlHelper.glCheckFramebufferStatus(OpenGlHelper.GL_FRAMEBUFFER);
             OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, 0);
             if (status != OpenGlHelper.GL_FRAMEBUFFER_COMPLETE) {

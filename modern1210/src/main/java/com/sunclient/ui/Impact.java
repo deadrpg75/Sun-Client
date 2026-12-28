@@ -46,10 +46,10 @@ public final class Impact {
 
     public static Level setting(Module m, Setting<?> s, boolean quality) { return Level.GOOD; }
 
-    /** Retina mode: Off / Menus only cost nothing; Full renders 4x the pixels. */
+    /** Retina mode: Off costs nothing, Menus only a little (a sharp HUD over a 1x world), Full renders 4x the pixels. */
     public static Level retina(String mode, boolean quality) {
         if ("Full".equals(mode)) return quality ? Level.GOOD : Level.BAD;
-        return quality ? Level.MID : Level.GOOD;
+        return "Off".equals(mode) && !quality ? Level.GOOD : Level.MID;
     }
 
     /** Known Fabric mods: performance mods are green, shaders red. */

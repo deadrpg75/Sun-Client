@@ -9,6 +9,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 
 /**
+ * How big the world is drawn. Retina "Menus only" draws it at half the window's pixels (1x) under a sharp HUD.
  * Solar Flare's "Shader resolution": with a shader pack on, the world is drawn smaller and scaled up with a sharpening
  * filter; the HUD and menus stay at full resolution. "Auto" picks the size that holds the chosen FPS.
  * WorldTarget (one per game version) does the drawing.
@@ -20,12 +21,12 @@ public final class WorldScale {
 
     /** The size in use, as a share of {@link #base}. */
     private static float auto = 1f;
-    /** The window's width while playing, and the last one seen (a menu can be drawn at twice the pixels). */
-    private static int base, lastWidth;
+    /** The width the world has at 100%, in pixels. */
+    private static int base;
     private static final double[] TIMES = new double[1024];
     private static int n, slowSeconds, easySeconds;
     private static double slowest, easiest;      // the best second of a slow stretch, the worst of an easy one
-    private static long last, windowStart, quietUntil, screenAt;
+    private static long last, windowStart, quietUntil;
     private static boolean screenWas;
     private static float failed = 2f;
     private static Object world;
@@ -41,6 +42,10 @@ public final class WorldScale {
 
     /** The size to draw the world at, 1 = the window's own. Called once per frame that draws a world, with the window's width in pixels. */
     public static float frame(int width) {
+        return RetinaSwitch.halfWorld() ? shaderSize(width / 2) / 2 : shaderSize(width);
+    }
+
+    private static float shaderSize(int width) {
         Minecraft mc = Minecraft.getInstance();
         long now = System.nanoTime(), ms = now / 1_000_000;
         double t = (now - last) / 1e6;
@@ -55,12 +60,9 @@ public final class WorldScale {
         // remembered between sessions, goes down once and far enough, and only goes up where nobody is looking.
         String k = pack() + "|" + Math.round(Modules.FPS_BOOST.shaderFps.get());
         boolean screen = mc.screen != null;
-        if (screen) screenAt = ms;
-        // our menus are drawn at 2x on a Retina screen: the world keeps the pixels it had, only the menu gets sharper
-        boolean menu2x = base > 0 && width == base * 2 && ms - screenAt < 1000;
-        if (!k.equals(key) || (!menu2x && width != base)) {
+        if (!k.equals(key) || width != base) {
             key = k;
-            if (!menu2x) base = width;
+            base = width;
             ClientSettings c = ClientSettings.get();
             auto = k.equals(c.shaderWidthFor) && c.shaderWidth > 0 ? size(c.shaderWidth / (float) base) : 1f;
             failed = 2f;
@@ -73,8 +75,7 @@ public final class WorldScale {
             quiet(ms, 8000);              // chunks are still arriving
         } else if (screen && !screenWas) raise(ms);
         screenWas = screen;
-        float s = menu2x ? auto / 2 : auto;
-        if (width != lastWidth) { lastWidth = width; restart(ms); }
+        float s = auto;
         // a menu, a window in the background or a frame after a pause says nothing about the GPU
         if (screen || t > 250 || !(mc.isWindowActive() || Boolean.getBoolean("sun.hidden"))) { restart(ms); return s; }
         if (ms < quietUntil) { n = 0; windowStart = ms; return s; }
@@ -86,7 +87,7 @@ public final class WorldScale {
         second(TIMES[(int) (n * 0.95)], ms);
         n = 0;
         windowStart = ms;
-        return menu2x ? auto / 2 : auto;
+        return auto;
     }
 
     /** The slowest frame time that still holds the chosen FPS; a frame limit below that can't be beaten by drawing less. */

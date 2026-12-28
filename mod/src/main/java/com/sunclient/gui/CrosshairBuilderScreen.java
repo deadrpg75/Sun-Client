@@ -183,7 +183,7 @@ public class CrosshairBuilderScreen extends SunScreen {
         Theme.card(px, y, pw, ph, 8, Theme.SURFACE);
         RenderUtil.gradient(px + 3, y + 3, pw / 2f - 3, ph - 6, 0xFF87B6E8, 0xFF5E8C4A);
         RenderUtil.gradient(px + pw / 2f, y + 3, pw / 2f - 3, ph - 6, 0xFF2B2E3A, 0xFF3D2B22);
-        int sf = new ScaledResolution(mc).getScaleFactor();
+        float sf = new ScaledResolution(mc).getScaleFactor() / (com.sunclient.util.Retina.halfWorld() ? 2f : 1f);
         GlStateManager.pushMatrix();
         GlStateManager.scale(1f / sf, 1f / sf, 1f);
         clip(px + 3, y + 3, pw - 6, ph - 6);

@@ -82,11 +82,20 @@ public final class SkyGpu {
     }
 
     /** New pixels that already are red, green, blue, alpha bytes. */
-    public void uploadRgba(int[] pixels) {
+    public void uploadRgba(int[] pixels) { uploadRgba(pixels, 0, h); }
+
+    /** The same for the rows y0 to y1 only. */
+    public void uploadRgba(int[] pixels, int y0, int y1) {
+        if (y1 <= y0) return;
         rgba.clear();
-        rgba.asIntBuffer().put(pixels);
-        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, 0, 0, 0, 0, w, h);
+        rgba.asIntBuffer().put(pixels, y0 * w, (y1 - y0) * w);
+        rgba.limit((y1 - y0) * w * 4);
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, 0, 0, 0, y0, w, y1 - y0);
     }
+
+    public int width() { return w; }
+
+    public void close() { view.close(); texture.close(); mesh.close(); }
 
     // standing in the world: in the open, behind something, and behind something as a negative of it
     private static com.mojang.blaze3d.pipeline.RenderPipeline open, covered, negative;
@@ -103,6 +112,55 @@ public final class SkyGpu {
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR).withPrimitiveTopology(PrimitiveTopology.QUADS).build();
     }
 
+    // the same things after the world was scaled up to the window (WorldTarget.late): the shader looks up the world's depth
+    private static final com.mojang.blaze3d.pipeline.RenderPipeline[] late = new com.mojang.blaze3d.pipeline.RenderPipeline[4];
+    private static final String[] KINDS = {"OPEN", "COVERED", "NEGATIVE", "SKY"};
+
+    /**
+     * Draws it at the full size of "to". world = the depth before the hand, hand = after it.
+     * kind: 0 in the open, 1 behind blocks, 2 behind blocks as a negative, 3 in the sky (straight alpha).
+     */
+    public void drawLate(com.mojang.blaze3d.pipeline.RenderTarget to, com.mojang.blaze3d.pipeline.RenderTarget world, com.mojang.blaze3d.pipeline.RenderTarget hand,
+                         Matrix4f modelView, int kind, float alpha) {
+        if (late[kind] == null) {
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("sunclient", "core/late");
+            late[kind] = com.mojang.blaze3d.pipeline.RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                    .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
+                    .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
+                    .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.SAMPLER0)
+                    .withBindGroupLayout(com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder()
+                            .withUniform("WorldDepth", com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("HandDepth", com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER).build())
+                    .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath("sunclient", "pipeline/late_" + kind))
+                    .withVertexShader(id).withFragmentShader(id).withShaderDefine(KINDS[kind])
+                    .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(kind == 3 ? com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT
+                            : kind == 2 ? NEGATIVE : com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)).withCull(false)
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR).withPrimitiveTopology(PrimitiveTopology.QUADS).build();
+        }
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        int count = vertices / 4 * 6;
+        GpuBuffer index = indices.getBuffer(count);
+        Vector4f colour = kind == 3 ? new Vector4f(1, 1, 1, alpha) : new Vector4f(alpha, alpha, alpha, alpha);
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(modelView, colour);
+        GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        try (RenderPass p = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sun text",
+                net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, to.getColorTextureView())) {
+            p.setPipeline(RenderSystem.getCompiledPipeline(late[kind], p.activeSubpass()));
+            RenderSystem.bindDefaultUniforms(p);
+            p.setUniform("DynamicTransforms", transforms);
+            p.setUniform("Sampler0", view, sampler);
+            p.setUniform("WorldDepth", world.getDepthTextureView(), nearest);
+            p.setUniform("HandDepth", hand.getDepthTextureView(), nearest);
+            p.setVertexBuffer(0, mesh.slice());
+            p.setIndexBuffer(index, indices.type());
+            p.drawIndexed(count, 1, 0, 0, 0);
+        }
+    }
+
+    private static final com.mojang.renderpearl.api.pipeline.BlendFunction NEGATIVE = new com.mojang.renderpearl.api.pipeline.BlendFunction(
+            com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_DST_COLOR, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_SRC_ALPHA,
+            com.mojang.renderpearl.api.pipeline.BlendFactor.ZERO, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE);
+
     /**
      * Draws it against the world's depth (colours multiplied by their opacity; near is 1 and far is 0 here).
      * mode: 0 in the open, 1 behind blocks, 2 behind blocks as a negative.
@@ -112,9 +170,7 @@ public final class SkyGpu {
             var normal = com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA;
             open = pipeline("open", com.mojang.renderpearl.api.pipeline.CompareOp.GREATER_THAN_OR_EQUAL, normal);
             covered = pipeline("covered", com.mojang.renderpearl.api.pipeline.CompareOp.LESS_THAN, normal);
-            negative = pipeline("negative", com.mojang.renderpearl.api.pipeline.CompareOp.LESS_THAN, new com.mojang.renderpearl.api.pipeline.BlendFunction(
-                    com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_DST_COLOR, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_SRC_ALPHA,
-                    com.mojang.renderpearl.api.pipeline.BlendFactor.ZERO, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE));
+            negative = pipeline("negative", com.mojang.renderpearl.api.pipeline.CompareOp.LESS_THAN, NEGATIVE);
         }
         RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         int count = vertices / 4 * 6;

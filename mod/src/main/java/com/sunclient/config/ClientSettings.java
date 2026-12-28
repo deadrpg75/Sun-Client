@@ -90,7 +90,7 @@ public final class ClientSettings {
     public boolean hdMenuText = true;     // Minecraft's menus use the sharp font too
     public boolean retina = true;         // full-resolution rendering on Retina Macs (applies on restart)
     public boolean lowResWorld = true;
-    public boolean borderless = true;     // Windows: fullscreen as a borderless window (fast Alt-Tab) instead of exclusive mode    // with retina: "Menus only" = 2x only while no world is loaded, 1x in game (full FPS)
+    public boolean borderless = true;     // Windows: fullscreen as a borderless window (fast Alt-Tab) instead of exclusive mode    // lowResWorld, with retina: "Menus only" = the world at 1x under 2x menus, HUD and lyrics
     /** Sun Mods colour view: "fps" (green = more FPS) or "quality" (green = best picture). */
     public String impactView = "fps";
     /** Solar Mods background: "Translucent" or "Semi-solid", an opacity (percent) for each, and a tint (see gui.MenuStyle). */

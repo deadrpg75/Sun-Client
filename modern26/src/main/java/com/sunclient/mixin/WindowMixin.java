@@ -22,6 +22,18 @@ public abstract class WindowMixin implements RetinaSwitch.Duck {
 
     @Shadow public abstract long handle();
     @Shadow private void refreshFramebufferSize() {}
+    @Shadow private int framebufferWidth;
+    @Shadow private int framebufferHeight;
+
+    /** Retina "Menus only" in a world: the GUI keeps the size it has at 1x, drawn with twice the pixels. */
+    @Inject(method = "calculateScale", at = @At("HEAD"), cancellable = true)
+    private void sun$scale(int wanted, boolean even, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Integer> cir) {
+        if (!com.sunclient.hooks.RetinaSwitch.halfWorld()) return;
+        int w = framebufferWidth / 2, h = framebufferHeight / 2, s = 1;
+        while (s != wanted && s < w && s < h && w / (s + 1) >= 320 && h / (s + 1) >= 240) s++;
+        if (even && s % 2 != 0) s++;
+        cir.setReturnValue(s * 2);
+    }
 
     @Override public void sun$refresh() { refreshFramebufferSize(); }
 
@@ -32,7 +44,7 @@ public abstract class WindowMixin implements RetinaSwitch.Duck {
         if (!RetinaSwitch.mac()) return flags;
         boolean retina = ClientSettings.peekRetina() && !Boolean.getBoolean("sunclient.oneX");
         RetinaSwitch.hiDpiWindow = retina;
-        com.sunclient.SunClient.LOG.info("Retina: {}", !retina ? "off (1x)" : ClientSettings.peekLowResWorld() ? "menus only (2x menus, 1x world)" : "full (2x)");
+        com.sunclient.SunClient.LOG.info("Retina: {}", !retina ? "off (1x)" : ClientSettings.peekLowResWorld() ? "menus only (2x, world at 1x)" : "full (2x)");
         return retina ? flags : flags & ~HIGH_PIXEL_DENSITY;
     }
 

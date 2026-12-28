@@ -37,6 +37,7 @@ public abstract class WorldScaleMixin {
         if (mainRenderTarget.width != win.width || mainRenderTarget.height != win.height) mainRenderTarget.resize(win.width, win.height);
         int w = Math.round(win.width * s), h = Math.round(win.height * s);
         sun$window = mainRenderTarget;
+        WorldTarget.begin();
         mainRenderTarget = WorldTarget.get(w, h);
         win.width = w;
         win.height = h;
@@ -51,5 +52,6 @@ public abstract class WorldScaleMixin {
         gameRenderState.windowRenderState.width = mainRenderTarget.width;
         gameRenderState.windowRenderState.height = mainRenderTarget.height;
         WorldTarget.upscale(mainRenderTarget);
+        WorldTarget.late(mainRenderTarget);
     }
 }

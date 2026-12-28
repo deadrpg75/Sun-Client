@@ -203,6 +203,7 @@ final class GameLauncher {
 
     static int launch(Paths paths, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
         s.session = s.accounts.session(s, log);
+        if (Opening.locked(s.accounts.selected())) throw new java.io.IOException("Sun Client opens on " + Opening.WHEN + ".");
         GameVersion v = instance.game();
         Restart.take(paths);                                         // an old note must not restart this game
         Modrinth.removeLeftovers(instance.mods());

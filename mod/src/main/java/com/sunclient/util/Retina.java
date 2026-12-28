@@ -20,17 +20,20 @@ public final class Retina {
     public static boolean enabled() { return enabled; }
 
     /**
-     * Whether the drawable should be 2x right now: Retina on, and with "Menus only" just while no world is
-     * loaded (see MacFullscreen.frameStart). In a world it stays 1x, menus included: switching while a menu opens
-     * resized the game and its GUI scale under the menu.
+     * Whether the drawable should be 2x right now. With "Menus only" too: in a world only the world itself is drawn at
+     * 1x (WorldResolution), so menus, the HUD, lyrics and Skybeat are sharp. It is never switched for a menu.
      */
     public static boolean wanted() {
         if (!enabled) return false;
         if (!ClientSettings.get().lowResWorld) return true;
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
-        // 2x on the title screen, 1x whenever a world is loaded (menus included): switching the drawable when a menu
-        // opens or closes in game made the HUD draw at the wrong scale until the new size was picked up
-        return mc.theWorld == null;
+        return mc.theWorld == null || WorldResolution.possible();       // a shader pack draws its own way: all of it at 1x
+    }
+
+    /** "Menus only" in a world: the window is 2x and the world is drawn at half that. */
+    public static boolean halfWorld() {
+        return enabled && ClientSettings.get().lowResWorld && scale() > 1.5f && net.minecraft.client.Minecraft.getMinecraft().theWorld != null
+                && WorldResolution.possible();
     }
 
     /** A Sun Client menu (Right Shift orbit, Solar Mods, settings, HUD editor...), not a vanilla or inventory screen. */
