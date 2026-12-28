@@ -244,6 +244,7 @@ public class SunMainMenu extends GuiScreen {
 
     /** Parties and friends need a Sun Client account (Microsoft sign-in in the launcher). */
     private static String signInHint() {
+        if (com.sunclient.net.SunNet.SOON) return "Friends and parties are coming soon";
         com.sunclient.net.SunNet n = net();
         if (n == null || !n.configured() || !n.signedIn()) return "Sign in with Microsoft in the launcher (Friends) to party up";
         if (!n.live()) return "Connecting to SunNet…";
@@ -656,7 +657,7 @@ public class SunMainMenu extends GuiScreen {
         // pixel plus
         RenderUtil.rect(cx - 1.5f, y + 5, 3, s - 10, 0xFFFFFFFF);
         RenderUtil.rect(x + 5, cy - 1.5f + bob - f * 1.5f, s - 10, 3, 0xFFFFFFFF);
-        if (over) tooltip("Party up", cx + 16, cy - 6, false);
+        if (over) tooltip(com.sunclient.net.SunNet.SOON ? "Parties: coming soon" : "Party up", cx + 16, cy - 6, false);
     }
 
     // ------------------------------------------------------------------ HORIZON (home)
@@ -689,7 +690,7 @@ public class SunMainMenu extends GuiScreen {
 
         // bottom left: party, mods, emote hint, quit
         float bx = m, by = height - m - 18;
-        bx += chip("party", "PARTY  " + (party().size() + 1) + "/4", bx, by, new Runnable() { public void run() { partyOpen = !partyOpen; } }) + 6;
+        bx += chip("party", com.sunclient.net.SunNet.SOON ? "PARTY  SOON" : "PARTY  " + (party().size() + 1) + "/4", bx, by, new Runnable() { public void run() { partyOpen = !partyOpen; } }) + 6;
         bx += chip("emote", "EMOTE", bx, by, new Runnable() { public void run() { mc.displayGuiScreen(new EmoteWheel(SunMainMenu.this, false)); } }) + 6;
         bx += chip("mods", "MODS", bx, by, new Runnable() { public void run() { mc.displayGuiScreen(HubScreen.mods(SunMainMenu.this)); } }) + 6;
         bx += chip("minigames", "MINIGAMES", bx, by, new Runnable() { public void run() { mc.displayGuiScreen(new com.sunclient.minigame.MinigamesScreen(SunMainMenu.this)); } }) + 6;
@@ -1021,7 +1022,7 @@ public class SunMainMenu extends GuiScreen {
                     com.sunclient.cosmetic.Cosmetic cos = com.sunclient.cosmetic.Catalog.get(com.sunclient.cosmetic.Slot.CAPE, cp[0]);
                     if (cos != null) {
                         e.rarity = cos.rarity;
-                        e.about = cos.about + " Others see it on your back in the lobby and in game.";
+                        e.about = cos.about + (com.sunclient.net.SunNet.SOON ? "" : " Others see it on your back in the lobby and in game.");
                         if (!com.sunclient.cosmetic.Catalog.owned(cos)) lock(e);
                     }
                     e.art = lookArt(e, false);
@@ -1918,6 +1919,15 @@ public class SunMainMenu extends GuiScreen {
 
     /** Shown instead of friends and parties until you're signed in to Sun Client. */
     private void signInCard(float cx, float cy, float cw) {
+        if (com.sunclient.net.SunNet.SOON) {
+            Text.draw("Coming soon", cx, cy, 9, Text.SEMIBOLD, Theme.INK_STRONG);
+            float sy = cy + 16;
+            for (String l : Text.wrap("Friends, parties and invites arrive in a later update.", cw, 7, Text.REGULAR)) {
+                Text.draw(l, cx, sy, 7, Text.REGULAR, Theme.INK_SOFT);
+                sy += 9.5f;
+            }
+            return;
+        }
         Text.draw("Sign in to party up", cx, cy, 9, Text.SEMIBOLD, Theme.INK_STRONG);
         float ly = cy + 16;
         for (String l : Text.wrap("Parties and friends are for Sun Client accounts. Open the launcher, go to Friends and continue "

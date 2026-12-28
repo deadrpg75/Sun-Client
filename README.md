@@ -91,7 +91,7 @@ Add `--nogui` to skip the window.
 
 ## In game
 - **Lobby:** you stand in a little 3D world in front of the Cherry Grove scene of your theme, with your party beside you and blossoms falling. Tabs: Horizon (play), Solarium (skin, poses like sitting on a log or sleeping in a bed, spawn-in styles, capes, emotes), Solstice Pass, Sunmarket, Constellations (friends) and Solar Settings.
-- **Party up (prototype):** the + next to you adds a friend by Sun code or Minecraft name (up to 4 players); promote others to leader. Sun codes also let friends see each other's Sun Client skin and cape in game.
+- **Friends and parties: coming soon.** Friends, parties, invites and seeing each other's skins and cosmetics arrive in a later update; until then nothing connects to a Sun Client server.
 - **Emote wheel:** hold **B**, point at Wave, Clap, Bow, Cheer or Groove and let go (or press 1-5). From first person the camera glides out and round to your front (third-person views stay as they are); move the mouse to watch from any side. Moving stops it. Only you see it.
 - **Your skin in game:** offline accounts normally show as Steve; Sun Client shows your skin on your own player. Launcher Settings → Skin from picks whose skin to wear.
 - **Title screen** (from the reference design): the SUN wordmark, a cherry-grove photo (four views; the ↻ button on the photo switches between them; or the lakeside photo, your own `config/sun/title.png`, or the game panorama) with your skin as a 3D model beside it, and four tabs:

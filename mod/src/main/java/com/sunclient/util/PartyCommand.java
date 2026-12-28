@@ -16,6 +16,7 @@ public final class PartyCommand {
         String m = message.trim(), low = m.toLowerCase();
         if (!(low.equals("/sunparty") || low.startsWith("/sunparty "))) return false;
         final String who = m.substring("/sunparty".length()).trim();
+        if (SunNet.SOON) { say("§6☀ §fParties are coming soon."); return true; }
         final SunNet n = SunNet.current();
         if (n == null || !n.configured() || !n.signedIn()) {
             say("§6☀ §fSign in with Microsoft in the launcher (Friends) to use parties.");

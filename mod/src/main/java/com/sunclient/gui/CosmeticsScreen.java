@@ -77,7 +77,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
         float ly = colY + CATS.length * 24 + 8;
         Shape.circle(catX + 13, ly + 5, 2.4f, live ? Theme.OK : Theme.INK_FAINT);
         Text.draw(live ? "Others see these" : "Only you see these", catX + 20, ly + 1, 6.5f, Text.SEMIBOLD, 0xFFE9DCE4);
-        Text.draw(live ? "Synced through SunNet" : "Sign in to SunNet", catX + 20, ly + 10, 6, Text.REGULAR, 0xFFB4A6B4);
+        Text.draw(live ? "Synced through SunNet" : SunNet.SOON ? "Others: coming soon" : "Sign in to SunNet", catX + 20, ly + 10, 6, Text.REGULAR, 0xFFB4A6B4);
         float dy = ly + 24;
         boolean door = hit(catX, dy, catW, 18, new Runnable() { public void run() { mc.displayGuiScreen(new SunmarketScreen(parent)); } });
         float df = fade("door", door);
@@ -105,7 +105,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
                     y = row(x, y, w, sl.single, on == null ? "Nothing on" : on.about, cycler(sl));
                 }
             } else if (cat == 2) {
-                y = row(x, y, w, "Sun Client icon", "A sun icon in front of your name, seen by Sun Client players.", toggleControl("icon", s.nametagIcon, new Runnable() {
+                y = row(x, y, w, "Sun Client icon", SunNet.SOON ? "A sun icon in front of your name." : "A sun icon in front of your name, seen by Sun Client players.", toggleControl("icon", s.nametagIcon, new Runnable() {
                     public void run() { s.nametagIcon = !s.nametagIcon; s.save(); } }));
                 y = row(x, y, w, "Icon colour", "The colour of your sun icon.", new Control() {
                     public void draw(float rx, float ry, float rw) { colours(rx, ry); }
@@ -117,6 +117,11 @@ public class CosmeticsScreen extends SunSettingsScreen {
                         public void pick(String v) { s.invIcon = v; s.save(); } }); }
                     public float width() { return chipsWidth(Cosmetics.INV_SPOTS); }
                 });
+            } else if (SunNet.SOON) {
+                y = row(x, y, w, "Their icons", "The sun icon by other Sun Client players' names.", soon());
+                y = row(x, y, w, "Tab list logos", "The sun by your name in the tab list.", toggleControl("tablogo", s.tabLogos, new Runnable() {
+                    public void run() { s.tabLogos = !s.tabLogos; s.save(); } }));
+                y = row(x, y, w, "Their capes", "Sun Client capes, outfits and pets on other players.", soon());
             } else {
                 y = row(x, y, w, "Their icons", "The sun icon by other Sun Client players' names.", toggleControl("others", s.othersIcons, new Runnable() {
                     public void run() { s.othersIcons = !s.othersIcons; s.save(); } }));

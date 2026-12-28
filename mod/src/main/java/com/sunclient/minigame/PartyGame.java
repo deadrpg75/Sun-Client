@@ -229,7 +229,7 @@ abstract class PartyGame extends GuiScreen {
         }
         if (phase == LOBBY) {
             String who = room.leader() ? "Press Space to start" : "Waiting for the party leader";
-            String line = rules() + (room.shared() ? "" : "   §7Party up in Constellations to play with friends.");
+            String line = rules() + (room.shared() ? "" : SunNet.SOON ? "   §7Playing with friends: coming soon." : "   §7Party up in Constellations to play with friends.");
             Panel.center(this, who, line);
         } else if (phase == COUNTDOWN) {
             Panel.center(this, String.valueOf((int) Math.ceil(countdown)), rules());

@@ -67,10 +67,10 @@ final class FriendsPage extends JPanel {
         content.add(Ui.gap(8));
         content.add(note);
         content.add(Ui.gap(14));
-        minecraftAccount();
-        content.add(Ui.gap(12));
+        if (!SunNet.SOON) { minecraftAccount(); content.add(Ui.gap(12)); }
         SunNet net = app.net;
-        if (net == null || !net.configured()) setup();
+        if (SunNet.SOON) soon();
+        else if (net == null || !net.configured()) setup();
         else if (!net.signedIn()) signIn(net);
         else if (net.sunName().isEmpty()) {
             if (!net.live()) content.add(Ui.label("Connecting…", Ui.MEDIUM, 14f, Ui.MUTED));
@@ -99,6 +99,14 @@ final class FriendsPage extends JPanel {
     }
 
     // ------------------------------------------------------------------ not set up / signed out / username
+
+    private void soon() {
+        Ui.Col c = new Ui.Col(10);
+        c.add(Ui.label("Coming soon", Ui.SEMIBOLD, 20f, Ui.TEXT));
+        c.add(new Ui.Para("Friends, status, parties and invites arrive in a later update, together with seeing each other's capes and "
+                + "cosmetics in game. The launcher will update itself when they're ready.", Ui.font(Ui.REGULAR, 13.5f), Ui.MUTED, 3, 560));
+        content.add(card(c));
+    }
 
     private void setup() {
         Ui.Col c = new Ui.Col(10);

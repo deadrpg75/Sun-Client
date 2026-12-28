@@ -55,6 +55,12 @@ public final class SunNet {
         default void invite(Invite i) { notify("Party invite", (i.fromName.isEmpty() ? "Someone" : i.fromName) + " invited you to their party"); }
     }
 
+    /**
+     * Friends, parties, invites, status and seeing each other's cosmetics are "Coming soon": nothing talks to the
+     * server and everyone counts as signed out (a saved sign-in stays on disk). -Dsun.net.on=true for development.
+     */
+    public static final boolean SOON = !Boolean.getBoolean("sun.net.on");
+
     private static SunNet instance;
 
     public static synchronized SunNet get(File dataDir) {
@@ -84,12 +90,12 @@ public final class SunNet {
         session = new Session(dataDir);
         session.load();
         db = new Db(config, session);
-        if (config.configured() && session.signedIn()) startStreams();
+        if (configured() && signedIn()) startStreams();
     }
 
-    public boolean configured() { return config.configured(); }
+    public boolean configured() { return !SOON && config.configured(); }
 
-    public boolean signedIn() { return session.signedIn(); }
+    public boolean signedIn() { return !SOON && session.signedIn(); }
 
     public String uid() { return session.uid; }
 
@@ -469,7 +475,7 @@ public final class SunNet {
 
     public void beatNow() { new Thread(new Runnable() { public void run() { try { beat(); } catch (Exception ignored) {} } }).start(); }
 
-    private void beat() throws Exception { db.put("presence/" + session.uid, presenceValue(shownStatus())); }
+    private void beat() throws Exception { if (signedIn()) db.put("presence/" + session.uid, presenceValue(shownStatus())); }
 
     private Map<String, Object> presenceValue(String state) {
         return NetJson.map("state", state, "inGame", inGame, "server", server, "lastSeen", NetJson.map(".sv", "timestamp"));

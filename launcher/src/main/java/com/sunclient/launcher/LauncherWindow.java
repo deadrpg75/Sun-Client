@@ -1523,7 +1523,8 @@ final class LauncherWindow {
         if (acc.list.isEmpty()) menu.add(new Ui.MenuRow("Sign in with Microsoft…", false, () -> { menu.setVisible(false); showAccount(); }));
         menu.add(Ui.menuDivider());
         menu.add(new Ui.MenuRow("Manage accounts…", false, () -> { menu.setVisible(false); showAccount(); }));
-        menu.add(new Ui.MenuRow("Friends", false, () -> { menu.setVisible(false); show("friends"); }));
+        menu.add(new Ui.MenuRow("Friends", false, () -> { menu.setVisible(false); show("friends"); })
+                .extra(com.sunclient.net.SunNet.SOON ? "Coming soon" : null, null));
         return menu;
     }
 

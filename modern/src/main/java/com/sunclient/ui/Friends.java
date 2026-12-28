@@ -27,6 +27,7 @@ public final class Friends {
 
     /** What to do before you can party up. */
     public static String hint() {
+        if (SunNet.SOON) return "Friends and parties are coming soon";
         SunNet n = net();
         if (n == null || !n.configured() || !n.signedIn()) return "Sign in with Microsoft in the launcher (Friends) to party up";
         if (!n.live()) return "Connecting to SunNet…";

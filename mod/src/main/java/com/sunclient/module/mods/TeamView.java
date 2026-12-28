@@ -38,7 +38,7 @@ public class TeamView extends Module {
     private long partyAt;
 
     public TeamView() {
-        super("Team View", "Markers above party members", Category.MODS, false);
+        super("Team View", com.sunclient.net.SunNet.SOON ? "Markers above your teammates" : "Markers above party members", Category.MODS, false);
         withId("team_view");
         INSTANCE = this;
         EventBus.register(this);
@@ -51,6 +51,10 @@ public class TeamView extends Module {
         com.sunclient.net.SunNet net = com.sunclient.net.SunNet.current();
         if (net == null || !net.signedIn()) return;
         for (com.sunclient.net.SunNet.Person p : net.party().members) if (p.mcName != null && !p.mcName.isEmpty()) party.add(p.mcName.toLowerCase());
+    }
+
+    @Override public String problem() {
+        return com.sunclient.net.SunNet.SOON && source.is("Party") ? "Parties are coming soon" : super.problem();
     }
 
     private boolean mate(EntityPlayer p) {

@@ -94,7 +94,7 @@ public class MinigamesScreen extends GuiScreen {
             RenderHelper.disableStandardItemLighting();
             GlStateManager.popMatrix();
             fr.drawStringWithShadow(i == 0 ? "§lFlappy Blocks" : i == 1 ? "§lSolar Sprint" : "§lParty Games", x + 50, y0 + 16, 0xFFFFFF);
-            fr.drawStringWithShadow(i == 0 ? "§7Glide through pillars" : i == 1 ? "§7Jump, slide, dodge" : "§7With your SunNet party", x + 50, y0 + 28, 0xFFFFFF);
+            fr.drawStringWithShadow(i == 0 ? "§7Glide through pillars" : i == 1 ? "§7Jump, slide, dodge" : (com.sunclient.net.SunNet.SOON ? "§7Solo, parties coming soon" : "§7With your SunNet party"), x + 50, y0 + 28, 0xFFFFFF);
             if (i == 0) {
                 fr.drawStringWithShadow("§eChoose a difficulty:", x + 12, y0 + 58, 0xFFFFFF);
                 for (int l = 0; l < 4; l++) {
@@ -143,7 +143,8 @@ public class MinigamesScreen extends GuiScreen {
         }
         com.sunclient.net.SunNet net = com.sunclient.net.SunNet.current();
         String who;
-        if (net == null || !net.signedIn()) who = "§7Sign in to play with friends";
+        if (com.sunclient.net.SunNet.SOON) who = "§7Solo for now, parties coming soon";
+        else if (net == null || !net.signedIn()) who = "§7Sign in to play with friends";
         else {
             int n = net.party().members.size();
             who = n > 1 ? "§aParty of " + n + " §7(leader starts)" : "§7Solo: invite with /sunparty";

@@ -105,7 +105,7 @@ final class AccountPanel extends Ui.Col {
             add(r);
         }
         String about = !acc.offlineAllowed() ? "Sign in with a Microsoft account that owns Minecraft to play" + (offline > 0 ? " and unlock your offline accounts." : ". You can add offline accounts after that.")
-                : offline + " of " + Accounts.MAX_OFFLINE + " offline accounts. They work in singleplayer and on servers that allow them, without friends or parties.";
+                : offline + " of " + Accounts.MAX_OFFLINE + " offline accounts. They work in singleplayer and on servers that allow them.";
         add(new Ui.Para(about, Ui.font(Ui.REGULAR, 12.5f), Ui.MUTED, 3, 300));
 
         if (!status.isEmpty()) add(new Ui.Para(status, Ui.font(Ui.REGULAR, 12.5f), statusColor, 4, 300));

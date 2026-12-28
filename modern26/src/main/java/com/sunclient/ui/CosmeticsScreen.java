@@ -77,7 +77,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
         float ly = colY + CATS.length * 24 + 8;
         Shape.circle(catX + 13, ly + 5, 2.4f, live ? Theme.OK : Theme.INK_FAINT);
         Text.draw(live ? "Others see these" : "Only you see these", catX + 20, ly + 1, 6.5f, Text.SEMIBOLD, 0xFFE9DCE4);
-        Text.draw(live ? "Synced through SunNet" : "Sign in to SunNet", catX + 20, ly + 10, 6, Text.REGULAR, 0xFFB4A6B4);
+        Text.draw(live ? "Synced through SunNet" : SunNet.SOON ? "Others: coming soon" : "Sign in to SunNet", catX + 20, ly + 10, 6, Text.REGULAR, 0xFFB4A6B4);
         float dy = ly + 24;
         boolean door = hit(catX, dy, catW, 18, () -> mc.gui.setScreen(new SunmarketScreen(parent)));
         float df = fade("door", door);
@@ -121,6 +121,9 @@ public class CosmeticsScreen extends SunSettingsScreen {
                         public float width() { return 120; }
                     });
                 }
+            } else if (SunNet.SOON) {
+                y = row(x, y, w, "Their icons", "The sun icon by other Sun Client players' names.", soon());
+                y = row(x, y, w, "Their capes", "Sun Client capes on other players.", soon());
             } else {
                 y = row(x, y, w, "Their icons", "The sun icon by other Sun Client players' names.", toggleControl("others", s.othersIcons, new Runnable() {
                     public void run() { s.othersIcons = !s.othersIcons; s.persist(); } }));

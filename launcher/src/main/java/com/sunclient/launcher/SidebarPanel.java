@@ -210,6 +210,15 @@ final class SidebarPanel extends JComponent {
             g2.setFont(Ui.font(on ? Ui.SEMIBOLD : Ui.MEDIUM, 14.5f));
             g2.setColor(on ? white : Ui.mix(soft, white, hv));
             g2.drawString(PAGES[i][1], x + 26 + hv * 4, ry + 25.5f);
+            if (com.sunclient.net.SunNet.SOON && id.equals("friends")) {      // a small tag at the right edge
+                float tx = x + 34 + g2.getFontMetrics().stringWidth(PAGES[i][1]) + 4;
+                g2.setFont(Ui.font(Ui.SEMIBOLD, 9.5f));
+                int tw = g2.getFontMetrics().stringWidth("SOON");
+                g2.setColor(new Color(255, 255, 255, 34));
+                g2.fill(Ui.rr(tx, ry + 12, tw + 12, 16, 8));
+                g2.setColor(soft);
+                g2.drawString("SOON", tx + 6, ry + 23.5f);
+            }
             regions.put(id, new Rectangle(14, ry, w - 28, ROW_H));
         }
 

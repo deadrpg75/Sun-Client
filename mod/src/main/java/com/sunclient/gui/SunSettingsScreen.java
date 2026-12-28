@@ -140,14 +140,15 @@ public class SunSettingsScreen extends SunScreen {
         }
 
         y = section("SunNet", null, x, y);
-        y = row(x, y, colW, "Party invites", "Where invites pop up in game. Accept and reject keys are under Keybinds below.", new Control() {
+        if (com.sunclient.net.SunNet.SOON) y = row(x, y, colW, "Friends and parties", "Friends, parties and invites arrive in a later update.", soon());
+        else y = row(x, y, colW, "Party invites", "Where invites pop up in game. Accept and reject keys are under Keybinds below.", new Control() {
             public void draw(float rx, float ry, float rw) { chips("invite", ClientSettings.CORNERS, s.invitePopup, rx, ry, new Pick() {
                 public void pick(String v) { s.invitePopup = v; } }); }
             public float width() { return chipsWidth(ClientSettings.CORNERS); }
         });
 
         y = section("Keybinds", "Click a key, then press the new one (or hold one and press another). Backspace clears, right click resets.", x, y);
-        for (int i = 0; i < KEYS.length; i++) y = row(x, y, colW, KEYS[i].getName(), KEY_DESC[i], keyControl(KEYS[i]));
+        for (int i = 0; i < KEYS.length - (com.sunclient.net.SunNet.SOON ? 2 : 0); i++) y = row(x, y, colW, KEYS[i].getName(), KEY_DESC[i], keyControl(KEYS[i]));
 
         y = section("Text", null, x, y);
         y = row(x, y, colW, "Sharp text", "Smooth Inter and Sora in Solar menus. Off uses Minecraft's pixel font.", toggleControl("sharp", s.sharpText, new Runnable() {
@@ -230,6 +231,14 @@ public class SunSettingsScreen extends SunScreen {
         return new Control() {
             public void draw(float rx, float ry, float rw) { KeyCapture.draw(SunSettingsScreen.this, k, rx + rw, ry); }
             public float width() { return KeyCapture.width(k); }
+        };
+    }
+
+    /** "Coming soon" where a control would be. */
+    protected Control soon() {
+        return new Control() {
+            public void draw(float rx, float ry, float rw) { Text.draw("Coming soon", rx, ry + (16 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, Theme.ACCENT); }
+            public float width() { return Text.width("Coming soon", 7, Text.SEMIBOLD); }
         };
     }
 
