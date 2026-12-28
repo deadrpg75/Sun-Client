@@ -454,6 +454,7 @@ public class ClientEvents {
         com.sunclient.module.mods.TimeChanger time = com.sunclient.module.mods.TimeChanger.INSTANCE;
         if (event.phase == TickEvent.Phase.START) {
             com.sunclient.cosmetic.HiTex.frame();
+            com.sunclient.util.EntityOcclusion.frame();
             SunClient.modules.zoom.update();
             if (time != null) time.beforeFrame();
             if (com.sunclient.module.mods.Skybeat.INSTANCE != null) com.sunclient.module.mods.Skybeat.INSTANCE.frame();

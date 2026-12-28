@@ -29,4 +29,20 @@ public abstract class MixinRenderManager {
         if (entity.riddenByEntity != null || entity.ridingEntity != null) return;
         if (entity.getDistanceSq(camX, camY, camZ) > (double) distance * distance) cir.setReturnValue(false);
     }
+
+    /** Behind walls: skip the model, keep a player's name tag (vanilla shows those through walls). */
+    @Inject(method = "doRenderEntity", at = @At("HEAD"), cancellable = true, require = 0)
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void sun$behindWalls(Entity entity, double x, double y, double z, float yaw, float partialTicks, boolean hideBox,
+                                 CallbackInfoReturnable<Boolean> cir) {
+        if (!com.sunclient.util.EntityOcclusion.hidden(entity)) return;
+        boolean text = entity instanceof EntityPlayer
+                || entity instanceof net.minecraft.entity.EntityLivingBase && !Performance.INSTANCE.hologramText.on();
+        if (text) {
+            net.minecraft.client.renderer.entity.Render r = ((RenderManager) (Object) this).getEntityRenderObject(entity);
+            if (r instanceof net.minecraft.client.renderer.entity.RendererLivingEntity)
+                ((net.minecraft.client.renderer.entity.RendererLivingEntity) r).renderName((net.minecraft.entity.EntityLivingBase) entity, x, y, z);
+        }
+        cir.setReturnValue(true);
+    }
 }

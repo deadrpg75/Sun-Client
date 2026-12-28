@@ -15,6 +15,7 @@
     "MixinFabricNetHandler",
     "MixinFabricRendererLiving",
     "perf.MixinPerfArmour",
+    "perf.MixinPerfChunkList",
     "perf.MixinPerfEntity",
     "perf.MixinPerfFont",
     "perf.MixinPerfNameTag",
