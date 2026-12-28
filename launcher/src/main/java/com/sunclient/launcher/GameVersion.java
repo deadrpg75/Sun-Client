@@ -10,7 +10,7 @@ import java.util.Arrays;
 final class GameVersion {
     /** 1.8.9 Forge: the classic PvP version (OptiFine, Forge mods, Java 8). */
     static final GameVersion LEGACY = new GameVersion("1.8.9", "Forge", "forge", 8, "sun-client.jar", "maxfps",
-            "Legacy PvP", "1.8.9 combat. OptiFine, Forge mods and the Solar lobby.", "11.15.1.2318");
+            "Legacy PvP", "1.8.9 combat. Best FPS on Legacy Fabric, and the Solar lobby.", "11.15.1.2318");
     /** 1.21.11 Fabric: modern PvP (mace, spear, sword, axe, crystal) with Sodium, Iris and friends (Java 21). */
     static final GameVersion MODERN = new GameVersion("1.21.11", "Fabric", "fabric", 21, "sun-client-modern.jar", "maxfps-1.21.11",
             "Modern PvP", "1.21.11 combat. Sodium, Iris shaders, mace, sword and axe kits.", "0.20.1");
@@ -130,6 +130,11 @@ final class GameVersion {
 
     /** "Fabric 1.21.11" / "Forge 1.8.9". */
     String label() { return loader + " " + id; }
+
+    /** What a new instance of this version runs on: Legacy Fabric on 1.8.9, Fabric wherever it exists. */
+    GameVersion byDefault() { return plain() && fabricSupported(id) ? fabricOf(id) : this; }
+
+    String defaultLoader() { return this == LEGACY ? LEGACY_FABRIC.loader : byDefault().loader; }
 
     /** A known Solar version, else a vanilla one; no id (old instances) means 1.8.9. */
     static GameVersion of(String id) {

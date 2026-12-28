@@ -58,6 +58,12 @@ final class Instance {
         GameVersion g = GameVersion.of(version);
         return LOADER_FABRIC.equals(loader) && g.plain() ? GameVersion.fabricOf(g.id) : g;
     }
+
+    /** "Legacy Fabric", "Forge", "Fabric" or "Vanilla". */
+    String loaderName() { return !game().modern() && legacyFabric() ? GameVersion.LEGACY_FABRIC.loader : game().loader; }
+
+    /** "Legacy Fabric 1.8.9". */
+    String label() { return loaderName() + " " + version; }
     /** game(), with 1.8.9's loader told apart: which files to look for on Modrinth and CurseForge. */
     GameVersion browse() { return legacyFabric() ? GameVersion.LEGACY_FABRIC : game(); }
     boolean modern() { return game().modern(); }

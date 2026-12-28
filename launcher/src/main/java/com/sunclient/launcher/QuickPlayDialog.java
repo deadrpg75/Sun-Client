@@ -600,7 +600,7 @@ final class QuickPlayDialog extends JComponent {
             g2.drawString(v.id, tx + 26, y + 70);
             g2.setFont(Ui.font(Ui.MEDIUM, 14f));
             g2.setColor(Ui.MUTED);
-            g2.drawString(v.title + "  ·  " + v.loader, tx + 26, y + 98);
+            g2.drawString(v.title + "  ·  " + app.loaderFor(v), tx + 26, y + 98);
             if (in != null) {
                 drawImg(g2, InstanceIcons.of(in, Ui.px(this, 30), this), tx + 26, y + h - 62, 30);
                 g2.setFont(Ui.font(Ui.MEDIUM, 13f));
@@ -634,7 +634,7 @@ final class QuickPlayDialog extends JComponent {
             g2.drawString(v.id, vx + 14, vy + 24);
             g2.setFont(Ui.font(Ui.MEDIUM, 11f));
             g2.setColor(on ? new Color(0x6B4A1E) : Ui.MUTED);
-            g2.drawString(v.loader, vx + 14, vy + 40);
+            g2.drawString(app.loaderFor(v), vx + 14, vy + 40);
             hits.put("jv:" + v.id, new Rectangle(vx, vy, vw, 52));
         }
         // the live status card
@@ -742,7 +742,7 @@ final class QuickPlayDialog extends JComponent {
                 g2.drawString(Ui.ellipsize(in.name, g2.getFontMetrics(), listW - 64), x + 52, ry + 22);
                 g2.setFont(Ui.font(Ui.REGULAR, 11.5f));
                 g2.setColor(Ui.MUTED);
-                g2.drawString(in.game().label(), x + 52, ry + 39);
+                g2.drawString(in.label(), x + 52, ry + 39);
                 Rectangle r = new Rectangle(x, ry, listW, rowH).intersection(area);
                 if (!r.isEmpty()) hits.put("inst:" + in.id, r);
             }

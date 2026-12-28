@@ -100,7 +100,7 @@ public final class Main {
             System.exit(0);
         }
         if (newInstance != null) {
-            GameVersion v = GameVersion.of(newInstance[0]);
+            GameVersion v = GameVersion.of(newInstance[0]).byDefault();
             SolarPresets.Preset p = SolarPresets.byName(v.id, newInstance[1]);
             Instance in = "Empty".equals(newInstance[1]) ? instances.create(newInstance[2], v)
                     : instances.fromTemplate(v, p == null || "Max FPS".equals(p.name) ? null : p, newInstance[2]);

@@ -815,6 +815,12 @@ final class LauncherWindow {
      * becomes the selected one. A version without instances gets its Max FPS instance.
      */
     /** The instance that version would play: its last used one, else the recommended or first one; null if none. */
+    /** The loader this version plays on here: its instance's, or what a new one would get. */
+    String loaderFor(GameVersion v) {
+        Instance in = instanceFor(v);
+        return in != null ? in.loaderName() : v.defaultLoader();
+    }
+
     Instance instanceFor(GameVersion v) {
         List<Instance> list = instances.of(v);
         Instance pick = null;
@@ -829,14 +835,14 @@ final class LauncherWindow {
         if (v == version() && selected() != null && selected().version.equals(v.id)) return;
         Instance pick = instanceFor(v);
         if (pick == null) {
-            pick = v.solar() ? instances.createDefault(v) : instances.create("Minecraft " + v.id, v);
+            pick = v.solar() ? instances.createDefault(v) : instances.create("Minecraft " + v.id, v.byDefault());
             log.line("Created " + pick.name + " for Minecraft " + v.id + ".");
         }
         final BufferedImage before = frame != null && frame.isShowing() && root.getWidth() > 0
                 ? snapshotArea(new Rectangle(0, 0, root.getWidth(), root.getHeight())) : null;
         select(pick);
         finishDefaultSetup();
-        setStatus("Minecraft " + v.id + "  ·  " + v.loader, Ui.ACCENT);
+        setStatus("Minecraft " + v.id + "  ·  " + pick.loaderName(), Ui.ACCENT);
         if (before != null) crossFade(before);
         if (tour != null) tour.event("version");
     }
@@ -2018,7 +2024,7 @@ final class LauncherWindow {
         void refresh() {
             Instance in = selected();
             where.setText(in == null ? "" : in.name);
-            detail.setText(in == null ? "" : "  ·  " + in.game().label() + "  ·  " + in.modCount() + " mods");
+            detail.setText(in == null ? "" : "  ·  " + in.label() + "  ·  " + in.modCount() + " mods");
             String s = status;
             state.setText(s.length() > 70 ? s.substring(0, 69) + "…" : s);
             state.setForeground(statusColor);

@@ -83,7 +83,7 @@ final class VersionCards extends JComponent {
             int x = r.x + 22;
             g2.setFont(Ui.font(Ui.SEMIBOLD, 11f));
             g2.setColor(Ui.mix(Ui.MUTED, Ui.ACCENT_TEXT, s));
-            String eyebrow = (v.title + "  ·  " + v.loader).toUpperCase(java.util.Locale.ROOT);
+            String eyebrow = (v.title + "  ·  " + app.loaderFor(v)).toUpperCase(java.util.Locale.ROOT);
             g2.drawString(eyebrow, x, r.y + 28);
             g2.setFont(Ui.display(1, 30f));
             g2.setColor(Ui.TEXT);

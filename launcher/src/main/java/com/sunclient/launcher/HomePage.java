@@ -666,7 +666,7 @@ final class HomePage extends JPanel {
                     Color ink = on ? new Color(0x241708) : white;
                     g2.setFont(Ui.display(1, 19f));
                     FontMetrics vf = g2.getFontMetrics();
-                    String sub2 = v.title + "  ·  " + v.loader;
+                    String sub2 = v.title + "  ·  " + app.loaderFor(v);
                     Font sf = Ui.font(Ui.MEDIUM, 11f);
                     int sw2 = g2.getFontMetrics(sf).stringWidth(sub2);
                     int idw = vf.stringWidth(v.id);
@@ -1012,7 +1012,7 @@ final class HomePage extends JPanel {
                 g2.setFont(Ui.font(Ui.MEDIUM, 12f));
                 g2.setColor(soft);
                 if (in != null && !in.modern()) loaderPill(g2, in, x + 18 + is + 14, ty + 31, clickable);
-                else g2.drawString(in == null ? "Make one in Instances" : in.game().label() + (in.showRecommended() ? "  ·  Recommended" : ""), x + 18 + is + 14, ty + 45);
+                else g2.drawString(in == null ? "Make one in Instances" : in.label() + (in.showRecommended() ? "  ·  Recommended" : ""), x + 18 + is + 14, ty + 45);
                 Stats st = Stats.get(app.paths);
                 Stats.Inst si = in == null ? new Stats.Inst() : st.inst(in.id);
                 String top = si.topServer();
@@ -1254,7 +1254,7 @@ final class HomePage extends JPanel {
                     g2.setColor(Color.WHITE);
                     Ui.textCentered(g2, v.id, x + s / 2f, icy + ic / 2f);
                     title = v.title;
-                    sub = in != null ? in.name : v.loader;
+                    sub = in != null ? in.name : app.loaderFor(v);
                 }
                 g2.setFont(Ui.font(Ui.SEMIBOLD, 11.5f));
                 g2.setColor(Color.WHITE);

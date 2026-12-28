@@ -107,7 +107,7 @@ final class NewInstanceDialog extends JComponent {
     }
 
     private void buildHow() {
-        content.add(tag(new Title("New instance", "For Minecraft " + version.id + " (" + version.loader + "). You can change everything later."), "title"));
+        content.add(tag(new Title("New instance", "For Minecraft " + version.id + " (" + version.defaultLoader() + "). You can change everything later."), "title"));
         int vsel = GameVersion.main().length;
         String[] names = new String[GameVersion.main().length + 1];
         for (int i = 0; i < GameVersion.main().length; i++) { names[i] = GameVersion.main()[i].id; if (GameVersion.main()[i] == version) vsel = i; }
@@ -121,22 +121,22 @@ final class NewInstanceDialog extends JComponent {
         content.add(tag(seg[0], "version"));
         if (version.plain()) {
             final String vid = version.id;
-            content.add(tag(new Choice(Icons.BOX, "Vanilla " + vid, "Plain Minecraft " + vid
-                    + ". Sun Client has no Solar build for this version, so it plays as Mojang ships it.",
-                    null, new Color(0x7A8BA8), new Color(0x4A5670), () -> { version = GameVersion.vanilla(vid); showStep(2); }), "empty"));
             if (GameVersion.fabricSupported(vid))
                 content.add(tag(new Choice(Icons.LAYERS, "Fabric " + vid, "Minecraft " + vid
                         + " with Fabric Loader and Fabric API. Add Fabric mods from Browse.",
-                        null, new Color(0xDBB98A), new Color(0x9A7B55), () -> { version = GameVersion.fabricOf(vid); showStep(2); }), "fabric"));
+                        "Recommended", new Color(0xDBB98A), new Color(0x9A7B55), () -> { version = GameVersion.fabricOf(vid); showStep(2); }), "fabric"));
+            content.add(tag(new Choice(Icons.BOX, "Vanilla " + vid, "Plain Minecraft " + vid
+                    + ". Sun Client has no Solar build for this version, so it plays as Mojang ships it.",
+                    null, new Color(0x7A8BA8), new Color(0x4A5670), () -> { version = GameVersion.vanilla(vid); showStep(2); }), "empty"));
             return;
         }
         content.add(tag(new Choice(Icons.SPARK, "Solar preset", "Ready in seconds. Solar mods already set up for how you play.",
                 "Recommended", new Color(0xFFB347), new Color(0xFF5E7E), () -> showStep(1)), "preset"));
-        content.add(tag(new Choice(Icons.COMPASS, "Modrinth modpack", "Pick a " + version.label() + " modpack. It becomes its own instance.",
+        content.add(tag(new Choice(Icons.COMPASS, "Modrinth modpack", "Pick a " + version.defaultLoader() + " " + version.id + " modpack. It becomes its own instance.",
                 null, new Color(0x34C759), new Color(0x1BA48A), () -> modpack(false)), "modrinth"));
         content.add(tag(new Choice(Icons.LAYERS, "CurseForge modpack", "The CurseForge catalogue (needs your free API key in Settings).",
                 null, new Color(0xFF7A3D), new Color(0xE0433A), () -> modpack(true)), "curseforge"));
-        content.add(tag(new Choice(Icons.BOX, "Empty instance", "Just " + version.loader + " and Solar. Add mods, packs and shaders yourself.",
+        content.add(tag(new Choice(Icons.BOX, "Empty instance", "Just " + version.defaultLoader() + " and Solar. Add mods, packs and shaders yourself.",
                 null, new Color(0x7A8BA8), new Color(0x4A5670), () -> showStep(2)), "empty"));
     }
 
@@ -163,7 +163,7 @@ final class NewInstanceDialog extends JComponent {
                         : "Each one starts from Max FPS and sets up Solar mods for a style of play.")
                         : version.plainFabric ? "Minecraft " + version.id + " with Fabric Loader and Fabric API. Everything downloads as soon as you create it."
                         : version.vanilla() ? "Plain Minecraft " + version.id + ". The game downloads as soon as you create it."
-                        : version.label() + " with Solar mods built in" + (version.modern() ? " and Fabric API." : ".") + " Nothing else, until you add it."), "title"));
+                        : version.defaultLoader() + " " + version.id + " with Solar mods built in" + (version.modern() ? " and Fabric API." : ".") + " Nothing else, until you add it."), "title"));
         if (preset) {
             for (int i = 0; i < presets().size(); i++) content.add(tag(new PresetCard(i), "card" + i));
             content.add(tag(new About(), "about"));
