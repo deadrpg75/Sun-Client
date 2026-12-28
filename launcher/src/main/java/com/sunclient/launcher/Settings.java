@@ -139,6 +139,7 @@ final class Settings {
             if ("26.3".equals(gameVersion)) gameVersion = GameVersion.LATEST.id;
             quickPlay = quickPlay.replace("v:26.3;", "v:26.4;").replaceAll("v:26\\.3$", "v:26.4");
             notificationsAsked = Boolean.parseBoolean(p.getProperty("notificationsAsked", "false"));
+            Opening.earlyAccess = Boolean.parseBoolean(p.getProperty("earlyAccess", "true"));
             maxFpsRetina = Boolean.parseBoolean(p.getProperty("maxFpsRetina", "false"));
             keysAsked = Boolean.parseBoolean(p.getProperty("keysAsked", "false"));
             migrateAsked = Boolean.parseBoolean(p.getProperty("migrateAsked", "false"));
@@ -166,6 +167,7 @@ final class Settings {
         p.setProperty("theme", theme);
         p.setProperty("themeSwitch", String.valueOf(themeSwitch));
         p.setProperty("appIconMode", appIcon);
+        if (!Opening.earlyAccess) p.setProperty("earlyAccess", "false");
         p.setProperty("maxFpsRetina", String.valueOf(maxFpsRetina));
         p.setProperty("keysAsked", String.valueOf(keysAsked));
         p.setProperty("migrateAsked", String.valueOf(migrateAsked));

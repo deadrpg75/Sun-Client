@@ -21,6 +21,8 @@ final class Opening {
 
     /** A server's time minus this computer's: a wrong clock opens nothing early and keeps nobody out late. */
     private static volatile long offset;
+    /** launcher.properties earlyAccess=false: this computer waits like everyone else, whoever is signed in. */
+    static volatile boolean earlyAccess = true;
     private static String name = "";
     private static boolean early;
 
@@ -38,7 +40,7 @@ final class Opening {
 
     /** Only a Microsoft account proves the name is yours. */
     private static synchronized boolean early(Accounts.Account a) {
-        if (a == null || !a.microsoft() || a.name.isEmpty()) return false;
+        if (!earlyAccess || a == null || !a.microsoft() || a.name.isEmpty()) return false;
         if (!a.name.equals(name)) { early = EARLY.contains(sha256(a.name.toLowerCase(Locale.ROOT))); name = a.name; }
         return early;
     }
