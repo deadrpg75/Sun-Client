@@ -1459,6 +1459,7 @@ public class SunMainMenu extends GuiScreen {
         float top = Stage.headTop(a), aspect = w / Math.max(1, h), tan = (float) Math.tan(Math.toRadians(16));
         // room above the head for the badge and below the feet for "Drag to turn"
         float needH = top + 1.3f, needW = a.pose == Looks.Pose.BED ? 2.6f : a.pose == Looks.Pose.LOG ? 2.4f : 1.6f;
+        if (a.fit != null && a.fit.get(com.sunclient.cosmetic.Slot.WINGS) != null) needW = Math.max(needW, 2.9f);       // open wings
         float dist = Math.max(needH / (2 * tan), needW / (2 * tan * aspect));
         float camY = top * 0.5f + 0.35f;
         if (spawn != Looks.Spawn.NONE && lt < spawnLen) { dist = Math.max(dist, 9f); camY = 3f; }

@@ -523,45 +523,66 @@ public final class Extras {
         public final Setting.Num speed = add(new Setting.Num("Wave speed", 100, 25, 200, 5).suffix("%"));
         public WavyCapes() { super("wavy_capes", "Wavy Capes", "Capes that flow and ripple", Category.VISUAL, false); }
 
-        /** Draws the cape in the cape part's space (vanilla's rotations already applied): box x -5..5, y 0..16, z -1..0 pixels. */
+        /**
+         * Draws the cape in the cape part's space (vanilla's rotations already applied): box x -5..5, y 0..16, z -1..0 pixels.
+         * The bend is worked out first, as rings of corners down the cape; neighbouring pieces share a ring, so nothing opens.
+         */
         public void draw(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector out,
                          net.minecraft.client.renderer.RenderType type, int light, float age, float flap, float lean) {
             int n = Math.max(4, segments.get().intValue());
-            float seg = 16f / n, s = 0.0625f;
             float time = age * 0.18f * speed.get().floatValue() / 100f;
             float motion = Math.min(1f, Math.max(0f, lean) / 40f + Math.abs(flap) / 20f);
             float amp = (1.2f + motion * 5.5f) * wave.get().floatValue() / 100f;
-            pose.pushPose();
-            for (int i = 0; i < n; i++) {
-                final float y0 = i * seg, y1 = y0 + seg;
-                out.submitCustomGeometry(pose, type, (p, vc) -> strip(p, vc, y0, y1, s, light));
-                pose.translate(0, seg * s, 0);
-                float k = (i + 1) / (float) n;
-                float deg = (float) Math.sin(time - i * 0.55f) * amp * k * 0.6f + motion * 1.2f;
-                pose.last().rotate(new org.joml.Quaternionf().rotationX((float) Math.toRadians(deg)));
+            final float[][] rings = rings(n, time, motion, amp);
+            out.submitCustomGeometry(pose, type, (p, vc) -> mesh(p, vc, rings, light));
+        }
+
+        /** Per ring: y and z of the inside edge, y and z of the outside edge, y and z of the outward direction (blocks). */
+        private static float[][] rings(int n, float time, float motion, float amp) {
+            float s = 0.0625f, seg = 16f / n * s, y = 0, z = 0, angle = 0;
+            float[][] r = new float[n + 1][];
+            for (int i = 0; i <= n; i++) {
+                float next = angle;
+                if (i > 0 && i < n) next += (float) Math.toRadians(Math.sin(time - (i - 1) * 0.55f) * amp * i / n * 0.6f + motion * 1.2f);
+                float mid = (angle + next) / 2, oy = (float) Math.sin(mid), oz = -(float) Math.cos(mid);
+                r[i] = new float[]{y, z, y + oy * s, z + oz * s, oy, oz};
+                y += (float) Math.cos(next) * seg;
+                z += (float) Math.sin(next) * seg;
+                angle = next;
             }
-            pose.popPose();
+            return r;
         }
 
-        private static void strip(com.mojang.blaze3d.vertex.PoseStack.Pose p, com.mojang.blaze3d.vertex.VertexConsumer vc, float y0, float y1, float s, int light) {
-            float h = (y1 - y0) * s, x0 = -5 * s, x1 = 5 * s, zf = -1 * s, zb = 0;
-            float v0 = (1 + y0) / 32f, v1 = (1 + y1) / 32f;
-            // facing away from the body (z = -1 in the part's space) = the outside: u 1..11; inside: u 12..22
-            q(p, vc, light, 0, 0, -1, x1, 0, zf, 1 / 64f, v0, x0, 0, zf, 11 / 64f, v0, x0, h, zf, 11 / 64f, v1, x1, h, zf, 1 / 64f, v1);
-            q(p, vc, light, 0, 0, 1, x0, 0, zb, 12 / 64f, v0, x1, 0, zb, 22 / 64f, v0, x1, h, zb, 22 / 64f, v1, x0, h, zb, 12 / 64f, v1);
-            q(p, vc, light, 1, 0, 0, x1, 0, zb, 0, v0, x1, 0, zf, 1 / 64f, v0, x1, h, zf, 1 / 64f, v1, x1, h, zb, 0, v1);
-            q(p, vc, light, -1, 0, 0, x0, 0, zf, 11 / 64f, v0, x0, 0, zb, 12 / 64f, v0, x0, h, zb, 12 / 64f, v1, x0, h, zf, 11 / 64f, v1);
+        private static void mesh(com.mojang.blaze3d.vertex.PoseStack.Pose p, com.mojang.blaze3d.vertex.VertexConsumer vc, float[][] r, int light) {
+            float x0 = -5 / 16f, x1 = 5 / 16f, u = 1 / 64f;
+            int n = r.length - 1;
+            for (int i = 0; i < n; i++) {
+                float[] a = r[i], b = r[i + 1];
+                float v0 = (1 + 16f * i / n) / 32f, v1 = (1 + 16f * (i + 1) / n) / 32f;
+                // the outside: u 1..11; the inside: u 12..22; the edges: u 0..1 and 11..12
+                q(p, vc, light, 0, a[4], a[5], x1, a[2], a[3], u, v0, x0, a[2], a[3], 11 * u, v0, 0, b[4], b[5], x0, b[2], b[3], 11 * u, v1, x1, b[2], b[3], u, v1);
+                q(p, vc, light, 0, -a[4], -a[5], x0, a[0], a[1], 12 * u, v0, x1, a[0], a[1], 22 * u, v0, 0, -b[4], -b[5], x1, b[0], b[1], 22 * u, v1, x0, b[0], b[1], 12 * u, v1);
+                q(p, vc, light, 1, 0, 0, x1, a[0], a[1], 0, v0, x1, a[2], a[3], u, v0, 1, 0, 0, x1, b[2], b[3], u, v1, x1, b[0], b[1], 0, v1);
+                q(p, vc, light, -1, 0, 0, x0, a[2], a[3], 11 * u, v0, x0, a[0], a[1], 12 * u, v0, -1, 0, 0, x0, b[0], b[1], 12 * u, v1, x0, b[2], b[3], 11 * u, v1);
+            }
+            // the top and the bottom edge: the texture's top row, u 1..11 and 11..21
+            float[] t = r[0], e = r[n];
+            q(p, vc, light, 0, -1, 0, x1, t[0], t[1], u, 0, x0, t[0], t[1], 11 * u, 0, 0, -1, 0, x0, t[2], t[3], 11 * u, 1 / 32f, x1, t[2], t[3], u, 1 / 32f);
+            float dy = -e[5], dz = e[4];
+            q(p, vc, light, 0, dy, dz, x1, e[2], e[3], 11 * u, 0, x0, e[2], e[3], 21 * u, 0, 0, dy, dz, x0, e[0], e[1], 21 * u, 1 / 32f, x1, e[0], e[1], 11 * u, 1 / 32f);
         }
 
-        private static void q(com.mojang.blaze3d.vertex.PoseStack.Pose p, com.mojang.blaze3d.vertex.VertexConsumer vc, int light, float nx, float ny, float nz, float... v) {
+        /** One four-sided piece: a direction and two corners (x y z u v), then the same again for the other end. */
+        private static void q(com.mojang.blaze3d.vertex.PoseStack.Pose p, com.mojang.blaze3d.vertex.VertexConsumer vc, int light, float... v) {
             org.joml.Matrix4f m = p.pose();
             org.joml.Vector3f pos = new org.joml.Vector3f(), nv = new org.joml.Vector3f();
-            p.normal().transform(nx, ny, nz, nv).normalize();
-            for (int i = 0; i < 4; i++) {
-                int o = i * 5;
-                m.transformPosition(v[o], v[o + 1], v[o + 2], pos);
-                vc.addVertex(pos.x, pos.y, pos.z, 0xFFFFFFFF, v[o + 3], v[o + 4],
-                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, light, nv.x, nv.y, nv.z);
+            for (int half = 0; half < 26; half += 13) {
+                p.normal().transform(v[half], v[half + 1], v[half + 2], nv).normalize();
+                for (int o = half + 3; o < half + 13; o += 5) {
+                    m.transformPosition(v[o], v[o + 1], v[o + 2], pos);
+                    vc.addVertex(pos.x, pos.y, pos.z, 0xFFFFFFFF, v[o + 3], v[o + 4],
+                            net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, light, nv.x, nv.y, nv.z);
+                }
             }
         }
     }

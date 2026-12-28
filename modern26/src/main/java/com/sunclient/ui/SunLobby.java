@@ -191,10 +191,7 @@ public final class SunLobby extends SunScreen {
             RenderUtil.roundedRect(cx - sw / 2, feet - sh / 2, sw, sh, sh / 2, (0x22 + 0x10 * (3 - i)) << 24);
         }
         float scale = 0.97f * r[3] / 2.125f;
-        // a turned model with a cape or wings is wider than it stands: the box must not cut it
-        float half = Math.max(r[2], r[3]) / 2f;
-        g.skin(model, skin.body().texturePath(), scale, -5, yaw, -1.0625f,
-                (int) (cx - half), (int) r[1], (int) (cx + half), (int) (r[1] + r[3]));
+        Preview.figure(g, model, skin.body().texturePath(), scale, yaw, cx, r[1] + r[3]);
     }
 
     /** Name tags over you and your party, and the gold "+" badges in empty party slots. */
@@ -469,12 +466,9 @@ public final class SunLobby extends SunScreen {
     private void miniPlayer(PlayerSkin skin, float cx, float feet, float h) {
         if (wide == null) return;
         Model.Simple model = skin.model() == PlayerModelType.SLIM ? slim : wide;
-        float w = h / 2f;
-        float x0 = (cx - w / 2) * zoom, y0 = (feet - h) * zoom;
         RenderUtil.G.pose().pushMatrix();
         RenderUtil.G.pose().scale(1 / zoom, 1 / zoom);
-        RenderUtil.G.skin(model, skin.body().texturePath(), 0.97f * h * zoom / 2.125f, -5, -18, -1.0625f,
-                (int) x0, (int) y0, (int) (x0 + w * zoom), (int) (y0 + h * zoom));
+        Preview.figure(RenderUtil.G, model, skin.body().texturePath(), 0.97f * h * zoom / 2.125f, -18, cx * zoom, feet * zoom);
         RenderUtil.G.pose().popMatrix();
     }
 
@@ -739,7 +733,9 @@ public final class SunLobby extends SunScreen {
             float sw = ch * (0.22f + 0.09f * i), sh = ch * (0.018f + 0.012f * i);
             RenderUtil.roundedRect(vx + vw / 2f - sw / 2, sole - sh / 2, sw, sh, sh / 2, (0x22 + 0x10 * (3 - i)) << 24);
         }
+        pushClip(vx, vy, vw, vh);
         bigPlayer(skin, vx + vw / 2f, feet, ch, shownYaw);
+        popClip();
         String label = preview == null ? "YOUR LOOK" : preview == picked ? "PREVIEW" : "TRYING ON";
         float lbw = Text.width(label, 5.8f, Text.BOLD) + 12;
         RenderUtil.roundedRect(vx + 6, vy + 6, lbw, 11, 5.5f, 0x90000000);
@@ -805,12 +801,9 @@ public final class SunLobby extends SunScreen {
             slim = new Model.Simple(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM), net.minecraft.client.renderer.rendertype.RenderTypes::entityTranslucent);
         }
         Model.Simple model = skin.model() == PlayerModelType.SLIM ? slim : wide;
-        float w = h / 2f;
-        float x0 = (cx - w / 2) * zoom, y0 = (feet - h) * zoom;
         RenderUtil.G.pose().pushMatrix();
         RenderUtil.G.pose().scale(1 / zoom, 1 / zoom);
-        RenderUtil.G.skin(model, skin.body().texturePath(), 0.97f * h * zoom / 2.125f, -5, yaw, -1.0625f,
-                (int) x0, (int) y0, (int) (x0 + w * zoom), (int) (y0 + h * zoom));
+        Preview.figure(RenderUtil.G, model, skin.body().texturePath(), 0.97f * h * zoom / 2.125f, yaw, cx * zoom, feet * zoom);
         RenderUtil.G.pose().popMatrix();
     }
 

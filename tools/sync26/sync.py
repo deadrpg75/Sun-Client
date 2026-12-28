@@ -72,6 +72,7 @@ SUBS = [
      r'Optional.<net.minecraft.util.Unit>empty(); },\n\1net.minecraft.util.Unit.INSTANCE, net.minecraft.network.chat.Style.EMPTY);'),
     (r'\.drawString\(', '.text('), (r'\.drawCenteredString\(', '.centeredText('),
     (r'\.renderItem\(', '.item('), (r'\.renderFakeItem\(', '.fakeItem('), (r'\.renderItemDecorations\(', '.itemDecorations('),
+    (r'"getCloudsType"', '"getCloudStatus"'),
     (r'\.submitSkinRenderState\(', '.skin('), (r'\.submitGuiElement\(', '.addGuiElement('),
     (r'\bmc\.screen\b', 'mc.gui.screen()'), (r'\bminecraft\.screen\b', 'minecraft.gui.screen()'),
     (r'Minecraft\.getInstance\(\)\.screen\b', 'Minecraft.getInstance().gui.screen()'),

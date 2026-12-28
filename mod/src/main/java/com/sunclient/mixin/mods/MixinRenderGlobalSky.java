@@ -31,4 +31,10 @@ public abstract class MixinRenderGlobalSky {
     private void sun$skybeat(float partialTicks, int pass, CallbackInfo ci) {
         Skybeat.renderSky(partialTicks);
     }
+
+    /** No clouds in front of the painted sky. */
+    @Inject(method = "renderClouds(FI)V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void sun$noClouds(float partialTicks, int pass, CallbackInfo ci) {
+        if (Skybeat.hidesClouds()) ci.cancel();
+    }
 }

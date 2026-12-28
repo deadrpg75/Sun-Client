@@ -153,6 +153,9 @@ public final class WorldScale {
         try { return packName == null ? "" : String.valueOf(packName.invoke(null)); } catch (ReflectiveOperationException e) { return ""; }
     }
 
+    /** A shader pack is drawing the world right now. */
+    public static boolean shaders() { return shaders(System.currentTimeMillis()); }
+
     /** Iris by name: it is another mod and may not be there. */
     private static boolean shaders(long ms) {
         if (!looked) {

@@ -45,7 +45,7 @@ public class LayerCosmetics implements LayerRenderer<AbstractClientPlayer> {
     /** How much further out this player's cape hangs: clear of Sun Client wings when they wear them. */
     public static float capeOut(net.minecraft.entity.player.EntityPlayer p) {
         Fit f = Cosmetics.fitOf(p.getName());
-        return f != null && f.get(Slot.WINGS) != null ? Wardrobe.CAPE_OUT : 0;
+        return f != null && f.get(Slot.WINGS) != null ? Wardrobe.CAPE_OUT + (p.getCurrentArmor(2) != null ? 1.1f / 16 : 0) : 0;
     }
 
     @Override

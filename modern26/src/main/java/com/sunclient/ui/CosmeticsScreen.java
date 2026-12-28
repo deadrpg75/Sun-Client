@@ -265,7 +265,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
             slim = new Model.Simple(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM), net.minecraft.client.renderer.rendertype.RenderTypes::entityTranslucent);
         }
         PlayerSkin skin = Skins.mine();
-        float ph = h - 38, pw = ph / 2f, px = x + (w - pw) / 2f, py = tagY + 15;
+        float all = h - 38, ph = Preview.fit(com.sunclient.cosmetic.Catalog.mine(), w, all), pw = ph / 2f, px = x + (w - pw) / 2f, py = tagY + 15 + all - ph;
         Shape.box(x + w / 2f - pw * 0.45f, py + ph - 2, pw * 0.9f, 4, 2, 0x40000000);
         if (skin != null) {
             Model.Simple model = skin.model() == PlayerModelType.SLIM ? slim : wide;
@@ -273,7 +273,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
             RenderUtil.G.pose().pushMatrix();
             RenderUtil.G.pose().identity();
             int x0 = (int) realX(px), y0 = (int) realY(py), x1 = (int) realX(px + pw), y1 = (int) realY(py + ph);
-            RenderUtil.G.skin(model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, -5, yaw, -1.0625f, x0, y0, x1, y1);
+            Preview.figure(RenderUtil.G, model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, yaw, (x0 + x1) / 2f, y1);
             RenderUtil.G.pose().popMatrix();
         }
         Text.centered(turn.hint(), x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);

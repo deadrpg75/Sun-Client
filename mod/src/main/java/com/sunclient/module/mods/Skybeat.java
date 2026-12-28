@@ -32,12 +32,13 @@ public class Skybeat extends Module {
     public final ModeSetting theme = add(new ModeSetting("Sky colours",
             "Album cover", "Custom", "Sunset", "Ocean", "Neon", "Sakura", "Midnight", "Vanilla"));
     public final ModeSetting style = add(new ModeSetting("Sky style",
-            "Aurora", "Nebula", "Gradient", "Rays", "Waves", "Swirl", "Solid"));
+            "Rays", "Aurora", "Nebula", "Gradient", "Waves", "Swirl", "Solid"));
     public final BoolSetting motion = add(new BoolSetting("Sky motion", true));
     public final NumberSetting hue = add(new NumberSetting("Custom hue", 265, 0, 360, 5, "°"));
     public final NumberSetting saturation = add(new NumberSetting("Custom saturation", 65, 0, 100, 5, "%"));
     public final NumberSetting strength = add(new NumberSetting("Sky tint", 85, 0, 100, 5, "%"));
     public final NumberSetting transition = add(new NumberSetting("Transition", 4, 1, 10, 0.5, " s"));
+    public final BoolSetting noClouds = add(new BoolSetting("Hide clouds", true));
     public final BoolSetting clouds = add(new BoolSetting("Tint clouds", true));
     public final BoolSetting player = add(new BoolSetting("Sky player", true));
     public final ModeSetting position = add(new ModeSetting("Position", "Overhead", "Fixed"));
@@ -145,7 +146,7 @@ public class Skybeat extends Module {
     public Skybeat() {
         super("Skybeat", "Album cover paints the sky", Category.MODS, true);
         com.sunclient.event.EventBus.register(this);          // draws the lyrics
-        section(null, null, theme, hue, saturation, style, motion, strength, transition, clouds, joined);
+        section(null, null, theme, hue, saturation, style, motion, strength, transition, noClouds, clouds, joined);
         section("Sky player", player, folds, size, position, azimuth, height, arrows, vinyl, reset);
         section("Beat", beat, pop, bass).note(() -> beat.on() ? com.sunclient.sky.Beats.status : "Listens to the music on this computer. Nothing is saved or sent.");
         section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing, lyricsFolder).note(() -> com.sunclient.lyrics.Lyrics.status);
@@ -158,7 +159,8 @@ public class Skybeat extends Module {
         // options that would do nothing right now stay hidden
         hue.when(() -> theme.is("Custom"));
         saturation.when(() -> theme.is("Custom"));
-        for (Setting<?> s : new Setting<?>[]{style, motion, strength, transition, clouds}) s.when(() -> !theme.is("Vanilla"));
+        for (Setting<?> s : new Setting<?>[]{style, motion, strength, transition}) s.when(() -> !theme.is("Vanilla"));
+        clouds.when(() -> !theme.is("Vanilla") && !noClouds.on());
         for (Setting<?> s : new Setting<?>[]{size, position, height, reset}) s.when(() -> player.on() || sunSky());
         for (Setting<?> s : new Setting<?>[]{folds, arrows, vinyl}) s.when(() -> player.on());
         azimuth.when(() -> (player.on() || sunSky()) && position.is("Fixed"));
@@ -345,6 +347,12 @@ public class Skybeat extends Module {
         s.lastLight = clamp((float) Math.max(c.xCoord, Math.max(c.yCoord, c.zCoord)), 0f, 1f);
         float k = s.tint();
         return k <= 0.001f ? c : blend(c, s.colors[0], k, 0.08f);
+    }
+
+    /** Clouds would cover the sky, the player and the sun. */
+    public static boolean hidesClouds() {
+        Skybeat s = INSTANCE;
+        return s != null && s.isEnabled() && s.noClouds.on() && s.amount > 0.05f && s.mc.theWorld != null && s.mc.theWorld.provider.isSurfaceWorld();
     }
 
     /** World.getCloudColour: a softer tint so clouds stay cloud-coloured. */

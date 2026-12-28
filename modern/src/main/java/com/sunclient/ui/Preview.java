@@ -107,6 +107,20 @@ public final class Preview {
     /** The pet beside the player does this pet emote (-1 = none); call after {@link #outfit}. */
     public static void petMove(int emote) { posed.petEmote = emote; }
 
+    /**
+     * Your player as a GUI picture, feet at {@code feet}, {@code px} pixels per block. The box around it is wide and high
+     * enough for open wings: the renderer cuts off whatever sticks out of it.
+     */
+    public static void figure(net.minecraft.client.gui.GuiGraphics g, PlayerModel model, net.minecraft.resources.Identifier skin, float px, float yaw, float cx, float feet) {
+        float half = 1.7f * px;
+        g.submitSkinRenderState(model, skin, px, -5, yaw, -1.0625f, (int) (cx - half), (int) (feet - 3.1f * px), (int) (cx + half), (int) feet);
+    }
+
+    /** How tall a figure may be so that this outfit fits a box of this width: open wings are wider than the player is high. */
+    public static float fit(com.sunclient.cosmetic.Fit outfit, float width, float height) {
+        return outfit != null && outfit.get(com.sunclient.cosmetic.Slot.WINGS) != null ? Math.min(height, width * 0.8f) : height;
+    }
+
     /** Called by the skin renderer while its pose is set up: draws the cape if {@code model} is the one being previewed. */
     public static void drawCape(Object model, PoseStack pose, MultiBufferSource buffers) {
         Look look = LOOKS.get(model);

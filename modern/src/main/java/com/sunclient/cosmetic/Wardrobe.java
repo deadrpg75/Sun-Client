@@ -17,7 +17,7 @@ public final class Wardrobe {
     /** How the wearer moves, for wings and tails, and what armour hides. */
     public static final class Motion {
         public boolean onGround = true, helmet, chestplate, boots, sneaking;
-        /** A cape is worn too: the wings come out through it at the shoulder blades, so they stay on the back. */
+        /** A cape is worn too: the wings lie flat under it at the spine and open past its edge. */
         public boolean cape;
         /** 0 standing still .. 1 sprinting. */
         public float speed;
@@ -32,7 +32,7 @@ public final class Wardrobe {
     }
 
     /** How far the cape moves away from the back when wings are worn (blocks). */
-    public static final float CAPE_OUT = 0.3f / 16;
+    public static final float CAPE_OUT = 1.15f / 16;
 
     public static void render(ModelPlayer m, Fit fit, Motion mo, boolean slim) {
         if (fit == null || fit.isEmpty()) return;
@@ -730,52 +730,48 @@ public final class Wardrobe {
         float lift = c.style == Catalog.W_BUTTERFLY ? 12 : 18 + (air ? 10 * beat : 0);
         final float L = c.style == Catalog.W_BUTTERFLY ? 15 : 19, H = c.style == Catalog.W_BUTTERFLY ? 15 : 17;
 
-        // Keep them out of the body: they start behind the jacket (or the chestplate), through the cape, never fold flatter
-        // than a little off the back, and lean back out of the way of the arms while the wearer runs.
-        final float hinge = mo.cape ? 1.7f : 1.2f, out = (mo.chestplate ? 3.4f : 2.85f) + (mo.cape ? 0.75f : 0);
-        double arm = Math.min(1, mo.speed) * 1.0;
-        float least = Math.max(14, Math.min(58, (float) Math.toDegrees(Math.atan((9 * Math.sin(arm) + 2.3 * Math.cos(arm) - out) / 2.8))));
-        float range = Math.min(2 * amp, 82 - least);
+        // They start at the spine, right behind the jacket (or the chestplate) and under the cape. The root lies almost flat
+        // until it is past the cape's edge, only then does the wing open; while the wearer walks or runs everything leans back
+        // and up, out of the way of the arms (the cape blows out by then too).
+        final float hinge = 0.6f, out = mo.chestplate ? 3.25f : 2.55f, root = 6.6f;
+        float run = Math.min(1, mo.speed * 1.5f), flat = mo.cape ? 3 + 21 * run : 10 + 48 * run;
+        float least = 14 + 52 * run, range = Math.min(2 * amp, 82 - least);
         sweep = least + range * (0.5f - 0.5f * beat);
-        lift += 10 * Math.min(1, mo.speed);
-        // turning the wing up would push its top corner back through the spine: move it out by as much
+        lift += 26 * Math.min(1, mo.speed);
         sweep += (80 - sweep) * mo.dead;
         lift += (6 - lift) * mo.dead;
-        final float shift = 4.2f * (float) Math.sin(Math.toRadians(Math.max(0, lift)));
-        for (int side = -1; side <= 1; side += 2) {
-            GL.pushMatrix();
-            GL.translate(side * hinge, 2.6f, out);
-            if (side < 0) GL.scale(-1, 1, 1);
-            GL.rotate(-sweep, 0, 1, 0);
-            GL.translate(shift, 0, 0);
-            GL.rotate(-lift, 0, 0, 1);
-            wingSegment(c.id + "_in", 0, L / 2, 0, 0.5f, H);
-            GL.translate(L / 2, 0, 0);
-            GL.rotate(-fold, 0, 1, 0);
-            wingSegment(c.id + "_out", 0, L / 2, 0.5f, 1, H);
-            GL.popMatrix();
-        }
+        final float[] at = {hinge, out, flat, sweep - flat, lift, fold, 1.2f * (float) Math.sin(Math.toRadians(Math.max(0, lift))), root, L, H};
+        wingPair(c, at);
         if (c.id.equals("phoenix") || c.id.equals("daybreak") || c.id.equals("solar") || c.id.equals("circuit") || c.id.equals("frostbite")) {
             // a glowing copy on top, breathing with the beat
             glowBegin(true);
             float k = c.id.equals("circuit") ? 0.35f + 0.25f * (float) Math.sin(t * 5) : 0.3f + 0.2f * beat;
             GL.color(1, 1, 1, k);
             Art.bindWing(c);
-            for (int side = -1; side <= 1; side += 2) {
-                GL.pushMatrix();
-                GL.translate(side * hinge, 2.6f, out);
-                if (side < 0) GL.scale(-1, 1, 1);
-                GL.rotate(-sweep, 0, 1, 0);
-                GL.translate(shift, 0, 0);
-                GL.rotate(-lift, 0, 0, 1);
-                wingSegment(c.id + "_in", 0, L / 2, 0, 0.5f, H);
-                GL.translate(L / 2, 0, 0);
-                GL.rotate(-fold, 0, 1, 0);
-                wingSegment(c.id + "_out", 0, L / 2, 0.5f, 1, H);
-                GL.popMatrix();
-            }
+            wingPair(c, at);
             GL.color(1, 1, 1, 1);
             glowEnd();
+        }
+    }
+
+    /** Both wings: the root along the back, the arm that opens, the folding tip. */
+    private static void wingPair(Cosmetic c, float[] at) {
+        float root = at[7], L = at[8], H = at[9], half = L / 2;
+        for (int side = -1; side <= 1; side += 2) {
+            GL.pushMatrix();
+            GL.translate(side * at[0], 2.6f, at[1]);
+            if (side < 0) GL.scale(-1, 1, 1);
+            GL.rotate(-at[2], 0, 1, 0);
+            GL.translate(at[6], 0, 0);
+            GL.rotate(-at[4], 0, 0, 1);
+            wingSegment(c.id + "_root", 0, root, 0, root / L, H);
+            GL.translate(root, 0, 0);
+            GL.rotate(-at[3], 0, 1, 0);
+            wingSegment(c.id + "_in", 0, half - root, root / L, 0.5f, H);
+            GL.translate(half - root, 0, 0);
+            GL.rotate(-at[5], 0, 1, 0);
+            wingSegment(c.id + "_out", 0, half, 0.5f, 1, H);
+            GL.popMatrix();
         }
     }
 

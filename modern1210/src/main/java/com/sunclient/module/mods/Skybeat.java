@@ -20,11 +20,12 @@ public class Skybeat extends Module {
             "Album cover", "Custom", "Sunset", "Ocean", "Neon", "Sakura", "Midnight", "Vanilla"));
     public final Setting.Num hue = add(new Setting.Num("Custom hue", 265, 0, 360, 5).suffix("°"));
     public final Setting.Num saturation = add(new Setting.Num("Custom saturation", 65, 0, 100, 5).suffix("%"));
-    public final Setting.Choice style = add(new Setting.Choice("Sky style", "Aurora", "Aurora", "Nebula", "Rays", "Waves", "Swirl", "Gradient", "Plain"));
+    public final Setting.Choice style = add(new Setting.Choice("Sky style", "Rays", "Rays", "Aurora", "Nebula", "Waves", "Swirl", "Gradient", "Plain"));
     public final Setting.Bool motion = add(new Setting.Bool("Sky motion", true));
     public final Setting.Num strength = add(new Setting.Num("Sky tint", 85, 0, 100, 5).suffix("%"));
     public final Setting.Num transition = add(new Setting.Num("Transition", 4, 1, 10, 0.5).suffix(" s"));
     public final Setting.Bool fog = add(new Setting.Bool("Tint fog", true));
+    public final Setting.Bool noClouds = add(new Setting.Bool("Hide clouds", true));
     public final Setting.Bool player = add(new Setting.Bool("Sky player", true));
     public final Setting.Choice position = add(new Setting.Choice("Position", "Overhead", "Overhead", "Fixed"));
     public final Setting.Num azimuth = add(new Setting.Num("Direction", 0, 0, 359, 1).suffix("°"));
@@ -157,7 +158,7 @@ public class Skybeat extends Module {
     private int artVersion = -1;
 
     public Skybeat() { super("skybeat", "Skybeat", "Album cover paints the sky", Category.VISUAL, false);
-        section(null, null, theme, hue, saturation, style, motion, strength, transition, fog, joined);
+        section(null, null, theme, hue, saturation, style, motion, strength, transition, fog, noClouds, joined);
         section("Sky player", player, folds, size, position, azimuth, height, arrows, vinyl);
         section("Beat", beat, pop, bass).note(() -> beat.on() ? com.sunclient.sky.Beats.status : "Listens to the music on this computer. Nothing is saved or sent.");
         section("Lyrics", lyrics, highlight, font, textSize, opacity, before, after, timing).note(() -> com.sunclient.lyrics.Lyrics.status);
@@ -333,6 +334,12 @@ public class Skybeat extends Module {
     public void drawSky(Object pass, org.joml.Matrix4f view) {
         if (pass == null) prepareSky();
         if (cardWanted && cardGpu != null) cardGpu.draw(pass, card.transform(new org.joml.Matrix4f(view)), 1f);
+    }
+
+    /** Clouds would cover the sky, the player and the sun. A shader pack draws its own sky, so its clouds stay. */
+    public boolean hidesClouds() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        return on() && noClouds.on() && amount > 0.05f && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !com.sunclient.hooks.WorldScale.shaders();
     }
 
     /** The Rays sky: a sun with the cover in it instead of the square cover, and the light comes from it. */

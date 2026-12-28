@@ -268,6 +268,13 @@ public class SunmarketScreen extends SunScreen {
 
     private static Model.Simple wide, slim;
 
+    /** Your outfit with this item put on. */
+    private static com.sunclient.cosmetic.Fit worn(Store.Item it) {
+        com.sunclient.cosmetic.Fit fit = com.sunclient.cosmetic.Catalog.mine();
+        if (it != null) for (com.sunclient.cosmetic.Cosmetic c : Store.cosmetics(it)) fit.set(c.slot, c.id);
+        return fit;
+    }
+
     private void preview(float x, float y, float w, float h, Store.Item it) {
         Shape.shadow(x, y + 6, w, h, Look.r(16), 18, 0x60000000);
         int rc = it == null ? Look.lo() : rarity(it.rarity);
@@ -285,18 +292,17 @@ public class SunmarketScreen extends SunScreen {
             slim = new Model.Simple(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM), net.minecraft.client.renderer.rendertype.RenderTypes::entityTranslucent);
         }
         PlayerSkin skin = Skins.mine();
-        float ph = h - 30, pw = ph / 2f, px = x + (w - pw) / 2f, py = y + 10;
+        float all = h - 30, ph = Preview.fit(worn(it), w, all), pw = ph / 2f, px = x + (w - pw) / 2f, py = y + 10 + all - ph;
         Shape.box(x + w / 2f - pw * 0.45f, py + ph - 2, pw * 0.9f, 4, 2, 0x40000000);
         if (skin != null) {
             Model.Simple model = skin.model() == PlayerModelType.SLIM ? slim : wide;
-            com.sunclient.cosmetic.Fit fit = com.sunclient.cosmetic.Catalog.mine();
-            if (it != null) for (com.sunclient.cosmetic.Cosmetic c : Store.cosmetics(it)) fit.set(c.slot, c.id);
+            com.sunclient.cosmetic.Fit fit = worn(it);
             Preview.pose(model, move, (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f, tex);
             Preview.outfit(fit, skin.model() == PlayerModelType.SLIM);
             RenderUtil.G.pose().pushMatrix();
             RenderUtil.G.pose().identity();
             int x0 = (int) realX(px), y0 = (int) realY(py), x1 = (int) realX(px + pw), y1 = (int) realY(py + ph);
-            RenderUtil.G.skin(model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, -5, yaw, -1.0625f, x0, y0, x1, y1);
+            Preview.figure(RenderUtil.G, model, skin.body().texturePath(), 0.97f * (y1 - y0) / 2.125f, yaw, (x0 + x1) / 2f, y1);
             RenderUtil.G.pose().popMatrix();
         }
         Text.centered(turn.hint(), x + w / 2f, y + h - 12, 6, Text.MEDIUM, 0xB0E9DCCF);

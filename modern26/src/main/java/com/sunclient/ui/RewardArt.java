@@ -75,11 +75,11 @@ final class RewardArt {
         Preview.pose(model, null, t + used, cape);
         Preview.outfit(fit, thin);
         if (alone) { Preview.petAlone(emote); for (ModelPart p : model.root().getAllParts()) p.visible = false; }
-        float px = h / blocks, cx = x + w / 2f, feet = y + h / 2f + (focus + 0.1f) * px, half = 1.35f * px;
+        float px = h / blocks, cx = x + w / 2f, feet = y + h / 2f + (focus + 0.1f) * px, half = 1.7f * px;
         RenderUtil.G.pose().pushMatrix();
         RenderUtil.G.pose().identity();
         RenderUtil.G.skin(model, skin.body().texturePath(), px, -5, yaw, -1.0625f,
-                (int) (cx - half), (int) (feet - 2.5f * px), (int) (cx + half), (int) feet);
+                (int) (cx - half), (int) (feet - 3.1f * px), (int) (cx + half), (int) feet);
         RenderUtil.G.pose().popMatrix();
     }
 }
