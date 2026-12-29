@@ -62,5 +62,23 @@
         "stream": true
       }
     ]
+  },
+  "game.flap": {
+    "sounds": [
+      "minecraft:mob/enderdragon/wings1"
+    ]
+  },
+  "game.pass": {
+    "sounds": [
+      "minecraft:note/pling"
+    ]
+  },
+  "game.music.flap": {
+    "sounds": [
+      {
+        "name": "sunclient:game/flap",
+        "stream": true
+      }
+    ]
   }
 }

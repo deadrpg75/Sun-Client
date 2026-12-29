@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
  * and the Home / Browse / Instance / Settings / Console pages.
  */
 final class LauncherWindow {
-    static final String VERSION = "0.1.6";
+    static final String VERSION = "0.1.7";
     static final int SIDEBAR_W = 248, TOPBAR_H = 52;
 
     final Paths paths;
@@ -162,6 +162,8 @@ final class LauncherWindow {
         root.add(main);
 
         if (instances.get(settings.selectedInstance) != null) settings.selectedInstance = selected().id;
+        settings.savedInstance = null;      // the window is the user's own choice from here on
+        matchVersion();
         GameVersion.loadReleases();
         refresh();
         show("home");
@@ -794,6 +796,21 @@ final class LauncherWindow {
 
     Instance selected() { return instances.get(settings.selectedInstance); }
 
+    /**
+     * The version switch and the selected instance must always agree (Home's Play card used to say a 1.8.9 instance
+     * while the top switch said 1.21.11): the selected instance follows the chosen version, its last used one.
+     */
+    void matchVersion() {
+        Instance s = selected();
+        GameVersion v = settings.gameVersion == null || settings.gameVersion.isEmpty() ? null : GameVersion.of(settings.gameVersion);
+        if (v == null) { if (s != null) settings.gameVersion = s.version; return; }
+        if (s != null && s.version.equals(v.id)) { settings.selectedFor.put(v.id, s.id); return; }
+        Instance pick = instanceFor(v);
+        if (pick != null) settings.selectedInstance = pick.id;
+        else if (s != null) settings.gameVersion = s.version;
+        settings.save();
+    }
+
     /** The Minecraft version picked in the launcher; Home, Instances and Browse show this version's instances. */
     GameVersion version() {
         if (settings.gameVersion != null && !settings.gameVersion.isEmpty()) return GameVersion.of(settings.gameVersion);
@@ -849,6 +866,7 @@ final class LauncherWindow {
 
     /** Rebuilds everything that shows instance data. */
     void refresh() {
+        matchVersion();
         sidebar.repaint();
         topbar.refresh();
         home.rebuild();

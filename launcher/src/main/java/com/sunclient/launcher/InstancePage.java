@@ -436,7 +436,11 @@ final class InstancePage extends JPanel {
                 try {
                     app.instances.delete(in);
                     app.log.line("Moved instance " + in.name + " to the " + Platform.trashName() + ".");
-                    app.settings.selectedInstance = app.instances.all().get(0).id;
+                    if (app.settings.selectedFor.containsValue(in.id)) app.settings.selectedFor.values().remove(in.id);
+                    Instance next = app.instanceFor(in.game());
+                    if (next == null) next = app.instances.all().get(0);
+                    app.settings.selectedInstance = next.id;
+                    app.settings.gameVersion = next.version;
                     app.settings.save();
                     tab = 0;
                     app.refresh();

@@ -32,6 +32,23 @@ public class VideoScreen extends SunSettingsScreen {
     /** Sodium's page, kept for "More video options" while the branching menu shows Minecraft's own options. */
     private static Screen sodium;
 
+    /** A screen opened from this page (Iris' shader packs…) and the page it came from. */
+    private static Screen child;
+    private static VideoScreen childOf;
+
+    /** MinecraftMixin: every setScreen goes through here. */
+    public static Screen filter(Screen screen, Screen from) {
+        if (from instanceof VideoScreen && screen != null && screen != ((VideoScreen) from).parent && !replaces(screen)) {
+            child = screen;
+            childOf = (VideoScreen) from;
+        }
+        if (!replaces(screen)) return screen;
+        // Back / Done from that screen: it returns to Sodium's or Minecraft's page, which would open a new copy of this
+        // page with the child as its parent, and Back would then loop between the two forever
+        if (from != null && from == child && childOf != null) { VideoScreen v = childOf; child = null; childOf = null; return v; }
+        return instead(screen, from);
+    }
+
     /** What opens instead of {@code screen}: this page, or with the branching Esc menu Minecraft's own options as branches. */
     public static Screen instead(Screen screen, Screen from) {
         // Back from this page to the menu it was opened from: replacing that again would never let you out

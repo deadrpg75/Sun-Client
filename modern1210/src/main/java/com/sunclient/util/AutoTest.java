@@ -32,6 +32,7 @@ public final class AutoTest {
     private static final boolean ON = Boolean.getBoolean("sunclient.autotest");
     private static int step, wait;
     private static com.sunclient.ui.SolarSprint sprintTest;
+    private static com.sunclient.ui.FlappyBlocks flappyTest;
     private static final com.sunclient.module.Module[] TEST_MODS = {com.sunclient.module.Modules.WAYPOINTS, com.sunclient.module.Modules.BIOME,
             com.sunclient.module.Modules.HEIGHT_LIMIT, com.sunclient.module.Modules.POTION_COUNTER, com.sunclient.module.Modules.NAMETAG};
     private static boolean[] testWas;
@@ -196,7 +197,7 @@ public final class AutoTest {
                 if (Boolean.getBoolean("sunclient.autotest.skybeat")) { step = 75; break; }
                 if (Boolean.getBoolean("sunclient.autotest.emotes")) { step = 160; break; }
                 if (Boolean.getBoolean("sunclient.autotest.skins3d")) { step = 70; break; }
-                if (Boolean.getBoolean("sunclient.autotest.orbit")) { step = 90; break; }
+                if (Boolean.getBoolean("sunclient.autotest.orbit")) { step = 190; break; }
                 mc.player.setYRot(135);
                 mc.player.setXRot(5);
                 if (after(20)) { shot(mc, "04_world_hud"); step++; }
@@ -348,7 +349,18 @@ public final class AutoTest {
                 step = 81;
                 break;
             case 81:
-                if (after(25)) { shot(mc, "30_minigames_tab"); sprintTest = new com.sunclient.ui.SolarSprint(null); mc.setScreen(sprintTest); step = 82; }
+                if (after(25)) {
+                    shot(mc, "30_minigames_tab");
+                    if (Boolean.getBoolean("sunclient.autotest.flappy")) { flappyTest = new com.sunclient.ui.FlappyBlocks(null, 1); mc.setScreen(flappyTest); step = 290; break; }
+                    sprintTest = new com.sunclient.ui.SolarSprint(null); mc.setScreen(sprintTest); step = 82;
+                }
+                break;
+            case 290: // Flappy Blocks: ready, then flying (-Dsunclient.autotest.flappy=true with .sprint=true)
+                if (after(25)) { shot(mc, "34_flappy_ready"); step = 291; }
+                break;
+            case 291:
+                if (wait % 9 == 0) flappyTest.testFlap();
+                if (after(60)) { shot(mc, "35_flappy_flying"); mc.stop(); }
                 break;
             case 82:
                 if (after(25)) { shot(mc, "31_sprint_ready"); sprintTest.testStart(); step = 83; }
@@ -424,7 +436,17 @@ public final class AutoTest {
             case 73:
                 if (after(20)) { shot(mc, "16_skins3d_hand"); com.sunclient.module.Modules.SKIN_LAYERS_3D.setEnabled(false); com.sunclient.config.Config.save(); mc.stop(); }
                 break;
-            case 13: // every kit's HUD
+            case 13: // every kit's HUD (-Dsunclient.autotest.myhud=true: only your own HUD as it is, then quit)
+                if (Boolean.getBoolean("sunclient.autotest.myhud")) {
+                    if (after(80)) {
+                        shot(mc, "07_my_hud");
+                        int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
+                        for (com.sunclient.module.HudModule h : com.sunclient.module.Modules.huds()) if (h.isEnabled())
+                            SunClient.LOG.info("[autotest] hud {} on={} hidden={} empty={} rect={}", h.getId(), h.on(), h.hidden, h.empty(), java.util.Arrays.toString(h.rect(sw, sh)));
+                        mc.stop();
+                    }
+                    break;
+                }
                 if (!"false".equals(System.getProperty("sunclient.autotest.kits")) && kitIndex < Presets.ALL.size()) {
                     if (wait == 0) Presets.apply(Presets.ALL.get(kitIndex).name);
                     if (after(30)) {

@@ -72,7 +72,10 @@ public final class Main {
                 if (problem != null) System.err.println(problem); }
             else if (a.equals("--java") && i + 1 < args.length) settings.javaPath = args[++i];
             else if (a.equals("--memory") && i + 1 < args.length) settings.memoryMb = Integer.parseInt(args[++i]);
-            else if (a.equals("--instance") && i + 1 < args.length) settings.selectedInstance = args[++i];
+            else if (a.equals("--instance") && i + 1 < args.length) {
+                if (settings.savedInstance == null) settings.savedInstance = settings.selectedInstance;
+                settings.selectedInstance = args[++i];
+            }
             else if (a.equals("--world") && i + 1 < args.length) settings.openWorld = args[++i];      // a world folder to open
             else if (a.equals("--open") && i + 1 < args.length) open = args[++i];                     // a desktop icon (Shortcuts)
             else if (a.equals("--rosetta")) settings.nativeArm64 = false;

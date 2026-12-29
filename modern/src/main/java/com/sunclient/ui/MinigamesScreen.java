@@ -3,7 +3,7 @@ package com.sunclient.ui;
 import com.sunclient.config.ClientSettings;
 import net.minecraft.client.gui.screens.Screen;
 
-/** Minigames, a tab of the Right Shift menu: the games with their best scores. Solar Sprint is the first. */
+/** Minigames, a tab of the Right Shift menu: the games with their best scores, and the party games still to come. */
 public class MinigamesScreen extends SunScreen {
     public MinigamesScreen(Screen parent) { super(parent); }
 
@@ -15,13 +15,44 @@ public class MinigamesScreen extends SunScreen {
         float x = 14, w = width - 28;
         Text.draw("Minigames", x, top, 12, Text.BOLD, Theme.INK_STRONG);
         Text.draw("Pick a game. Your best scores are kept here.", x, top + Text.height(12) + 2, 7, Text.REGULAR, Theme.INK_SOFT);
-        float cy = top + 40, ch = 118, cw = Math.min(260, w);
-        RenderUtil.roundedRect(x, cy, cw, ch, 10, 0x90101418);
-        RenderUtil.roundedOutline(x, cy, cw, ch, 10, 1, 0x40FFFFFF);
-        Text.draw("Solar Sprint", x + 14, cy + 14, 11, Text.BOLD, Theme.INK_STRONG);
-        Text.draw("Three lanes. Jump fences, slide under beams,", x + 14, cy + 34, 7, Text.REGULAR, Theme.INK);
-        Text.draw("dodge the TNT, grab the gold ingots.", x + 14, cy + 46, 7, Text.REGULAR, Theme.INK);
-        Text.draw("Best  " + ClientSettings.get().bestSprint, x + 14, cy + 64, 8, Text.SEMIBOLD, Theme.INK);
-        button("play-sprint", "PLAY", x + 14, cy + ch - 30, 96, 18, true, () -> mc.setScreen(new SolarSprint(this)));
+        float cy = top + 40, ch = 122, gap = 10, cw = Math.min(250, (w - gap * 2) / 3f);
+        if (cw < 150) cw = (w - gap) / 2f;
+        float[] cx = new float[3], cyy = new float[3];
+        int perRow = cw * 3 + gap * 2 <= w ? 3 : 2;
+        for (int i = 0; i < 3; i++) { cx[i] = x + (i % perRow) * (cw + gap); cyy[i] = cy + (i / perRow) * (ch + gap); }
+        ClientSettings s = ClientSettings.get();
+
+        card(cx[0], cyy[0], cw, ch, "Solar Sprint", "Three lanes. Jump fences, slide under beams, dodge TNT, grab gold.");
+        Text.draw("Best  " + s.bestSprint, cx[0] + 12, cyy[0] + ch - 50, 8, Text.SEMIBOLD, Theme.INK);
+        button("play-sprint", "PLAY", cx[0] + 12, cyy[0] + ch - 30, 90, 18, true, () -> mc.setScreen(new SolarSprint(this)));
+
+        card(cx[1], cyy[1], cw, ch, "Flappy Blocks", "Fly between block pillars. 25 on Insane wins the Phoenix Wings.");
+        int[] best = s.bestFlappy == null || s.bestFlappy.length < 4 ? new int[4] : s.bestFlappy;
+        float bw = (cw - 24 - 9) / 4f;
+        for (int l = 0; l < 4; l++) {
+            final int lv = l;
+            float bx = cx[1] + 12 + l * (bw + 3);
+            Text.draw("Best " + best[l], bx + 2, cyy[1] + ch - 44, 6.5f, Text.REGULAR, Theme.INK_SOFT);
+            button("flappy" + l, FlappyBlocks.LEVELS[l], bx, cyy[1] + ch - 30, bw, 18, l == 1, () -> mc.setScreen(new FlappyBlocks(this, lv)));
+        }
+
+        card(cx[2], cyy[2], cw, ch, "Party Games", "Ghost Glide races and Prism Party with your friends.");
+        float py = cyy[2] + ch - 48;
+        for (String g : new String[]{"Ghost Glide", "Prism Party"}) {
+            Text.draw("• " + g, cx[2] + 12, py, 7.5f, Text.MEDIUM, Theme.INK);
+            py += 11;
+        }
+        String soon = "COMING SOON";
+        float sw = Text.width(soon, 6.5f, Text.BOLD) + 14;
+        RenderUtil.roundedRect(cx[2] + cw - sw - 10, cyy[2] + 12, sw, 13, 6.5f, Theme.alpha(Theme.ACCENT, 0x40));
+        Text.draw(soon, cx[2] + cw - sw - 3, cyy[2] + 12 + (13 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, Theme.ACCENT);
+    }
+
+    private void card(float x, float y, float w, float h, String title, String desc) {
+        RenderUtil.roundedRect(x, y, w, h, 10, 0x90101418);
+        RenderUtil.roundedOutline(x, y, w, h, 10, 1, 0x40FFFFFF);
+        Text.draw(title, x + 12, y + 12, 11, Text.BOLD, Theme.INK_STRONG);
+        float ty = y + 32;
+        for (String l : Text.wrap(desc, w - 24, 7, Text.REGULAR)) { Text.draw(l, x + 12, ty, 7, Text.REGULAR, Theme.INK); ty += Text.height(7) + 2; }
     }
 }

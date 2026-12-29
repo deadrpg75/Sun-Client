@@ -10,6 +10,8 @@ final class Settings {
     boolean hideWhilePlaying = true;
     /** While the game runs: clicking Sun Client (Dock, taskbar, tray) or opening it again shows the launcher. */
     String selectedInstance = "";
+    /** --instance on the command line (tests, desktop icons): that run plays it, but the saved choice stays. */
+    transient String savedInstance;
     String backgroundImage = "";
     String curseforgeKey = "";
     /** Apple Silicon Macs: run the game natively (arm64 Java 8 + Sun's arm64 LWJGL) instead of under Rosetta. */
@@ -158,7 +160,7 @@ final class Settings {
         p.setProperty("memoryMb", String.valueOf(memoryMb));
         p.setProperty("javaPath", javaPath);
         p.setProperty("hideWhilePlaying", String.valueOf(hideWhilePlaying));
-        p.setProperty("selectedInstance", selectedInstance);
+        p.setProperty("selectedInstance", savedInstance != null ? savedInstance : selectedInstance);
         p.setProperty("backgroundImage", backgroundImage);
         p.setProperty("curseforgeKey", curseforgeKey);
         p.setProperty("nativeArm64", String.valueOf(nativeArm64));
