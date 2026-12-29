@@ -11,13 +11,17 @@ public final class Match {
     public String game = "";
     public long startedAt;
     public String server = "", you = "", endReason = "";
+    /** The game, from the scoreboard: "Bed Wars", "Sky Wars", "Duels"… ("" = not known). */
+    public String mode = "";
+    /** How it ended for you: "lost" (your last life), "won", or "" when nobody said. */
+    public String result = "";
     public int ticks, ping;
     public final List<Event> events = new ArrayList<Event>();
     public final List<Sample> samples = new ArrayList<Sample>();
 
     /** Something that happened. */
     public static final class Event {
-        /** swing, attack, hit_dealt, hit_taken, jump, block, heal, death */
+        /** swing, attack, hit_dealt, hit_taken, jump, block, heal, death, respawn, kill (cause "final"), bed_lost */
         public String type;
         public int t;
         /** The other player. */

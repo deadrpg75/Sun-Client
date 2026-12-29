@@ -46,6 +46,9 @@ public class SunCoach extends Module {
         INSTANCE = this;
     }
 
+    /** Test only: the review to answer questions about. */
+    public void testLast(Analyzer.Report r) { last = r; }
+
     public float textScale() { return textSize.is("Small") ? 0.9f : textSize.is("Large") ? 1.15f : 1f; }
 
     private Coach coach() {
@@ -76,9 +79,69 @@ public class SunCoach extends Module {
             else out.add(new Coach.Line("text", "Match stopped. Your report is above.", null));
             return out;
         }
+        if (last != null) {
+            java.util.List<Coach.Line> about = aboutGame(rest);
+            if (about != null) return about;
+        }
         Coach c = coach();
         if (c == null) { out.add(new Coach.Line("text", "I couldn't load my technique library.", null)); return out; }
         return c.ask(q);
+    }
+
+    /** Questions about the last game: a player you fought, why you lost, your worst / best fight, the score. */
+    private java.util.List<Coach.Line> aboutGame(String q) {
+        java.util.List<Coach.Line> out = new java.util.ArrayList<Coach.Line>();
+        java.util.List<Analyzer.Fight> fights = last.fights2;
+        for (Analyzer.Fight f : fights) {
+            if (f.who.isEmpty() || !q.contains(f.who.toLowerCase(java.util.Locale.ROOT))) continue;
+            int n = 0, won = 0, dealt = 0, taken = 0;
+            for (Analyzer.Fight g : fights) if (g.who.equals(f.who)) { n++; dealt += g.dealt; taken += g.taken; if (g.result.equals("won")) won++; }
+            out.add(new Coach.Line("title", "You vs " + f.who, null));
+            out.add(new Coach.Line("text", n + (n == 1 ? " fight" : " fights") + ", you won " + won + ". Hits " + dealt + " – " + taken + ".", null));
+            for (Analyzer.Fight g : fights) if (g.who.equals(f.who))
+                for (String note : g.notes) out.add(new Coach.Line("step", "[" + Analyzer.clock(g.start) + "] " + note, null));
+            return out;
+        }
+        if (q.contains("why") && (q.contains("lose") || q.contains("lost") || q.contains("die") || q.contains("died"))) {
+            Analyzer.Fight worst = worst(fights);
+            out.add(new Coach.Line("title", last.result.equals("lost") ? "Why you lost" : "What cost you the most", null));
+            if (worst != null) out.add(new Coach.Line("text", "Your hardest fight was against " + worst.who + " at " + Analyzer.clock(worst.start)
+                    + " (hits " + worst.dealt + " – " + worst.taken + "). " + worst.notes.get(0), null));
+            for (int i = 0; i < Math.min(2, last.problems.size()); i++) {
+                Analyzer.Moment p = last.problems.get(i);
+                out.add(new Coach.Line("step", "• " + p.title, null));
+                out.add(new Coach.Line("muted", p.advice, null));
+                if (p.technique != null) out.add(Coach.Line.command("→ Learn: " + p.techniqueName, p.techniqueName));
+            }
+            if (worst == null && last.problems.isEmpty()) out.add(new Coach.Line("text", "Nothing stands out in the fights I saw.", null));
+            return out;
+        }
+        if (q.contains("worst fight") || q.contains("best fight")) {
+            Analyzer.Fight f = q.contains("worst") ? worst(fights) : best(fights);
+            if (f == null) { out.add(new Coach.Line("text", "No fights with other players in that game.", null)); return out; }
+            out.add(new Coach.Line("title", (q.contains("worst") ? "Worst" : "Best") + " fight: vs " + f.who + " at " + Analyzer.clock(f.start), null));
+            out.add(new Coach.Line("text", "Score " + f.score + "/100 · hits " + f.dealt + " – " + f.taken + " · best combo " + f.combo + " · comboed " + f.comboTaken, null));
+            for (String note : f.notes) out.add(new Coach.Line("step", "• " + note, null));
+            return out;
+        }
+        if (q.contains("score")) {
+            out.add(new Coach.Line("text", "You scored " + last.score + "/100. It comes from how each fight went (hits, combos, who died), "
+                    + "minus the biggest mistakes, plus what went well" + (last.result.isEmpty() ? "." : ", and whether you won."), null));
+            return out;
+        }
+        return null;
+    }
+
+    private static Analyzer.Fight worst(java.util.List<Analyzer.Fight> fs) {
+        Analyzer.Fight w = null;
+        for (Analyzer.Fight f : fs) if (w == null || f.score < w.score) w = f;
+        return w;
+    }
+
+    private static Analyzer.Fight best(java.util.List<Analyzer.Fight> fs) {
+        Analyzer.Fight w = null;
+        for (Analyzer.Fight f : fs) if (w == null || f.score > w.score) w = f;
+        return w;
     }
 
     /** Called for every chat message you send: /sol (or /coach) opens the Sol AI window instead of being sent. */
@@ -129,9 +192,9 @@ public class SunCoach extends Module {
         last = r;
         if (saveFiles.on()) save(m);
         if (!reports.on()) return;
-        com.sunclient.gui.SolAIScreen.addReport(r.lines());
+        com.sunclient.gui.SolAIScreen.review(r);
         if (!notify.on()) return;
-        ChatComponentText t = text("☀ Sol AI: your match report is ready. ", EnumChatFormatting.GOLD, false);
+        ChatComponentText t = text("☀ Sol AI: your game review is ready (" + r.score + "/100). ", EnumChatFormatting.GOLD, false);
         ChatComponentText open = text("[Open]", EnumChatFormatting.AQUA, true);
         open.getChatStyle().setChatClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/sol"))
                 .setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ChatComponentText("Opens Sol AI (or press " + key.display() + ")")));

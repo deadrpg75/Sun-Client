@@ -11,6 +11,10 @@ public final class Match {
     public String game = "1.8.9";
     public long startedAt;
     public String server = "", you = "", endReason = "";
+    /** The game, from the scoreboard: "Bed Wars", "Sky Wars", "Duels"… ("" = not known). */
+    public String mode = "";
+    /** How it ended for you: "lost" (your last life), "won", or "" when nobody said. */
+    public String result = "";
     public int ticks, ping;
     public final List<Event> events = new ArrayList<Event>();
     public final List<Sample> samples = new ArrayList<Sample>();
@@ -20,7 +24,8 @@ public final class Match {
         /**
          * Every event kind (see Recorder): swing, attack, hit_dealt, hit_taken, jump, block, block_end, heal, death,
          * respawn, place, break_start, break, drop, use, release, slot, sprint_start, sprint_stop, sneak_start,
-         * sneak_stop, inventory_open, inventory_close, effect, effect_end, land, water_in, water_out.
+         * sneak_stop, inventory_open, inventory_close, effect, effect_end, land, water_in, water_out,
+         * kill (you killed who; cause "final" for a final kill), bed_lost.
          */
         public String type;
         public int t;

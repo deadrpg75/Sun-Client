@@ -31,6 +31,11 @@ public final class AutoShot {
             case 90: com.sunclient.SunClient.LOG.info("AutoShot chords: {}", Chords.selfTest());
                 Chords.set(com.sunclient.SunClient.ZOOM, 42, 30); return new net.minecraft.client.gui.GuiControls(menu, mc.gameSettings);
             case 91: Chords.single(com.sunclient.SunClient.ZOOM, 46); return new com.sunclient.minigame.MinigamesScreen(menu);
+            case 92: case 93: {     // Sol AI with a real game: -Dsun.test.solreview=<match json>
+                com.sunclient.gui.SolAIScreen.testReview(System.getProperty("sun.test.solreview"), i == 92 ? new int[]{0, 1} : new int[]{});
+                com.sunclient.gui.SolAIScreen sol = new com.sunclient.gui.SolAIScreen(menu);
+                return i == 93 ? sol.ask("why did i lose") : sol;
+            }
             case 1: return com.sunclient.gui.HubScreen.settings(menu);
             case 2: return new com.sunclient.gui.SunSettingsScreen(menu);
             case 3: return com.sunclient.gui.HubScreen.mods(menu);

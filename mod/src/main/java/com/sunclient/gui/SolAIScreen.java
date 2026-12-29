@@ -9,8 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Sol AI: a chat window with your PvP coach. Ask how to do a technique, pick from its suggestions, or read your
- * last match report. Drawn in the current theme and sub-theme (Sunrise / Sunset and their styles).
+ * Sol AI: your PvP coach. Left half = the review of your last game (score, every fight in order, each one folds
+ * open); right half = the chat, which starts with what went wrong and what to improve. Ask how to do a technique
+ * or anything about the game. Drawn in the current theme.
  */
 public class SolAIScreen extends SunScreen {
     /** One message in the conversation. Sol's are coach lines (title, text, steps, links…), yours plain text. */
@@ -29,6 +30,10 @@ public class SolAIScreen extends SunScreen {
     private int recall = -1;
     private boolean toBottom = true;
     private float viewTop, viewH;
+    /** The last game's review (left half), which fights are open, and the left half's own scrolling. */
+    public static com.sunclient.coach.match.Analyzer.Report REVIEW;
+    private static final java.util.Set<Integer> OPEN = new java.util.HashSet<Integer>();
+    private float leftScroll, leftTarget, leftMax, splitX;
 
     public SolAIScreen(GuiScreen parent) {
         super(parent);
@@ -36,7 +41,7 @@ public class SolAIScreen extends SunScreen {
             List<Coach.Line> hi = new ArrayList<Coach.Line>();
             hi.add(new Coach.Line("title", "Hi, I'm Sol.", null));
             hi.add(new Coach.Line("text", "Ask me how to do any 1.8 PvP technique, like \"how do I w tap\" or \"speed bridging\". "
-                    + "After each match I'll also tell you what to work on.", null));
+                    + "When a game is over for you, its review shows up on the left and I'll tell you what went wrong.", null));
             HISTORY.add(new Msg(false, null, hi));
         }
     }
@@ -48,6 +53,33 @@ public class SolAIScreen extends SunScreen {
     }
 
     public static void addReport(List<Coach.Line> lines) { HISTORY.add(new Msg(false, null, lines)); }
+
+    /** A new game's review: shown on the left, its summary starts the chat. */
+    public static void review(com.sunclient.coach.match.Analyzer.Report r) {
+        REVIEW = r;
+        OPEN.clear();
+        HISTORY.add(new Msg(false, null, com.sunclient.coach.match.Analyzer.coachLines(r)));
+    }
+
+    /** Test only: the review of a saved match file, with these fights open. */
+    public static void testReview(String file, int[] open) {
+        if (file == null || REVIEW != null) { if (REVIEW != null) for (int i : open) OPEN.add(i); return; }
+        try {
+            java.io.Reader r = new java.io.InputStreamReader(new java.io.FileInputStream(file), "UTF-8");
+            com.sunclient.coach.match.Match m = new com.google.gson.Gson().fromJson(r, com.sunclient.coach.match.Match.class);
+            r.close();
+            com.sunclient.coach.match.Analyzer.Report rep = com.sunclient.coach.match.Analyzer.analyze(m);
+            if (SunCoach.INSTANCE != null) SunCoach.INSTANCE.testLast(rep);
+            review(rep);
+            for (int i : open) OPEN.add(i);
+        } catch (Exception e) { com.sunclient.SunClient.LOG.warn("Sol AI test review failed", e); }
+    }
+
+    @Override
+    protected void onScroll(int dir) {
+        if (mx < splitX) leftTarget += dir * 28;
+        else super.onScroll(dir);
+    }
 
     private float k() { return SunCoach.INSTANCE == null ? 1f : SunCoach.INSTANCE.textScale(); }
 
@@ -68,32 +100,139 @@ public class SolAIScreen extends SunScreen {
 
     @Override
     protected void render(float pt) {
-        float w = Math.min(460, width - 24), h = Math.min(330, height - 20);
+        float w = Math.min(720, width - 24), h = Math.min(380, height - 20);
         float x = (width - w) / 2f, y = (height - h) / 2f;
         hit(x, y, w, h, null);
         Theme.card(x, y, w, h, 12, Theme.alpha(Theme.SURFACE, 0xF4));
 
-        // header
+        // header: Sol AI + BETA, the score top right
         float hy = y + 20;
         MenuStyle.mark(x + 22, hy, 7);
         Text.draw("Sol AI", x + 36, y + 11, 11, Text.DISPLAY, Theme.INK_STRONG);
-        Text.draw("Your 1.8 PvP coach", x + 37 + Text.width("Sol AI", 11, Text.DISPLAY) + 6, y + 14, 7, Text.MEDIUM, Theme.INK_SOFT);
+        float bx = x + 36 + Text.width("Sol AI", 11, Text.DISPLAY) + 6, bwid = Text.width("BETA", 6, Text.BOLD) + 9;
+        RenderUtil.roundedRect(bx, y + 13, bwid, 11, 5.5f, Theme.alpha(Theme.ACCENT, 0x38));
+        RenderUtil.roundedOutline(bx, y + 13, bwid, 11, 5.5f, 0.6f, Theme.alpha(Theme.ACCENT, 0xB0));
+        Text.centered("BETA", bx + bwid / 2f, y + 13 + (11 - Text.height(6)) / 2f, 6, Text.BOLD, Theme.ACCENT);
+        Text.draw("Your PvP coach", bx + bwid + 6, y + 14, 7, Text.MEDIUM, Theme.INK_SOFT);
         boolean co = hit(x + w - 28, y + 10, 18, 18, new Runnable() { public void run() { back(); } });
         RenderUtil.roundedRect(x + w - 28, y + 10, 18, 18, 9, co ? Theme.SURFACE_HI : Theme.alpha(Theme.SURFACE_LO, 0xC0));
         Icons.close(x + w - 19, y + 19, co ? Theme.ACCENT : Theme.INK_SOFT);
+        if (REVIEW != null) {
+            String n = Integer.toString(REVIEW.score), of = "/100";
+            float nw = Text.width(n, 13, Text.DISPLAY), ow = Text.width(of, 7, Text.SEMIBOLD);
+            float sx = x + w - 36 - nw - ow;
+            Text.draw("Score", sx - Text.width("Score", 7, Text.MEDIUM) - 6, y + 14, 7, Text.MEDIUM, Theme.INK_SOFT);
+            Text.draw(n, sx, y + 9, 13, Text.DISPLAY, scoreColor(REVIEW.score));
+            Text.draw(of, sx + nw + 1, y + 15, 7, Text.SEMIBOLD, Theme.INK_SOFT);
+        }
         RenderUtil.rect(x + 12, y + 36, w - 24, 0.6f, Theme.alpha(Theme.LINE, 0xA0));
+        splitX = x + w / 2f;
+        RenderUtil.rect(splitX, y + 44, 0.6f, h - 56, Theme.alpha(Theme.LINE, 0xA0));
+        review(x + 12, y + 42, w / 2f - 20, h - 52);
+        chat(splitX + 8, y, w / 2f - 8, h);
+    }
 
-        // suggestions and the input box
+    static int scoreColor(int s) { return s >= 70 ? 0xFF3FBF6F : s >= 45 ? 0xFFE3A33A : 0xFFE0574F; }
+
+    // ------------------------------------------------------------------ left: the review
+
+    private void review(float x, float y, float w, float h) {
+        com.sunclient.coach.match.Analyzer.Report r = REVIEW;
+        if (r == null) {
+            Text.draw("No game yet", x + 4, y + 6, 9.5f, Text.BOLD, Theme.INK_STRONG);
+            float ty = y + 22;
+            for (String l : Text.wrap("Play a game. When it's over for you (like dying after your bed is gone in Bed Wars), "
+                    + "every fight shows up here in order, with a score.", w - 8, 8, Text.REGULAR)) { Text.draw(l, x + 4, ty, 8, Text.REGULAR, Theme.INK_SOFT); ty += Text.height(8) + 1; }
+            return;
+        }
+        leftTarget = Math.max(0, Math.min(leftMax, leftTarget));
+        leftScroll += (leftTarget - leftScroll) * 0.35f;
+        clip(x - 2, y, w + 4, h);
+        float cy = y + 4 - leftScroll, top = cy;
+        String head = (r.mode.isEmpty() ? "Your game" : r.mode) + (r.server.isEmpty() || r.server.equals("singleplayer") ? "" : " · " + r.server);
+        Text.draw(head, x + 4, cy, 9.5f, Text.BOLD, Theme.INK_STRONG);
+        cy += Text.height(9.5f) + 3;
+        String res = r.result.equals("lost") ? "Lost" : r.result.equals("won") ? "Won" : "Game over";
+        StringBuilder sub = new StringBuilder(res).append(" · ").append(com.sunclient.coach.match.Analyzer.clock(r.seconds * 20))
+                .append(" · ").append(r.kills).append(r.kills == 1 ? " kill" : " kills").append(" · ").append(r.deaths).append(r.deaths == 1 ? " death" : " deaths");
+        Text.draw(sub.toString(), x + 4, cy, 7.5f, Text.MEDIUM, Theme.INK_SOFT);
+        cy += Text.height(7.5f) + 2;
+        String stats = "Hits " + r.hitsLanded + " – " + r.hitsTaken + " · Best combo " + r.longestCombo + (r.swings >= 10 ? " · Accuracy " + Math.round(100.0 * r.hitsLanded / r.swings) + "%" : "");
+        Text.draw(stats, x + 4, cy, 7.5f, Text.MEDIUM, Theme.INK_SOFT);
+        cy += Text.height(7.5f) + 8;
+        Text.draw("FIGHTS · " + r.fights2.size(), x + 4, cy, 6.5f, Text.BOLD, Theme.ACCENT);
+        cy += Text.height(6.5f) + 5;
+        if (r.fights2.isEmpty()) { Text.draw("No fights with other players.", x + 4, cy, 8, Text.REGULAR, Theme.INK_SOFT); cy += 14; }
+        for (int i = 0; i < r.fights2.size(); i++) {
+            final com.sunclient.coach.match.Analyzer.Fight f = r.fights2.get(i);
+            final int idx = i;
+            boolean open = OPEN.contains(i);
+            float rowH = 20;
+            boolean o = hit(x, cy, w, rowH, new Runnable() { public void run() { if (!OPEN.remove(idx)) OPEN.add(idx); } });
+            float fo = fade("fight" + i, o);
+            RenderUtil.roundedRect(x, cy, w, rowH, 7, RenderUtil.lerpColor(Theme.alpha(Theme.SURFACE_LO, 0xE8), Theme.alpha(Theme.ACCENT, 0x30), fo * 0.6f));
+            float ty = cy + (rowH - Text.height(8)) / 2f;
+            Text.draw(Integer.toString(i + 1), x + 8, ty, 7.5f, Text.BOLD, Theme.INK_FAINT);
+            String who = "vs " + f.who;
+            Text.draw(who, x + 22, ty, 8, Text.SEMIBOLD, Theme.INK_STRONG);
+            float after = x + 22 + Text.width(who, 8, Text.SEMIBOLD) + 6;
+            Text.draw(com.sunclient.coach.match.Analyzer.clock(f.start), after, ty + 0.5f, 7, Text.MEDIUM, Theme.INK_FAINT);
+            // right side: result chip, hits, score, chevron
+            float rx = x + w - 14;
+            RenderUtil.push();
+            RenderUtil.translate(rx, cy + rowH / 2f);
+            if (open) RenderUtil.rotate(90);
+            Icons.chevronRight(0, 0, Theme.INK_SOFT);
+            RenderUtil.pop();
+            String sc = Integer.toString(f.score);
+            rx -= 10 + Text.width(sc, 8, Text.BOLD);
+            Text.draw(sc, rx, ty, 8, Text.BOLD, scoreColor(f.score));
+            String hits = f.dealt + "–" + f.taken;
+            rx -= 8 + Text.width(hits, 7.5f, Text.MEDIUM);
+            Text.draw(hits, rx, ty + 0.5f, 7.5f, Text.MEDIUM, Theme.INK_SOFT);
+            String label = f.result.equals("won") ? (f.outcome.equals("final") ? "Final kill" : "Won") : f.result.equals("lost") ? "Died" : "Even";
+            int col = f.result.equals("won") ? 0xFF3FBF6F : f.result.equals("lost") ? 0xFFE0574F : Theme.INK_SOFT;
+            float lw = Text.width(label, 6.5f, Text.BOLD) + 10;
+            rx -= 8 + lw;
+            RenderUtil.roundedRect(rx, cy + 4.5f, lw, 11, 5.5f, Theme.alpha(col, 0x30));
+            Text.centered(label, rx + lw / 2f, cy + 4.5f + (11 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, col);
+            cy += rowH + 3;
+            if (open) {
+                float iy = cy + 2;
+                String line = "Hits " + f.dealt + " – " + f.taken + " · Best combo " + f.combo + " · Comboed " + f.comboTaken
+                        + (f.followUps >= 2 ? " · Sprint hits " + Math.round(100.0 * f.sprintFollowUps / f.followUps) + "%" : "")
+                        + " · " + com.sunclient.coach.match.Analyzer.clock(f.start) + "–" + com.sunclient.coach.match.Analyzer.clock(f.end);
+                for (String l : Text.wrap(line, w - 24, 7.5f, Text.MEDIUM)) { Text.draw(l, x + 14, iy, 7.5f, Text.MEDIUM, Theme.INK); iy += Text.height(7.5f) + 1; }
+                iy += 2;
+                for (String n : f.notes)
+                    for (String l : Text.wrap("• " + n, w - 24, 7.5f, Text.REGULAR)) { Text.draw(l, x + 14, iy, 7.5f, Text.REGULAR, Theme.INK_SOFT); iy += Text.height(7.5f) + 1; }
+                RenderUtil.roundedRect(x + 6, cy, 2, iy - cy, 1, Theme.alpha(Theme.ACCENT, 0xA0));
+                cy = iy + 6;
+            }
+        }
+        unclip();
+        leftMax = Math.max(0, cy - top - h + 8);
+        if (leftMax > 0) {
+            float content = cy - top, th = Math.max(16, h * h / content);
+            RenderUtil.roundedRect(x + w + 3, y + (h - th) * (leftScroll / leftMax), 2.5f, th, 1.25f, Theme.alpha(Theme.INK_SOFT, 0x60));
+        }
+    }
+
+    // ------------------------------------------------------------------ right: the chat
+
+    private void chat(float x, float y, float w, float h) {
         float iy = y + h - 34, ih = 22;
         boolean chips = SunCoach.INSTANCE == null || SunCoach.INSTANCE.suggestions.on();
         float listBottom = iy - 6;
         if (chips) {
-            String[] sug = {"How do I W-tap?", "My last match", "Bridging", "Escaping combos", "Everything you know"};
-            String[] ask = {"how do i w tap", "match", "bridging", "escaping combos", "list"};
-            float cx = x + 14, cy = iy - 20;
+            String[] sug = REVIEW != null ? new String[]{"Why did I lose?", "My worst fight", "How do I W-tap?", "Bridging"}
+                    : new String[]{"How do I W-tap?", "Bridging", "Escaping combos", "Everything you know"};
+            String[] ask = REVIEW != null ? new String[]{"why did i lose", "worst fight", "how do i w tap", "bridging"}
+                    : new String[]{"how do i w tap", "bridging", "escaping combos", "list"};
+            float cx = x + 6, cy = iy - 20;
             for (int i = 0; i < sug.length; i++) {
                 float cw = Text.width(sug[i], 7, Text.SEMIBOLD) + 16;
-                if (cx + cw > x + w - 14) break;
+                if (cx + cw > x + w - 12) break;
                 final String q = ask[i];
                 boolean o = hit(cx, cy, cw, 15, new Runnable() { public void run() { send(q); } });
                 float f = fade("sug" + i, o);
@@ -103,42 +242,43 @@ public class SolAIScreen extends SunScreen {
             }
             listBottom = cy - 6;
         }
-        RenderUtil.roundedRect(x + 12, iy, w - 24, ih, 11, Theme.alpha(Theme.SURFACE_LO, 0xF0));
-        RenderUtil.roundedOutline(x + 12, iy, w - 24, ih, 11, 0.6f, Theme.alpha(Theme.ACCENT, 0x90));
-        float ts = 8 * k(), tx = x + 22, ty = iy + (ih - Text.height(ts)) / 2f;
-        if (input.isEmpty()) Text.draw("Ask Sol anything…", tx, ty, ts, Text.REGULAR, Theme.INK_FAINT);
+        float fx = x + 4, fw = w - 16;
+        RenderUtil.roundedRect(fx, iy, fw, ih, 11, Theme.alpha(Theme.SURFACE_LO, 0xF0));
+        RenderUtil.roundedOutline(fx, iy, fw, ih, 11, 0.6f, Theme.alpha(Theme.ACCENT, 0x90));
+        float ts = 8 * k(), tx = fx + 10, ty = iy + (ih - Text.height(ts)) / 2f;
+        if (input.isEmpty()) Text.draw(REVIEW != null ? "Ask about your game…" : "Ask Sol anything…", tx, ty, ts, Text.REGULAR, Theme.INK_FAINT);
         String shown = input;
-        while (shown.length() > 0 && Text.width(shown, ts, Text.MEDIUM) > w - 70) shown = shown.substring(1);
+        while (shown.length() > 0 && Text.width(shown, ts, Text.MEDIUM) > fw - 46) shown = shown.substring(1);
         float qw = Text.draw(shown, tx, ty, ts, Text.MEDIUM, Theme.INK_STRONG);
         if ((System.currentTimeMillis() / 500) % 2 == 0) RenderUtil.rect(tx + qw + 0.5f, iy + 5, 0.8f, ih - 10, Theme.ACCENT);
-        boolean so = hit(x + w - 34, iy + 2, 20, 18, new Runnable() { public void run() { if (!input.trim().isEmpty()) { send(input.trim()); input = ""; } } });
-        RenderUtil.circle(x + w - 24, iy + ih / 2f, 8, input.trim().isEmpty() ? Theme.alpha(Theme.ACCENT, 0x60) : so ? RenderUtil.lerpColor(Theme.ACCENT, 0xFFFFFFFF, 0.15f) : Theme.ACCENT);
+        float sx = fx + fw - 12;
+        boolean so = hit(sx - 10, iy + 2, 20, 18, new Runnable() { public void run() { if (!input.trim().isEmpty()) { send(input.trim()); input = ""; } } });
+        RenderUtil.circle(sx, iy + ih / 2f, 8, input.trim().isEmpty() ? Theme.alpha(Theme.ACCENT, 0x60) : so ? RenderUtil.lerpColor(Theme.ACCENT, 0xFFFFFFFF, 0.15f) : Theme.ACCENT);
         RenderUtil.push();
-        RenderUtil.translate(x + w - 24, iy + ih / 2f);
+        RenderUtil.translate(sx, iy + ih / 2f);
         RenderUtil.scale(-1, 1);
         Icons.arrowLeft(0, 0, 0xFFFFFFFF);
         RenderUtil.pop();
 
         // the conversation
-        viewTop = y + 40;
+        viewTop = y + 42;
         viewH = listBottom - viewTop;
-        float bw = w - 28;
+        float bw = w - 18;
         float content = 0;
         for (Msg m : HISTORY) content += height(m, bw) + 8;
         scrollMax = Math.max(0, content - viewH);
         if (toBottom) {
-            // show the newest answer from its first line (your question just above it, if it fits)
             float last = HISTORY.isEmpty() ? 0 : height(HISTORY.get(HISTORY.size() - 1), bw) + 8;
             float prev = HISTORY.size() < 2 ? 0 : height(HISTORY.get(HISTORY.size() - 2), bw) + 8;
             float start = content - last - (last + prev <= viewH ? prev : 0);
             scroll = scrollTarget = Math.max(0, Math.min(scrollMax, start));
             toBottom = false;
         }
-        clip(x + 2, viewTop, w - 4, viewH);
+        clip(x, viewTop, w - 6, viewH);
         float my = viewTop - scroll + Math.max(0, viewH - content);
         for (Msg m : HISTORY) {
             float mh = height(m, bw);
-            if (my + mh >= viewTop - 4 && my <= viewTop + viewH + 4) draw(m, x + 14, my, bw);
+            if (my + mh >= viewTop - 4 && my <= viewTop + viewH + 4) draw(m, x + 4, my, bw);
             my += mh + 8;
         }
         unclip();

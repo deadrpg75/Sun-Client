@@ -38,8 +38,21 @@ public final class Analyzer {
         boolean edge;
     }
 
+    /** One fight with one player: a run of hits between you two, ended by a pause, a death or someone else. */
+    public static final class Fight {
+        public String who = "", outcome = "";
+        public int start, end, dealt, taken, combo, comboTaken, followUps, sprintFollowUps, score;
+        /** won (you killed them), lost (you died), even (it broke off). */
+        public String result = "even";
+        public final List<String> notes = new ArrayList<String>();
+    }
+
     public static final class Report {
-        public String opponent = "";
+        public String opponent = "", mode = "", server = "", result = "";
+        /** 0-100: how you did, from the fights, the hits and what went wrong. */
+        public int score;
+        public int kills, finalKills;
+        public final List<Fight> fights2 = new ArrayList<Fight>();
         public int seconds, hitsLanded, swings, attacks, hitsTaken, longestCombo, longestComboTaken, deaths;
         public int sprintFollowUps, followUps, fights, firstHitsWon, flicks, blockHits;
         public final List<Moment> problems = new ArrayList<Moment>(), good = new ArrayList<Moment>();
@@ -78,8 +91,126 @@ public final class Analyzer {
         }
     }
 
+    /** "What went wrong" and "What to improve" for the chat: the review in a few lines. */
+    public static List<Coach.Line> coachLines(Report r) {
+        List<Coach.Line> out = new ArrayList<Coach.Line>();
+        out.add(new Coach.Line("title", "Your review" + (r.mode.isEmpty() ? "" : " · " + r.mode) + " · " + r.score + "/100", null));
+        out.add(new Coach.Line("label", "What went wrong", null));
+        if (r.problems.isEmpty()) out.add(new Coach.Line("text", "Nothing big. " + (r.fights2.isEmpty() ? "" : "You won " + won(r) + " of " + r.fights2.size() + " fights."), null));
+        for (int i = 0; i < Math.min(3, r.problems.size()); i++) {
+            Moment p = r.problems.get(i);
+            out.add(new Coach.Line("step", (i + 1) + ". " + (p.t >= 0 ? "[" + time(p.t) + "] " : "") + p.title, null));
+        }
+        out.add(new Coach.Line("label", "What to improve", null));
+        if (r.problems.isEmpty()) out.add(new Coach.Line("text", "Keep doing what you did. Ask me about any technique to sharpen it.", null));
+        for (int i = 0; i < Math.min(3, r.problems.size()); i++) {
+            Moment p = r.problems.get(i);
+            out.add(new Coach.Line("muted", p.advice, null));
+            if (p.technique != null) out.add(Coach.Line.command("→ Learn: " + p.techniqueName, p.techniqueName));
+        }
+        if (!r.good.isEmpty()) {
+            out.add(new Coach.Line("label", "What went well", null));
+            for (Moment g : r.good) out.add(new Coach.Line("step", "• " + g.title, null));
+        }
+        out.add(new Coach.Line("muted", "Ask me anything about this game, like \"why did I lose to " + (r.opponent.isEmpty() ? "them" : r.opponent) + "\".", null));
+        return out;
+    }
+
+    static int won(Report r) { int n = 0; for (Fight f : r.fights2) if (f.result.equals("won")) n++; return n; }
+
+    /** Your fights in order: player A, then B, then A again are three fights. */
+    static List<Fight> fights(Match m, List<Match.Event> ev) {
+        List<Fight> out = new ArrayList<Fight>();
+        Fight cur = null;
+        Match.Event lastHit = null;
+        int run = 0, runTaken = 0;
+        boolean lastYours = false;
+        for (Match.Event e : ev) {
+            boolean dealt = e.type.equals("hit_dealt"), taken = e.type.equals("hit_taken") && !e.who.isEmpty();
+            if (e.type.equals("death") && cur != null && e.t - cur.end <= 100) { cur.result = "lost"; cur.end = e.t; cur = null; continue; }
+            if (e.type.equals("kill") && !e.who.isEmpty()) {
+                Fight f = cur != null && cur.who.equals(e.who) ? cur : null;
+                for (int i = out.size() - 1; f == null && i >= 0 && e.t - out.get(i).end <= 200; i--) if (out.get(i).who.equals(e.who)) f = out.get(i);
+                if (f != null) { f.result = "won"; if (e.cause.equals("final")) f.outcome = "final"; }
+                if (f == cur) cur = null;
+                continue;
+            }
+            if (!dealt && !taken) continue;
+            if (cur == null || !cur.who.equals(e.who) || e.t - cur.end > FIGHT_GAP * 2) {
+                cur = new Fight();
+                cur.who = e.who;
+                cur.start = e.t;
+                out.add(cur);
+                run = runTaken = 0;
+            }
+            cur.end = e.t;
+            if (dealt) {
+                cur.dealt++;
+                if (lastYours && lastHit != null && e.t - lastHit.t <= COMBO_GAP) { run++; cur.followUps++; if (e.sprint) cur.sprintFollowUps++; } else run = 1;
+                runTaken = 0;
+                cur.combo = Math.max(cur.combo, run);
+            } else {
+                cur.taken++;
+                if (!lastYours && lastHit != null && e.t - lastHit.t <= COMBO_GAP && (e.cause.equals("melee") || e.cause.equals("rod"))) runTaken++; else runTaken = 1;
+                run = 0;
+                cur.comboTaken = Math.max(cur.comboTaken, runTaken);
+            }
+            lastYours = dealt;
+            lastHit = e;
+        }
+        // a hit or two from someone else in the middle of a fight isn't a fight of its own: A, (B once), A = one fight with A;
+        // A, B, A with real fighting each time stays three
+        for (int pass = 0; pass < 3; pass++) {
+            for (int i = 0; i < out.size(); i++) {
+                Fight f = out.get(i);
+                if (f.dealt + f.taken >= 3 || !f.result.equals("even")) continue;
+                Fight before = i > 0 ? out.get(i - 1) : null, after = i + 1 < out.size() ? out.get(i + 1) : null;
+                if (before != null && after != null && before.who.equals(after.who) && after.start - before.end <= FIGHT_GAP * 3) {
+                    merge(before, after);
+                    out.remove(i + 1);
+                    out.remove(i);
+                    i--;
+                } else if (before != null && f.start - before.end <= FIGHT_GAP && before.who.equals(f.who)) { merge(before, f); out.remove(i--); }
+                else if (after != null && after.start - f.end <= FIGHT_GAP && after.who.equals(f.who)) { merge(f, after); out.remove(i + 1); }
+            }
+            for (int i = 1; i < out.size(); i++) {
+                Fight a = out.get(i - 1), b = out.get(i);
+                if (a.who.equals(b.who) && a.result.equals("even") && b.start - a.end <= FIGHT_GAP * 3) { merge(a, b); out.remove(i--); }
+            }
+        }
+        for (java.util.Iterator<Fight> it = out.iterator(); it.hasNext(); ) { Fight f = it.next(); if (f.dealt + f.taken < 3 && f.result.equals("even")) it.remove(); }
+        for (Fight f : out) {
+            int n = f.dealt + f.taken;
+            double share = n == 0 ? 0.5 : f.dealt / (double) n;
+            double sc = 25 + 50 * share + (f.result.equals("won") ? 22 : f.result.equals("lost") ? -22 : 0);
+            if (f.comboTaken >= 4) sc -= 4 * (f.comboTaken - 3);
+            if (f.combo >= 4) sc += 2 * (f.combo - 3);
+            f.score = (int) Math.max(0, Math.min(100, Math.round(sc)));
+            if (f.comboTaken >= 4) f.notes.add("They comboed you " + f.comboTaken + " hits in a row: strafe and change direction after the first hit.");
+            if (f.followUps >= 3 && f.sprintFollowUps / (double) f.followUps < 0.5)
+                f.notes.add("Only " + f.sprintFollowUps + " of " + f.followUps + " follow-up hits had sprint knockback: W-tap between hits.");
+            if (f.combo >= 4) f.notes.add("Nice " + f.combo + "-hit combo.");
+            if (f.dealt == 0 && f.taken > 0) f.notes.add("You didn't land a hit. Back off, reset, and come in at an angle.");
+            if (f.result.equals("lost") && f.dealt >= f.taken) f.notes.add("You out-hit them but still died: watch your health and heal earlier.");
+            if (f.notes.isEmpty()) f.notes.add(f.result.equals("won") ? "Clean fight." : "An even trade.");
+        }
+        return out;
+    }
+
+    /** b's hits go into a (b came later). */
+    private static void merge(Fight a, Fight b) {
+        a.end = Math.max(a.end, b.end);
+        a.dealt += b.dealt; a.taken += b.taken;
+        a.combo = Math.max(a.combo, b.combo); a.comboTaken = Math.max(a.comboTaken, b.comboTaken);
+        a.followUps += b.followUps; a.sprintFollowUps += b.sprintFollowUps;
+        if (!b.result.equals("even")) { a.result = b.result; a.outcome = b.outcome; }
+    }
+
     public static Report analyze(Match m) {
         Report r = new Report();
+        r.mode = m.mode == null ? "" : m.mode;
+        r.server = m.server == null ? "" : m.server;
+        r.result = m.result == null ? "" : m.result;
         r.seconds = Math.max(1, m.ticks / 20);
         List<Match.Event> ev = new ArrayList<Match.Event>(m.events);
         Collections.sort(ev, new Comparator<Match.Event>() {
@@ -181,11 +312,11 @@ public final class Analyzer {
         }
         if (r.fights >= 3 && fightsLost / (double) r.fights >= 0.6) {
             r.problems.add(new Moment(firstFightLost, 2 + fightsLost * 0.3,
-                    "They got the first hit in " + fightsLost + " of " + r.fights + " fights.",
+                    "They got the first hit in " + fightsLost + " of " + r.fights + " exchanges.",
                     "Don't run straight in at full speed. Come in at an angle and slow down just outside their reach, so they swing early.",
                     "spacing", "Spacing & Reach"));
         } else if (r.fights >= 3 && r.firstHitsWon / (double) r.fights >= 0.6) {
-            r.good.add(new Moment(-1, 4, "You got the first hit in " + r.firstHitsWon + " of " + r.fights + " fights.", "", null, null));
+            r.good.add(new Moment(-1, 4, "You got the first hit in " + r.firstHitsWon + " of " + r.fights + " exchanges.", "", null, null));
         }
 
         // ---- 4. rods
@@ -314,6 +445,18 @@ public final class Analyzer {
             public int compare(Moment a, Moment b) { return Double.compare(b.weight, a.weight); }
         });
         while (r.good.size() > 2) r.good.remove(r.good.size() - 1);
+
+        // ---- fights in order, and the score
+        r.fights2.addAll(fights(m, ev));
+        for (Match.Event e : ev) if (e.type.equals("kill")) { r.kills++; if (e.cause.equals("final")) r.finalKills++; }
+        double sum = 0, weight = 0;
+        for (Fight f : r.fights2) { double w = 1 + f.dealt + f.taken; sum += f.score * w; weight += w; }
+        double sc = weight == 0 ? 50 : sum / weight;
+        for (int i = 0; i < Math.min(4, r.problems.size()); i++) sc -= Math.min(6, r.problems.get(i).weight);
+        sc += 3 * r.good.size();
+        if (r.result.equals("won")) sc += 10;
+        else if (r.result.equals("lost")) sc -= 5;
+        r.score = (int) Math.max(0, Math.min(100, Math.round(sc)));
         return r;
     }
 
@@ -328,6 +471,8 @@ public final class Analyzer {
         }
         return n < 5 ? -1 : side / (double) n;
     }
+
+    public static String clock(int ticks) { return time(ticks); }
 
     static String time(int ticks) {
         int s = Math.max(0, ticks / 20);

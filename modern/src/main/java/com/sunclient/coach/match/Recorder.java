@@ -37,7 +37,12 @@ import java.util.Map;
 public final class Recorder {
     public interface Listener { void finished(Match match); }
 
-    private static final int QUIET_END = 600, MIN_HITS = 4;
+    private static final int QUIET_END = 600, QUIET_END_GAME = 4800, MIN_HITS = 4;
+    /** Your bed is gone (the next death is your last), and the last death waiting for its respawn. */
+    private boolean bedLost, respawnPending;
+    private int lastDeath = -9999;
+    /** Everyone you fought in this match, to read kill messages. */
+    private final java.util.Set<String> foes = new java.util.HashSet<String>();
     /** Tests in singleplayer: count hostile mobs as opponents. */
     private static final boolean MOBS = Boolean.getBoolean("sunclient.coach.mobs");
 
@@ -68,6 +73,7 @@ public final class Recorder {
         LivingEntity e = (LivingEntity) target;
         Match.Event a = new Match.Event("attack", t);
         a.who = name(e);
+        foes.add(a.who);
         a.sprint = me.isSprinting();
         a.charge = me.getAttackStrengthScale(0.5f);
         a.flick = Math.abs(Mth.wrapDegrees(me.getYRot() - yawAtTick));
@@ -119,11 +125,72 @@ public final class Recorder {
 
     /** A chat line: the end-of-game message ends the match a moment later. */
     public void onChat(String line) {
-        if (match == null || endIn >= 0) return;
+        if (match == null || mc.player == null) return;
+        String me = mc.player.getName().getString(), low = line.toLowerCase(java.util.Locale.ROOT).trim();
+        boolean fin = low.contains("final kill");
+        if (low.contains("your bed") && (low.contains("destroy") || low.contains("broken") || low.contains("break"))) {
+            if (!bedLost) match.add(new Match.Event("bed_lost", t));
+            bedLost = true;
+        }
+        if (startsWithName(line, me) && (low.contains(" by ") || low.contains("died") || low.contains("void") || low.contains("fell") || low.contains("killed") || low.contains("slain"))) {
+            String by = "";
+            for (String f : foes) if (!f.isEmpty() && line.contains(f)) by = f;
+            if (t - lastDeath > 60) { Match.Event d = death(low.contains("void") || low.contains("fell") ? "void" : "killed"); if (!by.isEmpty()) d.who = by; }
+            if (fin) lost();
+        } else if (line.contains(me)) {
+            for (String f : foes) if (!f.isEmpty() && startsWithName(line, f)) {
+                Match.Event k = match.add(new Match.Event("kill", t));
+                k.who = f;
+                if (fin) k.cause = "final";
+                lastCombat = t;
+                break;
+            }
+        }
+        if (low.contains("you have been eliminated") || low.contains("you are now a spectator") && bedLost) lost();
+        if (endIn >= 0) return;
         for (String s : com.sunclient.module.Modules.AUTO_GG.triggers.get().split(",")) {
             s = s.trim();
-            if (!s.isEmpty() && line.contains(s)) { endIn = 40; return; }
+            if (!s.isEmpty() && line.contains(s)) {
+                endIn = 40;
+                if (match.result.isEmpty() && (low.contains("victory") || low.contains("you won"))) match.result = "won";
+                return;
+            }
         }
+    }
+
+    private static boolean startsWithName(String line, String name) {
+        String l = line.trim();
+        int i = 0;
+        while (i < l.length() && !Character.isLetterOrDigit(l.charAt(i)) && l.charAt(i) != '_') i++;
+        if (l.startsWith("[", i)) { int j = l.indexOf(']', i); if (j > 0) i = j + 1; }
+        l = l.substring(Math.min(i, l.length())).trim();
+        return l.startsWith(name + " ") || l.startsWith(name + "'") || l.equals(name);
+    }
+
+    /** That was your last life: the review comes a moment later. */
+    private void lost() {
+        match.result = "lost";
+        if (endIn < 0 || endIn > 60) endIn = 60;
+    }
+
+    private boolean longGame() {
+        String m = match.mode.toLowerCase(java.util.Locale.ROOT);
+        return bedLost || m.contains("bed") || m.contains("sky") || m.contains("war") || m.contains("uhc") || m.contains("survival") || m.contains("pit");
+    }
+
+    private void mode() {
+        try {
+            net.minecraft.world.scores.Objective o = mc.level.getScoreboard().getDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
+            if (o == null) return;
+            String title = net.minecraft.ChatFormatting.stripFormatting(o.getDisplayName().getString()).trim();
+            String low = title.toLowerCase(java.util.Locale.ROOT);
+            if (low.contains("bed")) match.mode = "Bed Wars";
+            else if (low.contains("sky")) match.mode = "Sky Wars";
+            else if (low.contains("duel")) match.mode = "Duels";
+            else if (low.contains("bridge")) match.mode = "The Bridge";
+            else if (low.contains("uhc")) match.mode = "UHC";
+            else if (match.mode.isEmpty() && !title.isEmpty() && title.length() < 24) match.mode = title;
+        } catch (Throwable ignored) {}
     }
 
     /** Ends the match now. Returns false if nothing was being recorded. */
@@ -145,7 +212,8 @@ public final class Recorder {
         t = now - base;
         match.ticks = t;
         if (endIn >= 0 && --endIn == 0) { finish("game over"); return; }
-        if (t - lastCombat > QUIET_END && nearest(12) == null) { finish("quiet"); return; }
+        if (t % 100 == 0) mode();
+        if (t - lastCombat > (longGame() ? QUIET_END_GAME : QUIET_END) && nearest(12) == null) { finish("quiet"); return; }
 
         LivingEntity near = nearest(12);
         if (prevGround && !me.onGround() && me.getDeltaMovement().y > 0.3 && near != null) {
@@ -162,11 +230,15 @@ public final class Recorder {
         if (prevPot >= 0 && pot < prevPot) match.add(new Match.Event("heal", t)).cause = "pot";
 
         boolean dead = mc.screen instanceof DeathScreen || me.getHealth() <= 0;
-        if (dead && !deadShown) death("killed");
+        if (dead && !deadShown && t - lastDeath > 60) death("killed");
         deadShown = dead;
+        if (respawnPending && !dead && me.onGround() && t - lastDeath > 20 && !me.getAbilities().mayfly) {
+            respawnPending = false;
+            match.add(new Match.Event("respawn", t));
+        }
         if (me.onGround()) lastGroundY = me.getY();
         double moved = Math.sqrt(sq(me.getX() - prevX) + sq(me.getY() - prevY) + sq(me.getZ() - prevZ));
-        if (moved > 10 && prevY < lastGroundY - 6) death("void");
+        if (moved > 10 && prevY < lastGroundY - 6 && t - lastDeath > 60) death("void");
         else if (moved > 10) lastGroundY = me.getY();
 
         if (near != null) {
@@ -216,6 +288,10 @@ public final class Recorder {
         attackOn.clear();
         prevGap = prevPot = -1;
         lastGroundY = mc.player.getY();
+        bedLost = respawnPending = false;
+        lastDeath = -9999;
+        foes.clear();
+        mode();
         SunClient.LOG.info("Sol AI: match started");
     }
 
@@ -239,6 +315,7 @@ public final class Recorder {
         h.cause = cause;
         if (by != null) {
             h.who = name(by);
+            foes.add(h.who);
             h.dist = me.distanceTo(by);
             h.dy = by.getY() - me.getY();
             h.item = item(by);
@@ -247,7 +324,9 @@ public final class Recorder {
         match.add(h);
     }
 
-    private void death(String cause) {
+    private Match.Event death(String cause) {
+        lastDeath = t;
+        respawnPending = true;
         Match.Event d = new Match.Event("death", t);
         d.cause = cause;
         for (int i = match.events.size() - 1; i >= 0; i--) {
@@ -257,6 +336,8 @@ public final class Recorder {
         }
         match.add(d);
         lastCombat = t;
+        if (bedLost) lost();
+        return d;
     }
 
     // ------------------------------------------------------------------ world helpers

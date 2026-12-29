@@ -489,5 +489,6 @@ public final class RenderUtil {
     public static void push() { GlStateManager.pushMatrix(); }
     public static void pop() { GlStateManager.popMatrix(); }
     public static void translate(float x, float y) { GlStateManager.translate(x, y, 0); }
+    public static void rotate(float degrees) { GlStateManager.rotate(degrees, 0, 0, 1); }
     public static void scale(float x, float y) { GlStateManager.scale(x, y, 1f); }
 }
