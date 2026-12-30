@@ -17,7 +17,7 @@ import java.util.Random;
  * computer and sees the others as ghosts; the round ends when one player is left (or, alone, when you're out).
  * Parties are coming soon, so for now you play solo; the leader (you) starts each round with Space.
  */
-abstract class PartyGame extends SunScreen {
+public abstract class PartyGame extends SunScreen {
     static final int LOBBY = 0, COUNTDOWN = 1, PLAYING = 2, OUT = 3, FINISHED = 4;
     private static final float COUNT = 3f;
 
@@ -87,6 +87,9 @@ abstract class PartyGame extends SunScreen {
 
     /** Test hook (AutoTest): starts a round as Space would. */
     public void testStart() { if (room.leader()) room.start(gameId(), 12345L); }
+
+    /** Test hook (AutoTest): a key press. */
+    public void testKey(int key) { keyTyped((char) 0, key); }
 
     protected void out() {
         if (phase != PLAYING) return;

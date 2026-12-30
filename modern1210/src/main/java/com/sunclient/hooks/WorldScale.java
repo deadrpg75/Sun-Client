@@ -15,12 +15,14 @@ import java.util.Arrays;
  * WorldTarget (one per game version) does the drawing.
  */
 public final class WorldScale {
-    private static final float STEP = 0.05f, MIN = 0.5f;
+    private static final float STEP = 0.05f, MIN = 0.5f, SHARP = 0.75f;
     /** The share of a frame's time that shrinks with the number of pixels (measured with Bliss: about 0.6). */
     private static final double PIXELS = 0.6;
 
     /** The size in use, as a share of {@link #base}. */
     private static float auto = 1f;
+    /** Auto never goes below this: half the pixels on a Retina picture, but at least three quarters of the window's plain width. */
+    private static float min = MIN;
     /** The width the world has at 100%, in pixels. */
     private static int base;
     private static final double[] TIMES = new double[1024];
@@ -58,11 +60,12 @@ public final class WorldScale {
         }
         // Every change makes the shader pack build its buffers and its light again, which can be seen. So the size is
         // remembered between sessions, goes down once and far enough, and only goes up where nobody is looking.
-        String k = pack() + "|" + Math.round(Modules.FPS_BOOST.shaderFps.get());
+        String k = pack() + "|" + Math.round(Modules.FPS_BOOST.shaderFps.get()) + "|sharp";
         boolean screen = mc.screen != null;
         if (!k.equals(key) || width != base) {
             key = k;
             base = width;
+            min = Math.max(MIN, Math.min(1f, SHARP * mc.getWindow().getScreenWidth() / base));
             ClientSettings c = ClientSettings.get();
             auto = k.equals(c.shaderWidthFor) && c.shaderWidth > 0 ? size(c.shaderWidth / (float) base) : 1f;
             failed = 2f;
@@ -72,7 +75,7 @@ public final class WorldScale {
         if (mc.level != world) {
             world = mc.level;
             raise(ms);
-            quiet(ms, 8000);              // chunks are still arriving
+            quiet(ms, 20_000);            // chunks, players and their skins are still arriving
         } else if (screen && !screenWas) raise(ms);
         screenWas = screen;
         float s = auto;
@@ -105,9 +108,9 @@ public final class WorldScale {
             easySeconds = 0;
             slowest = slowSeconds++ == 0 ? frame : Math.min(slowest, frame);
             // a few slow seconds can be chunks arriving: four in a row are the shaders
-            if (slowSeconds < 4 || auto <= MIN + 0.01f) return;
+            if (slowSeconds < 4 || auto <= min + 0.01f) return;
             float s = auto;
-            while (s > MIN + 0.01f && predict(slowest, s) > goal * 0.88) s -= STEP;
+            while (s > min + 0.01f && predict(slowest, s) > goal * 0.88) s -= STEP;
             failed = auto;
             set(s, slowest, ms);
         } else {
@@ -132,7 +135,7 @@ public final class WorldScale {
 
     private static double predict(double frame, float s) { return frame * (1 - PIXELS + PIXELS * (s * s) / (auto * auto)); }
 
-    private static float size(float s) { return Math.round(Math.max(MIN, Math.min(1f, s)) / STEP) * STEP; }
+    private static float size(float s) { return Math.round(Math.max(min, Math.min(1f, s)) / STEP) * STEP; }
 
     private static void set(float s, double frame, long ms) {
         float to = size(s);
