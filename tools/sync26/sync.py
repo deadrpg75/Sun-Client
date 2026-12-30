@@ -16,6 +16,9 @@ KEEP = {
     'mixin/HolderReferenceAccess.java',
     'ui/WebImage.java', 'mixin/gui/TextBoxMixin.java', 'util/BrowseTest.java',
     "hooks/AfterglowGrab.java",
+    # OpenGL buffer uploads of 1.21.x; 26.4 draws with Vulkan
+    "hooks/FreshBuffer.java", "mixin/render/GlBufferAccess.java", "mixin/render/FreshBufferMixin.java", "mixin/render/MinimapBufferMixin.java",
+    "hooks/FramePasses.java", "mixin/render/TextureViewMixin.java", "mixin/render/FramePassesMixin.java", "mixin/render/OutlinePassMixin.java",
     "hooks/AfterglowToast.java",
     "mixin/AfterglowMixin.java",
     "mixin/render/WavyCapeMixin.java",

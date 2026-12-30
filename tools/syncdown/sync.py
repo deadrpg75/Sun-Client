@@ -58,13 +58,15 @@ FILE_1210 = {
     'hooks/WorldTarget.java': [
         (r'pass\.bindTexture\("InSampler", small\.getColorTextureView\(\), RenderSystem\.getSamplerCache\(\)\.getClampToEdge\(FilterMode\.LINEAR\)\);',
          'small.getColorTexture().setTextureFilter(FilterMode.LINEAR, false);\n            pass.bindSampler("InSampler", small.getColorTextureView());'),
+        (r'pass\.bindTexture\("InSampler", from\.getColorTextureView\(\), [^\n]*\n\s*pass\.draw\(0, 3\);',
+         'from.getColorTexture().setTextureFilter(FilterMode.LINEAR, false);\n            pass.bindSampler("InSampler", from.getColorTextureView());\n            pass.draw(0, 3);\n            from.getColorTexture().setTextureFilter(FilterMode.NEAREST, false);'),
     ],
     'hooks/HudAlpha.java': [
         (r'(?m)^.*setLineWidth.*\n', ''),
     ],
     'hooks/AfterglowGrab.java': [
         (r'\(long\) w \* h \* 4\)', 'w * h * 4)'),
-        (r'copyTextureToBuffer\(tex, buf, 0L,', 'copyTextureToBuffer(tex, buf, 0,'),
+        (r'copyTextureToBuffer\(small, buf, 0L,', 'copyTextureToBuffer(small, buf, 0,'),
     ],
     'hooks/BackgroundMute.java': [
         (r'mc\.getSoundManager\(\)\.updateCategoryVolume\(SoundSource\.MASTER, gain\);',

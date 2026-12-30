@@ -23,6 +23,9 @@ public final class RetinaSwitch {
 
     public interface Duck { void sun$refresh(); void sun$fullscreen(boolean on); }
 
+    /** Another renderer (Vulkan) draws the game: there is no OpenGL context, so no GL call may be made. */
+    public static final boolean VULKAN = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vulkanmod");
+
     private static Boolean applied;
 
     public static boolean mac() { return System.getProperty("os.name", "").startsWith("Mac"); }
@@ -93,6 +96,7 @@ public final class RetinaSwitch {
     private static final int TEST = Integer.getInteger("sun.test.surface", 0);
 
     private static void check(Minecraft mc) {
+        if (VULKAN) return;
         com.mojang.blaze3d.platform.Window win = mc.getWindow();
         int[] w = new int[1], h = new int[1];
         GLFW.glfwGetWindowSize(win.handle(), w, h);
@@ -167,6 +171,7 @@ public final class RetinaSwitch {
 
     /** Sets the size of the GL surface itself instead of leaving it to the window; 0 = the window's again. */
     private static void backing(int w, int h) {
+        if (VULKAN) return;
         long ctx = CGL.CGLGetCurrentContext();
         if (ctx == 0) return;
         if (w > 0) CGL.CGLSetParameter(ctx, 304, new int[]{w, h});          // kCGLCPSurfaceBackingSize

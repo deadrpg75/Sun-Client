@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Afterglow's encoder side: frames read back from the GPU (bottom-up RGBA, see hooks/AfterglowGrab) are turned into
- * BGRA on a worker thread and handed to the native H.264 encoder (AVFoundation on macOS, Media Foundation on
+ * Afterglow's encoder side: frames read back from the GPU (bottom-up BGRA at the recording's size, see
+ * hooks/AfterglowGrab) are handed on a worker thread to the native H.264 encoder (AVFoundation on macOS, Media Foundation on
  * Windows), the same one the 1.8.9 client uses. A manual recording and the shadow rewind share every frame.
  * Opening and closing a file takes the encoder up to half a second, so only the worker thread ever does it.
  */
@@ -108,14 +108,13 @@ public final class Afterglow {
         }
         var win = Minecraft.getInstance().getWindow();
         int[] in = size(win.getWidth(), win.getHeight());
-        int[] o = outSize(in[0], in[1]);
         File f = new File(dir(), "Afterglow " + stamp() + ".mp4");
         int fps = m.fpsValue(), kbps = m.kbps();
         recordWanted = true;
         recordStart = System.currentTimeMillis();
         say("Recording · F9 to stop");
         job(() -> {
-            if (Boolean.TRUE.equals(ready)) record = open(f.getAbsolutePath(), false, in[0], in[1], o[0], o[1], fps, kbps, 0);
+            if (Boolean.TRUE.equals(ready)) record = open(f.getAbsolutePath(), false, in[0], in[1], in[0], in[1], fps, kbps, 0);
             if (record == 0) { recordWanted = false; say("Couldn't start recording"); }
         });
     }
@@ -154,13 +153,13 @@ public final class Afterglow {
     }
 
     /**
-     * The size frames are recorded at. With Retina for menus only the world has half the window's pixels, so
-     * frames are halved: a recording is as big and as cheap as at 1x.
+     * The size frames are recorded at: the GPU shrinks them (WorldTarget.film) before anything is read back. On a Retina
+     * screen that is the window's plain size, unless "Retina" is chosen: four times the pixels to read and to encode.
      */
-    private static int[] size(int w, int h) {
-        ClientSettings s = ClientSettings.get();
-        boolean menu = RetinaSwitch.mac() && s.retina && s.lowResWorld && w > Minecraft.getInstance().getWindow().getScreenWidth() * 1.5f;
-        return menu ? new int[]{w / 2, h / 2} : new int[]{w, h};
+    public static int[] size(int w, int h) {
+        int plain = Minecraft.getInstance().getWindow().getScreenWidth();
+        boolean retina = RetinaSwitch.mac() && w > plain * 1.5f && !Modules.AFTERGLOW.resolution.is("Retina");
+        return retina ? outSize(w / 2, h / 2) : outSize(w, h);
     }
 
     private static boolean shadowWanted() {
@@ -169,7 +168,7 @@ public final class Afterglow {
     }
 
     /** Render thread, once per frame before it is shown: true = read this frame back now. */
-    public static boolean wantFrame(int w, int h) {
+    public static boolean wantFrame() {
         if (!recordWanted && !shadowWanted()) return false;
         if (ready == null) startWorker();
         if (!Boolean.TRUE.equals(ready)) return false;
@@ -179,50 +178,22 @@ public final class Afterglow {
         return true;
     }
 
-    /** Called with the mapped GPU copy (RGBA, bottom-up, 4 bytes a pixel): converted and queued for the encoder. */
     private static boolean firstFrame = true;
+    /** Called with the mapped GPU copy (BGRA, bottom-up, 4 bytes a pixel, already at the recording's size): queued for the encoder. */
     public static void frame(ByteBuffer src, int w, int h, long ns) {
         if (firstFrame) { firstFrame = false; com.sunclient.SunClient.LOG.info("Afterglow: first frame {}x{}", w, h); }
-        // the render thread only copies the mapped pixels; turning them into BGRA (and halving 2x frames) happens on
-        // the encoder thread, which was ~9% of a frame on the render thread
         int size = w * h * 4;
-        ByteBuffer raw = rawPool.poll();
-        if (raw == null || raw.capacity() != size) raw = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN);
-        raw.clear();
+        ByteBuffer px = pool.poll();
+        if (px == null || px.capacity() != size) px = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN);
+        px.clear();
         ByteBuffer in = src.duplicate();
         in.limit(Math.min(in.limit(), in.position() + size));
-        raw.put(in);
+        px.put(in);
+        px.clear();
         waiting.incrementAndGet();
-        queue.add(new Object[]{raw, w, ns, h, Boolean.TRUE});
+        queue.add(new Object[]{px, w, ns, h});
         startWorker();
     }
-
-    private static final ArrayBlockingQueue<ByteBuffer> rawPool = new ArrayBlockingQueue<>(4);
-
-    /** Raw RGBA from the GPU to the BGRA frame the encoder takes (at the recording size). */
-    private static Object[] convert(Object[] f) {
-        ByteBuffer src = ((ByteBuffer) f[0]).duplicate().order(ByteOrder.LITTLE_ENDIAN);
-        int w = (Integer) f[1], h = (Integer) f[3];
-        int[] to = size(w, h);
-        int tw = to[0], th = to[1], size = tw * th * 4;
-        ByteBuffer dst = pool.poll();
-        if (dst == null || dst.capacity() != size) dst = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN);
-        dst.clear();
-        if (tw == w) {
-            for (int i = 0; i < size; i += 4) dst.putInt(i, bgra(src.getInt(i)));
-        } else {
-            int row = w * 4;
-            for (int y = 0, i = 0; y < th; y++) for (int x = 0, a = y * 2 * row; x < tw; x++, a += 8, i += 4)
-                dst.putInt(i, bgra(mid(mid(src.getInt(a), src.getInt(a + 4)), mid(src.getInt(a + row), src.getInt(a + row + 4)))));
-        }
-        rawPool.offer((ByteBuffer) f[0]);
-        return new Object[]{dst, tw, f[2], th};
-    }
-
-    /** 0xAABBGGRR to 0xAARRGGBB, opaque. */
-    private static int bgra(int p) { return (p & 0x0000FF00) | (p & 0xFF) << 16 | (p >> 16) & 0xFF | 0xFF000000; }
-    /** The colour halfway between two, all four parts at once. */
-    private static int mid(int a, int b) { return (a & b) + (((a ^ b) & 0xFEFEFEFE) >>> 1); }
 
     private static void startWorker() {
         if (worker != null) return;                     // render thread: never wait for the encoder's lock
@@ -239,10 +210,6 @@ public final class Afterglow {
         while (true) {
             try {
                 Object next = queue.poll(500, TimeUnit.MILLISECONDS);
-                // pixels are converted before taking the lock (the render thread takes it to start / stop recordings)
-                if (next instanceof Object[] raw && raw.length > 4) {
-                    try { next = convert(raw); } catch (Throwable t) { waiting.decrementAndGet(); rawPool.offer((ByteBuffer) raw[0]); throw t; }
-                }
                 synchronized (Afterglow.class) {
                     if (next instanceof Runnable job) job.run();
                     else if (next != null) encode((Object[]) next);
@@ -267,8 +234,7 @@ public final class Afterglow {
             if (shadow != 0 && !fits(shadow, w, h)) endShadow();
             if (shadow == 0 && !saving && shadowWanted()) {
                 var m = Modules.AFTERGLOW;
-                int[] o = outSize(w, h);
-                shadow = open(new File(dir(), ".shadow").getAbsolutePath(), true, w, h, o[0], o[1], m.fpsValue(), m.kbps(), m.length.get().intValue());
+                shadow = open(new File(dir(), ".shadow").getAbsolutePath(), true, w, h, w, h, m.fpsValue(), m.kbps(), m.length.get().intValue());
                 com.sunclient.SunClient.LOG.info("Afterglow: rewind started at {}x{}", w, h);
             }
             if (record != 0) write(record, px, w, h, ns);

@@ -18,6 +18,7 @@ public abstract class AfterglowMixin {
 
     @Inject(method = "runTick", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = "ldc=updateDisplay"), require = 0)
     private void sun$grab(CallbackInfo ci) {
+        com.sunclient.util.AutoTest.frameDone();
         try { com.sunclient.hooks.AfterglowGrab.frame(); } catch (Throwable t) { com.sunclient.SunClient.LOG.warn("Afterglow: {}", t.toString()); }
     }
 }

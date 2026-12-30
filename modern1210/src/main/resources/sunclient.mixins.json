@@ -76,7 +76,13 @@
     "render.EmoteCameraMixin",
     "EmoteTurnMixin",
     "EmoteLayersMixin",
-    "render.TntRendererMixin"
+    "render.TntRendererMixin",
+    "render.GlBufferAccess",
+    "render.FreshBufferMixin",
+    "render.MinimapBufferMixin",
+    "render.TextureViewMixin",
+    "render.FramePassesMixin",
+    "render.OutlinePassMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

@@ -118,7 +118,21 @@ public final class AutoTest {
         com.sunclient.util.NowPlaying.testTrack(t);
     }
 
+    private static String late;
+
+    /** VulkanMod clears the picture before the ticks: with it the screenshot waits for the end of the frame. */
+    public static void frameDone() {
+        if (late == null) return;
+        String name = late;
+        late = null;
+        grab(Minecraft.getInstance(), name);
+    }
+
     static void shot(Minecraft mc, String name) {
+        if (com.sunclient.hooks.RetinaSwitch.VULKAN) late = name; else grab(mc, name);
+    }
+
+    private static void grab(Minecraft mc, String name) {
         File dir = new File(mc.gameDirectory, "screenshots");
         dir.mkdirs();
         Screenshot.grab(mc.gameDirectory, "sunclient-" + name + ".png", mc.getMainRenderTarget(), 1, c -> {});

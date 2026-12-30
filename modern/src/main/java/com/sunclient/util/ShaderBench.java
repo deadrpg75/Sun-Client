@@ -163,6 +163,13 @@ public final class ShaderBench {
                     if (m.id.equals(kv[0])) m.setEnabled(!"off".equals(kv[1]));
                 continue;
             }
+            if (tok.startsWith("passes=")) { Class.forName("com.sunclient.hooks.FramePasses").getField("on").setBoolean(null, !tok.endsWith("off")); continue; }
+            if (tok.startsWith("cmd:")) { mc.player.connection.sendCommand(tok.substring(4).replace('+', ' ')); continue; }
+            if (tok.startsWith("set:")) {                      // a switch of ClientSettings
+                String[] kv = tok.substring(4).split("=", 2);
+                com.sunclient.config.ClientSettings.class.getField(kv[0]).setBoolean(com.sunclient.config.ClientSettings.get(), Boolean.parseBoolean(kv[1]));
+                continue;
+            }
             if (tok.startsWith("opt:")) { setOption(mc, tok.substring(4)); continue; }
             rest.append(rest.length() == 0 ? "" : " ").append(tok);
         }

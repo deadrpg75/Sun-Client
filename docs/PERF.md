@@ -373,3 +373,15 @@ Removing Iris, Shield Fixes and WalksyLib made no difference. Not measured: true
 screen); macOS may let a fullscreen Metal layer present faster.
 Test fixes: hidden 26.4 test windows are now shown see-through behind every window and never fullscreen (a never
 shown window got frames taken at a fixed rate), Solar Flare's tabbed-out limit is skipped in hidden tests.
+
+## Max quality at full Retina, 1.21.11 (2026-12-30)
+
+2940x1846, render distance 16, fancy, shaders off, owner's mods, forest. The fanless M4 swings a lot with heat and
+other programs, so only rounds next to each other in one run count.
+
+- Afterglow copied the full 2x picture back: now the GPU shrinks it to the recording's size (WorldTarget.film).
+- Xaero's Minimap made the CPU wait for the GPU at every buffer write, ~42% of a frame: hooks/FreshBuffer.
+- About ten full-screen passes a frame, several for nothing: hooks/FramePasses keeps world, hand and HUD on one
+  framebuffer. Off / on, recorder off: 160 / 249, 135 / 150, 97 / 109 FPS.
+- Low Power Mode alone: 22-25 FPS with the same settings.
+- With VulkanMod (hooks/RetinaSwitch.VULKAN) no OpenGL call may be made; 113-120 FPS there.

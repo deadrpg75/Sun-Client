@@ -71,6 +71,33 @@ public final class WorldTarget {
         }
     }
 
+    // ------------------------------------------------------------------ Afterglow's frames
+
+    private static RenderTarget film;
+    private static RenderPipeline filmPipeline;
+
+    /** The finished frame at the recording's size and in the encoder's byte order (BGRA), made by the GPU. */
+    public static RenderTarget film(RenderTarget from, int w, int h) {
+        if (film == null) film = new TextureTarget("Sun Client film", w, h, GpuFormat.RGBA8_UNORM, null);
+        else if (film.width != w || film.height != h) film.resize(w, h);
+        if (filmPipeline == null) filmPipeline = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                .withLocation(Identifier.fromNamespaceAndPath("sunclient", "pipeline/film"))
+                .withVertexShader("core/screentriangle")
+                .withFragmentShader(Identifier.fromNamespaceAndPath("sunclient", "core/film"))
+                .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
+                .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
+                .withColorTargetState(ColorTargetState.DEFAULT)
+                .build();
+        try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sun Client film",
+                net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, film.getColorTextureView())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(filmPipeline, pass.activeSubpass()));
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("InSampler", from.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR));
+            pass.draw(3, 1, 0, 0);
+        }
+        return film;
+    }
+
     /** Draws the small picture over the whole of "to", sharpened. */
     public static void upscale(RenderTarget to) {
         if (pipeline == null) pipeline = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)

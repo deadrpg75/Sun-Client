@@ -595,7 +595,7 @@ public final class Extras {
         public final Setting.Num length = add(new Setting.Num("Rewind length", 30, 10, 300, 10).suffix(" s"));
         public final Setting.Choice fps = add(new Setting.Choice("Frame rate", "60 fps", "60 fps", "30 fps"));
         public final Setting.Choice quality = add(new Setting.Choice("Quality", "High", "High", "Medium", "Low"));
-        public final Setting.Choice resolution = add(new Setting.Choice("Resolution", "Native", "Native", "1080p", "720p"));
+        public final Setting.Choice resolution = add(new Setting.Choice("Resolution", "Native", "Native", "1080p", "720p", "Retina"));
         public Afterglow() { super("recorder", "Afterglow", "Record clips, save last 30s", Category.UTILITY, false); }
         public int fpsValue() { return fps.is("30 fps") ? 30 : 60; }
         public int kbps() { return quality.is("Low") ? 12000 : quality.is("Medium") ? 25000 : 50000; }

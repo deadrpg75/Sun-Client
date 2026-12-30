@@ -13,14 +13,17 @@ public final class AfterglowGrab {
     private AfterglowGrab() {}
 
     public static void frame() {
+        if (!Minecraft.getInstance().isGameLoadFinished()) return;          // the shader comes with the resources
         RenderTarget rt = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         GpuTexture tex = rt.getColorTexture();
-        int w = rt.width, h = rt.height;
-        if (tex == null || tex.getFormat().blockSize() != 4 || !Afterglow.wantFrame(w, h)) return;
+        if (tex == null || tex.getFormat().blockSize() != 4 || !Afterglow.wantFrame()) return;
+        int[] size = Afterglow.size(rt.width, rt.height);
+        int w = size[0], h = size[1];
+        GpuTexture small = WorldTarget.film(rt, w, h).getColorTexture();
         long ns = System.nanoTime();
         GpuBuffer buf = RenderSystem.getDevice().createBuffer(() -> "Afterglow frame", 9, (long) w * h * 4);
         Afterglow.inFlight.incrementAndGet();
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(tex, buf, 0L, 0);
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(small, buf, 0L, 0);
         RenderSystem.queueFencedTask(() -> {
             try (GpuBufferSlice.MappedView v = buf.map(true, false)) {
                 Afterglow.frame(v.data(), w, h, ns);

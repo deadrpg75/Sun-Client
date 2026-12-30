@@ -26,6 +26,17 @@ public abstract class MinecraftMixin {
     }
 
     /** macOS: nothing is drawn to the window while it goes in or out of fullscreen. */
-    @org.spongepowered.asm.mixin.injection.Redirect(method = "runTick", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;blitToScreen()V"))
-    private void sun$toScreen(com.mojang.blaze3d.pipeline.RenderTarget t) { if (com.sunclient.hooks.MacFullscreen.frame((net.minecraft.client.Minecraft) (Object) this)) t.blitToScreen(); }
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "runTick", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;blitToScreen()V"))
+    private void sun$toScreen(com.mojang.blaze3d.pipeline.RenderTarget t, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> blit) {
+        if (com.sunclient.hooks.MacFullscreen.frame((net.minecraft.client.Minecraft) (Object) this)) blit.call(t);
+    }
+
+    /** The world clears the picture itself: the clear before it is a pass of its own for nothing. */
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "runTick", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;ILcom/mojang/blaze3d/textures/GpuTexture;D)V"), require = 0)
+    private void sun$clearOnce(com.mojang.blaze3d.systems.CommandEncoder e, com.mojang.blaze3d.textures.GpuTexture color, int c, com.mojang.blaze3d.textures.GpuTexture depth, double d,
+                               com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> clear, boolean renderLevel) {
+        net.minecraft.client.Minecraft mc = (net.minecraft.client.Minecraft) (Object) this;
+        if (com.sunclient.hooks.FramePasses.on && renderLevel && mc.level != null && mc.player != null && mc.isGameLoadFinished() && !mc.noRender) return;
+        clear.call(e, color, c, depth, d);
+    }
 }

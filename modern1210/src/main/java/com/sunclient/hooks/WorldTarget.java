@@ -72,6 +72,38 @@ public final class WorldTarget {
         }
     }
 
+    // ------------------------------------------------------------------ Afterglow's frames
+
+    private static RenderTarget film;
+    private static RenderPipeline filmPipeline;
+
+    /** The finished frame at the recording's size and in the encoder's byte order (BGRA), made by the GPU. */
+    public static RenderTarget film(RenderTarget from, int w, int h) {
+        if (film == null) film = new TextureTarget("Sun Client film", w, h, false);
+        else if (film.width != w || film.height != h) film.resize(w, h);
+        if (filmPipeline == null) {
+            var b = RenderPipeline.builder()
+                .withLocation(ResourceLocation.fromNamespaceAndPath("sunclient", "pipeline/film"))
+                .withVertexShader("core/screenquad")
+                .withFragmentShader(ResourceLocation.fromNamespaceAndPath("sunclient", "core/film"))
+                .withSampler("InSampler")
+                .withDepthWrite(false)
+                .withDepthTestFunction(com.mojang.blaze3d.platform.DepthTestFunction.NO_DEPTH_TEST)
+                .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
+            if (RetinaSwitch.VULKAN) b.withShaderDefine("FLIP");
+            filmPipeline = b.build();
+        }
+        try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sun Client film", film.getColorTextureView(), OptionalInt.empty())) {
+            pass.setPipeline(filmPipeline);
+            RenderSystem.bindDefaultUniforms(pass);
+            from.getColorTexture().setTextureFilter(FilterMode.LINEAR, false);
+            pass.bindSampler("InSampler", from.getColorTextureView());
+            pass.draw(0, 3);
+            from.getColorTexture().setTextureFilter(FilterMode.NEAREST, false);
+        }
+        return film;
+    }
+
     /** Draws the small picture over the whole of "to", sharpened. */
     public static void upscale(RenderTarget to) {
         if (pipeline == null) pipeline = RenderPipeline.builder()
