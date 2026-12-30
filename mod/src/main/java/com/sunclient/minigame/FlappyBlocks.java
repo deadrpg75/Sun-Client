@@ -61,6 +61,7 @@ public class FlappyBlocks extends GuiScreen {
         if (key == Keyboard.KEY_ESCAPE) { mc.displayGuiScreen(parent); return; }
         if (key == Keyboard.KEY_SPACE || key == Keyboard.KEY_W || key == Keyboard.KEY_UP) flap();
         if (key == Keyboard.KEY_R && state == 2) reset();
+        if ((key == Keyboard.KEY_Q || key == Keyboard.KEY_E) && state == 0) Wingset.next(key == Keyboard.KEY_Q ? -1 : 1);
     }
 
     @Override
@@ -173,7 +174,7 @@ public class FlappyBlocks extends GuiScreen {
         fr.drawStringWithShadow("Flappy Blocks  §7" + LEVELS[level] + (level == 3 ? "  §e" + WIN_SCORE + " to win the Elytra Wings" : ""), 8, 8, 0xFFFFFF);
         Integer best = ClientSettings.get().best.get("flappy_" + level);
         fr.drawStringWithShadow("§7Best §f" + (best == null ? 0 : best), 8, 20, 0xFFFFFF);
-        if (state == 0) Panel.center(this, "Press Space to fly", "Space, W or click flaps your wings. Esc to leave.");
+        if (state == 0) { Panel.center(this, "Press Space to fly", "Space, W or click flaps your wings. Esc to leave."); Wingset.draw(this, height / 2 + 34); }
         if (state == 2) Panel.center(this, won ? "§6You won the Elytra Wings!" : "Crashed!", "Score " + score + (won ? "  §a✔ wings unlocked in the Solarium" : "") + "   §7Space to try again, Esc to leave");
         if (won && state == 1) fr.drawStringWithShadow("§6✦ Elytra Wings unlocked! Keep going.", width / 2f - fr.getStringWidth("✦ Elytra Wings unlocked! Keep going.") / 2f, 48, 0xFFFFFF);
         GameSound.draw(this, mouseX, mouseY);

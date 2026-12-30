@@ -71,6 +71,8 @@ public final class ClientSettings {
     public java.util.Map<String, Integer> best = new java.util.HashMap<String, Integer>();
     /** Minigames: sound effects and music, each with a mute button in the game's corner. */
     public boolean gameSounds = true, gameMusic = true;
+    /** What you fly with in Flappy Blocks and Ghost Glide: "" = elytra, else the id of wings you own. */
+    public String gameWings = "";
     /** You lead the party (others can be promoted too). */
     public boolean youLead = true;
 

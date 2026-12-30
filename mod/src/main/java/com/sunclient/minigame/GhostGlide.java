@@ -50,6 +50,7 @@ public class GhostGlide extends PartyGame {
     @Override
     void gameKey(char c, int key) {
         if (key == Keyboard.KEY_SPACE || key == Keyboard.KEY_W || key == Keyboard.KEY_UP) flap();
+        if ((key == Keyboard.KEY_Q || key == Keyboard.KEY_E) && phase == LOBBY) Wingset.next(key == Keyboard.KEY_Q ? -1 : 1);
     }
 
     @Override
@@ -165,7 +166,7 @@ public class GhostGlide extends PartyGame {
             String sc = String.valueOf((int) score());
             fr.drawStringWithShadow(sc, width / 6f - fr.getStringWidth(sc) / 2f, 8, 0xFFFFFF);
             GlStateManager.popMatrix();
-        }
+        } else Wingset.draw(this, height / 2 + 34);
     }
 
     private static float vy(Ghost g) { return com.sunclient.net.GameRoom.f(g.st, "vy"); }

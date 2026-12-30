@@ -25,11 +25,14 @@ public final class Setups {
                 o.mipmapLevels().set(2); o.entityShadows().set(true); o.biomeBlendRadius().set(1);
                 s.impactView = "balanced";
                 s.retina = true;
+                s.lowResWorld = true;
                 break;
             case "Max quality":
                 o.graphicsPreset().set(GraphicsPreset.FANCY);
                 o.renderDistance().set(16);
                 s.impactView = "quality";
+                s.retina = true;
+                s.lowResWorld = false;
                 break;
             default:
                 o.graphicsPreset().set(GraphicsPreset.CUSTOM);

@@ -33,6 +33,7 @@ public final class AutoTest {
     private static int step, wait;
     private static com.sunclient.ui.SolarSprint sprintTest;
     private static com.sunclient.ui.FlappyBlocks flappyTest;
+    private static com.sunclient.ui.PartyGame partyTest;
     private static final com.sunclient.module.Module[] TEST_MODS = {com.sunclient.module.Modules.WAYPOINTS, com.sunclient.module.Modules.BIOME,
             com.sunclient.module.Modules.HEIGHT_LIMIT, com.sunclient.module.Modules.POTION_COUNTER, com.sunclient.module.Modules.NAMETAG};
     private static boolean[] testWas;
@@ -157,8 +158,8 @@ public final class AutoTest {
                 if (!after(screenIndex == 0 ? 2 : 25)) break;
                 if (screenIndex > 0) shot(mc, SCREEN_NAMES[screenIndex - 1]);
                 if (screenIndex >= SCREEN_NAMES.length) {
-                    if (Boolean.getBoolean("sunclient.autotest.menusOnly")) { mc.stop(); break; }
                     if (Boolean.getBoolean("sunclient.autotest.sprint")) { step = 80; break; }
+                    if (Boolean.getBoolean("sunclient.autotest.menusOnly")) { mc.stop(); break; }
                     step = 5;
                     break;
                 }
@@ -360,7 +361,23 @@ public final class AutoTest {
                 break;
             case 291:
                 if (wait % 9 == 0) flappyTest.testFlap();
-                if (after(60)) { shot(mc, "35_flappy_flying"); mc.stop(); }
+                if (after(60)) { shot(mc, "35_flappy_flying"); partyTest = new com.sunclient.ui.GhostGlide(null); mc.setScreen(partyTest); step = 292; }
+                break;
+            case 292: // Ghost Glide: lobby, then a round; Prism Party the same
+                if (after(25)) { shot(mc, "36_glide_lobby"); partyTest.testStart(); step = 293; }
+                break;
+            case 293:
+                if (wait % 9 == 0) partyTest.testKey(com.sunclient.ui.Keyboard.KEY_SPACE);
+                if (after(110)) { shot(mc, "37_glide_flying"); partyTest = new com.sunclient.ui.PrismParty(null); mc.setScreen(partyTest); step = 294; }
+                break;
+            case 294:
+                if (after(25)) { shot(mc, "38_prism_lobby"); partyTest.testStart(); step = 295; }
+                break;
+            case 295:
+                if (after(110)) { shot(mc, "39_prism_playing"); step = 296; }
+                break;
+            case 296:
+                if (after(20)) mc.stop();
                 break;
             case 82:
                 if (after(25)) { shot(mc, "31_sprint_ready"); sprintTest.testStart(); step = 83; }

@@ -20,7 +20,13 @@ final class SettingsSync {
 
     static File dir(Paths paths) { return new File(paths.base, "shared-settings"); }
     /** Each Minecraft version has its own shared copy (their options.txt files aren't compatible). */
-    static File dir(Paths paths, Instance in) { return in.modern() ? new File(paths.base, "shared-settings-" + in.version) : dir(paths); }
+    /** With "Separate settings for each account" on: the account playing now, whose shared copy is used. */
+    static volatile String account;
+
+    static File dir(Paths paths, Instance in) {
+        File d = in.modern() ? new File(paths.base, "shared-settings-" + in.version) : dir(paths);
+        return account == null ? d : new File(d, "accounts/" + account);
+    }
 
     /**
      * Before v0.6 the 1.8.9 client saved config/vortex.json, config/vortex-client.json and config/vortex/: rename them

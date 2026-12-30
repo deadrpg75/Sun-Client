@@ -289,6 +289,9 @@ public final class Art {
 
     // ------------------------------------------------------------------ wings (4096 x 2048: root at the left, tip at the right)
 
+    /** The wing's picture as a texture (white until it is painted), for drawing outside GL (the minigames). */
+    public static net.minecraft.resources.Identifier wingTexture(Cosmetic c) { return HiTex.location("wing_" + c.id, 4096, 2048, wingPainter(c)); }
+
     public static void bindWing(Cosmetic c) { HiTex.bind("wing_" + c.id, 4096, 2048, wingPainter(c)); }
 
     private static HiTex.Painter wingPainter(final Cosmetic c) {

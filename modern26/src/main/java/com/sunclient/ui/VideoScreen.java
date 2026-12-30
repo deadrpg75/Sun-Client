@@ -90,8 +90,9 @@ public class VideoScreen extends SunSettingsScreen {
         set(o.improvedTransparency(), q == 3);
         if (q == 0) { set(o.enableVsync(), false); set(o.framerateLimit(), 260); }
         if (MAC) {
-            s.retina = true;
-            s.lowResWorld = q < 1;                 // all but Max FPS keep the world at full Retina resolution
+            // Max FPS: Retina off; Balanced: Menus only; Quality and Ultra: Full
+            s.retina = q > 0;
+            s.lowResWorld = q < 2;
             s.syncRetina();
         }
         s.videoPreset = preset;
@@ -177,10 +178,6 @@ public class VideoScreen extends SunSettingsScreen {
         y = section("More", null, x, y);
         y = row(x, y, colW, "More video options", original != null && original.getClass().getName().contains("sodium")
                 ? "Sodium's full settings page." : "Minecraft's own video settings page.", button("More", () -> { bypass = true; try { mc.gui.setScreen(original != null ? original : new net.minecraft.client.gui.screens.options.VideoSettingsScreen(parent, mc, mc.options)); } finally { bypass = false; } }));
-        y = row(x, y, colW, "Sun Client video settings", "Off: the Video Settings button opens Minecraft's (or Sodium's) page again.", toggleControl("sunvideo", s.sunVideo, () -> {
-            s.sunVideo = false; bypass = true;
-            try { mc.gui.setScreen(original != null ? original : new net.minecraft.client.gui.screens.options.VideoSettingsScreen(parent, mc, mc.options)); } finally { bypass = false; }
-        }));
 
         unclip();
         scrollMax = Math.max(0, (y + scroll) - (viewTop + viewH) + 12);

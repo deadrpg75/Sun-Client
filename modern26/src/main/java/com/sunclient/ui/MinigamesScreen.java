@@ -26,7 +26,7 @@ public class MinigamesScreen extends SunScreen {
         Text.draw("Best  " + s.bestSprint, cx[0] + 12, cyy[0] + ch - 50, 8, Text.SEMIBOLD, Theme.INK);
         button("play-sprint", "PLAY", cx[0] + 12, cyy[0] + ch - 30, 90, 18, true, () -> mc.gui.setScreen(new SolarSprint(this)));
 
-        card(cx[1], cyy[1], cw, ch, "Flappy Blocks", "Fly between block pillars. 25 on Insane wins the Phoenix Wings.");
+        card(cx[1], cyy[1], cw, ch, "Flappy Blocks", "Glide with your elytra between block pillars. 25 on Insane wins the Phoenix Wings.");
         int[] best = s.bestFlappy == null || s.bestFlappy.length < 4 ? new int[4] : s.bestFlappy;
         float bw = (cw - 24 - 9) / 4f;
         for (int l = 0; l < 4; l++) {
@@ -36,13 +36,11 @@ public class MinigamesScreen extends SunScreen {
             button("flappy" + l, FlappyBlocks.LEVELS[l], bx, cyy[1] + ch - 30, bw, 18, l == 1, () -> mc.gui.setScreen(new FlappyBlocks(this, lv)));
         }
 
-        card(cx[2], cyy[2], cw, ch, "Party Games", "Ghost Glide races and Prism Party with your friends.");
-        float py = cyy[2] + ch - 48;
-        for (String g : new String[]{"Ghost Glide", "Prism Party"}) {
-            Text.draw("• " + g, cx[2] + 12, py, 7.5f, Text.MEDIUM, Theme.INK);
-            py += 11;
-        }
-        String soon = "COMING SOON";
+        card(cx[2], cyy[2], cw, ch, "Party Games", "Ghost Glide and Prism Party. Solo for now, parties coming soon.");
+        float pw = (cw - 24 - 6) / 2f;
+        button("play-glide", "Ghost Glide", cx[2] + 12, cyy[2] + ch - 30, pw, 18, false, () -> mc.gui.setScreen(new GhostGlide(this)));
+        button("play-prism", "Prism Party", cx[2] + 12 + pw + 6, cyy[2] + ch - 30, pw, 18, false, () -> mc.gui.setScreen(new PrismParty(this)));
+        String soon = "PARTIES SOON";
         float sw = Text.width(soon, 6.5f, Text.BOLD) + 14;
         RenderUtil.roundedRect(cx[2] + cw - sw - 10, cyy[2] + 12, sw, 13, 6.5f, Theme.alpha(Theme.ACCENT, 0x40));
         Text.draw(soon, cx[2] + cw - sw - 3, cyy[2] + 12 + (13 - Text.height(6.5f)) / 2f, 6.5f, Text.BOLD, Theme.ACCENT);

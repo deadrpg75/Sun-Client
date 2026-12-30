@@ -18,6 +18,8 @@ final class Settings {
     boolean nativeArm64 = true;
     /** Same video / OptiFine / Sun settings in every instance (see SettingsSync). */
     boolean syncSettings = true;
+    /** Each account keeps its own settings, key binds, worlds and servers (AccountData). */
+    boolean perAccount;
     /** Mods move to the newest version for their Minecraft version before Play (ModUpdates). */
     boolean updateMods = true;
     /** Launcher look: "Auto" (follows macOS light / dark), "Sunrise" or "Sunset". */
@@ -36,7 +38,7 @@ final class Settings {
     /** Asked once whether to bring packs, servers and worlds over from other launchers (Migrate). */
     boolean migrateAsked;
     /** Instances from before "Max FPS" meant Retina off were changed (MaxFps). */
-    boolean maxFpsRetina;
+    boolean maxFpsRetina, maxFpsRetina2;
     /** Updates: also offer pre-releases (every Sun Client release is one for now). */
     boolean betaUpdates = true;
     /** Windows: run the game on the dedicated GPU (per-program Windows graphics preference for its Java). */
@@ -117,6 +119,7 @@ final class Settings {
             curseforgeKey = p.getProperty("curseforgeKey", curseforgeKey);
             nativeArm64 = Boolean.parseBoolean(p.getProperty("nativeArm64", String.valueOf(nativeArm64)));
             syncSettings = Boolean.parseBoolean(p.getProperty("syncSettings", String.valueOf(syncSettings)));
+            perAccount = Boolean.parseBoolean(p.getProperty("perAccount", "false"));
             updateMods = Boolean.parseBoolean(p.getProperty("updateMods", String.valueOf(updateMods)));
             theme = p.getProperty("theme", theme);
             themeSwitch = Boolean.parseBoolean(p.getProperty("themeSwitch", String.valueOf(themeSwitch)));
@@ -143,6 +146,7 @@ final class Settings {
             notificationsAsked = Boolean.parseBoolean(p.getProperty("notificationsAsked", "false"));
             Opening.earlyAccess = Boolean.parseBoolean(p.getProperty("earlyAccess", "true"));
             maxFpsRetina = Boolean.parseBoolean(p.getProperty("maxFpsRetina", "false"));
+            maxFpsRetina2 = Boolean.parseBoolean(p.getProperty("maxFpsRetina2", "false"));
             keysAsked = Boolean.parseBoolean(p.getProperty("keysAsked", "false"));
             migrateAsked = Boolean.parseBoolean(p.getProperty("migrateAsked", "false"));
             tourDone = Boolean.parseBoolean(p.getProperty("tourDone", String.valueOf(tourDone)));
@@ -165,12 +169,14 @@ final class Settings {
         p.setProperty("curseforgeKey", curseforgeKey);
         p.setProperty("nativeArm64", String.valueOf(nativeArm64));
         p.setProperty("syncSettings", String.valueOf(syncSettings));
+        p.setProperty("perAccount", String.valueOf(perAccount));
         p.setProperty("updateMods", String.valueOf(updateMods));
         p.setProperty("theme", theme);
         p.setProperty("themeSwitch", String.valueOf(themeSwitch));
         p.setProperty("appIconMode", appIcon);
         if (!Opening.earlyAccess) p.setProperty("earlyAccess", "false");
         p.setProperty("maxFpsRetina", String.valueOf(maxFpsRetina));
+        p.setProperty("maxFpsRetina2", String.valueOf(maxFpsRetina2));
         p.setProperty("keysAsked", String.valueOf(keysAsked));
         p.setProperty("migrateAsked", String.valueOf(migrateAsked));
         p.setProperty("tourDone", String.valueOf(tourDone));

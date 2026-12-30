@@ -123,9 +123,7 @@ public class SunSettingsScreen extends SunScreen {
         }
         }
 
-        y = row(x, y, colW, "Sun Client video settings", "Video Settings opens Sun Client's tidy page with quality presets. Off: Minecraft's (or Sodium's) page.",
-                toggleControl("sunvideo", s.sunVideo, new Runnable() { public void run() { s.sunVideo = !s.sunVideo; } }));
-        y = row(x, y, colW, "Video settings", "Quality presets, resolution, render distance and more.", new Control() {
+        y = row(x, y, colW, "Video settings", "Quality presets for render distance, graphics and more. Video Settings in Options stays Minecraft's (or your mods').", new Control() {
             public void draw(float rx, float ry, float rw) {
                 boolean over = hit(rx, ry, rw, 16, new Runnable() { public void run() { mc.gui.setScreen(new VideoScreen(SunSettingsScreen.this, null)); } });
                 RenderUtil.roundedRect(rx, ry, rw, 16, 8, RenderUtil.lerpColor(Theme.SURFACE_LO, Theme.SURFACE_HI, fade("openvideo", over)));

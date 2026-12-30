@@ -191,6 +191,11 @@ final class SettingsPage extends JPanel {
                     public void accept(Boolean on) { app.settings.syncSettings = on; app.settings.save(); }
                 })));
 
+        c.add(row("Separate settings for each account", "Each account you sign in with keeps its own settings, key binds, Solar setup, mod configs, worlds and servers, on this computer only. A new account starts with a copy of the settings.",
+                new Ui.Toggle(app.settings.perAccount, new Consumer<Boolean>() {
+                    public void accept(Boolean on) { app.settings.perAccount = on; app.settings.save(); }
+                })));
+
         if (Platform.isWindows()) c.add(row("Use the dedicated graphics card", "Laptops with two GPUs run Java on the slower built-in one unless told otherwise. On: Sun Client sets Windows' graphics preference for the game to High performance (unless you picked one yourself in Windows Settings → Display → Graphics).",
                 new Ui.Toggle(app.settings.dedicatedGpu, on -> { app.settings.dedicatedGpu = on; app.settings.save(); })));
         if (Platform.isWindows()) {

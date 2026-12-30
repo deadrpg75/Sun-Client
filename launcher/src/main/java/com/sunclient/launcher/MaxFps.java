@@ -21,9 +21,12 @@ final class MaxFps {
         SolarPresets.patchJson(file(dir, modern), c);
     }
 
-    /** Once, for instances made before this was the default: turns Retina off where Max FPS is in use. */
+    /**
+     * Once, for instances made before this was the default: turns Retina off where Max FPS is in use. A second pass
+     * (0.1.8) catches Max FPS instances that Sun Client's own Max FPS video preset had set to "Menus only".
+     */
     static void updateOld(Paths paths, Instances instances, Settings s) {
-        if (s.maxFpsRetina) return;
+        if (s.maxFpsRetina && s.maxFpsRetina2) return;
         if (Platform.isMac()) {
             Set<File> done = new HashSet<File>();
             for (Instance in : instances.all()) {
@@ -33,6 +36,7 @@ final class MaxFps {
             }
         }
         s.maxFpsRetina = true;
+        s.maxFpsRetina2 = true;
         s.save();
     }
 

@@ -236,12 +236,40 @@ final class Render3D {
                 m.bipedLeftArmwear, m.bipedRightLegwear, m.bipedLeftLegwear}) {
             part.render(sc);
         }
-        if (wingsSpread >= 0 && !ghost) wings.render(sc, wingsSpread, flap);
+        if (wingsSpread >= 0 && !ghost) {
+            com.sunclient.cosmetic.Cosmetic own = Wingset.current();
+            if (own == null) wings.render(sc, wingsSpread, flap);
+            else ownWings(own, sc, wingsSpread, flap);
+        }
         if (ghost) GlStateManager.depthMask(true);
         GlStateManager.enableCull();
         GlStateManager.popMatrix();
         RenderHelper.disableStandardItemLighting();
         GlStateManager.disableRescaleNormal();
         GlStateManager.color(1, 1, 1, 1);
+    }
+
+    /** Wings you own instead of the elytra: one flat piece each side from the shoulder blades, opening with the beat. */
+    private static void ownWings(com.sunclient.cosmetic.Cosmetic c, float sc, float spread, float flap) {
+        com.sunclient.cosmetic.Art.bindWing(c);
+        float open = 18 + 55 * spread + 30 * flap, lift = 14 + 10 * flap, L = 19, H = 17, top = -0.22f * H - 0.3f;
+        GlStateManager.enableBlend();
+        GlStateManager.color(1, 1, 1, 1);
+        for (int side = -1; side <= 1; side += 2) {
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(side * 0.6f * sc, 2.6f * sc, 2.55f * sc);
+            if (side < 0) GlStateManager.scale(-1, 1, 1);
+            GlStateManager.rotate(-open, 0, 1, 0);
+            GlStateManager.rotate(-lift, 0, 0, 1);
+            Tessellator tess = Tessellator.getInstance();
+            WorldRenderer wr = tess.getWorldRenderer();
+            wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+            wr.pos(0, top * sc, 0).tex(0, 0).endVertex();
+            wr.pos(0, (top + H) * sc, 0).tex(0, 1).endVertex();
+            wr.pos(L * sc, (top + H) * sc, 0).tex(1, 1).endVertex();
+            wr.pos(L * sc, top * sc, 0).tex(1, 0).endVertex();
+            tess.draw();
+            GlStateManager.popMatrix();
+        }
     }
 }

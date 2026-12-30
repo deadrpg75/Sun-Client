@@ -52,6 +52,8 @@ public final class ClientSettings {
     public int bestSprint = 0;
     /** Flappy Blocks best scores: Easy, Normal, Hard, Insane. */
     public int[] bestFlappy = new int[4];
+    /** What you fly with in Flappy Blocks and Ghost Glide: "" = elytra, else the id of wings you own. */
+    public String gameWings = "";
     /** Minigames: sound effects and music, each with a mute button in the game's corner. */
     public boolean gameSounds = true, gameMusic = true;
     /** Retina on macOS: with lowResWorld ("Menus only", the default) menus, HUD and lyrics are 2x and the world 1x. */

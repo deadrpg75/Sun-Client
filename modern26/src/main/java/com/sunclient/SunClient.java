@@ -110,10 +110,6 @@ public final class SunClient implements ClientModInitializer {
             ScreenEvents.afterExtract(screen).register((s, g) -> com.sunclient.ui.InvitePopup.INSTANCE.draw(g, s.width, s.height, g.mouseX(), g.mouseY()));
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !(com.sunclient.ui.Mouse.button(e.button()) == 0 && com.sunclient.ui.InvitePopup.INSTANCE.click()));
             if (com.sunclient.ui.Radial.applies(screen)) {
-                if (screen instanceof net.minecraft.client.gui.screens.options.VideoSettingsScreen && com.sunclient.config.ClientSettings.get().sunVideo
-                        && net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).stream().noneMatch(b -> b.getMessage().getString().startsWith("Quality Presets")))     // still there after a resize
-                    net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(Button.builder(Component.literal("Quality Presets..."),
-                            b -> mc.gui.setScreen(com.sunclient.ui.VideoScreen.presetsFrom(screen))).bounds(w / 2 - 155, 4, 150, 20).build());
                 net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> {
                     if (com.sunclient.ui.Mouse.button(e.button()) == 0 && !com.sunclient.ui.InvitePopup.INSTANCE.click()) com.sunclient.ui.Radial.press(s, e);
                     return false;

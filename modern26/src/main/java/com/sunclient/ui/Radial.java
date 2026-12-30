@@ -91,7 +91,7 @@ public final class Radial {
         if (s == null || !ClientSettings.get().radialPause) return false;
         if (s instanceof PauseRadial) return true;
         Class<?> c = s.getClass();
-        return c == OptionsScreen.class || c == VideoSettingsScreen.class || c == SkinCustomizationScreen.class || c == ChatOptionsScreen.class
+        return c == OptionsScreen.class || c == SkinCustomizationScreen.class || c == ChatOptionsScreen.class
                 || c == SoundOptionsScreen.class || c == OnlineOptionsScreen.class || c == MouseSettingsScreen.class
                 || c == AccessibilityOptionsScreen.class || c == ControlsScreen.class;
     }

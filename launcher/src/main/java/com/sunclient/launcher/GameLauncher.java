@@ -361,6 +361,7 @@ final class GameLauncher {
     private static int start(Paths paths, List<String> cmd, Settings s, Instance instance, Installer.Log log, Runnable onStarted) throws Exception {
         Progress.stage("Starting the game", 1, 1);
         game = null;
+        AccountData.use(s, instance, log);
         if (s.syncSettings && !instance.ownSettings) SettingsSync.pull(paths, instance, log);
         java.util.Map<String, byte[]> before = s.modSweep ? SettingsSync.snapshot(instance) : null;
         instance.lastPlayed = System.currentTimeMillis();
