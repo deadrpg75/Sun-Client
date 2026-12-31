@@ -125,6 +125,12 @@ public class SunmarketScreen extends SunScreen {
     @Override
     protected void render(float pt) {
         float top = menuBar();
+        if (com.sunclient.cosmetic.Catalog.SOON) {
+            Text.draw("SUNMARKET", 20, top + 14, 6.5f, Text.BOLD, Look.kicker());
+            Text.draw("Coming soon", 20, top + 25, 26, Text.DISPLAY, 0xFFFFF3EA);
+            Text.draw("Capes, wings, pets and more arrive in a later update.", 20, top + 58, 8, Text.REGULAR, 0xFFD6C6D2);
+            return;
+        }
         float pad = 16, bottomH = 98, colY = top + 6;
         List<Store.Item> list = items(cat);
         if (picked == null || !list.contains(picked)) picked = list.isEmpty() ? null : list.get(0);

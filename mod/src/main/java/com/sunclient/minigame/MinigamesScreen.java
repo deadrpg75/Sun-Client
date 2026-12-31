@@ -108,14 +108,14 @@ public class MinigamesScreen extends GuiScreen {
                     String b = "§7best " + (best == null ? 0 : best);
                     fr.drawStringWithShadow(b, bx + bw - 6 - fr.getStringWidth(b), by + 4, 0xFFFFFF);
                 }
-                boolean has = s.unlocked.contains("wings");
+                boolean has = !com.sunclient.cosmetic.Catalog.SOON && s.unlocked.contains("wings");
                 int wy = y0 + ch - 20;
                 if (has) {
                     boolean worn = "wings".equals(s.cape);
                     String w = worn ? "§aElytra Wings: worn §7(click to take off)" : "§6Elytra Wings unlocked §7(click to wear)";
                     hoverWings = mx >= x + 12 && mx < x + cw - 12 && my >= wy && my < wy + 12;
                     fr.drawStringWithShadow(w, x + 12, wy + 2, 0xFFFFFF);
-                } else fr.drawStringWithShadow("§7Score " + FlappyBlocks.WIN_SCORE + " on Insane: §6Elytra Wings", x + 12, wy + 2, 0xFFFFFF);
+                } else if (!com.sunclient.cosmetic.Catalog.SOON) fr.drawStringWithShadow("§7Score " + FlappyBlocks.WIN_SCORE + " on Insane: §6Elytra Wings", x + 12, wy + 2, 0xFFFFFF);
             } else if (i == 2) {
                 party(fr, x, y0, cw, ch, mx, my);
             } else {

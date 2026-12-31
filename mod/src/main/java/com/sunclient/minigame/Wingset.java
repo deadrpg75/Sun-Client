@@ -41,6 +41,7 @@ final class Wingset {
 
     /** The line under the start panel. */
     static void draw(net.minecraft.client.gui.GuiScreen s, int y) {
+        if (Catalog.SOON) return;
         net.minecraft.client.gui.FontRenderer fr = net.minecraft.client.Minecraft.getMinecraft().fontRendererObj;
         String t = "§7Wings: §f< " + name() + " >  §7(Q / E)";
         fr.drawStringWithShadow(t, s.width / 2f - fr.getStringWidth(t) / 2f, y, 0xFFFFFF);

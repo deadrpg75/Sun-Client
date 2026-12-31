@@ -17,7 +17,7 @@ public class LayerWings implements LayerRenderer<AbstractClientPlayer> {
     public static String capeOf(AbstractClientPlayer p) {
         Minecraft mc = Minecraft.getMinecraft();
         ClientSettings s = ClientSettings.get();
-        if (p == mc.thePlayer) return s.cape;
+        if (p == mc.thePlayer) return com.sunclient.cosmetic.Catalog.cape();
         ClientSettings.Member m = com.sunclient.util.SunPeople.find(p.getName());
         return m == null ? null : m.cape;
     }

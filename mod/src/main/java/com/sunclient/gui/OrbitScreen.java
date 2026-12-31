@@ -158,11 +158,12 @@ public class OrbitScreen extends GuiScreen {
             }
             case 1: return com.sunclient.module.mods.SunCoach.INSTANCE != null && com.sunclient.module.mods.SunCoach.INSTANCE.isEnabled() ? "Coach" : "Off";
             case 2: {
+                if (com.sunclient.cosmetic.Catalog.SOON) return "Soon";
                 int sale = 0;
                 for (com.sunclient.gui.lobby.Store.Item it : com.sunclient.gui.lobby.Store.items()) if (it.was > it.price) sale++;
                 return sale > 0 ? sale + " on sale" : "Shop";
             }
-            case 3: return "none".equals(s.cape) ? "No cape" : cap(s.cape) + " cape";
+            case 3: return com.sunclient.cosmetic.Catalog.SOON ? "Capes soon" : "none".equals(s.cape) ? "No cape" : cap(s.cape) + " cape";
             case 4: return "This world";
             case 5: return "Edit layout";
             default: return s.theme == null ? "Theme" : s.theme;

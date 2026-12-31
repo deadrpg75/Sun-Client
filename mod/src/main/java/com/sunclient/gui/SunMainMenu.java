@@ -75,7 +75,7 @@ public class SunMainMenu extends GuiScreen {
 
     public SunMainMenu show(int tab, int cat, boolean party) {
         this.tab = tab; this.partyOpen = party; camX = 0;
-        if (tab == MARKET) marketCat = cat; else lockerCat = cat;
+        if (tab == MARKET) marketCat = cat; else lockerCat = Math.min(cat, LOCKER_CATS.length - 1);
         return this;
     }
 
@@ -140,7 +140,7 @@ public class SunMainMenu extends GuiScreen {
         }
         // drag the preview to turn yourself around
         float[] p = previewRect;
-        if ((tab == LOCKER || tab == MARKET) && p != null && RenderUtil.inside(x, y, p[0], p[1], p[2], p[3])) { dragging = true; dragX = x; }
+        if ((tab == LOCKER || tab == MARKET && !com.sunclient.cosmetic.Catalog.SOON) && p != null && RenderUtil.inside(x, y, p[0], p[1], p[2], p[3])) { dragging = true; dragX = x; }
     }
 
     @Override
@@ -181,7 +181,7 @@ public class SunMainMenu extends GuiScreen {
         try { super.handleMouseInput(); } catch (Exception e) { throw com.sunclient.util.Sneaky.rethrow(e); }
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0 && tab == PASS) passScroll = Math.max(0, passScroll - Math.signum(wheel) * 60);
-        if (wheel != 0 && (tab == LOCKER || tab == MARKET)) gridScroll = Math.max(0, Math.min(gridMax, gridScroll - Math.signum(wheel) * 48));
+        if (wheel != 0 && (tab == LOCKER || tab == MARKET && !com.sunclient.cosmetic.Catalog.SOON)) gridScroll = Math.max(0, Math.min(gridMax, gridScroll - Math.signum(wheel) * 48));
     }
 
     @Override
@@ -326,7 +326,7 @@ public class SunMainMenu extends GuiScreen {
         GlStateManager.color(1f, 1f, 1f, 1f);
         int realW = width, realH = height;
         frameDt = dt;
-        boolean wardrobe = tab == LOCKER || tab == MARKET;
+        boolean wardrobe = tab == LOCKER || tab == MARKET && !com.sunclient.cosmetic.Catalog.SOON;
 
         // ---- the world: photo, 3D stage, light. Other tabs: Daybreak paper over the photo.
         boolean day = tab != HOME;
@@ -367,7 +367,10 @@ public class SunMainMenu extends GuiScreen {
                 case HOME: home(); break;
                 case LOCKER: wardrobe(false); break;
                 case PASS: pass(); break;
-                case MARKET: wardrobe(true); break;
+                case MARKET:
+                    if (com.sunclient.cosmetic.Catalog.SOON) soonPage("SUNMARKET", "Sunmarket", "Capes, wings, pets and more arrive in a later update. What you already picked stays saved.");
+                    else wardrobe(true);
+                    break;
                 case FRIENDS: friends(); break;
                 default: break;
             }
@@ -414,7 +417,7 @@ public class SunMainMenu extends GuiScreen {
         Looks.Pose pose = Looks.pose();
         me.pose = spawn != Looks.Spawn.NONE && spawnT < spawn.length ? Looks.Pose.STAND : pose;
         if (spawn.block && me.pose.block) me.pose = Looks.Pose.STAND;
-        me.cape = s.cape;
+        me.cape = com.sunclient.cosmetic.Catalog.cape();
         me.fit = com.sunclient.cosmetic.Catalog.mine();
         me.pet = me.pose == Looks.Pose.BED ? null : me.fit.get(com.sunclient.cosmetic.Slot.PET);
         if (petEmote >= 0) {
@@ -783,10 +786,17 @@ public class SunMainMenu extends GuiScreen {
     // picked item's card. Middle: search, filter, and the items in sections. Right: Browse with counts and Play.
     // Each one has a door to the other (the gold / dusk pill top right of the middle panel).
 
-    private static final String[] LOCKER_CATS = {"Skin", "Poses", "Spawn-ins", "Capes", "Wings", "Halos", "Headphones", "Eyewear",
-            "Bandanas", "Scarves", "Gloves", "Shoes", "Auras", "Pets", "Pet emotes", "Emotes", "Themes"};
-    private static final String[] LOCKER_KIND = {"skin", "pose", "spawn", "cape", "wings", "halo", "headphones", "eyewear",
-            "bandana", "scarf", "gloves", "shoes", "aura", "pet", "petemote", "emote", "theme"};
+    private static final String[] LOCKER_CATS = open(true, new String[]{"Skin", "Poses", "Spawn-ins", "Capes", "Wings", "Halos", "Headphones", "Eyewear",
+            "Bandanas", "Scarves", "Gloves", "Shoes", "Auras", "Pets", "Pet emotes", "Emotes", "Themes"});
+    private static final String[] LOCKER_KIND = open(false, new String[]{"skin", "pose", "spawn", "cape", "wings", "halo", "headphones", "eyewear",
+            "bandana", "scarf", "gloves", "shoes", "aura", "pet", "petemote", "emote", "theme"});
+
+    /** Without the cosmetic categories while cosmetics are "coming soon" (titles: the names, else the kinds). */
+    private static String[] open(boolean titles, String[] all) {
+        if (!com.sunclient.cosmetic.Catalog.SOON) return all;
+        return titles ? new String[]{"Skin", "Poses", "Spawn-ins", "Emotes", "Themes"} : new String[]{"skin", "pose", "spawn", "emote", "theme"};
+    }
+
     private static final String[] MARKET_CATS = {"All", "Featured", "On sale", "Bundles", "Capes", "Wings", "Halos", "Headphones", "Eyewear",
             "Bandanas", "Scarves", "Gloves", "Shoes", "Auras", "Pets", "Pet emotes"};
     private static final String[] MARKET_KIND = {null, null, null, "bundle", "cape", "wings", "halo", "headphones", "eyewear",
@@ -1389,7 +1399,7 @@ public class SunMainMenu extends GuiScreen {
             String main = p.locked ? "Locked" : p.disabled != null ? "Not with this look" : p.equipped ? p.done + "  ✓" : "Equip";
             button("equip", main, tx, btnY, bw, 18, true, ok, new Runnable() { public void run() { p.equip.run(); } });
             if (p.disabled != null) Text.draw(Text.trim(p.disabled, tw, 6, Text.MEDIUM), tx, btnY - 9, 6, Text.MEDIUM, Theme.DANGER);
-            button("more", p.locked ? "Get it in Sunmarket" : "More in Sunmarket", tx + bw + 6, btnY, bw, 18, p.locked, !"skin".equals(p.kind) && !"theme".equals(p.kind),
+            if (!com.sunclient.cosmetic.Catalog.SOON) button("more", p.locked ? "Get it in Sunmarket" : "More in Sunmarket", tx + bw + 6, btnY, bw, 18, p.locked, !"skin".equals(p.kind) && !"theme".equals(p.kind),
                     new Runnable() { public void run() {
                         goMarket(p.kind);
                         if (p.locked) for (Store.Item it : Store.items()) if (!"bundle".equals(it.kind) && it.look.trim().equals(p.id)) selMarket = "shop:" + it.name;
@@ -1422,7 +1432,7 @@ public class SunMainMenu extends GuiScreen {
         float t = (now - previewSince) / 1000f;
         Stage.Actor a = new Stage.Actor();
         a.pose = e != null && e.pose != null ? e.pose : Looks.pose();
-        a.cape = e != null && e.cape != null ? e.cape : s.cape;
+        a.cape = e != null && e.cape != null ? e.cape : com.sunclient.cosmetic.Catalog.cape();
         // your outfit, with what you're looking at put on (or taken off)
         a.fit = com.sunclient.cosmetic.Catalog.mine();
         if (e != null && e.fit != null) a.fit = a.fit.with(e.fit);
@@ -1577,6 +1587,7 @@ public class SunMainMenu extends GuiScreen {
 
     /** The door to the other half: Solarium in the Sunmarket, Sunmarket in the Solarium. Right edge at {@code right}. */
     private float door(float right, float y, final boolean market) {
+        if (com.sunclient.cosmetic.Catalog.SOON) return right;
         String label = market ? "SOLARIUM" : "SUNMARKET", sub = market ? "Wear what you own" : "Find something new";
         float w = Math.max(trackedWidth(label, 7), Text.width(sub, 5.8f, Text.MEDIUM)) + 40, h = 22, x = right - w;
         final String kind = market ? MARKET_KIND[marketCat] : LOCKER_KIND[lockerCat];
@@ -1808,7 +1819,22 @@ public class SunMainMenu extends GuiScreen {
         return true;
     }
 
+    /** The Solstice Pass and the Sunmarket until cosmetics open. */
+    private void soonPage(String eyebrow, String title, String text) {
+        float[] c = panel(16, 40, width - 32, height - 56, eyebrow, title);
+        Text.draw("Coming soon", c[0], c[1] + 2, 11, Text.SEMIBOLD, Theme.INK_STRONG);
+        float y = c[1] + 20;
+        for (String l : Text.wrap(text, Math.min(300, c[2]), 8, Text.REGULAR)) {
+            Text.draw(l, c[0], y, 8, Text.REGULAR, Theme.INK_SOFT);
+            y += 11.5f;
+        }
+    }
+
     private void pass() {
+        if (com.sunclient.cosmetic.Catalog.SOON) {
+            soonPage("SOLSTICE PASS", "Solstice Pass", "Levels and rewards arrive in a later update, together with capes, wings and pets.");
+            return;
+        }
         float x = 16, y = 40, w = width - 32, h = height - y - 16;
         float[] c = panel(x, y, w, h, "SOLSTICE PASS", Store.season);
         float cx = c[0], cy = c[1], cw = c[2];

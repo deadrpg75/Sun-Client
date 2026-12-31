@@ -88,6 +88,7 @@ final class GameKit {
 
     /** "‹ Elytra ›" under the start panel: pick what you fly with. Q / E do the same. */
     static void wingPicker(SunScreen s, float cy) {
+        if (com.sunclient.cosmetic.Catalog.SOON) return;
         String label = "Wings:  " + wingName();
         float tw = Text.width(label, 8, Text.SEMIBOLD), w = tw + 60, x = s.width / 2f - w / 2;
         RenderUtil.roundedRect(x, cy, w, 20, 10, 0xC0101418);

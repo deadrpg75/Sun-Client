@@ -16,7 +16,7 @@ public final class Capes {
 
     /** The cape's texture, or null for "none" / unknown / the Elytra Wings. */
     public static ResourceLocation texture(String id) {
-        if (id == null || id.equals("none")) return null;
+        if (id == null || id.equals("none") || Catalog.SOON) return null;
         Cosmetic c = Catalog.get(Slot.CAPE, id);
         if (c == null) return null;
         return HiTex.location("cape_" + c.id, CapeArt.W, CapeArt.H, CapeArt.painter(c));

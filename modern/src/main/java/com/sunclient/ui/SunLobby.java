@@ -98,7 +98,10 @@ public final class SunLobby extends SunScreen {
                 case HOME: home(); break;
                 case LOCKER: wardrobe(false); break;
                 case PASS: pass(); break;
-                case MARKET: wardrobe(true); break;
+                case MARKET:
+                    if (com.sunclient.cosmetic.Catalog.SOON) soonPage("SUNMARKET", "Sunmarket", "Capes, wings, pets and more arrive in a later update. What you already picked stays saved.");
+                    else wardrobe(true);
+                    break;
                 case FRIENDS: friends(); break;
                 default: break;
             }
@@ -797,7 +800,7 @@ public final class SunLobby extends SunScreen {
         } else {
             boolean ok = !p.equipped && p.equip != null;
             button("equip", p.equipped ? p.done + "  ✓" : "Equip", tx, btnY, bw, 18, true, ok, () -> p.equip.run());
-            button("more", "More in Sunmarket", tx + bw + 6, btnY, bw, 18, false, true, () -> goMarket(null));
+            if (!com.sunclient.cosmetic.Catalog.SOON) button("more", "More in Sunmarket", tx + bw + 6, btnY, bw, 18, false, true, () -> goMarket(null));
         }
     }
 
@@ -914,6 +917,7 @@ public final class SunLobby extends SunScreen {
 
     /** The door to the other half: Solarium in the Sunmarket, Sunmarket in the Solarium. Returns its left edge. */
     private float door(float right, float y, boolean market) {
+        if (com.sunclient.cosmetic.Catalog.SOON) return right;
         String label = market ? "SOLARIUM" : "SUNMARKET", sub = market ? "Wear what you own" : "Find something new";
         float w = Math.max(trackedWidth(label, 7), Text.width(sub, 5.8f, Text.MEDIUM)) + 40, h = 22, x = right - w;
         final String kind = market ? MARKET_KIND[marketCat] : LOCKER_KIND[lockerCat];
@@ -1103,7 +1107,22 @@ public final class SunLobby extends SunScreen {
 
     // ------------------------------------------------------------------ SOLSTICE PASS
 
+    /** The Solstice Pass and the Sunmarket until cosmetics open. */
+    private void soonPage(String eyebrow, String title, String text) {
+        float[] c = panel(16, 40, width - 32, height - 56, eyebrow, title);
+        Text.draw("Coming soon", c[0], c[1] + 2, 11, Text.SEMIBOLD, Theme.INK_STRONG);
+        float y = c[1] + 20;
+        for (String l : Text.wrap(text, Math.min(300, c[2]), 8, Text.REGULAR)) {
+            Text.draw(l, c[0], y, 8, Text.REGULAR, Theme.INK_SOFT);
+            y += 11.5f;
+        }
+    }
+
     private void pass() {
+        if (com.sunclient.cosmetic.Catalog.SOON) {
+            soonPage("SOLSTICE PASS", "Solstice Pass", "Levels and rewards arrive in a later update, together with capes, wings and pets.");
+            return;
+        }
         float x = 16, y = 40, w = width - 32, h = height - y - 16;
         float[] c = panel(x, y, w, h, "SOLSTICE PASS", Store.season);
         float cx = c[0], cy = c[1], cw = c[2];
@@ -1440,7 +1459,7 @@ public final class SunLobby extends SunScreen {
         float[] pv = previewRect;
         float[] rr = resetRect;
         boolean onReset = rr != null && z.x() >= rr[0] && z.x() < rr[0] + rr[2] && z.y() >= rr[1] && z.y() < rr[1] + rr[3];
-        if ((tab == LOCKER || tab == MARKET) && e.button() == 0 && pv != null && !partyOpen && !onReset
+        if ((tab == LOCKER || tab == MARKET && !com.sunclient.cosmetic.Catalog.SOON) && e.button() == 0 && pv != null && !partyOpen && !onReset
                 && z.x() >= pv[0] && z.x() < pv[0] + pv[2] && z.y() >= pv[1] && z.y() < pv[1] + pv[3]) {
             dragging = true;                       // drag the preview to turn yourself around
             return true;
@@ -1472,7 +1491,7 @@ public final class SunLobby extends SunScreen {
     @Override
     public boolean mouseScrolled(double x, double y, double sx, double sy) {
         if (tab == PASS) passScroll -= (float) sy * 40;
-        if (tab == LOCKER || tab == MARKET) gridScroll = Math.max(0, Math.min(gridMax, gridScroll - (float) Math.signum(sy) * 48));
+        if (tab == LOCKER || tab == MARKET && !com.sunclient.cosmetic.Catalog.SOON) gridScroll = Math.max(0, Math.min(gridMax, gridScroll - (float) Math.signum(sy) * 48));
         return true;
     }
 

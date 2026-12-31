@@ -70,6 +70,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
             if (sel || f > 0.02f) Shape.box(catX, cy, catW, 20, Look.r(10), sel ? 0x24FFFFFF : Theme.alpha(0xFFFFFF, Math.round(0x12 * f)));
             Text.draw(CATS[i], catX + 10, cy + (20 - Text.height(7.5f)) / 2f, 7.5f, sel ? Text.SEMIBOLD : Text.MEDIUM, sel ? 0xFFFFF3EA : 0xFFD6C6D2);
             String n = i == 0 ? String.valueOf(owned().size()) : i == 1 ? "2" : i == 2 ? "1" : i == 3 ? "2" : String.valueOf(worn());
+            if (com.sunclient.cosmetic.Catalog.SOON && (i == 0 || i == 4)) n = "Soon";
             Text.right(n, catX + catW - 10, cy + (20 - Text.height(7)) / 2f, 7, Text.MEDIUM, 0xFF9D8F9E);
         }
         SunNet n = SunNet.current();
@@ -79,10 +80,12 @@ public class CosmeticsScreen extends SunSettingsScreen {
         Text.draw(live ? "Others see these" : "Only you see these", catX + 20, ly + 1, 6.5f, Text.SEMIBOLD, 0xFFE9DCE4);
         Text.draw(live ? "Synced through SunNet" : SunNet.SOON ? "Others: coming soon" : "Sign in to SunNet", catX + 20, ly + 10, 6, Text.REGULAR, 0xFFB4A6B4);
         float dy = ly + 24;
-        boolean door = hit(catX, dy, catW, 18, () -> mc.gui.setScreen(new SunmarketScreen(parent)));
-        float df = fade("door", door);
-        Shape.box(catX, dy, catW, 18, Look.r(9), Theme.alpha(0xFFFFFF, 0x0C + Math.round(0x14 * df)), Theme.alpha(0xFFFFFF, 0x06 + Math.round(0x10 * df)), 0.5f, 0x30FFFFFF);
-        Text.centered("Sunmarket  →", catX + catW / 2f, dy + (18 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, Look.soft());
+        boolean door = !com.sunclient.cosmetic.Catalog.SOON && hit(catX, dy, catW, 18, () -> mc.gui.setScreen(new SunmarketScreen(parent)));
+        if (!com.sunclient.cosmetic.Catalog.SOON) {
+            float df = fade("door", door);
+            Shape.box(catX, dy, catW, 18, Look.r(9), Theme.alpha(0xFFFFFF, 0x0C + Math.round(0x14 * df)), Theme.alpha(0xFFFFFF, 0x06 + Math.round(0x10 * df)), 0.5f, 0x30FFFFFF);
+            Text.centered("Sunmarket  →", catX + catW / 2f, dy + (18 - Text.height(7)) / 2f, 7, Text.SEMIBOLD, Look.soft());
+        }
 
         // middle: the preview card
         float pw = 140, ph = height - colY - bottomH - 10, px = catX - 14 - pw;
@@ -90,11 +93,13 @@ public class CosmeticsScreen extends SunSettingsScreen {
 
         // left: the headline
         float hx = pad + 4, hw = px - hx - 18, hy = colY + 8;
-        if (cat == 0) headline(hx, hy, hw); else settingsHeadline(hx, hy, hw);
+        if (closed()) closedHeadline(hx, hy, hw);
+        else if (cat == 0) headline(hx, hy, hw); else settingsHeadline(hx, hy, hw);
 
         // bottom: the collection or the settings of the category
         float by = height - bottomH - 4;
-        if (cat == 0) collection(pad, by, width - pad * 2, bottomH);
+        if (closed()) scrollMax = 0;
+        else if (cat == 0) collection(pad, by, width - pad * 2, bottomH);
         else {
             float x = pad, w = width - pad * 2;
             clip(x - 2, by, w + 4, bottomH);
@@ -135,8 +140,21 @@ public class CosmeticsScreen extends SunSettingsScreen {
         }
     }
 
+    /** Capes and outfits aren't open yet. */
+    private boolean closed() { return com.sunclient.cosmetic.Catalog.SOON && (cat == 0 || cat == 4); }
+
+    private void closedHeadline(float x, float y, float w) {
+        Text.draw(cat == 0 ? "CAPES" : "OUTFIT", x, y, 6.5f, Text.BOLD, Look.kicker());
+        Text.draw("Coming soon", x, y + 11, 26, Text.DISPLAY, 0xFFFFF3EA);
+        float ty = y + 13 + 26 * 1.1f;
+        for (String line : Text.wrap("Capes, wings, pets and more arrive in a later update. What you already picked stays saved.", Math.min(w, 200), 8, Text.REGULAR)) {
+            Text.draw(line, x, ty, 8, Text.REGULAR, 0xFFD6C6D2);
+            ty += 11.5f;
+        }
+    }
+
     private void headline(float x, float y, float w) {
-        String id = focus != null ? focus : s.cape;
+        String id = focus != null ? focus : com.sunclient.cosmetic.Catalog.cape();
         focus = null;
         String[] c = null;
         for (String[] k : Cosmetics.capes()) if (k[0].equals(id)) c = k;
@@ -254,7 +272,7 @@ public class CosmeticsScreen extends SunSettingsScreen {
         float dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
         float yaw = turn.frame(hover(x, y, w, h), mouseDown, mx, dt);
-        Identifier cape = Cosmetics.capeTexture(focus != null ? focus : s.cape);
+        Identifier cape = Cosmetics.capeTexture(focus != null ? focus : com.sunclient.cosmetic.Catalog.cape());
 
         String name = mc.getUser().getName();
         float tagY = y + 10;

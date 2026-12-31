@@ -67,10 +67,10 @@ public final class Cosmetics {
         ClientSettings s = ClientSettings.get();
         SunNet.Look l = new SunNet.Look();
         l.uid = "me";
-        l.cape = s.cape;
+        l.cape = com.sunclient.cosmetic.Catalog.cape();
         l.icon = s.nametagIcon;
         l.color = iconColor(s.iconColor);
-        l.fit = s.outfit;
+        l.fit = com.sunclient.cosmetic.Catalog.SOON ? "" : s.outfit;
         return l;
     }
 
@@ -117,7 +117,7 @@ public final class Cosmetics {
 
     /** The cape's 4K texture (design on the outside of the cape), or null for no cape. */
     public static ResourceLocation capeTexture(String cape) {
-        if (cape == null || cape.equals("none")) return null;
+        if (cape == null || cape.equals("none") || com.sunclient.cosmetic.Catalog.SOON) return null;
         com.sunclient.cosmetic.Cosmetic c = com.sunclient.cosmetic.Catalog.get(com.sunclient.cosmetic.Slot.CAPE, cape);
         if (c == null) return null;
         return com.sunclient.cosmetic.HiTex.location("cape_" + c.id, com.sunclient.cosmetic.CapeArt.W, com.sunclient.cosmetic.CapeArt.H,

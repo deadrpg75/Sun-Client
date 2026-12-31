@@ -50,7 +50,7 @@ public class EmoteWheel extends SunScreen {
     }
 
     private void switchMode(boolean pets) {
-        if (pets == petMode) return;
+        if (pets == petMode || com.sunclient.cosmetic.Catalog.SOON) return;
         petMode = pets;
         modeSince = System.currentTimeMillis();
         hovered = -1;
@@ -230,7 +230,7 @@ public class EmoteWheel extends SunScreen {
         float bw = 74, bh = 15;
         RenderUtil.roundedRect(cx - bw - 3, barY - 3, bw * 2 + 6, bh + 6, (bh + 6) / 2f, Theme.alpha(0x000000, (int) (0x70 * ease)));
         int overTab = tabAt(mouseX, mouseY, cx, barY);
-        String[] tabs = {"EMOTES", "PET EMOTES"};
+        String[] tabs = {"EMOTES", com.sunclient.cosmetic.Catalog.SOON ? "PETS SOON" : "PET EMOTES"};
         for (int i = 0; i < 2; i++) {
             boolean on = (i == 1) == petMode;
             tabFade[i] += ((on ? 1f : 0f) - tabFade[i]) * step;

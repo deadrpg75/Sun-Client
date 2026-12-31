@@ -230,17 +230,27 @@ public final class Catalog {
         return out;
     }
 
+    /**
+     * Cosmetics (capes, outfits, pets, the Solstice Pass and the Sunmarket) aren't open yet: the menus say "Coming soon"
+     * and nobody wears any. What you picked and own stays saved. -Dsun.cosmetics.on=true opens them for development.
+     */
+    public static final boolean SOON = !Boolean.getBoolean("sun.cosmetics.on");
+
+    /** The Sun Client cape you wear, "none" while cosmetics are closed. */
+    public static String cape() { return SOON ? "none" : ClientSettings.get().cape; }
+
     /** Test builds can wear everything: -Dsun.cosmetics.all=true. */
     private static final boolean ALL = Boolean.getBoolean("sun.cosmetics.all");
 
     /** "*" in your unlocked list = everything, including items added later. */
     public static boolean owned(Cosmetic c) {
-        if (c == null) return false;
+        if (c == null || SOON) return false;
         return c.free || ALL || ClientSettings.get().isUnlocked(c.key()) || ClientSettings.get().isUnlocked("*");
     }
 
     /** What you wear in a slot (null = nothing). */
     public static Cosmetic worn(Slot slot) {
+        if (SOON) return null;
         ClientSettings s = ClientSettings.get();
         if (slot == Slot.CAPE) return get(Slot.CAPE, s.cape);
         return get(slot, Fit.parse(s.outfit).id(slot));
@@ -257,6 +267,7 @@ public final class Catalog {
 
     /** Your whole look (with your cape). */
     public static Fit mine() {
+        if (SOON) return new Fit();
         ClientSettings s = ClientSettings.get();
         Fit f = Fit.parse(s.outfit);
         f.set(Slot.CAPE, s.cape);

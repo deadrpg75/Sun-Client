@@ -37,8 +37,8 @@ public final class Cosmetics {
         ClientSettings s = ClientSettings.get();
         SunNet.Look l = new SunNet.Look();
         l.uid = "me";
-        l.cape = s.cape;
-        l.fit = s.outfit;
+        l.cape = com.sunclient.cosmetic.Catalog.cape();
+        l.fit = com.sunclient.cosmetic.Catalog.SOON ? "" : s.outfit;
         l.icon = s.nametagIcon;
         l.color = iconColor(s.iconColor);
         return l;
