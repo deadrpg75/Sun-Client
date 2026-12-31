@@ -16,6 +16,8 @@ public class Performance extends Module {
 
     public final NumberSetting entityCull = add(new NumberSetting("Entity render distance", 48, 0, 128, 8, " blocks").zeroLabel("Vanilla"));
     public final BoolSetting cullPlayers = add(new BoolSetting("Apply to players", false));
+    public final BoolSetting behindWalls = add(new BoolSetting("Skip entities behind walls", true));
+    public final BoolSetting hologramText = add(new BoolSetting("Skip floating text behind walls", true));
     public final NumberSetting tileCull = add(new NumberSetting("Chest/sign/skull distance", 32, 0, 64, 4, " blocks").zeroLabel("Vanilla"));
     public final NumberSetting unfocusedFps = add(new NumberSetting("FPS when tabbed out", 15, 0, 60, 5, "").zeroLabel("Unlimited"));
     public final BoolSetting skipGlErrorChecks = add(new BoolSetting("Skip GL error checks", true));
@@ -39,6 +41,15 @@ public class Performance extends Module {
         withId("fps_boost");
         INSTANCE = this;
     }
+
+    @Override
+    public void onTick() {
+        if (behindWalls.on()) com.sunclient.util.EntityOcclusion.tick();
+        else com.sunclient.util.EntityOcclusion.clear();
+    }
+
+    @Override
+    protected void onDisable() { com.sunclient.util.EntityOcclusion.clear(); }
 
     /** Hypixel-style FPS preset: everything that costs frames without helping you fight. */
     public void applyCompetitiveSettings() {

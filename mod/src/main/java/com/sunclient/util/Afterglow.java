@@ -18,17 +18,26 @@ import java.util.Date;
 
 /**
  * Afterglow's capture. Called right before every buffer swap (MixinMinecraft.updateDisplay), at most at the
- * chosen frame rate: the finished frame is read into one of two pixel-pack buffers without waiting, and the
- * other one (read a frame earlier, so the GPU is done with it) is handed to the native H.264 encoder. The same
- * frame feeds a manual recording and the shadow-rewind buffer.
+ * chosen frame rate: the finished frame is read into one of three pixel-pack buffers without waiting, and the
+ * one read a frame earlier (so the GPU is done with it) is mapped and handed to a worker thread, which copies it to
+ * the native H.264 encoder. The copy is 7-14 MB a frame, and every 2 s the encoder also closes one file and opens
+ * the next, so none of that may run on the game thread. The buffer is unmapped at the next capture. The same frame
+ * feeds a manual recording and the shadow-rewind buffer.
  */
 public final class Afterglow {
     private static long record, shadow;
     private static int capW, capH;
-    private static final int[] pbo = {-1, -1};
-    private static final long[] pboTime = new long[2];
-    private static final boolean[] pboFull = new boolean[2];
-    private static int pboSize, cur;
+    private static final int BUFFERS = 3;
+    private static final int[] pbo = {-1, -1, -1};
+    private static final long[] pboTime = new long[BUFFERS];
+    private static final boolean[] pboFull = new boolean[BUFFERS];          // holds a frame the GPU was asked for
+    /** Set while the worker reads this (mapped) buffer. */
+    private static final java.util.concurrent.Future<?>[] copying = new java.util.concurrent.Future<?>[BUFFERS];
+    private static int pboSize;
+    private static final java.util.concurrent.ExecutorService WORKER = java.util.concurrent.Executors.newSingleThreadExecutor(
+            new java.util.concurrent.ThreadFactory() {
+                public Thread newThread(Runnable r) { Thread t = new Thread(r, "Afterglow encoder"); t.setDaemon(true); return t; }
+            });
     private static long lastNs, recordStart;
     private static volatile String toast = "";
     private static volatile long toastUntil;
@@ -62,8 +71,20 @@ public final class Afterglow {
     static {
         // quitting while recording still finishes the file (an unfinished .mp4 has no index and won't play)
         Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() {
-            public void run() { try { if (record != 0) { close(record); record = 0; } } catch (Throwable ignored) {} }
+            public void run() { try { if (await(5000) && record != 0) { close(record); record = 0; } } catch (Throwable ignored) {} }
         }, "Afterglow finish"));
+    }
+
+    /** Waits until the worker has let go of every frame: closing an encoder it is writing to would crash. */
+    private static void await() { await(Long.MAX_VALUE); }
+
+    /** False if the worker was still busy after this many milliseconds. */
+    private static boolean await(long ms) {
+        for (java.util.concurrent.Future<?> f : copying) if (f != null) try {
+            f.get(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.ExecutionException done) {                // that frame failed; the worker is free
+        } catch (Exception e) { return false; }
+        return true;
     }
 
     public static boolean recording() { return record != 0; }
@@ -84,6 +105,13 @@ public final class Afterglow {
 
     private static String stamp() { return new SimpleDateFormat("yyyy-MM-dd HH-mm-ss").format(new Date()); }
 
+    /** An encoder for w x h frames. */
+    private static long openFor(File f, boolean seg, int w, int h, int keep) {
+        AfterglowMod m = AfterglowMod.INSTANCE;
+        int[] o = outSize(w, h);
+        return open(f.getAbsolutePath(), seg, w, h, o[0], o[1], m.fpsValue(), m.kbps(), keep);
+    }
+
     private static int[] outSize(int w, int h) {
         AfterglowMod m = AfterglowMod.INSTANCE;
         int maxH = m.resolution.is("720p") ? 720 : m.resolution.is("1080p") ? 1080 : 100000;
@@ -98,6 +126,7 @@ public final class Afterglow {
         if (!nativeOk()) { say("Afterglow recording needs macOS or 64-bit Windows"); return; }
         if (m == null || !m.isEnabled()) { say("Turn on Afterglow in Solar Mods first"); return; }
         if (record != 0) {
+            await();
             long h = record;
             record = 0;
             close(h);
@@ -105,9 +134,7 @@ public final class Afterglow {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
-        int[] o = outSize(wide(mc), high(mc));
-        File f = new File(dir(), "Afterglow " + stamp() + ".mp4");
-        record = open(f.getAbsolutePath(), false, wide(mc), high(mc), o[0], o[1], m.fpsValue(), m.kbps(), 0);
+        record = openFor(new File(dir(), "Afterglow " + stamp() + ".mp4"), false, wide(mc), high(mc), 0);
         if (record == 0) { say("Couldn't start recording"); return; }
         capW = wide(mc); capH = high(mc);
         recordStart = System.currentTimeMillis();
@@ -136,6 +163,7 @@ public final class Afterglow {
     }
 
     public static void stopAll() {
+        await();
         if (record != 0) { close(record); record = 0; }
         if (shadow != 0 && !saving) { close(shadow); shadow = 0; }
     }
@@ -147,7 +175,7 @@ public final class Afterglow {
         if (m == null || !nativeOk()) return;
         Minecraft mc = Minecraft.getMinecraft();
         boolean wantShadow = m.isEnabled() && m.shadow.on();
-        if (!wantShadow && shadow != 0 && !saving) { close(shadow); shadow = 0; }
+        if (!wantShadow && shadow != 0 && !saving) { await(); close(shadow); shadow = 0; }
         if (record == 0 && !wantShadow) return;
         long now = System.nanoTime();
         if (now - lastNs < 1_000_000_000L / m.fpsValue()) return;
@@ -155,21 +183,22 @@ public final class Afterglow {
 
         int w = wide(mc), h = high(mc);
         if (w != capW || h != capH) {                       // window changed size (fullscreen, Retina menus)
+            await();
+            release();
             if (record != 0) { close(record); record = 0; say("Recording stopped: the window size changed"); }
             if (shadow != 0 && !saving) { close(shadow); shadow = 0; }
             capW = w; capH = h;
-            pboFull[0] = pboFull[1] = false;
+            java.util.Arrays.fill(pboFull, false);
         }
         // the size changed while a clip was being saved: that buffer can only go now
-        if (shadow != 0 && !saving && !fits(shadow, w, h)) { close(shadow); shadow = 0; }
-        if (wantShadow && shadow == 0 && !saving) {
-            int[] o = outSize(w, h);
-            shadow = open(new File(dir(), ".shadow").getAbsolutePath(), true, w, h, o[0], o[1], m.fpsValue(), m.kbps(), m.length.getInt());
+        if (shadow != 0 && !saving && !fits(shadow, w, h)) {
+            await(); close(shadow); shadow = 0;
         }
+        if (wantShadow && shadow == 0 && !saving) shadow = openFor(new File(dir(), ".shadow"), true, w, h, m.length.getInt());
 
         int size = w * h * 4;
         if (pbo[0] < 0 || size != pboSize) {
-            for (int i = 0; i < 2; i++) {
+            for (int i = 0; i < BUFFERS; i++) {
                 if (pbo[i] < 0) pbo[i] = GL15.glGenBuffers();
                 GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[i]);
                 GL15.glBufferData(GL21.GL_PIXEL_PACK_BUFFER, size, GL15.GL_STREAM_READ);
@@ -177,28 +206,45 @@ public final class Afterglow {
             }
             pboSize = size;
         }
-        // read this frame into one buffer (no wait)...
-        GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[cur]);
-        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
-        int from = w == mc.displayWidth ? -1 : halve(mc, w, h);
-        GL11.glReadPixels(0, 0, w, h, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, 0L);
-        if (from >= 0) EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, from);
-        pboTime[cur] = now;
-        pboFull[cur] = true;
-        // ...and encode the previous one, which the GPU has finished by now
-        int prev = cur ^ 1;
-        if (pboFull[prev]) {
-            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[prev]);
-            ByteBuffer px = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, size, null);
-            if (px != null) {
-                if (record != 0) write(record, px, w, h, pboTime[prev]);
-                if (shadow != 0) write(shadow, px, w, h, pboTime[prev]);
-                GL15.glUnmapBuffer(GL21.GL_PIXEL_PACK_BUFFER);
-            }
-            pboFull[prev] = false;
+        release();
+        // hand the frame read last time to the encoder thread: the GPU has finished it by now...
+        for (int i = 0; i < BUFFERS; i++) if (pboFull[i]) {
+            pboFull[i] = false;
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[i]);
+            final ByteBuffer px = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, size, null);
+            if (px == null) continue;
+            final long rec = record, sh = shadow, time = pboTime[i];
+            final int cols = w, rows = h;
+            copying[i] = WORKER.submit(new Runnable() {
+                public void run() {
+                    if (rec != 0) write(rec, px, cols, rows, time);
+                    if (sh != 0) write(sh, px, cols, rows, time);
+                }
+            });
+        }
+        // ...and read this one into a free buffer (no wait); if the encoder is behind, skip this frame
+        for (int i = 0; i < BUFFERS; i++) if (copying[i] == null) {
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[i]);
+            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+            int from = w == mc.displayWidth ? -1 : halve(mc, w, h);
+            GL11.glReadPixels(0, 0, w, h, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, 0L);
+            if (from >= 0) EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, from);
+            pboTime[i] = now;
+            pboFull[i] = true;
+            break;
         }
         GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
-        cur = prev;
+    }
+
+    /** Unmaps the buffers the worker is done with (GL calls have to happen on the game thread). */
+    private static void release() {
+        for (int i = 0; i < BUFFERS; i++) {
+            if (copying[i] == null || !copying[i].isDone()) continue;
+            copying[i] = null;
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[i]);
+            GL15.glUnmapBuffer(GL21.GL_PIXEL_PACK_BUFFER);
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
+        }
     }
 
     // Retina "Menus only": the window has twice the pixels of the world, so frames are halved first and a recording

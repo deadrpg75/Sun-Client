@@ -19,6 +19,7 @@ public class SolarCore extends Module {
     public final BoolSetting nameTags = add(new BoolSetting("Name tag cache", true));
     public final BoolSetting armour = add(new BoolSetting("Armour texture cache", true));
     public final BoolSetting fontCodes = add(new BoolSetting("Colour code lookups", true));
+    public final BoolSetting chunkList = add(new BoolSetting("Lighter chunk list", true));
     public final BoolSetting logging = add(new BoolSetting("Background logging", true));
     public final BoolSetting worldGc = add(new BoolSetting("No pause on world change", true));
 
@@ -32,6 +33,7 @@ public class SolarCore extends Module {
     public static boolean nameTags() { return INSTANCE != null && on(INSTANCE.nameTags); }
     public static boolean armour() { return INSTANCE != null && on(INSTANCE.armour); }
     public static boolean fontCodes() { return INSTANCE != null && on(INSTANCE.fontCodes); }
+    public static boolean chunkList() { return INSTANCE != null && on(INSTANCE.chunkList); }
     public static boolean worldGc() { return INSTANCE != null && on(INSTANCE.worldGc); }
 
     /** Async log writing is switched where it can't be reached by a mixin, so the module tells the loader side. */

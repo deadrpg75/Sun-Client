@@ -3,6 +3,7 @@ package com.sunclient.util;
 import com.sunclient.SunClient;
 import com.sunclient.gui.SunMainMenu;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.KeyBinding;
 import com.sunclient.event.SubscribeEvent;
 import com.sunclient.event.TickEvent;
 
@@ -56,6 +57,7 @@ public final class Bench {
         if (AB.isEmpty()) return;
         for (String id : AB.split(",")) {
             id = id.trim();
+            if (id.equals("@spread_occlusion")) { EntityOcclusion.spread = round % 2 == 0; continue; }
             // "module.setting" switches one on/off setting of a module instead of the whole module
             String setting = id.indexOf('.') > 0 ? id.substring(id.indexOf('.') + 1) : null;
             String mod = setting != null ? id.substring(0, id.indexOf('.')) : id;
@@ -238,6 +240,71 @@ public final class Bench {
         }
     }
 
+    /**
+     * -Dsun.bench.lobby=N: a server lobby around you: N armoured players walking about, N/2 floating text lines
+     * (armour stands), dropped items and a coloured scoreboard that changes. Works with every view.
+     */
+    private static final int LOBBY = Integer.getInteger("sun.bench.lobby", 0);
+    private final java.util.Random rnd = new java.util.Random(7);
+    private double lobbyX, lobbyZ;
+
+    private void spawnLobby() {
+        net.minecraft.client.multiplayer.WorldClient w = mc.theWorld;
+        lobbyX = mc.thePlayer.posX; lobbyZ = mc.thePlayer.posZ;
+        net.minecraft.item.Item[] held = {net.minecraft.init.Items.diamond_sword, net.minecraft.init.Items.bow, net.minecraft.init.Items.compass, net.minecraft.init.Items.name_tag};
+        for (int i = 0; i < LOBBY; i++) {
+            com.mojang.authlib.GameProfile gp = new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(("SunLobby" + i).getBytes()), "Lobby" + i);
+            net.minecraft.client.entity.EntityOtherPlayerMP p = new net.minecraft.client.entity.EntityOtherPlayerMP(w, gp);
+            double px = lobbyX + rnd.nextInt(41) - 20, pz = lobbyZ + rnd.nextInt(41) - 20;
+            p.setPositionAndRotation(px, w.getHeight(new net.minecraft.util.BlockPos(px, 0, pz)).getY(), pz, rnd.nextInt(360), 0);
+            p.setCurrentItemOrArmor(0, ench(held[i % held.length], net.minecraft.enchantment.Enchantment.sharpness, 1));
+            if (i % 3 == 0) p.setCurrentItemOrArmor(3, ench(net.minecraft.init.Items.diamond_chestplate, net.minecraft.enchantment.Enchantment.protection, 4));
+            w.addEntityToWorld(-5000 - i, p);
+            if (Boolean.getBoolean("sun.bench.still")) {
+                p.setPositionAndRotation(lobbyX + i % 10 * 1.3 - 6, mc.thePlayer.posY + i / 10 * 2.6, lobbyZ + 5 + i / 10 * 1.5, i * 37 % 360, i % 5 * 10 - 20);
+                p.rotationYawHead = p.rotationYaw + 20; p.renderYawOffset = p.rotationYaw; p.prevRenderYawOffset = p.rotationYaw; p.prevRotationYawHead = p.rotationYawHead;
+                if (i % 4 == 1) p.setSneaking(true);
+                p.setCurrentItemOrArmor(1 + i % 4, ench(new net.minecraft.item.Item[]{net.minecraft.init.Items.iron_boots, net.minecraft.init.Items.leather_leggings, net.minecraft.init.Items.diamond_chestplate, net.minecraft.init.Items.golden_helmet}[i % 4], net.minecraft.enchantment.Enchantment.protection, 1));
+            }
+            fakes.add(p);
+            net.minecraft.scoreboard.Scoreboard sb = w.getScoreboard();
+            net.minecraft.scoreboard.ScorePlayerTeam t = sb.getTeam("lob" + i % 12) != null ? sb.getTeam("lob" + i % 12) : sb.createTeam("lob" + i % 12);
+            t.setNamePrefix("\u00a77[\u00a7bPro" + i % 12 + "\u00a77] \u00a7a");
+            sb.addPlayerToTeam("Lobby" + i, t.getRegisteredName());
+        }
+        if (Boolean.getBoolean("sun.bench.wall"))            // a stone wall (client only) hiding half the crowd, with a window
+            for (int x = -9; x <= 0; x++) for (int y = 0; y < 7; y++) if (x != -4 || y != 1)
+                w.setBlockState(new net.minecraft.util.BlockPos(lobbyX + x, mc.thePlayer.posY + y, lobbyZ + 3.5), net.minecraft.init.Blocks.stone.getDefaultState());
+        for (int i = 0; i < LOBBY / 2; i++) {
+            net.minecraft.entity.item.EntityArmorStand a = new net.minecraft.entity.item.EntityArmorStand(w,
+                    lobbyX + (i / 6 * 5) % 40 - 20, mc.thePlayer.posY + i % 6 * 0.3, lobbyZ + 6 + i / 6);
+            a.setInvisible(true);
+            a.setCustomNameTag("\u00a7e\u00a7lDUELS \u00a77Line \u00a7f" + i);
+            a.setAlwaysRenderNameTag(true);
+            w.addEntityToWorld(-7000 - i, a);
+        }
+        net.minecraft.scoreboard.Scoreboard sb = w.getScoreboard();
+        net.minecraft.scoreboard.ScoreObjective o = sb.addScoreObjective("sunlobby", net.minecraft.scoreboard.IScoreObjectiveCriteria.DUMMY);
+        o.setDisplayName("\u00a7b\u00a7lPractice");
+        sb.setObjectiveInDisplaySlot(1, o);
+        SunClient.LOG.info("BENCH lobby at {} {} {}: {} players", lobbyX, mc.thePlayer.posY, lobbyZ, fakes.size());
+        for (int i = 0; i < 13; i++) sb.getValueFromObjective("\u00a7" + Integer.toHexString(i) + "\u00a7fOnline: \u00a7b" + i * 37, o).setScorePoints(i);
+    }
+
+    /** Every tick the lobby players take a step, as position packets would make them. */
+    private void walkLobby() {
+        for (int i = 0; i < fakes.size() && LOBBY > 0; i++) {
+            net.minecraft.client.entity.EntityOtherPlayerMP p = fakes.get(i);
+            float yaw = p.rotationYaw + rnd.nextInt(21) - 10;
+            if (Math.abs(p.posX - lobbyX) > 22 || Math.abs(p.posZ - lobbyZ) > 22)
+                yaw = (float) Math.toDegrees(Math.atan2(-(lobbyX - p.posX), lobbyZ - p.posZ));
+            double s = i % 4 == 0 ? 0 : 0.25;
+            p.setPositionAndRotation2(p.posX - Math.sin(Math.toRadians(yaw)) * s, p.posY, p.posZ + Math.cos(Math.toRadians(yaw)) * s, yaw, 0, 3, false);
+            p.setRotationYawHead(yaw);
+            if (rnd.nextInt(20) == 0) p.swingItem();
+        }
+    }
+
     private void spawnPlayers() {
         net.minecraft.client.multiplayer.WorldClient w = mc.theWorld;
         int n = 0;
@@ -283,6 +350,24 @@ public final class Bench {
             : System.getProperty("sun.bench.views", "forward,ground,sky").split(",");
     private static float pitch(String view) { return "ground".equals(view) ? 90 : "sky".equals(view) ? -90 : view.startsWith("bw") ? 8 : 0; }
 
+    /**
+     * Views that move like a player does: "turn" stands still and sweeps the camera, "move" sprints and jumps
+     * while turning (a wide circle). Standing still hides everything the game only does when the camera moves.
+     */
+    private void steer(String view, long nowNs) {
+        net.minecraft.client.entity.EntityPlayerSP p = mc.thePlayer;
+        boolean move = "move".equals(view), turn = move || "turn".equals(view);
+        KeyBinding.setKeyBindState(mc.gameSettings.keyBindForward.getKeyCode(), move);
+        KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), move && nowNs / 1_000_000_000L % 3 == 0);
+        if (move && p.onGround) p.setSprinting(true);
+        float step = turn && lastSteerNs != 0 ? (float) Math.min(0.1, (nowNs - lastSteerNs) / 1e9) * 60f : 0f;   // 60 degrees a second
+        lastSteerNs = nowNs;
+        if (turn) { p.rotationYaw += step; p.prevRotationYaw += step; }
+        else p.rotationYaw = "bw-turn".equals(view) ? (float) (Math.sin(nowNs / 9e8) * 75) : 0;
+        p.rotationPitch = p.prevRotationPitch = turn ? 5 : pitch(view);
+    }
+    private long lastSteerNs;
+
     /** Every frame's time in ms while a view is measured. */
     private float[] frames = new float[1 << 16];
     /** Per frame: bit 1 = a client tick ran in it, bit 2 = the HUD cache redrew. */
@@ -299,6 +384,7 @@ public final class Bench {
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase == TickEvent.Phase.START) ticksSinceFrame++;
+        if (e.phase == TickEvent.Phase.START && phase >= 1 && !Boolean.getBoolean("sun.bench.still")) walkLobby();
         // -Dsun.bench.chat=N: N chat lines a second (colour codes, capitals) while measuring, like a busy server
         if (e.phase == TickEvent.Phase.START && CHAT > 0 && measuring && mc.ingameGUI != null) {
             chatDebt += CHAT / 20.0;
@@ -368,18 +454,19 @@ public final class Bench {
                 if (built) holdPlayer();
                 if (fakes.isEmpty() && now - phaseStart > 4000) spawnBedwarsPlayers();
             }
-            if (now - phaseStart > 12000) { phase = 2; phaseStart = now; reset(); applySide(0); }
+            // the server places the player a moment after the world appears: spawn the lobby round where they really are
+            if (LOBBY > 0 && fakes.isEmpty() && now - phaseStart > 4000) spawnLobby();
+            if (now - phaseStart > Long.getLong("sun.bench.warmMs", 12000L)) { phase = 2; phaseStart = now; reset(); applySide(0); }
             return;
         }
         int step = phase - 2, view = step % VIEWS.length, round = step / VIEWS.length;
         if (round >= ROUNDS) return;
-        mc.thePlayer.rotationYaw = "bw-turn".equals(VIEWS[view]) ? (float) (Math.sin(now / 900.0) * 75) : 0;
-        mc.thePlayer.rotationPitch = pitch(VIEWS[view]);
-        mc.thePlayer.prevRotationPitch = pitch(VIEWS[view]);
+        steer(VIEWS[view], nowNs);
         if (!measuring && now - phaseStart > SETTLE_MS) {           // settle per view, then count every frame
             measuring = true;
             measureStartNs = nowNs;
             gc.start();
+            if (Boolean.getBoolean("sun.bench.sample")) StackSampler.start(VIEWS[view] + side(round));
             allocStart = allocatedBytes();
         }
         if (BEDWARS) { holdPlayer(); moveBedwars(now); }
@@ -398,6 +485,10 @@ public final class Bench {
                 net.minecraft.util.ScreenShotHelper.saveScreenshot(mc.mcDataDir, "bench-" + VIEWS[view] + "-r" + (round + 1) + side(round) + ".png",
                         mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
             Result r = summarise(VIEWS[view], round, nowNs);
+            StackSampler.stop();
+            if (LOBBY > 0) SunClient.LOG.info("BENCH hidden behind walls{}: {} of {}", side(round), EntityOcclusion.hiddenCount(), mc.theWorld.loadedEntityList.size());
+            if (Boolean.getBoolean("sun.bench.shots"))
+                net.minecraft.util.ScreenShotHelper.saveScreenshot(mc.mcDataDir, "bench-" + VIEWS[view] + "-" + round + side(round) + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
             results.get(view).add(r);
             String line = r.line();
             SunClient.LOG.info(line);
