@@ -28,7 +28,7 @@ public abstract class MinecraftMixin {
     /** macOS: nothing is drawn to the window while it goes in or out of fullscreen. */
     @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "runTick", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;blitToScreen()V"))
     private void sun$toScreen(com.mojang.blaze3d.pipeline.RenderTarget t, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> blit) {
-        if (com.sunclient.hooks.MacFullscreen.frame((net.minecraft.client.Minecraft) (Object) this)) blit.call(t);
+        if (com.sunclient.hooks.MacFullscreen.frame((net.minecraft.client.Minecraft) (Object) this) && com.sunclient.hooks.FreeFrames.due()) blit.call(t);
     }
 
     /** The world clears the picture itself: the clear before it is a pass of its own for nothing. */

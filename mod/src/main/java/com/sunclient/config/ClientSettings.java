@@ -98,7 +98,9 @@ public final class ClientSettings {
     /** Solar Mods background: "Translucent" or "Semi-solid", an opacity (percent) for each, and a tint (see gui.MenuStyle). */
     public String menuBackground = "Translucent", menuTint = "Graphite";
     /** Liquid glass panels, the sunrise when the HUD editor opens, and what Solar Mods remembers. */
-    public boolean liquidGlass = true, sunIntro = true, rememberSearch = true, reopenMenu = true;
+    public boolean liquidGlass = true, sunIntro = true, rememberSearch = true, reopenMenu = false;
+    /** Right Shift opens the HUD layout with the small menu in the middle since 0.1.8: "Reopen last page" went off once for everyone. */
+    public boolean hudFirst = false;
     /** Look options (gui/Look): accent scheme, corners, buttons, switches, cards, edges, glass blur. */
     public String lookScheme = "Sunset", lookCorners = "Round", lookButtons = "Pill", lookToggles = "Switch", lookCards = "Raised", lookEdges = "Hairline", glassBlur = "Soft", lookSize = "Normal", lookHeadings = "Sora";
     public String lastMenu = "", menuQuery = "", menuMod = "";
@@ -149,10 +151,13 @@ public final class ClientSettings {
                 try { if (r != null) r.close(); } catch (Exception ignored) {}
             }
         }
-        return new ClientSettings();
+        ClientSettings fresh = new ClientSettings();
+        fresh.hudFirst = true;
+        return fresh;
     }
 
     private ClientSettings sanitized() {
+        if (!hudFirst) { hudFirst = true; reopenMenu = false; }
         // before Sun Client: Mist and Dune were the light themes, Midnight and Ember the dark ones
         if ("Mist".equals(theme) || "Dune".equals(theme)) theme = "Sunrise";
         if ("Midnight".equals(theme) || "Ember".equals(theme)) theme = "Sunset";

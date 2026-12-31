@@ -18,6 +18,7 @@ KEEP = {
     "hooks/AfterglowGrab.java",
     # OpenGL buffer uploads of 1.21.x; 26.4 draws with Vulkan
     "hooks/FreshBuffer.java", "mixin/render/GlBufferAccess.java", "mixin/render/FreshBufferMixin.java", "mixin/render/MinimapBufferMixin.java",
+    "hooks/FreeFrames.java", "mixin/FreeFramesMixin.java",
     "hooks/FramePasses.java", "mixin/render/TextureViewMixin.java", "mixin/render/FramePassesMixin.java", "mixin/render/OutlinePassMixin.java",
     "hooks/AfterglowToast.java",
     "mixin/AfterglowMixin.java",

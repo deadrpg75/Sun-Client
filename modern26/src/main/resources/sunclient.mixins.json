@@ -18,6 +18,7 @@
     "MouseHandlerMixin",
     "WindowMixin",
     "SurfaceMixin",
+    "FreeFramesMixin",
     "gui.AbstractButtonMixin",
     "gui.PipDepthMixin",
     "gui.AbstractSliderButtonMixin",

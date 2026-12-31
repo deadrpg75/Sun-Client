@@ -140,14 +140,14 @@ public final class ShaderBench {
         mc.debugEntries.setF3Visible(false);
         if (++set >= sets.size()) {
             Files.write(new File(mc.gameDirectory, "shaderbench-result.txt").toPath(), REPORT.toString().getBytes(StandardCharsets.UTF_8));
-            mc.setScreen(new com.sunclient.ui.ModMenuScreen(null));      // the glass panel over the scaled world, for a picture
+            mc.setScreen(Boolean.getBoolean("sun.test.rightshift") ? com.sunclient.ui.SolarMenu.start() : new com.sunclient.ui.ModMenuScreen(null));      // the glass panel over the scaled world, for a picture
             menu = System.currentTimeMillis();
             return;
         }
         String opts = sets.get(set).contains(":") ? sets.get(set).split(":", 2)[1].trim() : "";
         // "@80%" or "@Auto": Solar Flare's shader resolution for this line (100% without it)
         String size = "100%";
-        java.util.regex.Matcher at = java.util.regex.Pattern.compile("@(\\S+)").matcher(opts);
+        java.util.regex.Matcher at = java.util.regex.Pattern.compile("(?<!\\S)@(\\S+)").matcher(opts);
         if (at.find()) { size = at.group(1); opts = at.replaceAll("").trim(); }
         com.sunclient.module.Modules.FPS_BOOST.setEnabled(true);
         com.sunclient.module.Modules.FPS_BOOST.shaderResolution.set(size);
@@ -164,6 +164,7 @@ public final class ShaderBench {
                 continue;
             }
             if (tok.startsWith("passes=")) { Class.forName("com.sunclient.hooks.FramePasses").getField("on").setBoolean(null, !tok.endsWith("off")); continue; }
+            if (tok.startsWith("free=")) { Class.forName("com.sunclient.hooks.FreeFrames").getField("on").setBoolean(null, !tok.endsWith("off")); continue; }      // 26.4
             if (tok.startsWith("cmd:")) { mc.player.connection.sendCommand(tok.substring(4).replace('+', ' ')); continue; }
             if (tok.startsWith("set:")) {                      // a switch of ClientSettings
                 String[] kv = tok.substring(4).split("=", 2);

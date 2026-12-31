@@ -16,6 +16,7 @@
     "ItemCooldownsMixin",
     "LevelMixin",
     "MinecraftMixin",
+    "FreeFramesMixin",
     "MouseHandlerMixin",
     "PlayerTabOverlayMixin",
     "ChatScreenAccess",

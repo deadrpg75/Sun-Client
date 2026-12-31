@@ -453,7 +453,7 @@ public class ModMenuScreen extends SunScreen {
         {
             float bw = 110;
             chip("resetlook", "RESET TO DEFAULT", x, y, bw, 18, false, Theme.ACCENT, new Runnable() { public void run() {
-                s.menuBackground = "Translucent"; s.menuTint = "Graphite"; s.liquidGlass = s.sunIntro = s.rememberSearch = s.reopenMenu = true; s.menuTranslucent = 62; s.menuSolid = 92;
+                s.menuBackground = "Translucent"; s.menuTint = "Graphite"; s.liquidGlass = s.sunIntro = s.rememberSearch = true; s.reopenMenu = false; s.menuTranslucent = 62; s.menuSolid = 92;
                 s.lookScheme = "Sunset"; s.lookCorners = "Round"; s.lookButtons = "Pill"; s.lookToggles = "Switch"; s.lookCards = "Raised"; s.lookEdges = "Hairline"; s.glassBlur = "Soft"; s.lookSize = "Normal"; s.lookHeadings = "Sora"; s.persist(); } });
         }
         unclip();

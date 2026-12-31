@@ -403,3 +403,23 @@ Bliss, 1470x956, render distance 8: 100% 51 / 30 (40 / 19 in a later, warmer run
 2026-12-23 was Auto at 65% or less; Auto stays at 75% or more since then because less looked blurry. ShaderBench's Auto line never
 gets to change the size (it waits 20 s in a new world): use fixed sizes, and give a line one pack option
 (`SUN_NONE=1`), otherwise shaders are off.
+
+### Frames the screen can't show are no longer handed to it (2026-12-31, hooks/FreeFrames, macOS, V-Sync off)
+
+26.4 waited for a picture of the screen's in every frame, and macOS gives back two per refresh: 120 FPS at 60 Hz. Now at
+most 1.8 pictures per refresh are handed over; the frames between are drawn and replaced. Only in a world. Hidden
+windows, fanless M4, forest, recorder off unless noted:
+
+| | every frame shown | FreeFrames |
+|---|---|---|
+| 26.4, rd 6, 1x (1470x830) | 120 / 120 | 879 |
+| 26.4, rd 6, full Retina (2940x1660) | 120 | 393 (235 once the Mac was hot) |
+| 26.4, rd 6, "Menus only" | 120 | 428 |
+| 1.21.11, rd 16, full Retina (2940x1846) | 168, 201, 178 | 240, 210*, 266* |
+| same, recorder on | 234, 153, 167 | 271, 201, 162 |
+
+\* at 1.0 pictures per refresh; 1.8 was kept because a picture is at most 9 ms old then.
+1.21.11 with full Retina and with "Menus only" are equally fast (195 / 193) and render distance hardly matters: the cost
+is the 2x picture's way to the screen. Tried without a gain and removed: a cheaper upscale filter in the HUD's pass.
+Test mistake to avoid: one glowing entity in the test world brings back the outline passes (numbers of 13:10-13:23).
+ShaderBench tokens: free=on|off; `cmd:` may contain @ now. Not measured: a visible, fullscreen window.

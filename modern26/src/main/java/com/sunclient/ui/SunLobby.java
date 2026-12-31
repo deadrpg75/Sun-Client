@@ -76,7 +76,7 @@ public final class SunLobby extends SunScreen {
             RenderUtil.hGradient(0, 0, realW * 0.55f, realH, 0xF5FFF7EE, 0xE6FFF7EE);
             RenderUtil.hGradient(realW * 0.55f, 0, realW * 0.45f + 1, realH, 0xE6FFF7EE, 0x59FFF7EE);
         } else {
-            stage(g, realW, realH, mouseX);
+            stage(g, realW, realH, mouseX, mouseY);
             RenderUtil.gradient(0, 0, realW, realH * 0.14f, 0x66000000, 0x00000000);
             RenderUtil.gradient(0, realH * 0.82f, realW, realH * 0.18f, 0x00000000, 0x60000000);
         }
@@ -136,7 +136,7 @@ public final class SunLobby extends SunScreen {
     /** The size of a block where you stand (your skin is just under two of them tall). */
     private static float block(int realW, int realH) { return 0.97f * Math.min(realH * 0.36f, realW * 0.24f) / 2.125f; }
 
-    private void stage(GuiGraphicsExtractor g, int realW, int realH, int mouseX) {
+    private void stage(GuiGraphicsExtractor g, int realW, int realH, int mouseX, int mouseY) {
         if (tab != HOME) return;
         float[] spot = playerRect(realW, realH, 0, 1);
         meadow.draw(realW, realH, spot[0] + spot[2] / 2, spot[1] + spot[3] * 0.955f, block(realW, realH));
@@ -152,7 +152,6 @@ public final class SunLobby extends SunScreen {
             drawPlayer(g, Skins.of(m.skin.isEmpty() ? "Steve" : m.skin), r, i == 0 ? 22 : -22);
         }
         float[] me = playerRect(realW, realH, 0, 1);
-        float look = Float.isNaN(dragFrom) ? Math.max(-28, Math.min(28, (mouseX - (me[0] + me[2] / 2)) / (realW * 0.02f))) : 0;
         PlayerSkin mine = Skins.mine();
         if (mine != null) {
             // you wear your outfit and cape (your own model objects, so party members don't get them)
@@ -167,8 +166,17 @@ public final class SunLobby extends SunScreen {
                     com.sunclient.util.Cosmetics.capeTexture(com.sunclient.config.ClientSettings.get().cape));
             Preview.outfit(com.sunclient.cosmetic.Catalog.mine(), thin);
             if (petEmote >= 0 && System.currentTimeMillis() - petEmoteAt < 4000) Preview.petMove(petEmote);
+            // your head looks at the cursor; the body stands still (and only turns when you drag it)
+            if (!dancing && Float.isNaN(dragFrom)) {
+                String at = System.getProperty("sun.test.mouse");             // pictures without a mouse: "0.9,0.1" of the screen
+                float atX = at == null ? mouseX : realW * Float.parseFloat(at.split(",")[0]), atY = at == null ? mouseY : realH * Float.parseFloat(at.split(",")[1]);
+                float eyes = me[1] + me[3] * 0.18f;
+                var head = (thin ? meSlim : meWide).root().getChild("head");
+                head.yRot = (float) Math.toRadians(-Math.max(-45, Math.min(45, (atX - (me[0] + me[2] / 2)) / (realW * 0.011f))));
+                head.xRot = (float) Math.toRadians(Math.max(-30, Math.min(30, (atY - eyes) / (realH * 0.02f))));
+            }
         }
-        drawPlayer(g, mine, me, look + spinY, true);
+        drawPlayer(g, mine, me, spinY, true);
     }
 
     private static com.sunclient.emote.Emote emote;

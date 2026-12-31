@@ -80,7 +80,7 @@ public class SunSettingsScreen extends SunScreen {
         }
 
         y = section("Right Shift menu", null, x, y);
-        y = row(x, y, colW, "Right Shift opens", "Last page: the page you left, exactly as it was. Logo: always the logo screen first.", new Control() {
+        y = row(x, y, colW, "Right Shift opens", "Last page: the page you left, exactly as it was. HUD layout: your HUD with the small menu in the middle.", new Control() {
             public void draw(float rx, float ry, float rw) { chips("rshift", RIGHT_SHIFT, s.reopenMenu ? RIGHT_SHIFT[0] : RIGHT_SHIFT[1], rx, ry, new Pick() {
                 public void pick(String v) { s.reopenMenu = RIGHT_SHIFT[0].equals(v); } }); }
             public float width() { return chipsWidth(RIGHT_SHIFT); }
@@ -154,7 +154,7 @@ public class SunSettingsScreen extends SunScreen {
 
     // ------------------------------------------------------------------ layout pieces
 
-    private static final String[] RIGHT_SHIFT = {"Last page", "Logo"};
+    private static final String[] RIGHT_SHIFT = {"Last page", "HUD layout"};
 
     // search: type anywhere on the page; only this page has it, not the pages that borrow its rows
     private String query = "", group, groupNote;

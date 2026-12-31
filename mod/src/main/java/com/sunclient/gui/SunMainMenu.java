@@ -423,8 +423,8 @@ public class SunMainMenu extends GuiScreen {
         }
         float[] head = stage.project(0, 1.6f, 0, width, height);
         if (head != null && me.pose != Looks.Pose.BED) {
-            me.headYaw = Math.max(-28, Math.min(28, (mouseX - head[0]) / (width * 0.02f)));
-            me.headPitch = Math.max(-18, Math.min(18, (mouseY - head[1]) / (height * 0.03f)));
+            me.headYaw = Math.max(-45, Math.min(45, (mouseX - head[0]) / (width * 0.011f)));
+            me.headPitch = Math.max(-30, Math.min(30, (mouseY - head[1]) / (height * 0.02f)));
         }
         if (preview != null) {
             float t = (System.currentTimeMillis() - emoteAt) / 1000f;

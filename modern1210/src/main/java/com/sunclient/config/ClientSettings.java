@@ -24,7 +24,9 @@ public final class ClientSettings {
     /** Solar Mods background: "Translucent" or "Semi-solid", an opacity (percent) for each, and a tint (see ui.MenuStyle). */
     public String menuBackground = "Translucent", menuTint = "Graphite";
     /** Liquid glass panels, the sunrise when the HUD editor opens, and what Solar Mods remembers. */
-    public boolean liquidGlass = true, sunIntro = true, rememberSearch = true, reopenMenu = true;
+    public boolean liquidGlass = true, sunIntro = true, rememberSearch = true, reopenMenu = false;
+    /** Right Shift opens the HUD layout with the small menu in the middle since 0.1.8: "Reopen last page" went off once for everyone. */
+    public boolean hudFirst = true;
     /** Look options (ui/Look): accent scheme, corners, buttons, switches, cards, edges, glass blur. */
     public String lookScheme = "Sunset", lookCorners = "Round", lookButtons = "Pill", lookToggles = "Switch", lookCards = "Raised", lookEdges = "Hairline", glassBlur = "Soft", lookSize = "Normal", lookHeadings = "Sora";
     public String lastMenu = "", menuQuery = "", menuMod = "";
@@ -175,5 +177,6 @@ public final class ClientSettings {
                 else if (f.getType() == String.class) f.set(this, e.getAsString());
             } catch (Exception ignored) {}
         }
+        if (!o.has("hudFirst")) reopenMenu = false;
     }
 }
