@@ -385,3 +385,21 @@ other programs, so only rounds next to each other in one run count.
   framebuffer. Off / on, recorder off: 160 / 249, 135 / 150, 97 / 109 FPS.
 - Low Power Mode alone: 22-25 FPS with the same settings.
 - With VulkanMod (hooks/RetinaSwitch.VULKAN) no OpenGL call may be made; 113-120 FPS there.
+
+### What limits it (2026-12-31, battery at 8-11% on a 30 W charger, recorder off, forest, average / 1% low)
+
+| 1.21.11, shaders off | FPS |
+|---|---|
+| Retina off, render distance 8 (first and last line of one run) | 369 / 162, 373 / 151 |
+| Retina off, render distance 16 | 154 / 46 |
+| full Retina, render distance 16 | 103 / 45 |
+| full Retina, render distance 8 | 112 / 52 |
+| full Retina, render distance 2 | 132 / 84 |
+
+Full Retina is limited by its pixels: with almost no world left it is still far below 300. Clouds and anisotropic
+filtering made no clear difference (97 / 97).
+
+Bliss, 1470x956, render distance 8: 100% 51 / 30 (40 / 19 in a later, warmer run), 75% 53 / 26, 50% 64 / 30. The 85 of
+2026-12-23 was Auto at 65% or less; Auto stays at 75% or more since then because less looked blurry. ShaderBench's Auto line never
+gets to change the size (it waits 20 s in a new world): use fixed sizes, and give a line one pack option
+(`SUN_NONE=1`), otherwise shaders are off.
